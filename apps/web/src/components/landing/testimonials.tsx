@@ -66,7 +66,7 @@ export function Testimonials() {
         {/* Featured Testimonial */}
         <Reveal variant="slideLeft" className="lg:col-span-3">
           <figure className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border bg-foreground p-8 text-background sm:p-10">
-            <Quote className="absolute top-6 right-6 size-24 text-background/5" />
+            <Quote className="absolute top-6 end-6 size-24 text-background/5" />
 
             <div>
               <div className="flex items-center justify-between">

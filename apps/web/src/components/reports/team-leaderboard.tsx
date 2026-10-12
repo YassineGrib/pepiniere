@@ -94,7 +94,7 @@ export function TeamLeaderboard() {
           className="shrink-0"
         >
           View all
-          <ArrowUpRight className="ml-1 size-3.5" />
+          <ArrowUpRight className="ms-1 size-3.5" />
         </Button>
       </CardHeader>
 
@@ -102,8 +102,8 @@ export function TeamLeaderboard() {
         {/* Header */}
         <div className="grid grid-cols-[minmax(0,1fr)_80px_90px] gap-3 border-y bg-muted/30 px-6 py-2.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           <span>Team member</span>
-          <span className="text-right">Won</span>
-          <span className="text-right">Action</span>
+          <span className="text-end">Won</span>
+          <span className="text-end">Action</span>
         </div>
 
         {/* Members */}
@@ -142,7 +142,7 @@ export function TeamLeaderboard() {
               </div>
 
               {/* Deals Won */}
-              <div className="text-right">
+              <div className="text-end">
                 <p className="text-sm font-semibold tabular-nums">
                   {leader.dealsWon}
                 </p>
@@ -170,7 +170,7 @@ export function TeamLeaderboard() {
           variant="outline"
           className="w-full"
         >
-          <ExternalLink className="mr-2 size-4" />
+          <ExternalLink className="me-2 size-4" />
           View all team members
         </Button>
       </div>

@@ -113,7 +113,7 @@ export function AppearanceSettings() {
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={handleReset}>
-          <RotateCcw className="mr-1.5 size-3.5" />
+          <RotateCcw className="me-1.5 size-3.5" />
           Reset to defaults
         </Button>
       </div>
@@ -144,7 +144,7 @@ export function AppearanceSettings() {
                   type="button"
                   onClick={() => setTheme(option.id)}
                   aria-pressed={isSelected}
-                  className={`group relative flex flex-col justify-between rounded-xl border p-4 text-left transition-all hover:border-primary/50 focus:outline-hidden ${
+                  className={`group relative flex flex-col justify-between rounded-xl border p-4 text-start transition-all hover:border-primary/50 focus:outline-hidden ${
                     isSelected
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/30"
@@ -292,7 +292,7 @@ export function AppearanceSettings() {
                 <button
                   type="button"
                   onClick={() => setDensity("comfortable")}
-                  className={`flex items-center justify-between rounded-lg border p-3.5 text-left transition-all ${
+                  className={`flex items-center justify-between rounded-lg border p-3.5 text-start transition-all ${
                     density === "comfortable"
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/40"
@@ -314,7 +314,7 @@ export function AppearanceSettings() {
                 <button
                   type="button"
                   onClick={() => setDensity("compact")}
-                  className={`flex items-center justify-between rounded-lg border p-3.5 text-left transition-all ${
+                  className={`flex items-center justify-between rounded-lg border p-3.5 text-start transition-all ${
                     density === "compact"
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/40"
@@ -353,7 +353,7 @@ export function AppearanceSettings() {
                 <button
                   type="button"
                   onClick={() => setSidebar("expanded")}
-                  className={`flex items-center justify-between rounded-lg border p-3.5 text-left transition-all ${
+                  className={`flex items-center justify-between rounded-lg border p-3.5 text-start transition-all ${
                     sidebar === "expanded"
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/40"
@@ -375,7 +375,7 @@ export function AppearanceSettings() {
                 <button
                   type="button"
                   onClick={() => setSidebar("icon-only")}
-                  className={`flex items-center justify-between rounded-lg border p-3.5 text-left transition-all ${
+                  className={`flex items-center justify-between rounded-lg border p-3.5 text-start transition-all ${
                     sidebar === "icon-only"
                       ? "border-primary bg-primary/5 ring-2 ring-primary/20"
                       : "border-border hover:bg-muted/40"

@@ -81,7 +81,7 @@ export function CalendarTimeGrid({
                 type="button"
                 disabled={!onShowDay}
                 onClick={() => onShowDay?.(day)}
-                className="flex flex-col items-center gap-0.5 border-l py-2 transition-colors enabled:hover:bg-muted/50"
+                className="flex flex-col items-center gap-0.5 border-s py-2 transition-colors enabled:hover:bg-muted/50"
               >
                 <span className="text-[11px] font-medium text-muted-foreground uppercase">
                   {day.toLocaleDateString("en-US", { weekday: "short" })}
@@ -105,7 +105,7 @@ export function CalendarTimeGrid({
           {days.map((day, index) => (
             <div
               key={toDateInput(day)}
-              className="min-h-9 space-y-1 border-l p-1"
+              className="min-h-9 space-y-1 border-s p-1"
             >
               {allDayByDay[index].map((event) => (
                 <CalendarEventChip
@@ -125,7 +125,7 @@ export function CalendarTimeGrid({
           {HOURS.slice(1).map((hour) => (
             <span
               key={hour}
-              className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground"
+              className="absolute end-2 -translate-y-1/2 text-[10px] text-muted-foreground"
               style={{ top: hour * HOUR_HEIGHT }}
             >
               {formatHour(hour)}
@@ -136,7 +136,7 @@ export function CalendarTimeGrid({
         {days.map((day, index) => (
           <div
             key={toDateInput(day)}
-            className="relative cursor-pointer border-l"
+            className="relative cursor-pointer border-s"
             style={{ height: 24 * HOUR_HEIGHT }}
             onClick={(e) => handleColumnClick(e, day)}
           >
@@ -160,11 +160,11 @@ export function CalendarTimeGrid({
                     e.stopPropagation()
                     onEventClick(item.event)
                   }}
-                  className={`absolute overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left text-[11px] leading-tight transition-colors ${config.accent} ${config.block}`}
+                  className={`absolute overflow-hidden rounded-md border-s-4 px-1.5 py-1 text-start text-[11px] leading-tight transition-colors ${config.accent} ${config.block}`}
                   style={{
                     top: (item.top / 60) * HOUR_HEIGHT,
                     height,
-                    left: `calc(${(item.column / item.columns) * 100}% + 2px)`,
+                    insetInlineStart: `calc(${(item.column / item.columns) * 100}% + 2px)`,
                     width: `calc(${100 / item.columns}% - 4px)`,
                   }}
                 >
@@ -186,7 +186,7 @@ export function CalendarTimeGrid({
                 className="pointer-events-none absolute inset-x-0 z-10 flex items-center"
                 style={{ top: (minutesOfDay(now) / 60) * HOUR_HEIGHT }}
               >
-                <span className="-ml-1 h-2 w-2 rounded-full bg-red-500" />
+                <span className="-ms-1 h-2 w-2 rounded-full bg-red-500" />
                 <span className="h-px flex-1 bg-red-500" />
               </div>
             )}

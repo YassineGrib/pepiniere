@@ -38,33 +38,33 @@ export function CalendarToolbar({
           <Button
             variant="outline"
             size="icon"
-            className="rounded-r-none"
+            className="rounded-e-none"
             onClick={onPrev}
             aria-label="Previous"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="rtl:-scale-x-100 h-4 w-4" />
           </Button>
           <Button
             variant="outline"
             size="icon"
-            className="-ml-px rounded-l-none"
+            className="-ms-px rounded-s-none"
             onClick={onNext}
             aria-label="Next"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="rtl:-scale-x-100 h-4 w-4" />
           </Button>
         </div>
 
-        <h2 className="ml-1 text-lg font-semibold tracking-tight">{label}</h2>
+        <h2 className="ms-1 text-lg font-semibold tracking-tight">{label}</h2>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-56">
-          <Search className="absolute top-2 left-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute top-2 start-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search events..."
-            className="h-8 bg-background pl-9"
+            className="h-8 bg-background ps-9"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
           />

@@ -255,7 +255,7 @@ function NotificationRow({
       </div>
 
       {item.unread && (
-        <div className="absolute right-2 top-2 hidden items-center gap-1 rounded-md border bg-background p-0.5 shadow-sm group-hover:flex">
+        <div className="absolute end-2 top-2 hidden items-center gap-1 rounded-md border bg-background p-0.5 shadow-sm group-hover:flex">
           <Button
             variant="ghost"
             size="icon"
@@ -313,7 +313,7 @@ export function HeaderNotifications() {
           >
             <BellIcon className="size-4" />
             {hasUnread && (
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+              <span className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
             )}
           </Button>
         }
@@ -346,7 +346,7 @@ export function HeaderNotifications() {
         <DropdownMenuGroup>
           <DropdownMenuItem className="justify-center gap-1.5 py-2.5 text-sm font-medium">
             View all notifications
-            <ChevronRightIcon className="size-3.5" />
+            <ChevronRightIcon className="rtl:-scale-x-100 size-3.5" />
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

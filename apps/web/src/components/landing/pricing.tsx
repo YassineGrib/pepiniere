@@ -70,7 +70,7 @@ export function Pricing() {
             >
               <div
                 aria-hidden
-                className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-background/5 blur-2xl"
+                className="pointer-events-none absolute -top-16 -end-16 size-64 rounded-full bg-background/5 blur-2xl"
               />
 
               <div className="relative">
@@ -97,7 +97,7 @@ export function Pricing() {
                   className="mt-8 h-12 w-full gap-2 text-sm font-semibold"
                 >
                   Get Pépinière ERP Now
-                  <ArrowRight className="size-4" />
+                  <ArrowRight className="rtl:-scale-x-100 size-4" />
                 </Button>
               </div>
 

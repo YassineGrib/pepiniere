@@ -124,24 +124,24 @@ export function LeadSourcesChart() {
 
           <DropdownMenuContent align="end" className="w-44 p-2">
             <DropdownMenuItem>
-              <BarChart3 className="mr-2 size-4" />
+              <BarChart3 className="me-2 size-4" />
               View details
             </DropdownMenuItem>
 
             <DropdownMenuItem>
-              <RefreshCw className="mr-2 size-4" />
+              <RefreshCw className="me-2 size-4" />
               Refresh data
             </DropdownMenuItem>
 
             <DropdownMenuItem>
-              <Download className="mr-2 size-4" />
+              <Download className="me-2 size-4" />
               Export data
             </DropdownMenuItem>
 
             <DropdownMenuSeparator />
 
             <DropdownMenuItem>
-              <Settings className="mr-2 size-4" />
+              <Settings className="me-2 size-4" />
               Chart settings
             </DropdownMenuItem>
           </DropdownMenuContent>

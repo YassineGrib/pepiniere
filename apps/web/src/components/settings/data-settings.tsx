@@ -513,7 +513,7 @@ export function DataSettings() {
             </div>
 
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
                     {upload.headers.map((header, i) => (
@@ -564,7 +564,7 @@ export function DataSettings() {
             Download a {importType} CSV template
           </button>
           <Button type="button" onClick={prepareImport} disabled={!upload}>
-            <Upload className="mr-2 size-4" />
+            <Upload className="me-2 size-4" />
             Prepare import
           </Button>
         </div>
@@ -590,7 +590,7 @@ export function DataSettings() {
             integration.
           </p>
           <Button type="button" variant="outline" onClick={exportSample}>
-            <Download className="mr-2 size-4" />
+            <Download className="me-2 size-4" />
             Download CSV sample
           </Button>
         </div>
@@ -610,7 +610,7 @@ export function DataSettings() {
             </p>
           </div>
           <Button type="button" variant="outline" onClick={createBackup}>
-            <RefreshCw className="mr-2 size-4" />
+            <RefreshCw className="me-2 size-4" />
             Create backup
           </Button>
         </div>
@@ -707,7 +707,7 @@ export function DataSettings() {
             variant="destructive"
             onClick={() => setConfirmClear(true)}
           >
-            <Trash2 className="mr-2 size-4" />
+            <Trash2 className="me-2 size-4" />
             Clear demo data
           </Button>
         </div>
@@ -741,7 +741,7 @@ export function DataSettings() {
             </p>
           </div>
           <Button type="button" variant="outline" onClick={resetDemoData}>
-            <RefreshCw className="mr-2 size-4" />
+            <RefreshCw className="me-2 size-4" />
             Reset demo data
           </Button>
         </div>
@@ -752,7 +752,7 @@ export function DataSettings() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+          className="fixed end-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
           <p className="text-sm">{toast}</p>

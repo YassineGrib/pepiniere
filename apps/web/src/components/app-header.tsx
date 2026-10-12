@@ -24,7 +24,7 @@ export function AppHeader() {
         </div>
 
         {/* Right actions */}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ms-auto flex items-center gap-2">
           {/* Search */}
           <HeaderSearch />
 

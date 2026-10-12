@@ -26,7 +26,7 @@ export function TeamMemberAvatar({
       </Avatar>
       <span
         title={member.status}
-        className={`absolute right-0 bottom-0 rounded-full ring-2 ring-card ${
+        className={`absolute end-0 bottom-0 rounded-full ring-2 ring-card ${
           isLarge ? "h-3 w-3" : "h-2.5 w-2.5"
         } ${STATUS_CONFIG[member.status].dot}`}
       />

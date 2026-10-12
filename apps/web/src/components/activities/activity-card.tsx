@@ -49,7 +49,7 @@ export function ActivityCard({ activity, onView, onComplete, onDelete }: Activit
           <div className="flex items-center gap-2">
             <button
               onClick={() => onView(activity)}
-              className="text-sm font-semibold hover:underline text-left truncate"
+              className="text-sm font-semibold hover:underline text-start truncate"
             >
               {activity.title}
             </button>
@@ -100,18 +100,18 @@ export function ActivityCard({ activity, onView, onComplete, onDelete }: Activit
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => onView(activity)}>
-              <Eye className="mr-2 h-4 w-4" /> View Details
+              <Eye className="me-2 h-4 w-4" /> View Details
             </DropdownMenuItem>
             {activity.status !== "Completed" && (
               <DropdownMenuItem onClick={() => onComplete(activity)}>
-                <CheckCircle className="mr-2 h-4 w-4" /> Mark Completed
+                <CheckCircle className="me-2 h-4 w-4" /> Mark Completed
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
               onClick={() => onDelete(activity)}
               className="text-destructive focus:text-destructive"
             >
-              <Trash2 className="mr-2 h-4 w-4" /> Delete
+              <Trash2 className="me-2 h-4 w-4" /> Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

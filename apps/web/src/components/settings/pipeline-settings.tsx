@@ -163,7 +163,7 @@ export function PipelineSettings() {
           </p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={handleReset}>
-          <RotateCcw className="mr-1.5 size-3.5" />
+          <RotateCcw className="me-1.5 size-3.5" />
           Reset to defaults
         </Button>
       </div>
@@ -280,7 +280,7 @@ export function PipelineSettings() {
                 setSavedStatus(null)
               }}
             >
-              <Plus className="mr-1.5 size-4" />
+              <Plus className="me-1.5 size-4" />
               Add Stage
             </Button>
           </div>
@@ -371,9 +371,9 @@ export function PipelineSettings() {
                               )
                             }
                           }}
-                          className="h-9 pr-7 text-xs tabular-nums"
+                          className="h-9 pe-7 text-xs tabular-nums"
                         />
-                        <span className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                        <span className="absolute top-1/2 end-2.5 -translate-y-1/2 text-xs font-medium text-muted-foreground">
                           %
                         </span>
                       </div>
@@ -513,7 +513,7 @@ export function PipelineSettings() {
                     Cancel
                   </Button>
                   <Button type="submit" size="sm">
-                    <CirclePlus className="mr-1.5 size-3.5" />
+                    <CirclePlus className="me-1.5 size-3.5" />
                     Add Stage
                   </Button>
                 </div>
@@ -598,7 +598,7 @@ export function PipelineSettings() {
             Cancel
           </Button>
           <Button type="button" size="sm" onClick={handleSave}>
-            <Check className="mr-1.5 size-4" />
+            <Check className="me-1.5 size-4" />
             Save changes
           </Button>
         </div>

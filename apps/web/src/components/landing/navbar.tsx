@@ -277,7 +277,7 @@ export function Navbar() {
       <motion.div
         aria-hidden
         style={{ scaleX: progress }}
-        className="absolute bottom-0 left-0 h-[2px] w-full origin-left bg-primary"
+        className="absolute bottom-0 start-0 h-[2px] w-full origin-left bg-primary"
       />
     </header>
   )

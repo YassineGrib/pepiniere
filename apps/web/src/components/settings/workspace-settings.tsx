@@ -150,7 +150,7 @@ export function WorkspaceSettings() {
                     size="sm"
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Upload className="mr-2 size-3.5" />
+                    <Upload className="me-2 size-3.5" />
                     Upload logo
                   </Button>
 
@@ -162,7 +162,7 @@ export function WorkspaceSettings() {
                       onClick={handleResetToDefaultLogo}
                       className="text-xs text-muted-foreground hover:text-foreground"
                     >
-                      <RotateCcw className="mr-1.5 size-3" />
+                      <RotateCcw className="me-1.5 size-3" />
                       Reset to default
                     </Button>
                   )}
@@ -213,14 +213,14 @@ export function WorkspaceSettings() {
                 Website URL
               </Label>
               <div className="relative flex items-center">
-                <Globe className="absolute left-3 size-4 shrink-0 text-muted-foreground" />
+                <Globe className="absolute start-3 size-4 shrink-0 text-muted-foreground" />
                 <Input
                   id="company-website"
                   name="website"
                   type="url"
                   defaultValue="https://google.com"
                   placeholder="https://example.com"
-                  className="pl-9 text-xs"
+                  className="ps-9 text-xs"
                 />
               </div>
             </div>

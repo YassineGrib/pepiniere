@@ -90,21 +90,21 @@ export function SocialProfilesSection() {
                 {platform.label}
               </Label>
               <div className="relative flex items-center">
-                <Icon className="absolute left-3 size-4 text-muted-foreground shrink-0" />
+                <Icon className="absolute start-3 size-4 text-muted-foreground shrink-0" />
                 <Input
                   id={platform.id}
                   name={platform.id}
                   value={currentValue}
                   onChange={(e) => handleChange(platform.id, e.target.value)}
                   placeholder={platform.placeholder}
-                  className="pl-9 pr-10 text-xs"
+                  className="ps-9 pe-10 text-xs"
                 />
                 <button
                   type="button"
                   onClick={() => handleCopy(platform.id, currentValue)}
                   disabled={!currentValue}
                   title="Copy link"
-                  className="absolute right-2 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                  className="absolute end-2 flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
                 >
                   {isCopied ? (
                     <Check className="size-3.5 text-emerald-500" />

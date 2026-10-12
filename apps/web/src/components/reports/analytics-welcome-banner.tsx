@@ -56,8 +56,8 @@ export function AnalyticsWelcomeBanner({
         aria-hidden
         className="pointer-events-none absolute inset-0 text-foreground opacity-[0.09] [background-image:repeating-radial-gradient(circle_at_100%_0%,transparent_0_28px,currentColor_28px_29px)] [mask-image:linear-gradient(to_bottom_left,black,transparent_75%)]"
       />
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full bg-emerald-400/25 blur-3xl dark:bg-emerald-400/15" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-32 left-1/4 size-72 rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-400/10" />
+      <div aria-hidden className="pointer-events-none absolute -end-20 -top-28 size-80 rounded-full bg-emerald-400/25 blur-3xl dark:bg-emerald-400/15" />
+      <div aria-hidden className="pointer-events-none absolute -bottom-32 start-1/4 size-72 rounded-full bg-sky-400/20 blur-3xl dark:bg-sky-400/10" />
 
       <div className="relative flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-start lg:justify-between">
         {/* Left */}
@@ -90,7 +90,7 @@ export function AnalyticsWelcomeBanner({
   {/* Stats */}
   <div className="flex flex-wrap items-center divide-x divide-border/60">
     {STATS.map(({ label, value, live }) => (
-      <div key={label} className="px-3 sm:px-5 first:pl-0">
+      <div key={label} className="px-3 sm:px-5 first:ps-0">
         <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wide text-muted-foreground whitespace-nowrap">
           {label}
         </p>

@@ -136,7 +136,7 @@ export function ActivityDetailsSheet({
       <SheetContent className="flex !w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-2xl">
         {/* Header */}
         <SheetHeader className="border-b px-4 py-4 sm:px-4">
-          <div className="flex items-start gap-3 pr-7">
+          <div className="flex items-start gap-3 pe-7">
             <div
               className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${activityIconColors[activity.type]}`}
             >
@@ -311,7 +311,7 @@ export function ActivityDetailsSheet({
                 onOpenChange(false)
               }}
             >
-              <CheckCircle2 className="mr-2 size-4" />
+              <CheckCircle2 className="me-2 size-4" />
               Mark as Completed
             </Button>
           </div>

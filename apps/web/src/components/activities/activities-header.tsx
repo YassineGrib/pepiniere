@@ -20,7 +20,7 @@ export function ActivitiesHeader({ onCreate }: ActivitiesHeaderProps) {
       </div>
 
       <Button onClick={onCreate}>
-        <Plus className="mr-2 size-4" />
+        <Plus className="me-2 size-4" />
         Create Activity
       </Button>
     </div>

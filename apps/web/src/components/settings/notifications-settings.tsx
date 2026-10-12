@@ -260,7 +260,7 @@ export function NotificationsSettings() {
           type="button"
           size="sm"
           onClick={handleSave}
-          className="ml-auto gap-1.5"
+          className="ms-auto gap-1.5"
         >
           {isSaved && <CheckCheck className="size-4" />}
           {isSaved ? "Saved" : "Save preferences"}

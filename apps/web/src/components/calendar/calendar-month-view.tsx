@@ -58,7 +58,7 @@ export function CalendarMonthView({
             <div
               key={toDateInput(day)}
               onClick={() => onCreate(day)}
-              className={`flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden border-b border-r p-1.5 transition-colors hover:bg-muted/40 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 ${
+              className={`flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden border-b border-e p-1.5 transition-colors hover:bg-muted/40 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0 ${
                 inMonth ? "" : "bg-muted/20 text-muted-foreground"
               }`}
             >
@@ -94,7 +94,7 @@ export function CalendarMonthView({
                     e.stopPropagation()
                     onShowDay(day)
                   }}
-                  className="px-1.5 text-left text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  className="px-1.5 text-start text-[11px] font-medium text-muted-foreground hover:text-foreground"
                 >
                   +{hidden} more
                 </button>

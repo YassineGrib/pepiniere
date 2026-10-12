@@ -34,15 +34,15 @@ export function TeamTable({
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">
-            <TableHead className="pl-4">Member</TableHead>
+            <TableHead className="ps-4">Member</TableHead>
             <TableHead>Role</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="text-right">Open</TableHead>
-            <TableHead className="text-right">Won</TableHead>
-            <TableHead className="text-right">Revenue</TableHead>
+            <TableHead className="text-end">Open</TableHead>
+            <TableHead className="text-end">Won</TableHead>
+            <TableHead className="text-end">Revenue</TableHead>
             <TableHead className="min-w-[150px]">Quota</TableHead>
             <TableHead>Last active</TableHead>
-            <TableHead className="w-12 pr-4" />
+            <TableHead className="w-12 pe-4" />
           </TableRow>
         </TableHeader>
 
@@ -56,7 +56,7 @@ export function TeamTable({
                 key={member.id}
                 className={member.status === "Deactivated" ? "opacity-60" : ""}
               >
-                <TableCell className="pl-4">
+                <TableCell className="ps-4">
                   <div className="flex items-center gap-3">
                     <TeamMemberAvatar member={member} size="sm" />
                     <div className="min-w-0">
@@ -88,13 +88,13 @@ export function TeamTable({
                   <StatusBadge status={member.status} />
                 </TableCell>
 
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-end tabular-nums">
                   {member.openDeals}
                 </TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-end tabular-nums">
                   {member.dealsWon}
                 </TableCell>
-                <TableCell className="text-right font-medium tabular-nums">
+                <TableCell className="text-end font-medium tabular-nums">
                   {formatCompactDZD(member.revenue)}
                 </TableCell>
 
@@ -116,7 +116,7 @@ export function TeamTable({
                   {member.lastActive}
                 </TableCell>
 
-                <TableCell className="pr-4">
+                <TableCell className="pe-4">
                   <TeamMemberActions
                     member={member}
                     onEdit={onEdit}

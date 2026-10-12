@@ -232,7 +232,7 @@ export function IntegrationsSettings() {
           className="self-start sm:self-auto"
         >
           <RefreshCw
-            className={`mr-2 size-3.5 ${isSyncing ? "animate-spin" : ""}`}
+            className={`me-2 size-3.5 ${isSyncing ? "animate-spin" : ""}`}
           />
           {isSyncing ? "Refreshing..." : "Sync Status"}
         </Button>
@@ -316,17 +316,17 @@ export function IntegrationsSettings() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-md">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute top-1/2 start-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search integrations by name or description..."
-              className="pl-9 text-xs"
+              className="ps-9 text-xs"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 end-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
@@ -340,7 +340,7 @@ export function IntegrationsSettings() {
             onClick={() => setShowConnectedOnly((prev) => !prev)}
             className="self-start text-xs sm:self-auto"
           >
-            <Sliders className="mr-1.5 size-3.5" />
+            <Sliders className="me-1.5 size-3.5" />
             {showConnectedOnly ? "Showing Connected Only" : "Filter Connected"}
           </Button>
         </div>
@@ -364,7 +364,7 @@ export function IntegrationsSettings() {
               >
                 {cat}
                 <span
-                  className={`py-0.2 ml-1.5 rounded-full px-1.5 text-[10px] ${
+                  className={`py-0.2 ms-1.5 rounded-full px-1.5 text-[10px] ${
                     activeCategory === cat
                       ? "bg-primary-foreground/20 text-primary-foreground"
                       : "bg-muted text-muted-foreground"
@@ -532,12 +532,12 @@ export function IntegrationsSettings() {
                   type="password"
                   readOnly
                   value="nx_live_994a02f883b120c85d7e"
-                  className="pr-10 font-mono text-xs"
+                  className="pe-10 font-mono text-xs"
                 />
-                <Key className="absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Key className="absolute top-1/2 end-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
               </div>
               <Button size="sm" variant="outline" onClick={handleCopyApiKey}>
-                <Copy className="mr-1.5 size-3.5" />
+                <Copy className="me-1.5 size-3.5" />
                 {apiKeyCopied ? "Copied!" : "Copy"}
               </Button>
             </div>

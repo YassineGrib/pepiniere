@@ -102,7 +102,7 @@ export function DealsOutcomeChart({
           </p>
         </div>
 
-        <div className="text-right">
+        <div className="text-end">
           <p className="text-2xl leading-none font-bold tracking-tight tabular-nums">
             {winRate}%
           </p>
@@ -116,7 +116,7 @@ export function DealsOutcomeChart({
                   : "bg-rose-500/10 text-rose-700 dark:text-rose-400"
               }`}
             >
-              <TrendIcon className="mr-0.5 size-3" />
+              <TrendIcon className="me-0.5 size-3" />
               {Math.abs(trend)} pts
             </span>
           </p>

@@ -19,9 +19,9 @@ export function HeroBackground() {
       {/* Perspective grid */}
       <div
         className="
-          absolute left-1/2 top-[300px]
+          absolute start-1/2 top-[300px]
           h-[1800px] w-[150%]
-          -translate-x-1/2
+          -translate-x-1/2 rtl:translate-x-1/2
           text-foreground/[0.08]
           dark:text-foreground/[0.15]
           [transform:perspective(520px)_rotateX(58deg)]

@@ -162,12 +162,12 @@ export function SecuritySettings() {
                   placeholder="••••••••••••"
                   autoComplete="current-password"
                   required
-                  className="pr-10"
+                  className="pe-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCurrentPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+                  className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                 >
                   {showCurrentPassword ? (
                     <EyeOff className="size-4" />
@@ -193,12 +193,12 @@ export function SecuritySettings() {
                     autoComplete="new-password"
                     minLength={8}
                     required
-                    className="pr-10"
+                    className="pe-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showNewPassword ? (
                       <EyeOff className="size-4" />
@@ -251,12 +251,12 @@ export function SecuritySettings() {
                     autoComplete="new-password"
                     minLength={8}
                     required
-                    className="pr-10"
+                    className="pe-10"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                   >
                     {showConfirmPassword ? (
                       <EyeOff className="size-4" />
@@ -363,7 +363,7 @@ export function SecuritySettings() {
                 size="sm"
                 onClick={() => setConfirmSignOutAll(true)}
               >
-                <LogOut className="mr-2 size-3.5" />
+                <LogOut className="me-2 size-3.5" />
                 Sign out other devices
               </Button>
             )}

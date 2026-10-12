@@ -149,7 +149,7 @@ export function PipelinePulseCard() {
         <div className="mt-5 flex items-center gap-6">
           <QuotaRing percent={QUOTA_PERCENT} />
 
-          <div className="flex flex-1 flex-col gap-3 border-l pl-6">
+          <div className="flex flex-1 flex-col gap-3 border-s ps-6">
             {stats.map((stat) => {
               const isUp = stat.trend === "up"
               return (

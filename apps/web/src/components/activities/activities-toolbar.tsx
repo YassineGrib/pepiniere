@@ -55,12 +55,12 @@ export function ActivitiesToolbar({
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
         {/* Search */}
         <div className="relative w-full md:max-w-xs">
-          <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute top-1/2 start-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search activities..."
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            className="h-8 pl-8 text-sm"
+            className="h-8 ps-8 text-sm"
           />
         </div>
 
@@ -130,7 +130,7 @@ export function ActivitiesToolbar({
               onClick={onClearFilters}
               className="h-9 px-2.5 text-xs text-muted-foreground hover:text-foreground"
             >
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="me-1 h-3.5 w-3.5" />
               Reset
             </Button>
           )}

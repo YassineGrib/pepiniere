@@ -36,7 +36,7 @@ export function CalendarSidebar({
   return (
     <aside className="hidden min-h-0 w-72 shrink-0 xl:flex">
       <ScrollArea className="h-full w-full">
-        <div className="flex flex-col gap-4 pr-3">
+        <div className="flex flex-col gap-4 pe-3">
           {/* Mini calendar */}
           <div className="rounded-xl border bg-card p-2">
             <Calendar
@@ -74,7 +74,7 @@ export function CalendarSidebar({
                     <span
                       className={`h-2.5 w-2.5 rounded-full ${config.dot}`}
                     />
-                    <span className="flex-1 text-left">{config.label}</span>
+                    <span className="flex-1 text-start">{config.label}</span>
                     <span className="text-xs text-muted-foreground">
                       {typeCounts[type]}
                     </span>
@@ -100,7 +100,7 @@ export function CalendarSidebar({
                     key={event.id}
                     type="button"
                     onClick={() => onEventClick(event)}
-                    className="flex w-full items-stretch gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted"
+                    className="flex w-full items-stretch gap-2.5 rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted"
                   >
                     <span
                       className={`w-1 shrink-0 rounded-full ${EVENT_TYPE_CONFIG[event.type].dot}`}

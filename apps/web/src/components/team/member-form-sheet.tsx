@@ -117,7 +117,7 @@ export function MemberFormSheet({
                     key={role}
                     type="button"
                     onClick={() => update("role", role)}
-                    className={`flex items-center gap-3 rounded-lg border p-3 text-left transition-colors ${
+                    className={`flex items-center gap-3 rounded-lg border p-3 text-start transition-colors ${
                       active
                         ? "border-primary bg-primary/5"
                         : "hover:bg-muted/50"

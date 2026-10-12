@@ -459,7 +459,7 @@ export function ApiWebhooksSettings() {
                       key={access}
                       type="button"
                       onClick={() => setKeyForm((f) => ({ ...f, access }))}
-                      className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                      className={`rounded-lg border px-3 py-2 text-start text-sm transition-colors ${
                         keyForm.access === access
                           ? "border-primary bg-primary/5"
                           : "bg-background hover:bg-muted/50"
@@ -514,7 +514,7 @@ export function ApiWebhooksSettings() {
                           {apiKey.lastUsed}
                         </p>
 
-                        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 py-1.5 pr-1.5 pl-3">
+                        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 py-1.5 pe-1.5 ps-3">
                           <code className="truncate text-xs text-muted-foreground">
                             {shown ? apiKey.key : maskKey(apiKey.key)}
                           </code>
@@ -714,7 +714,7 @@ export function ApiWebhooksSettings() {
                             +{hook.events.length - 3} more
                           </span>
                         )}
-                        <span className="ml-auto text-xs text-muted-foreground">
+                        <span className="ms-auto text-xs text-muted-foreground">
                           Created {hook.createdAt}
                         </span>
                       </div>
@@ -760,7 +760,7 @@ export function ApiWebhooksSettings() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+          className="fixed end-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
         >
           <p className="text-sm">{toast}</p>
           <button

@@ -43,11 +43,11 @@ export function TeamToolbar({
     <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
-          <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute top-2.5 start-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search by name, email, title..."
-            className="h-9 w-full bg-background pl-9"
+            className="h-9 w-full bg-background ps-9"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
           />

@@ -81,7 +81,7 @@ export function Faqs() {
               }}
             >
               <AccordionItem value={`item-${index}`} className="border-b-0">
-                <AccordionTrigger className="gap-4 py-6 text-left hover:no-underline">
+                <AccordionTrigger className="gap-4 py-6 text-start hover:no-underline">
                   <span className="flex items-baseline gap-4">
                     <span className="font-mono text-xs text-muted-foreground/60">
                       {String(index + 1).padStart(2, "0")}
@@ -93,7 +93,7 @@ export function Faqs() {
                   </span>
                 </AccordionTrigger>
 
-                <AccordionContent className="pr-8 pb-6 pl-9 text-sm leading-7 text-muted-foreground">
+                <AccordionContent className="pe-8 pb-6 ps-9 text-sm leading-7 text-muted-foreground">
                   {faq.answer}
                 </AccordionContent>
               </AccordionItem>

@@ -133,7 +133,7 @@ export function PipelineStageChart() {
             </p>
           </div>
 
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-sm font-semibold">{openDeals}</p>
 
             <p className="text-xs text-muted-foreground">Open deals</p>

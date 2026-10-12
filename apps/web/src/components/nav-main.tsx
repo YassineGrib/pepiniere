@@ -161,12 +161,13 @@ export function NavMain({
                       </span>
 
                       <ChevronRight
-                        className="
-                          ml-auto
+                        className="rtl:-scale-x-100
+                          ms-auto
                           text-current
                           transition-transform
                           duration-200
                           group-data-open/collapsible:rotate-90
+                          rtl:group-data-open/collapsible:-rotate-90
                           group-data-[collapsible=icon]:hidden
                         "
                       />

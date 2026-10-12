@@ -141,7 +141,7 @@ export function SourcedPipeline() {
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="w-9 text-right text-sm font-medium text-muted-foreground">
+                    <span className="w-9 text-end text-sm font-medium text-muted-foreground">
                       {Math.round((item.value / total) * 100)}%
                     </span>
 
@@ -168,7 +168,7 @@ export function SourcedPipeline() {
           </div>
 
           {/* Insight panel — desktop only */}
-          <div className="hidden min-w-0 border-l pl-6 lg:flex lg:flex-col lg:justify-center">
+          <div className="hidden min-w-0 border-s ps-6 lg:flex lg:flex-col lg:justify-center">
             <p className="text-xs text-muted-foreground">
               Top channel
             </p>

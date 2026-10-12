@@ -66,7 +66,7 @@ export function HeaderSearch() {
             >
                 <SearchIcon
                     className="
-            absolute left-2.5 top-1/2
+            absolute start-2.5 top-1/2
             size-4 -translate-y-1/2
             text-muted-foreground
           "
@@ -78,8 +78,8 @@ export function HeaderSearch() {
             rounded-lg
             border border-border/70
             bg-muted/30
-            pl-8 pr-12
-            text-left text-sm
+            ps-8 pe-12
+            text-start text-sm
             text-muted-foreground
             shadow-none
             transition-colors
@@ -92,7 +92,7 @@ export function HeaderSearch() {
                 <kbd
                     className="
             pointer-events-none
-            absolute right-2 top-1/2
+            absolute end-2 top-1/2
             flex h-5 -translate-y-1/2
             items-center gap-0.5
             rounded border border-border/70
@@ -137,7 +137,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <TargetIcon />
                                 <span className="min-w-0 flex-1 truncate">Sarah Miller</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Lead
                                 </span>
                             </CommandItem>
@@ -145,7 +145,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <UserRoundCheckIcon />
                                 <span className="min-w-0 flex-1 truncate">David Wilson</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Lead
                                 </span>
                             </CommandItem>
@@ -153,7 +153,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <MailIcon />
                                 <span className="min-w-0 flex-1 truncate">Emily Johnson</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Lead
                                 </span>
                             </CommandItem>
@@ -161,7 +161,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <PhoneIcon />
                                 <span className="min-w-0 flex-1 truncate">Michael Brown</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Lead
                                 </span>
                             </CommandItem>
@@ -173,7 +173,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <UserIcon />
                                 <span className="min-w-0 flex-1 truncate">John Anderson</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Contact
                                 </span>
                             </CommandItem>
@@ -181,7 +181,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <UsersIcon />
                                 <span className="min-w-0 flex-1 truncate">Olivia Taylor</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Contact
                                 </span>
                             </CommandItem>
@@ -189,7 +189,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <PhoneIcon />
                                 <span className="min-w-0 flex-1 truncate">James Martinez</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Contact
                                 </span>
                             </CommandItem>
@@ -197,7 +197,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <MailIcon />
                                 <span className="min-w-0 flex-1 truncate">Sophia Davis</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Contact
                                 </span>
                             </CommandItem>
@@ -209,7 +209,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <Building2Icon />
                                 <span className="min-w-0 flex-1 truncate">Acme Corporation</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Company
                                 </span>
                             </CommandItem>
@@ -217,7 +217,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <BriefcaseBusinessIcon />
                                 <span className="min-w-0 flex-1 truncate">Horizon Technologies</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Company
                                 </span>
                             </CommandItem>
@@ -225,7 +225,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <HandshakeIcon />
                                 <span className="min-w-0 flex-1 truncate">Northstar Labs</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Company
                                 </span>
                             </CommandItem>
@@ -233,7 +233,7 @@ export function HeaderSearch() {
                             <CommandItem onSelect={() => setOpen(false)}>
                                 <FileTextIcon />
                                 <span className="min-w-0 flex-1 truncate">Vertex Solutions</span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Company
                                 </span>
                             </CommandItem>
@@ -247,7 +247,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Acme Enterprise Deal
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Deal
                                 </span>
                             </CommandItem>
@@ -257,7 +257,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Horizon Platform
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Deal
                                 </span>
                             </CommandItem>
@@ -267,7 +267,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Northstar Renewal
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Deal
                                 </span>
                             </CommandItem>
@@ -277,7 +277,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Vertex Expansion
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Deal
                                 </span>
                             </CommandItem>
@@ -291,7 +291,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Client Meeting
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Activity
                                 </span>
                             </CommandItem>
@@ -301,7 +301,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Follow-up with Acme
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Activity
                                 </span>
                             </CommandItem>
@@ -311,7 +311,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Product Demo
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Activity
                                 </span>
                             </CommandItem>
@@ -321,7 +321,7 @@ export function HeaderSearch() {
                                 <span className="min-w-0 flex-1 truncate">
                                     Sales Follow-up
                                 </span>
-                                <span className="w-20 shrink-0 text-right text-xs text-muted-foreground">
+                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
                                     Activity
                                 </span>
                             </CommandItem>

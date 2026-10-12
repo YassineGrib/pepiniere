@@ -143,13 +143,13 @@ export function ChannelPerformance() {
 
         {/* Search Input */}
         <div className="relative w-full sm:w-64">
-          <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search channel..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-8 w-full pl-8 text-xs"
+            className="h-8 w-full ps-8 text-xs"
           />
         </div>
       </CardHeader>
@@ -163,7 +163,7 @@ export function ChannelPerformance() {
           <Table className="w-full">
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="h-10 pl-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <TableHead className="h-10 ps-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Channel
                 </TableHead>
 
@@ -183,7 +183,7 @@ export function ChannelPerformance() {
                   Revenue
                 </TableHead>
 
-                <TableHead className="h-10 pr-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <TableHead className="h-10 pe-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Retention
                 </TableHead>
               </TableRow>
@@ -200,7 +200,7 @@ export function ChannelPerformance() {
                       className="transition-colors hover:bg-muted/40"
                     >
                       {/* Channel */}
-                      <TableCell className="pl-4 py-2.5">
+                      <TableCell className="ps-4 py-2.5">
                         <div className="flex items-center gap-3">
                           <div className="flex size-8 items-center justify-center rounded-lg border border-border p-0.5 shadow-xs">
                             <div
@@ -237,7 +237,7 @@ export function ChannelPerformance() {
                       </TableCell>
 
                       {/* Retention */}
-                      <TableCell className="py-2.5 pr-4 text-sm tabular-nums text-muted-foreground">
+                      <TableCell className="py-2.5 pe-4 text-sm tabular-nums text-muted-foreground">
                         {channel.retention}%
                       </TableCell>
                     </TableRow>

@@ -133,7 +133,7 @@ export function TopRegionsCard() {
       <CardFooter className="border-t bg-background">
         <Button variant="outline" className="w-full gap-1.5">
           View more
-          <ArrowRightIcon className="size-3.5" />
+          <ArrowRightIcon className="rtl:-scale-x-100 size-3.5" />
         </Button>
       </CardFooter>
     </Card>

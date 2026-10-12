@@ -239,7 +239,7 @@ export function Register() {
                     type={showPassword ? "text" : "password"}
                     placeholder="Create a password"
                     autoComplete="new-password"
-                    className="pr-10"
+                    className="pe-10"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     minLength={8}
@@ -248,7 +248,7 @@ export function Register() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                    className="absolute top-1/2 end-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
                     aria-label={
                       showPassword ? "Hide password" : "Show password"
                     }
@@ -291,7 +291,7 @@ export function Register() {
                           />
                         ))}
                       </div>
-                      <span className="w-14 text-right text-xs font-medium text-muted-foreground">
+                      <span className="w-14 text-end text-xs font-medium text-muted-foreground">
                         {strength.label}
                       </span>
                     </motion.div>

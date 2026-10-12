@@ -66,7 +66,7 @@ export function Footer() {
           <div className="relative -mt-px overflow-hidden rounded-b-3xl bg-foreground px-8 py-10 text-background sm:px-12 sm:py-12">
             <div
               aria-hidden
-              className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-background/5 blur-3xl"
+              className="pointer-events-none absolute -top-24 -end-24 size-72 rounded-full bg-background/5 blur-3xl"
             />
 
             <div className="relative grid gap-8 lg:grid-cols-12 lg:items-center">
@@ -155,7 +155,7 @@ export function Footer() {
           {/* Navigation */}
           <Stagger
             delay={0.05}
-            className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7 lg:pl-8"
+            className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:col-span-7 lg:ps-8"
           >
             {footerNavigation.map((group) => (
               <Item key={group.title}>

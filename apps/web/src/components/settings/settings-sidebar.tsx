@@ -101,7 +101,7 @@ export function SettingsSidebar({
                     type="button"
                     onClick={() => onSectionChange(item.id)}
                     aria-current={isActive ? "page" : undefined}
-                    className={`group relative flex items-center gap-2.5 rounded-lg px-2 py-1 text-left text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none sm:text-sm ${
+                    className={`group relative flex items-center gap-2.5 rounded-lg px-2 py-1 text-start text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none sm:text-sm ${
                       isActive
                         ? "bg-primary/10 text-primary dark:bg-primary/20"
                         : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -118,10 +118,10 @@ export function SettingsSidebar({
                     <span className="whitespace-nowrap">{item.label}</span>
 
                     <ChevronRight
-                      className={`ml-auto hidden size-3.5 shrink-0 transition-transform sm:block ${
+                      className={`rtl:-scale-x-100 ms-auto hidden size-3.5 shrink-0 transition-transform sm:block ${
                         isActive
-                          ? "translate-x-0 text-primary opacity-100"
-                          : "-translate-x-1 opacity-0 group-hover:opacity-40"
+                          ? "translate-x-0 rtl:-translate-x-0 text-primary opacity-100"
+                          : "-translate-x-1 rtl:translate-x-1 opacity-0 group-hover:opacity-40"
                       }`}
                     />
                   </button>

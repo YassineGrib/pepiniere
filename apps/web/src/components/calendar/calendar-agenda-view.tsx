@@ -79,7 +79,7 @@ export function CalendarAgendaView({
                     key={event.id}
                     type="button"
                     onClick={() => onEventClick(event)}
-                    className="flex w-full items-center gap-3 rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center gap-3 rounded-lg border bg-background p-3 text-start transition-colors hover:bg-muted/50"
                   >
                     <span
                       className={`h-9 w-1 shrink-0 rounded-full ${config.dot}`}

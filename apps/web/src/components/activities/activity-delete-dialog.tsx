@@ -39,7 +39,7 @@ export function ActivityDeleteDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-md">
-        <AlertDialogHeader className="flex flex-col items-center text-center sm:items-start sm:text-left">
+        <AlertDialogHeader className="flex flex-col items-center text-center sm:items-start sm:text-start">
           <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive">
             <AlertTriangle className="h-5 w-5" />
           </div>
@@ -57,7 +57,7 @@ export function ActivityDeleteDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <AlertDialogFooter className="mt-2 flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2">
+        <AlertDialogFooter className="mt-2 flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 rtl:sm:space-x-reverse">
           <AlertDialogCancel className="mt-2 sm:mt-0">
             Cancel
           </AlertDialogCancel>

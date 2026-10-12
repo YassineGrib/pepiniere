@@ -269,7 +269,7 @@ export function BillingSettings() {
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold">{activePlan.name} Plan</h3>
                 <Badge className="border-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <span className="mr-1.5 size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  <span className="me-1.5 size-1.5 animate-pulse rounded-full bg-emerald-500" />
                   Active Subscription
                 </Badge>
               </div>
@@ -403,7 +403,7 @@ export function BillingSettings() {
                 }`}
               >
                 {plan.popular && (
-                  <Badge className="absolute -top-3 left-5 gap-1 bg-primary text-primary-foreground">
+                  <Badge className="absolute -top-3 start-5 gap-1 bg-primary text-primary-foreground">
                     <Sparkles className="size-3" />
                     Most Popular
                   </Badge>
@@ -565,7 +565,7 @@ export function BillingSettings() {
             <span>Date</span>
             <span>Amount</span>
             <span>Status</span>
-            <span className="text-right">Action</span>
+            <span className="text-end">Action</span>
           </div>
 
           {invoices.map((invoice) => (

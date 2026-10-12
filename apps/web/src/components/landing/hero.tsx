@@ -55,14 +55,14 @@ export function Hero() {
           <div className="hero-in" style={step(0)}>
             <a
               href="#features"
-              className="group mb-6 inline-flex items-center gap-2 rounded-full border bg-background/70 py-1 pr-3.5 pl-1 text-xs font-medium shadow-xs backdrop-blur transition-colors hover:bg-muted"
+              className="group mb-6 inline-flex items-center gap-2 rounded-full border bg-background/70 py-1 pe-3.5 ps-1 text-xs font-medium shadow-xs backdrop-blur transition-colors hover:bg-muted"
             >
               <span className="flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-background">
                 <Sparkles className="size-3" />
                 New
               </span>
               Built with TanStack Start + shadcn/ui
-              <ArrowRight className="size-3 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="rtl:-scale-x-100 size-3 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
             </a>
           </div>
 
@@ -94,7 +94,7 @@ export function Hero() {
                 className={`${buttonVariants({ size: "lg" })} h-11 gap-2 px-6 shadow-lg shadow-foreground/10`}
               >
                 Get Pépinière ERP
-                <ArrowRight className="size-4" />
+                <ArrowRight className="rtl:-scale-x-100 size-4" />
               </a>
             </motion.div>
             <motion.div {...pressable}>

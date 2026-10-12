@@ -49,7 +49,7 @@ export const EVENT_TYPE_CONFIG: Record<
     block:
       "bg-blue-100 text-blue-900 hover:bg-blue-200 dark:bg-blue-950 dark:text-blue-100 dark:hover:bg-blue-900",
     solid: "bg-blue-500 text-white",
-    accent: "border-l-blue-500",
+    accent: "border-s-blue-500",
   },
   call: {
     label: "Call",
@@ -58,7 +58,7 @@ export const EVENT_TYPE_CONFIG: Record<
     block:
       "bg-emerald-100 text-emerald-900 hover:bg-emerald-200 dark:bg-emerald-950 dark:text-emerald-100 dark:hover:bg-emerald-900",
     solid: "bg-emerald-500 text-white",
-    accent: "border-l-emerald-500",
+    accent: "border-s-emerald-500",
   },
   demo: {
     label: "Demo",
@@ -67,7 +67,7 @@ export const EVENT_TYPE_CONFIG: Record<
     block:
       "bg-purple-100 text-purple-900 hover:bg-purple-200 dark:bg-purple-950 dark:text-purple-100 dark:hover:bg-purple-900",
     solid: "bg-purple-500 text-white",
-    accent: "border-l-purple-500",
+    accent: "border-s-purple-500",
   },
   task: {
     label: "Task",
@@ -76,7 +76,7 @@ export const EVENT_TYPE_CONFIG: Record<
     block:
       "bg-amber-100 text-amber-900 hover:bg-amber-200 dark:bg-amber-950 dark:text-amber-100 dark:hover:bg-amber-900",
     solid: "bg-amber-500 text-white",
-    accent: "border-l-amber-500",
+    accent: "border-s-amber-500",
   },
   deadline: {
     label: "Deadline",
@@ -85,7 +85,7 @@ export const EVENT_TYPE_CONFIG: Record<
     block:
       "bg-rose-100 text-rose-900 hover:bg-rose-200 dark:bg-rose-950 dark:text-rose-100 dark:hover:bg-rose-900",
     solid: "bg-rose-500 text-white",
-    accent: "border-l-rose-500",
+    accent: "border-s-rose-500",
   },
 }
 

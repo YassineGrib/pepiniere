@@ -317,7 +317,7 @@ export function CreateActivitySheet({
             </Button>
 
             <Button type="submit">
-              <Plus className="mr-2 size-4" />
+              <Plus className="me-2 size-4" />
               Create Activity
             </Button>
           </SheetFooter>

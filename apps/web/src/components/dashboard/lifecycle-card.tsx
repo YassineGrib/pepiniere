@@ -90,7 +90,7 @@ export function LifecycleCard() {
                 />
               </div>
 
-              <span className="w-6 shrink-0 text-right text-sm font-medium text-muted-foreground">
+              <span className="w-6 shrink-0 text-end text-sm font-medium text-muted-foreground">
                 {stage.value}
               </span>
             </div>

@@ -106,7 +106,7 @@ export function Features() {
             <Item
               key={feature.title}
               className="
-                border-b border-r
+                border-b border-e
                 p-6
                 transition-colors
                 hover:bg-muted/30

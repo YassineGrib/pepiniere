@@ -130,12 +130,12 @@ export function TopPerformingDealsTable({ deals = DEFAULT_DEALS }: { deals?: Top
           <p className="text-sm text-muted-foreground">Highest-value opportunities this quarter</p>
         </div>
         <div className="relative w-full lg:w-64">
-          <Search className="absolute left-2.5 top-2 size-4 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-2 size-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search deals..."
             aria-label="Search deals"
-            className="h-8 pl-8"
+            className="h-8 ps-8"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -147,14 +147,14 @@ export function TopPerformingDealsTable({ deals = DEFAULT_DEALS }: { deals?: Top
         <Table className="min-w-[700px]">
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-4 min-w-[200px]">Deal</TableHead>
+              <TableHead className="ps-4 min-w-[200px]">Deal</TableHead>
               <TableHead>Industry</TableHead>
-              <SortHead label="Activities" sortKey="activities" active={sort.key === "activities"} onSort={handleSort} className="text-right" />
-              <SortHead label="Value" sortKey="value" active={sort.key === "value"} onSort={handleSort} className="text-right" />
-              <SortHead label="Forecast" sortKey="forecast" active={sort.key === "forecast"} onSort={handleSort} className="text-right" />
+              <SortHead label="Activities" sortKey="activities" active={sort.key === "activities"} onSort={handleSort} className="text-end" />
+              <SortHead label="Value" sortKey="value" active={sort.key === "value"} onSort={handleSort} className="text-end" />
+              <SortHead label="Forecast" sortKey="forecast" active={sort.key === "forecast"} onSort={handleSort} className="text-end" />
               <SortHead label="Growth" sortKey="growth" active={sort.key === "growth"} onSort={handleSort} />
               <TableHead>Stage</TableHead>
-              <SortHead label="Win" sortKey="probability" active={sort.key === "probability"} onSort={handleSort} className="pr-4" />
+              <SortHead label="Win" sortKey="probability" active={sort.key === "probability"} onSort={handleSort} className="pe-4" />
             </TableRow>
           </TableHeader>
 
@@ -173,7 +173,7 @@ export function TopPerformingDealsTable({ deals = DEFAULT_DEALS }: { deals?: Top
 
               return (
                 <TableRow key={deal.id}>
-                  <TableCell className="pl-4 min-w-[200px]">
+                  <TableCell className="ps-4 min-w-[200px]">
                     <div className="flex items-center gap-3">
                       <Avatar className="size-8 shrink-0 rounded-lg">
                         <AvatarImage src={deal.logo} alt={deal.company} className="rounded-lg object-contain p-1.5" />
@@ -191,9 +191,9 @@ export function TopPerformingDealsTable({ deals = DEFAULT_DEALS }: { deals?: Top
                   </TableCell>
 
                   <TableCell className="text-muted-foreground whitespace-nowrap">{deal.industry}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground">{deal.activities}</TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">{money.format(deal.value)}</TableCell>
-                  <TableCell className="text-right tabular-nums text-muted-foreground whitespace-nowrap">{money.format(forecast(deal))}</TableCell>
+                  <TableCell className="text-end tabular-nums text-muted-foreground">{deal.activities}</TableCell>
+                  <TableCell className="text-end font-semibold tabular-nums whitespace-nowrap">{money.format(deal.value)}</TableCell>
+                  <TableCell className="text-end tabular-nums text-muted-foreground whitespace-nowrap">{money.format(forecast(deal))}</TableCell>
 
                   <TableCell>
                     <Badge
@@ -216,12 +216,12 @@ export function TopPerformingDealsTable({ deals = DEFAULT_DEALS }: { deals?: Top
                     </Badge>
                   </TableCell>
 
-                  <TableCell className="pr-4">
+                  <TableCell className="pe-4">
                     <div className="flex items-center justify-end gap-2.5">
                       <div className="w-14">
                         <Progress value={deal.probability} className="h-1.5" />
                       </div>
-                      <span className="min-w-9 text-right text-sm tabular-nums text-muted-foreground">{deal.probability}%</span>
+                      <span className="min-w-9 text-end text-sm tabular-nums text-muted-foreground">{deal.probability}%</span>
                     </div>
                   </TableCell>
                 </TableRow>

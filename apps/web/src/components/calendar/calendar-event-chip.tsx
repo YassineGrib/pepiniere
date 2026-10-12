@@ -19,7 +19,7 @@ export function CalendarEventChip({ event, onClick }: CalendarEventChipProps) {
         e.stopPropagation()
         onClick(event)
       }}
-      className={`flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] leading-tight font-medium transition-colors ${
+      className={`flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-start text-[11px] leading-tight font-medium transition-colors ${
         isBlock ? `${config.solid} hover:opacity-90` : config.chip
       }`}
     >

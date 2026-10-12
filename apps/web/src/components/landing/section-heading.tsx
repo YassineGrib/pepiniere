@@ -17,7 +17,7 @@ export function SectionHeading({
         "max-w-3xl",
         align === "center"
           ? "mx-auto text-center"
-          : "text-left",
+          : "text-start",
       ].join(" ")}
     >
       {eyebrow && (

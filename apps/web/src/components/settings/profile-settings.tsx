@@ -80,7 +80,7 @@ export function ProfileSettings() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full border bg-background shadow-xs transition-transform hover:scale-105"
+                  className="absolute end-1 bottom-1 flex size-7 items-center justify-center rounded-full border bg-background shadow-xs transition-transform hover:scale-105"
                   title="Change photo"
                 >
                   <Camera className="size-3.5 text-muted-foreground" />
@@ -171,13 +171,13 @@ export function ProfileSettings() {
                     Full name
                   </Label>
                   <div className="relative">
-                    <User className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <User className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="full-name"
                       name="fullName"
                       defaultValue="Alex Morgan"
                       placeholder="Enter your full name"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -187,13 +187,13 @@ export function ProfileSettings() {
                     Job title
                   </Label>
                   <div className="relative">
-                    <Briefcase className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Briefcase className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="job-title"
                       name="jobTitle"
                       defaultValue="Sales Manager"
                       placeholder="Enter your job title"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -206,14 +206,14 @@ export function ProfileSettings() {
                     Email address
                   </Label>
                   <div className="relative">
-                    <Mail className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Mail className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="profile-email"
                       name="email"
                       type="email"
                       defaultValue="alex@pepiniere.dz"
                       placeholder="Enter your email"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -223,14 +223,14 @@ export function ProfileSettings() {
                     Phone number
                   </Label>
                   <div className="relative">
-                    <Phone className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Phone className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="phone"
                       name="phone"
                       type="tel"
                       defaultValue="+1 (555) 000-0000"
                       placeholder="Enter phone number"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -240,13 +240,13 @@ export function ProfileSettings() {
                     Department
                   </Label>
                   <div className="relative">
-                    <Building2 className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Building2 className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="department"
                       name="department"
                       defaultValue="Sales & Business Development"
                       placeholder="Enter department"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -256,13 +256,13 @@ export function ProfileSettings() {
                     Location / Office
                   </Label>
                   <div className="relative">
-                    <MapPin className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <MapPin className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <Input
                       id="location"
                       name="location"
                       defaultValue="San Francisco, CA"
                       placeholder="Enter office location"
-                      className="pl-9 text-xs"
+                      className="ps-9 text-xs"
                     />
                   </div>
                 </div>
@@ -301,12 +301,12 @@ export function ProfileSettings() {
                     Time zone
                   </Label>
                   <div className="relative">
-                    <Globe className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Globe className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <select
                       id="timezone"
                       name="timezone"
                       defaultValue="Asia/Kolkata"
-                      className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="w-full rounded-md border border-input bg-background py-2 pe-3 ps-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <option value="Asia/Kolkata">
                         Asia/Kolkata (GMT +05:30)
@@ -325,12 +325,12 @@ export function ProfileSettings() {
                     Language
                   </Label>
                   <div className="relative">
-                    <Globe2 className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                    <Globe2 className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
                     <select
                       id="language"
                       name="language"
                       defaultValue="English (US)"
-                      className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="w-full rounded-md border border-input bg-background py-2 pe-3 ps-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <option value="English (US)">English (US)</option>
                       <option value="English (UK)">English (UK)</option>
