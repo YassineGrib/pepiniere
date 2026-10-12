@@ -4,7 +4,8 @@ const AMOUNT = /^(\d+)(?:\.(\d{1,2}))?$/
 
 /** Parses user input such as "12", "12.5", "12,50" or "1 234,56" without floats. */
 export function parseDZD(input: string): bigint {
-  const normalized = input.replace(/[\s  ]/g, "").replace(",", ".")
+  // \s also matches NBSP and narrow NBSP used by Intl as thousands separators.
+  const normalized = input.replace(/\s/g, "").replace(",", ".")
   const match = AMOUNT.exec(normalized)
   if (!match) throw new RangeError(`Invalid DZD amount: "${input}"`)
   const [, whole = "0", fraction = ""] = match
