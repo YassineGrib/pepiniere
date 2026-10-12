@@ -1,5 +1,6 @@
 import { Link, useRouteContext } from "@tanstack/react-router"
 import {
+  BadgeCheck,
   Bell,
   Boxes,
   HandCoins,
@@ -9,10 +10,12 @@ import {
   ChevronRight,
   CreditCard,
   Database,
+  FlaskConical,
   Package,
   Palette,
   ShieldCheck,
   SlidersHorizontal,
+  Tags,
   UserRound,
   type LucideIcon,
 } from "lucide-react"
@@ -27,8 +30,11 @@ export const SETTING_SECTIONS = [
   "materials",
   "species",
   "seed-profiles",
+  "quality-criteria",
+  "treatments",
   "wage-rules",
   "locations",
+  "price-lists",
   "profile",
   "security",
   "notifications",
@@ -43,8 +49,11 @@ export const SECTION_CATALOG: Partial<Record<SettingSection, CatalogName>> = {
   materials: "materials",
   species: "tree_species",
   "seed-profiles": "seed_profiles",
+  "quality-criteria": "quality_criteria",
+  treatments: "treatment_protocols",
   "wage-rules": "wage_rules",
   locations: "stock_locations",
+  "price-lists": "price_lists",
 }
 
 export function isSettingSection(value: string): value is SettingSection {
@@ -74,6 +83,8 @@ const navGroups: NavGroup[] = [
       { id: "materials", label: "settings.sections.materials", icon: Boxes },
       { id: "species", label: "settings.sections.species", icon: TreePine },
       { id: "seed-profiles", label: "settings.sections.seedProfiles", icon: Sprout },
+      { id: "quality-criteria", label: "settings.sections.qualityCriteria", icon: BadgeCheck },
+      { id: "treatments", label: "settings.sections.treatments", icon: FlaskConical },
     ],
   },
   {
@@ -82,7 +93,10 @@ const navGroups: NavGroup[] = [
   },
   {
     groupLabel: "settings.groups.commerce",
-    items: [{ id: "locations", label: "settings.sections.locations", icon: MapPin }],
+    items: [
+      { id: "locations", label: "settings.sections.locations", icon: MapPin },
+      { id: "price-lists", label: "settings.sections.priceLists", icon: Tags },
+    ],
   },
   {
     groupLabel: "settings.groups.account",
