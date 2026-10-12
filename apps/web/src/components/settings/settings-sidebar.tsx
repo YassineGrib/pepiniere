@@ -1,6 +1,11 @@
 import { Link } from "@tanstack/react-router"
 import {
   Bell,
+  Boxes,
+  HandCoins,
+  MapPin,
+  Sprout,
+  TreePine,
   ChevronRight,
   CreditCard,
   Database,
@@ -18,6 +23,11 @@ import { useI18n } from "@workspace/i18n/react"
 export const SETTING_SECTIONS = [
   "policies",
   "sachet-types",
+  "materials",
+  "species",
+  "seed-profiles",
+  "wage-rules",
+  "locations",
   "profile",
   "security",
   "notifications",
@@ -46,10 +56,24 @@ interface NavGroup {
 const navGroups: NavGroup[] = [
   {
     groupLabel: "settings.groups.nursery",
+    items: [{ id: "policies", label: "settings.sections.policies", icon: SlidersHorizontal }],
+  },
+  {
+    groupLabel: "settings.groups.production",
     items: [
-      { id: "policies", label: "settings.sections.policies", icon: SlidersHorizontal },
       { id: "sachet-types", label: "settings.sections.sachetTypes", icon: Package },
+      { id: "materials", label: "settings.sections.materials", icon: Boxes },
+      { id: "species", label: "settings.sections.species", icon: TreePine },
+      { id: "seed-profiles", label: "settings.sections.seedProfiles", icon: Sprout },
     ],
+  },
+  {
+    groupLabel: "settings.groups.workforce",
+    items: [{ id: "wage-rules", label: "settings.sections.wageRules", icon: HandCoins }],
+  },
+  {
+    groupLabel: "settings.groups.commerce",
+    items: [{ id: "locations", label: "settings.sections.locations", icon: MapPin }],
   },
   {
     groupLabel: "settings.groups.account",

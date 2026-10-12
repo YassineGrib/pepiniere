@@ -4,36 +4,17 @@ import {
   createSachetType,
   listPolicies,
   listSachetTypes,
-  PermissionDeniedError,
   setSachetTypeActive,
   updatePolicy,
   updateSachetType,
   type SachetTypeRow,
 } from "@workspace/db"
-import { DomainError, ValidationError, type Policies, type SachetTypeInput } from "@workspace/domain"
+import type { Policies, SachetTypeInput } from "@workspace/domain"
 
+import { action } from "./action"
 import { tenantFn } from "./tenant"
 
-/** Serialisable outcome of a mutation (thrown custom error fields don't survive the wire). */
-export type ActionResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; error: { key: string; fieldErrors?: Record<string, string> } }
-
-async function action<T>(run: () => Promise<T>): Promise<ActionResult<T>> {
-  try {
-    return { ok: true, data: await run() }
-  } catch (error) {
-    if (error instanceof ValidationError) {
-      return { ok: false, error: { key: error.key, fieldErrors: error.fieldErrors } }
-    }
-    if (error instanceof DomainError) return { ok: false, error: { key: error.key } }
-    if (error instanceof PermissionDeniedError) return { ok: false, error: { key: "errors.permission" } }
-    // Log the kind of failure only: driver errors embed SQL text and parameters.
-    const cause = (error as { cause?: { code?: string } }).cause
-    console.error("[settings action] unexpected", error instanceof Error ? error.name : typeof error, cause?.code ?? "")
-    return { ok: false, error: { key: "errors.unexpected" } }
-  }
-}
+export type { ActionResult } from "./action"
 
 /** Wire format: bigint money as a string of centimes. */
 export type SachetTypeDto = Omit<SachetTypeRow, "unitPrice" | "createdAt"> & {

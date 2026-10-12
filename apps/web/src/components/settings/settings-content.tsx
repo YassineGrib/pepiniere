@@ -7,6 +7,7 @@ import { BillingSettings } from "@/components/settings/billing-settings"
 import { DataSettings } from "@/components/settings/data-settings"
 import { PoliciesSettings } from "@/components/settings/policies-settings"
 import { SachetTypesSettings } from "@/components/settings/sachet-types-settings"
+import { CatalogSettings } from "@/components/settings/catalog-settings"
 
 export function SettingsContent({ activeSection }: { activeSection: SettingSection }) {
   switch (activeSection) {
@@ -14,6 +15,16 @@ export function SettingsContent({ activeSection }: { activeSection: SettingSecti
       return <PoliciesSettings />
     case "sachet-types":
       return <SachetTypesSettings />
+    case "materials":
+      return <CatalogSettings key="materials" catalog="materials" />
+    case "species":
+      return <CatalogSettings key="tree_species" catalog="tree_species" />
+    case "seed-profiles":
+      return <CatalogSettings key="seed_profiles" catalog="seed_profiles" />
+    case "wage-rules":
+      return <CatalogSettings key="wage_rules" catalog="wage_rules" />
+    case "locations":
+      return <CatalogSettings key="stock_locations" catalog="stock_locations" />
     case "profile":
       return <ProfileSettings />
     case "security":

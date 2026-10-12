@@ -1,4 +1,4 @@
-import type { ActionResult } from "@/server/settings"
+import type { ActionResult } from "@/server/action"
 
 type ClientErrorKey = "errors.unauthenticated" | "errors.unexpected"
 
