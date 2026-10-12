@@ -26,7 +26,11 @@
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
     "tailwindcss": "^4",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "@workspace/auth": "*",
+    "@workspace/db": "*",
+    "@workspace/domain": "*",
+    "better-auth": "1.7.7"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "latest",

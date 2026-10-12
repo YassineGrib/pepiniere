@@ -1,6 +1,7 @@
 import {
   Outlet,
   createFileRoute,
+  redirect,
 } from "@tanstack/react-router"
 
 import {
@@ -10,15 +11,23 @@ import {
 
 import { AppSidebar } from "@/components/app-sidebar"
 import { AppHeader } from "@/components/app-header"
+import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/_admin")({
+  beforeLoad: async () => {
+    const viewer = await getViewer()
+    if (!viewer) throw redirect({ to: "/auth/login" })
+    return { viewer }
+  },
   component: AdminLayout,
 })
 
 function AdminLayout() {
+  const { viewer } = Route.useRouteContext()
+
   return (
     <SidebarProvider className="h-svh overflow-hidden">
-      <AppSidebar />
+      <AppSidebar viewer={viewer} />
 
       <SidebarInset className="overflow-hidden">
         <AppHeader />

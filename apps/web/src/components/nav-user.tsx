@@ -34,6 +34,9 @@ import {
 } from "lucide-react"
 
 import { ThemeToggle } from "@workspace/ui/components/theme-toggle"
+import { useNavigate } from "@tanstack/react-router"
+
+import { authClient } from "@/lib/auth-client"
 
 export function NavUser({
   user,
@@ -46,9 +49,11 @@ export function NavUser({
 }) {
   const { isMobile } = useSidebar()
 
-  const handleLogout = () => {
-    // TODO: wire to your auth sign-out
-    // router.navigate({ to: "/login" })
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    await authClient.signOut()
+    await navigate({ to: "/auth/login" })
   }
 
   return (

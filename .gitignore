@@ -18,3 +18,4 @@ todos.json
 *.tsbuildinfo
 .DS_Store
 .superpowers/
+.data/

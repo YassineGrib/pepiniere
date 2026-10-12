@@ -1,6 +1,8 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
+import { useNavigate, Link } from "@tanstack/react-router"
+
+import { authClient } from "@/lib/auth-client"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, Eye, EyeOff, GalleryVerticalEnd } from "lucide-react"
 import { FaGithub } from "react-icons/fa6"
@@ -42,6 +44,17 @@ const getScore = (p: string) =>
     /[^A-Za-z0-9]/.test(p),
   ].filter(Boolean).length
 
+function slugify(text: string) {
+  return (
+    text
+      .normalize("NFKD")
+      .replace(/[^\w\s-]/g, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "-") || "pepiniere"
+  )
+}
+
 export function Register() {
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState("")
@@ -50,9 +63,34 @@ export function Register() {
   const strength = STRENGTH[getScore(password)]
   const score = Math.max(getScore(password), 1)
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setMessage("Registration is not connected yet.")
+    const form = e.currentTarget
+    const field = (id: string) => (form.elements.namedItem(id) as HTMLInputElement).value.trim()
+    setPending(true)
+    try {
+      const signUp = await authClient.signUp.email({
+        name: field("name"),
+        email: field("email"),
+        password,
+      })
+      if (signUp.error) throw new Error(signUp.error.message ?? "Registration failed.")
+      const nurseryName = field("nursery")
+      const nursery = await authClient.organization.create({
+        name: nurseryName,
+        slug: `${slugify(nurseryName)}-${Math.random().toString(36).slice(2, 6)}`,
+      })
+      if (nursery.error) throw new Error(nursery.error.message ?? "Could not create the nursery.")
+      await authClient.organization.setActive({ organizationId: nursery.data.id })
+      await navigate({ to: "/dashboard" })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Registration failed.")
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -185,6 +223,16 @@ export function Register() {
               </div>
 
               <div className="grid gap-2">
+                <Label htmlFor="nursery">Nursery name</Label>
+                <Input
+                  id="nursery"
+                  placeholder="Pépinière Ain Zaroug"
+                  autoComplete="organization"
+                  required
+                />
+              </div>
+
+              <div className="grid gap-2">
                 <Label htmlFor="email">Work email</Label>
                 <Input
                   id="email"
@@ -300,7 +348,7 @@ export function Register() {
               </label>
 
               <motion.div {...pressable}>
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full" disabled={pending}>
                   Create account
                 </Button>
               </motion.div>

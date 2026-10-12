@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
 import { PGlite } from "@electric-sql/pglite"
@@ -53,6 +54,8 @@ export async function createDatabase(options: DatabaseOptions): Promise<Database
       },
     }
   }
+  // PGlite creates its own folder but not missing parents (e.g. .data/ on a fresh checkout).
+  if (options.dataDir) mkdirSync(options.dataDir, { recursive: true })
   const client = new PGlite(options.dataDir)
   const db = drizzlePglite({ client, schema })
   await migratePglite(db, { migrationsFolder })

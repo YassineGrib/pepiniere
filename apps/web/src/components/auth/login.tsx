@@ -1,6 +1,8 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
+
+import { authClient } from "@/lib/auth-client"
 import { AnimatePresence, motion } from "motion/react"
 import { Eye, EyeOff, GalleryVerticalEnd } from "lucide-react"
 import { FaGithub } from "react-icons/fa6"
@@ -24,9 +26,21 @@ export function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState("")
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    setMessage("Authentication is not connected yet.")
+    const form = e.currentTarget
+    const field = (id: string) => (form.elements.namedItem(id) as HTMLInputElement).value
+    setPending(true)
+    const { error } = await authClient.signIn.email({ email: field("email"), password: field("password") })
+    setPending(false)
+    if (error) {
+      setMessage(error.message ?? "Sign-in failed.")
+      return
+    }
+    await navigate({ to: "/dashboard" })
   }
 
   return (
@@ -202,7 +216,7 @@ export function Login() {
               </div>
 
               <motion.div {...pressable}>
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full" disabled={pending}>
                   Sign in
                 </Button>
               </motion.div>

@@ -18,43 +18,21 @@ import {
 
 import { ScrollArea } from "@workspace/ui/components/scroll-area"
 
-import {
-  TargetIcon,
-  MegaphoneIcon,
-  ChartNoAxesCombinedIcon,
-} from "lucide-react"
+import { SproutIcon } from "lucide-react"
 
-const data = {
-  user: {
-    name: "Alex Morgan",
-    email: "alex@pepiniere.dz",
-    avatar: "https://untitledui.com/images/avatars/aliah-lane",
-  },
+import type { Viewer } from "@/server/tenant"
 
-  teams: [
-    {
-      name: "Pépinière ERP",
-      logo: <TargetIcon className="size-4" />,
-      plan: "CRM",
-    },
-    {
-      name: "Marketing",
-      logo: <MegaphoneIcon className="size-4" />,
-      plan: "Marketing",
-    },
-    {
-      name: "Analytics",
-      logo: <ChartNoAxesCombinedIcon className="size-4" />,
-      plan: "Analytics",
-    },
-  ],
-}
+export function AppSidebar({
+  viewer,
+  ...props
+}: React.ComponentProps<typeof Sidebar> & { viewer: Viewer }) {
+  // Multi-nursery switching arrives with the organization switcher (phase 1d); one nursery for now.
+  const teams = [{ name: viewer.tenant.name, logo: <SproutIcon className="size-4" />, plan: "Pépinière" }]
 
-export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar variant="inset" {...props} collapsible="icon">
       <SidebarHeader>
-        <TeamSwitcher teams={data.teams} />
+        <TeamSwitcher teams={teams} />
       </SidebarHeader>
 
       <SidebarContent>
@@ -64,7 +42,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={{ ...viewer.user, avatar: "" }} />
       </SidebarFooter>
 
       <SidebarRail className="hover:bg-transparent hover:after:bg-transparent" />
