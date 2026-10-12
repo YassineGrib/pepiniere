@@ -1,0 +1,72 @@
+import { describe, expect, test } from "vitest"
+
+import { DEFAULT_ROLES, PERMISSIONS, ROLE_KEYS, can } from "./permissions.ts"
+
+describe("permissions", () => {
+  test("there are 20 permission keys and 8 roles", () => {
+    expect(PERMISSIONS).toHaveLength(20)
+    expect(ROLE_KEYS).toEqual([
+      "owner",
+      "production_manager",
+      "stock_manager",
+      "labor_supervisor",
+      "agronomist",
+      "accountant",
+      "sales",
+      "viewer",
+    ])
+  })
+
+  test("owner has every permission", () => {
+    expect([...DEFAULT_ROLES.owner].sort()).toEqual([...PERMISSIONS].sort())
+  })
+
+  test("viewer can only view reports", () => {
+    expect([...DEFAULT_ROLES.viewer].sort()).toEqual(
+      PERMISSIONS.filter((p) => p.startsWith("reports.view.")).sort()
+    )
+  })
+
+  test("stock manager handles stock but cannot approve batches", () => {
+    expect(DEFAULT_ROLES.stock_manager).toEqual(
+      expect.arrayContaining(["stock.issue", "stock.receive", "stock.adjust"])
+    )
+    expect(DEFAULT_ROLES.stock_manager).not.toContain("batch.approve")
+  })
+
+  test("accountant records wages and manages pricing", () => {
+    expect(DEFAULT_ROLES.accountant).toEqual(
+      expect.arrayContaining(["wages.record", "wages.view", "pricing.manage", "reports.view.finance"])
+    )
+  })
+
+  test("sales creates orders and approves deliveries", () => {
+    expect(DEFAULT_ROLES.sales).toEqual(expect.arrayContaining(["sales.create", "delivery.approve"]))
+  })
+
+  test("labor supervisor records wages and care", () => {
+    expect(DEFAULT_ROLES.labor_supervisor).toEqual(
+      expect.arrayContaining(["wages.record", "wages.view", "care.record"])
+    )
+    expect(DEFAULT_ROLES.labor_supervisor).not.toContain("care.schedule")
+  })
+
+  test("only the owner manages members and settings", () => {
+    for (const role of ROLE_KEYS.filter((r) => r !== "owner")) {
+      expect(DEFAULT_ROLES[role]).not.toContain("members.manage")
+      expect(DEFAULT_ROLES[role]).not.toContain("settings.manage")
+    }
+  })
+
+  test("every default role only uses known permissions", () => {
+    for (const role of ROLE_KEYS) {
+      for (const p of DEFAULT_ROLES[role]) expect(PERMISSIONS).toContain(p)
+    }
+  })
+
+  test("can() is an exact match", () => {
+    expect(can([], "batch.create")).toBe(false)
+    expect(can(["batch.create"], "batch.create")).toBe(true)
+    expect(can(["batch"], "batch.create")).toBe(false)
+  })
+})
