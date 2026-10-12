@@ -66,5 +66,6 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
+- Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.
 - Chaque validation, modification, annulation et correction est enregistrée dans le journal d’audit avec l’utilisateur, la date et la référence (AC-14).
 - L’isolement des pépinières est garanti par RLS dans la base de données, pas uniquement par le code.

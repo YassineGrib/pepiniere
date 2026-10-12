@@ -42,6 +42,8 @@ export type RoleKey = (typeof ROLE_KEYS)[number]
  * Matrix reading: "Oui", "Partiel", "Saisie", "Selon la tâche" and "Traitements assignés" grant the
  * permission; "Lecture" grants only the matching reports.view.* key; "Sur délégation" and "Non" grant
  * nothing by default. Partial settings scopes are not modelled yet (single settings.manage key).
+ * Security rule wins over "Lecture": prices, costs and wages (reports.view.finance) are visible by
+ * default only to owner and accountant; other roles get the report group named in the Rapports row.
  */
 export const DEFAULT_ROLES: Record<RoleKey, readonly Permission[]> = {
   owner: PERMISSIONS,
@@ -55,15 +57,12 @@ export const DEFAULT_ROLES: Record<RoleKey, readonly Permission[]> = {
     "care.record",
     "quality.approve",
     "reports.view.production",
-    "reports.view.finance",
-    "reports.view.sales",
   ],
   stock_manager: [
     "stock.issue",
     "stock.receive",
     "stock.adjust",
     "reports.view.stock",
-    "reports.view.finance",
   ],
   labor_supervisor: ["wages.view", "wages.record", "care.record", "reports.view.production"],
   agronomist: [
@@ -75,7 +74,6 @@ export const DEFAULT_ROLES: Record<RoleKey, readonly Permission[]> = {
     "care.record",
     "quality.approve",
     "reports.view.agronomy",
-    "reports.view.finance",
   ],
   accountant: [
     "wages.view",
@@ -92,7 +90,6 @@ export const DEFAULT_ROLES: Record<RoleKey, readonly Permission[]> = {
     "reports.view.production",
     "reports.view.stock",
     "reports.view.agronomy",
-    "reports.view.finance",
     "reports.view.sales",
   ],
 }

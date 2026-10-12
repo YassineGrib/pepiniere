@@ -21,9 +21,9 @@ describe("permissions", () => {
     expect([...DEFAULT_ROLES.owner].sort()).toEqual([...PERMISSIONS].sort())
   })
 
-  test("viewer can only view reports", () => {
+  test("viewer can only view non-financial reports", () => {
     expect([...DEFAULT_ROLES.viewer].sort()).toEqual(
-      PERMISSIONS.filter((p) => p.startsWith("reports.view.")).sort()
+      PERMISSIONS.filter((p) => p.startsWith("reports.view.") && p !== "reports.view.finance").sort()
     )
   })
 
@@ -68,5 +68,18 @@ describe("permissions", () => {
     expect(can([], "batch.create")).toBe(false)
     expect(can(["batch.create"], "batch.create")).toBe(true)
     expect(can(["batch"], "batch.create")).toBe(false)
+  })
+})
+
+describe("price and wage confidentiality (09-permissions security rule)", () => {
+  test("only owner and accountant see financial reports by default", () => {
+    const withFinance = ROLE_KEYS.filter((r) => DEFAULT_ROLES[r].includes("reports.view.finance"))
+    expect(withFinance).toEqual(["owner", "accountant"])
+  })
+
+  test("production manager sees production reports only", () => {
+    expect(DEFAULT_ROLES.production_manager.filter((p) => p.startsWith("reports.view."))).toEqual([
+      "reports.view.production",
+    ])
   })
 })

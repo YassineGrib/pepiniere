@@ -14,13 +14,15 @@ let B: TenantContext
 
 beforeEach(async () => {
   testDb = await createTestDb()
-  const rows = await testDb.db
-    .insert(tenants)
-    .values([
-      { name: "Pépinière A", slug: "a" },
-      { name: "Pépinière B", slug: "b" },
-    ])
-    .returning({ id: tenants.id })
+  const rows = await testDb.asAdmin((admin) =>
+    admin
+      .insert(tenants)
+      .values([
+        { name: "Pépinière A", slug: "a" },
+        { name: "Pépinière B", slug: "b" },
+      ])
+      .returning({ id: tenants.id })
+  )
   A = { tenantId: rows[0]!.id, userId: "user-a", permissions: DEFAULT_ROLES.owner }
   B = { tenantId: rows[1]!.id, userId: "user-b", permissions: DEFAULT_ROLES.owner }
 })
@@ -107,5 +109,41 @@ describe("runAsTenant", () => {
       )
     expect(resolvePolicies(await load(A))["costing.valuation"]).toBe("fifo")
     expect(resolvePolicies(await load(B))["costing.valuation"]).toBe("weighted_average")
+  })
+})
+
+describe("isolation outside the gateway", () => {
+  test("query outside runAsTenant sees nothing", async () => {
+    await addSachet(A, "S-A")
+    expect(await testDb.db.select().from(sachetTypes)).toEqual([])
+  })
+
+  test("reset role inside the callback stays unprivileged", async () => {
+    const result = await runAsTenant(testDb.db, A, null, async (tx) => {
+      await tx.execute(sql`reset role`)
+      return tx.execute(sql`select current_user as who, (select rolsuper from pg_roles where rolname = current_user) as su`)
+    })
+    expect(result.rows[0]).toMatchObject({ su: false })
+  })
+
+  test("tenant sees only its own tenants row", async () => {
+    const seen = await runAsTenant(testDb.db, A, null, (tx) => tx.select({ slug: tenants.slug }).from(tenants))
+    expect(seen).toEqual([{ slug: "a" }])
+  })
+
+  test("every table with tenant_id has forced RLS and a policy", async () => {
+    const rows = await testDb.asAdmin((admin) =>
+      admin.execute(sql`
+        select c.relname as table, c.relrowsecurity as rls, c.relforcerowsecurity as forced,
+               exists (select 1 from pg_policy p where p.polrelid = c.oid) as has_policy
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+        where n.nspname = 'public' and c.relkind = 'r'
+          and (exists (select 1 from information_schema.columns col
+                       where col.table_schema = 'public' and col.table_name = c.relname and col.column_name = 'tenant_id')
+               or c.relname = 'tenants')
+        order by c.relname`)
+    )
+    expect(rows.rows.length).toBeGreaterThan(0)
+    for (const row of rows.rows) expect(row).toMatchObject({ rls: true, forced: true, has_policy: true })
   })
 })
