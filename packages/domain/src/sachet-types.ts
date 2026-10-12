@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { ValidationError } from "./errors.ts"
-import { parseDZD } from "./money.ts"
+import { isParseError, parseOptionalMoney, parseOptionalNumber } from "./catalogs/parse.ts"
 import { toBase } from "./units.ts"
 
 const field = z.union([z.string(), z.number()]).optional().nullable()
@@ -36,24 +36,6 @@ export type SachetTypeValues = {
   unitPrice: bigint | null
 }
 
-type NumberRule = { integer?: boolean; min?: number; max: number }
-
-/** 10 billion DZD: far above any sachet price, far below the bigint column limit. */
-const MAX_PRICE_CENTIMES = 1_000_000_000_000n
-
-const NUMBER = /^\d+(?:[.,]\d+)?$/
-
-/** Returns null for blank, a number when valid, or an error key. */
-function parseOptionalNumber(raw: unknown, rule: NumberRule): number | null | { error: string } {
-  if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) return null
-  const text = String(raw).trim()
-  if (!NUMBER.test(text)) return { error: "errors.field.number" }
-  const value = Number(text.replace(",", "."))
-  if (rule.integer && !Number.isInteger(value)) return { error: "errors.field.number" }
-  if (value < (rule.min ?? 0) || value > rule.max) return { error: "errors.field.range" }
-  return value
-}
-
 export function normalizeSachetType(input: unknown): SachetTypeValues {
   const parsed = sachetTypeInputSchema.safeParse(input)
   if (!parsed.success) throw new ValidationError({ form: "errors.validation" })
@@ -79,16 +61,9 @@ export function normalizeSachetType(input: unknown): SachetTypeValues {
     if (result && typeof result === "object") errors[key] = result.error
   }
 
-  let unitPrice: bigint | null = null
-  const priceText = data.unitPriceDzd == null ? "" : String(data.unitPriceDzd).trim()
-  if (priceText) {
-    try {
-      unitPrice = parseDZD(priceText)
-      if (unitPrice > MAX_PRICE_CENTIMES) errors.unitPriceDzd = "errors.field.range"
-    } catch {
-      errors.unitPriceDzd = "errors.field.money"
-    }
-  }
+  const price = parseOptionalMoney(data.unitPriceDzd)
+  if (isParseError(price)) errors.unitPriceDzd = price.error
+  const unitPrice = isParseError(price) ? null : price
 
   if (Object.keys(errors).length > 0) throw new ValidationError(errors)
 
