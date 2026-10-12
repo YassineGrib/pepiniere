@@ -63,7 +63,7 @@ const channels = [
   {
     id: "inApp",
     label: "In-app",
-    description: "Unobtrusive badge updates inside Nexora.",
+    description: "Unobtrusive badge updates inside Pépinière ERP.",
     icon: Bell,
   },
 ] as const
@@ -85,7 +85,11 @@ export function NotificationsSettings() {
   const [message, setMessage] = useState("")
   const [isSaved, setIsSaved] = useState(false)
 
-  function updatePreference(eventId: EventId, channel: Channel, checked: boolean) {
+  function updatePreference(
+    eventId: EventId,
+    channel: Channel,
+    checked: boolean
+  ) {
     setPreferences((current) => ({
       ...current,
       [eventId]: {
@@ -105,7 +109,9 @@ export function NotificationsSettings() {
 
   function handleSave() {
     setIsSaved(true)
-    setMessage("Demo mode: connect your backend to save notification preferences.")
+    setMessage(
+      "Demo mode: connect your backend to save notification preferences."
+    )
   }
 
   return (
@@ -113,13 +119,21 @@ export function NotificationsSettings() {
       {/* Page Header */}
       <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">Notification Preferences</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Notification Preferences
+          </h2>
           <p className="text-sm text-muted-foreground">
-            Configure how and when Nexora alerts you about key CRM events.
+            Configure how and when Pépinière ERP alerts you about key CRM
+            events.
           </p>
         </div>
         <div className="flex items-center gap-2 pt-2 md:pt-0">
-          <Button variant="outline" size="sm" onClick={handleReset} className="gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+            className="gap-1.5"
+          >
             <RotateCcw className="size-3.5" />
             Reset to default
           </Button>
@@ -142,12 +156,14 @@ export function NotificationsSettings() {
                     className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6"
                   >
                     {/* Event Info */}
-                    <div className="flex items-start gap-3.5 min-w-0">
+                    <div className="flex min-w-0 items-start gap-3.5">
                       <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background shadow-2xs">
                         <Icon className="size-4 text-foreground/70" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-medium leading-none">{event.title}</p>
+                        <p className="text-sm leading-none font-medium">
+                          {event.title}
+                        </p>
                         <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                           {event.description}
                         </p>
@@ -155,7 +171,7 @@ export function NotificationsSettings() {
                     </div>
 
                     {/* Custom Pill Switches matching screenshot */}
-                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {channels.map((channel) => {
                         const ChannelIcon = channel.icon
                         const enabled = eventPrefs[channel.id]
@@ -171,7 +187,10 @@ export function NotificationsSettings() {
                             }`}
                           >
                             <ChannelIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                            <label htmlFor={switchId} className="cursor-pointer select-none">
+                            <label
+                              htmlFor={switchId}
+                              className="cursor-pointer select-none"
+                            >
                               {channel.label}
                             </label>
                             <Switch
@@ -237,7 +256,12 @@ export function NotificationsSettings() {
           )}
         </div>
 
-        <Button type="button" size="sm" onClick={handleSave} className="ml-auto gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          onClick={handleSave}
+          className="ml-auto gap-1.5"
+        >
           {isSaved && <CheckCheck className="size-4" />}
           {isSaved ? "Saved" : "Save preferences"}
         </Button>

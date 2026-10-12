@@ -3,13 +3,8 @@ import { CircleDot, LayoutGrid, List, Search, Shield, X } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import {
-  TEAM_ROLES,
-  TEAM_STATUSES,
-  type TeamRole,
-  type TeamStatus,
-  type TeamView,
-} from "./team-data"
+import { TEAM_ROLES, TEAM_STATUSES } from "./team-data"
+import type { TeamRole, TeamStatus, TeamView } from "./team-data"
 import { TeamFilterMenu } from "./team-filter-menu"
 import type { TeamFilters } from "./team-utils"
 
@@ -48,7 +43,7 @@ export function TeamToolbar({
     <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-1 flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute top-2.5 left-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search by name, email, title..."

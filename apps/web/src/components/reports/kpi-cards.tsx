@@ -1,4 +1,3 @@
-
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -6,8 +5,8 @@ import {
   CalendarCheck,
   Timer,
   UserPlus,
-  type LucideIcon,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { Area, AreaChart, ResponsiveContainer } from "recharts"
 
 import { Card, CardContent } from "@workspace/ui/components/card"
@@ -24,7 +23,7 @@ const KPI_DATA = [
     change: 12.4,
     icon: UserPlus,
     colorHex: "#3b82f6",
-    iconBg: "bg-blue-600 dark:bg-blue-500",    // Blue
+    iconBg: "bg-blue-600 dark:bg-blue-500", // Blue
     invert: false,
     spark: [42, 38, 45, 51, 48, 56, 53, 61, 58, 67, 72, 78],
   },
@@ -35,7 +34,7 @@ const KPI_DATA = [
     change: -6.1,
     icon: AlertTriangle,
     colorHex: "#f59e0b",
-    iconBg: "bg-amber-600 dark:bg-amber-500",   // Orange
+    iconBg: "bg-amber-600 dark:bg-amber-500", // Orange
     invert: true,
     spark: [38, 35, 42, 32, 36, 30, 34, 28, 26, 24, 20, 18],
   },
@@ -50,7 +49,7 @@ const KPI_DATA = [
     invert: true,
     spark: [68, 74, 71, 82, 79, 88, 94, 91, 103, 108, 116, 124],
   },
-   {
+  {
     id: "activities",
     label: "Activities Completed",
     value: "1,284",
@@ -93,23 +92,9 @@ function RechartsSparkline({
           margin={{ top: 4, right: 0, left: 0, bottom: 0 }}
         >
           <defs>
-            <linearGradient
-              id={gradientId}
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
-            >
-              <stop
-                offset="0%"
-                stopColor={colorHex}
-                stopOpacity={0.2}
-              />
-              <stop
-                offset="100%"
-                stopColor={colorHex}
-                stopOpacity={0}
-              />
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={colorHex} stopOpacity={0.2} />
+              <stop offset="100%" stopColor={colorHex} stopOpacity={0} />
             </linearGradient>
           </defs>
 
@@ -133,11 +118,7 @@ function RechartsSparkline({
 // Trend Badge
 // -----------------------------------------------------------------------------
 
-function TrendBadge({
-  change,
-}: {
-  change: number
-}) {
+function TrendBadge({ change }: { change: number }) {
   const isUp = change > 0
   const isFlat = change === 0
 
@@ -170,9 +151,7 @@ export function KpiCards() {
         const Icon: LucideIcon = kpi.icon
 
         return (
-          <Card
-            key={kpi.id}
-          >
+          <Card key={kpi.id}>
             <CardContent>
               {/* Icon and Trend */}
               <div className="flex items-center justify-between">
@@ -184,9 +163,7 @@ export function KpiCards() {
                   </div>
                 </div>
 
-                <TrendBadge
-                  change={kpi.change}
-                />
+                <TrendBadge change={kpi.change} />
               </div>
 
               {/* KPI Value */}

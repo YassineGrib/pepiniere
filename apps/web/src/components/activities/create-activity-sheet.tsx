@@ -1,7 +1,7 @@
-
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
+import type { FormEvent } from "react"
 import { Plus } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -74,9 +74,9 @@ export function CreateActivitySheet({
 }: CreateActivitySheetProps) {
   const [form, setForm] = useState<ActivityFormValues>(initialValues)
 
-  const updateField = <K extends keyof ActivityFormValues>(
-    field: K,
-    value: ActivityFormValues[K]
+  const updateField = <TKey extends keyof ActivityFormValues>(
+    field: TKey,
+    value: ActivityFormValues[TKey]
   ) => {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
@@ -93,9 +93,7 @@ export function CreateActivitySheet({
       priority: form.priority,
       date: form.date,
       time: form.time || undefined,
-      durationMinutes: form.duration
-        ? Number(form.duration)
-        : undefined,
+      durationMinutes: form.duration ? Number(form.duration) : undefined,
       owner: form.owner.trim(),
       relatedTo:
         form.relatedType && form.relatedName.trim()
@@ -114,8 +112,8 @@ export function CreateActivitySheet({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex !w-full flex-col gap-0 overflow-y-auto !sm:max-w-2xl">
-        <SheetHeader className="border-b px-6 pb-5 pt-5">
+      <SheetContent className="!sm:max-w-2xl flex !w-full flex-col gap-0 overflow-y-auto">
+        <SheetHeader className="border-b px-6 pt-5 pb-5">
           <SheetTitle>Create Activity</SheetTitle>
           <SheetDescription>
             Add a call, meeting, email, task, or note to your activity timeline.
@@ -186,9 +184,7 @@ export function CreateActivitySheet({
                 id="activity-description"
                 placeholder="Add activity details..."
                 value={form.description}
-                onChange={(e) =>
-                  updateField("description", e.target.value)
-                }
+                onChange={(e) => updateField("description", e.target.value)}
                 rows={3}
               />
             </div>
@@ -200,9 +196,7 @@ export function CreateActivitySheet({
                 id="activity-outcome"
                 placeholder="Record the expected or actual outcome..."
                 value={form.outcome}
-                onChange={(e) =>
-                  updateField("outcome", e.target.value)
-                }
+                onChange={(e) => updateField("outcome", e.target.value)}
                 rows={3}
               />
             </div>
@@ -234,18 +228,14 @@ export function CreateActivitySheet({
             {/* Duration and Owner */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="activity-duration">
-                  Duration (minutes)
-                </Label>
+                <Label htmlFor="activity-duration">Duration (minutes)</Label>
                 <Input
                   id="activity-duration"
                   type="number"
                   min="1"
                   placeholder="e.g. 30"
                   value={form.duration}
-                  onChange={(e) =>
-                    updateField("duration", e.target.value)
-                  }
+                  onChange={(e) => updateField("duration", e.target.value)}
                 />
               </div>
 
@@ -270,9 +260,7 @@ export function CreateActivitySheet({
                   value={form.relatedType || "none"}
                   onValueChange={(value) => {
                     const relatedType =
-                      value === "none"
-                        ? ""
-                        : (value as RelatedEntityType)
+                      value === "none" ? "" : (value as RelatedEntityType)
 
                     updateField("relatedType", relatedType)
                     if (!relatedType) {
@@ -298,9 +286,7 @@ export function CreateActivitySheet({
                 <Input
                   placeholder="Name"
                   value={form.relatedName}
-                  onChange={(e) =>
-                    updateField("relatedName", e.target.value)
-                  }
+                  onChange={(e) => updateField("relatedName", e.target.value)}
                   disabled={!form.relatedType}
                 />
               </div>
@@ -314,9 +300,7 @@ export function CreateActivitySheet({
                   id="activity-location"
                   placeholder="Meeting location or link"
                   value={form.location}
-                  onChange={(e) =>
-                    updateField("location", e.target.value)
-                  }
+                  onChange={(e) => updateField("location", e.target.value)}
                 />
               </div>
             )}

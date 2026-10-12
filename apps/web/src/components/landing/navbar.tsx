@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties } from "react"
+import { useEffect, useState } from "react"
+import type { CSSProperties } from "react"
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react"
 import { ArrowUpRight, Menu, X } from "lucide-react"
 import { Link } from "@tanstack/react-router"
@@ -96,7 +97,9 @@ export function Navbar() {
           <div className="flex size-9 items-center justify-center rounded-xl bg-foreground text-sm font-semibold text-background shadow-sm">
             N
           </div>
-          <span className="text-lg font-semibold tracking-tight">Nexora</span>
+          <span className="text-lg font-semibold tracking-tight">
+            Pépinière ERP
+          </span>
         </Link>
 
         {/* Desktop Navigation */}
@@ -144,8 +147,8 @@ export function Navbar() {
               size="sm"
               className="bg-background"
               onClick={() =>
-  window.open(`${import.meta.env.BASE_URL}dashboard`, "_blank")
-}
+                window.open(`${import.meta.env.BASE_URL}dashboard`, "_blank")
+              }
             >
               Live Preview
             </Button>
@@ -244,7 +247,10 @@ export function Navbar() {
                   variant="outline"
                   className="flex-1"
                   onClick={() => {
-                    window.open(`${import.meta.env.BASE_URL}dashboard`, "_blank")
+                    window.open(
+                      `${import.meta.env.BASE_URL}dashboard`,
+                      "_blank"
+                    )
                     closeMobileMenu()
                   }}
                 >

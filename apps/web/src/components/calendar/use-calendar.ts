@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 
-import {
-  EVENT_TYPES,
-  createSeedEvents,
-  type CalendarEvent,
-  type CalendarView,
-  type EventType,
-} from "./calendar-data"
-import {
-  createDraft,
-  draftFromEvent,
-  type EventDraft,
-} from "./calendar-draft"
-import {
-  addDays,
-  addMonths,
-  getRangeLabel,
-  startOfDay,
-} from "./calendar-utils"
+import { EVENT_TYPES, createSeedEvents } from "./calendar-data"
+import type { CalendarEvent, CalendarView, EventType } from "./calendar-data"
+import { createDraft, draftFromEvent } from "./calendar-draft"
+import type { EventDraft } from "./calendar-draft"
+import { addDays, addMonths, getRangeLabel, startOfDay } from "./calendar-utils"
 
 export function useCalendar() {
   const [events, setEvents] = useState<CalendarEvent[]>(createSeedEvents)
@@ -28,14 +15,22 @@ export function useCalendar() {
   const [now, setNow] = useState(() => new Date())
 
   // Create / edit sheet. `key` forces a fresh form every time it opens.
-  const [form, setForm] = useState<{ open: boolean; key: number; draft: EventDraft }>(
-    () => ({ open: false, key: 0, draft: createDraft(new Date()) }),
-  )
-  const [details, setDetails] = useState<{ open: boolean; event: CalendarEvent | null }>({
+  const [form, setForm] = useState<{
+    open: boolean
+    key: number
+    draft: EventDraft
+  }>(() => ({ open: false, key: 0, draft: createDraft(new Date()) }))
+  const [details, setDetails] = useState<{
+    open: boolean
+    event: CalendarEvent | null
+  }>({
     open: false,
     event: null,
   })
-  const [removal, setRemoval] = useState<{ open: boolean; event: CalendarEvent | null }>({
+  const [removal, setRemoval] = useState<{
+    open: boolean
+    event: CalendarEvent | null
+  }>({
     open: false,
     event: null,
   })
@@ -52,7 +47,12 @@ export function useCalendar() {
     return events.filter((event) => {
       if (!activeTypes.includes(event.type)) return false
       if (!query) return true
-      return [event.title, event.location ?? "", event.description ?? "", ...event.attendees]
+      return [
+        event.title,
+        event.location ?? "",
+        event.description ?? "",
+        ...event.attendees,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(query)
@@ -65,16 +65,22 @@ export function useCalendar() {
         .filter((event) => event.end.getTime() > now.getTime())
         .sort((a, b) => a.start.getTime() - b.start.getTime())
         .slice(0, 5),
-    [visibleEvents, now],
+    [visibleEvents, now]
   )
 
   const typeCounts = useMemo(() => {
-    const counts = Object.fromEntries(EVENT_TYPES.map((t) => [t, 0])) as Record<EventType, number>
+    const counts = Object.fromEntries(EVENT_TYPES.map((t) => [t, 0])) as Record<
+      EventType,
+      number
+    >
     events.forEach((event) => (counts[event.type] += 1))
     return counts
   }, [events])
 
-  const rangeLabel = useMemo(() => getRangeLabel(view, currentDate), [view, currentDate])
+  const rangeLabel = useMemo(
+    () => getRangeLabel(view, currentDate),
+    [view, currentDate]
+  )
 
   // ----- navigation -----
   const shift = (direction: 1 | -1) =>
@@ -95,28 +101,41 @@ export function useCalendar() {
 
   const toggleType = (type: EventType) =>
     setActiveTypes((current) =>
-      current.includes(type) ? current.filter((t) => t !== type) : [...current, type],
+      current.includes(type)
+        ? current.filter((t) => t !== type)
+        : [...current, type]
     )
 
   // ----- create / edit -----
   const openCreate = (date: Date = currentDate, hour = 9, minute = 0) =>
-    setForm((f) => ({ open: true, key: f.key + 1, draft: createDraft(date, hour, minute) }))
+    setForm((f) => ({
+      open: true,
+      key: f.key + 1,
+      draft: createDraft(date, hour, minute),
+    }))
 
   const openEdit = (event: CalendarEvent) =>
-    setForm((f) => ({ open: true, key: f.key + 1, draft: draftFromEvent(event) }))
+    setForm((f) => ({
+      open: true,
+      key: f.key + 1,
+      draft: draftFromEvent(event),
+    }))
 
   const setFormOpen = (open: boolean) => setForm((f) => ({ ...f, open }))
 
   const saveEvent = (event: CalendarEvent) => {
     const isEdit = events.some((e) => e.id === event.id)
     setEvents((current) =>
-      isEdit ? current.map((e) => (e.id === event.id ? event : e)) : [...current, event],
+      isEdit
+        ? current.map((e) => (e.id === event.id ? event : e))
+        : [...current, event]
     )
     if (!isEdit) setCurrentDate(startOfDay(event.start))
   }
 
   // ----- details / delete -----
-  const openDetails = (event: CalendarEvent) => setDetails({ open: true, event })
+  const openDetails = (event: CalendarEvent) =>
+    setDetails({ open: true, event })
   const setDetailsOpen = (open: boolean) => setDetails((d) => ({ ...d, open }))
 
   const editFromDetails = (event: CalendarEvent) => {

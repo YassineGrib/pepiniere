@@ -33,11 +33,11 @@ export function TeamDeleteDialog({
             {isInvited ? "Cancel this invite?" : "Remove from team?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <span className="font-medium text-foreground">{member.name}</span>{" "}
-            ({member.email}){" "}
+            <span className="font-medium text-foreground">{member.name}</span> (
+            {member.email}){" "}
             {isInvited
               ? "will no longer be able to join with the invitation that was sent."
-              : "will lose access to Nexora CRM. Their deals and leads will need to be reassigned."}
+              : "will lose access to Pépinière ERP. Their deals and leads will need to be reassigned."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

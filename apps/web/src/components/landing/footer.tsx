@@ -66,16 +66,13 @@ export function Footer() {
           <div className="relative -mt-px overflow-hidden rounded-b-3xl bg-foreground px-8 py-10 text-background sm:px-12 sm:py-12">
             <div
               aria-hidden
-              className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-background/5 blur-3xl"
+              className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-background/5 blur-3xl"
             />
 
             <div className="relative grid gap-8 lg:grid-cols-12 lg:items-center">
-              <Reveal
-                variant="slideLeft"
-                className="lg:col-span-7"
-              >
+              <Reveal variant="slideLeft" className="lg:col-span-7">
                 <h3 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                  Stay updated with Nexora releases.
+                  Stay updated with Pépinière ERP releases.
                 </h3>
 
                 <p className="mt-3 max-w-xl text-sm leading-relaxed text-background/70">
@@ -84,30 +81,23 @@ export function Footer() {
                 </p>
               </Reveal>
 
-              <Reveal
-                variant="slideRight"
-                className="lg:col-span-5"
-              >
+              <Reveal variant="slideRight" className="lg:col-span-5">
                 {subscribed ? (
                   <div className="flex h-11 items-center gap-2 text-sm font-medium">
                     <span className="flex size-6 items-center justify-center rounded-full bg-background text-foreground">
                       <Check className="size-3.5" />
                     </span>
-
                     Thanks, you're on the list.
                   </div>
                 ) : (
-                  <form
-                    onSubmit={handleSubmit}
-                    className="flex gap-2"
-                  >
+                  <form onSubmit={handleSubmit} className="flex gap-2">
                     <input
                       type="email"
                       name="email"
                       required
                       placeholder="Enter your email"
                       aria-label="Email address"
-                      className="h-11 w-full rounded-xl border border-background/20 bg-background/10 px-4 text-sm text-background placeholder:text-background/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background/40"
+                      className="h-11 w-full rounded-xl border border-background/20 bg-background/10 px-4 text-sm text-background placeholder:text-background/50 focus-visible:ring-2 focus-visible:ring-background/40 focus-visible:outline-none"
                     />
 
                     <Button
@@ -128,20 +118,14 @@ export function Footer() {
         {/* Main */}
         <div className="grid gap-12 py-14 lg:grid-cols-12 lg:py-16">
           {/* Brand */}
-          <Reveal
-            variant="slideLeft"
-            className="lg:col-span-5"
-          >
-            <a
-              href="/"
-              className="inline-flex items-center gap-2.5"
-            >
+          <Reveal variant="slideLeft" className="lg:col-span-5">
+            <a href="/" className="inline-flex items-center gap-2.5">
               <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
                 N
               </span>
 
               <span className="text-lg font-bold tracking-tight">
-                Nexora
+                Pépinière ERP
               </span>
             </a>
 
@@ -151,10 +135,7 @@ export function Footer() {
             </p>
 
             {/* Social Links */}
-            <Stagger
-              delay={0.05}
-              className="mt-6 flex flex-wrap gap-1.5"
-            >
+            <Stagger delay={0.05} className="mt-6 flex flex-wrap gap-1.5">
               {socialLinks.map(({ icon: Icon, label, href }) => (
                 <Item key={label}>
                   <a
@@ -179,7 +160,7 @@ export function Footer() {
             {footerNavigation.map((group) => (
               <Item key={group.title}>
                 <div>
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                  <h4 className="text-xs font-semibold tracking-wider text-foreground uppercase">
                     {group.title}
                   </h4>
 
@@ -205,7 +186,7 @@ export function Footer() {
         <Reveal>
           <div className="flex flex-col gap-4 border-t py-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted-foreground">
-              © {new Date().getFullYear()} Nexora. All rights reserved.
+              © {new Date().getFullYear()} Pépinière ERP. All rights reserved.
             </p>
 
             <div className="flex items-center gap-4">
@@ -234,10 +215,10 @@ export function Footer() {
       {/* Wordmark */}
       <Reveal
         variant="fadeIn"
-        className="pointer-events-none -mb-[0.18em] select-none text-center text-[22vw] font-bold leading-none tracking-tighter text-transparent lg:text-[240px]"
+        className="pointer-events-none -mb-[0.18em] text-center text-[22vw] leading-none font-bold tracking-tighter text-transparent select-none lg:text-[240px]"
       >
         <span className="bg-gradient-to-b from-foreground/15 to-transparent bg-clip-text">
-          Nexora
+          Pépinière ERP
         </span>
       </Reveal>
     </footer>

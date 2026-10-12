@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
-import { EVENT_TYPE_CONFIG, type CalendarEvent } from "./calendar-data"
+import { EVENT_TYPE_CONFIG } from "./calendar-data"
+import type { CalendarEvent } from "./calendar-data"
 import { CalendarEventChip } from "./calendar-event-chip"
 import {
   eventsOnDay,
@@ -48,21 +49,21 @@ export function CalendarTimeGrid({
   }
 
   const allDayByDay = days.map((day) =>
-    sortEvents(eventsOnDay(events, day).filter(isAllDayLike)),
+    sortEvents(eventsOnDay(events, day).filter(isAllDayLike))
   )
   const timedByDay = days.map((day) =>
     layoutTimedEvents(
       eventsOnDay(events, day).filter((event) => !isAllDayLike(event)),
-      day,
-    ),
+      day
+    )
   )
 
   const handleColumnClick = (
     e: React.MouseEvent<HTMLDivElement>,
-    day: Date,
+    day: Date
   ) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const minutes = Math.floor((e.clientY - rect.top) / HOUR_HEIGHT * 2) * 30
+    const minutes = Math.floor(((e.clientY - rect.top) / HOUR_HEIGHT) * 2) * 30
     onCreate(day, Math.min(Math.floor(minutes / 60), 23), minutes % 60)
   }
 
@@ -82,7 +83,7 @@ export function CalendarTimeGrid({
                 onClick={() => onShowDay?.(day)}
                 className="flex flex-col items-center gap-0.5 border-l py-2 transition-colors enabled:hover:bg-muted/50"
               >
-                <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                <span className="text-[11px] font-medium text-muted-foreground uppercase">
                   {day.toLocaleDateString("en-US", { weekday: "short" })}
                 </span>
                 <span
@@ -149,10 +150,7 @@ export function CalendarTimeGrid({
 
             {timedByDay[index].map((item) => {
               const config = EVENT_TYPE_CONFIG[item.event.type]
-              const height = Math.max(
-                (item.height / 60) * HOUR_HEIGHT - 2,
-                22,
-              )
+              const height = Math.max((item.height / 60) * HOUR_HEIGHT - 2, 22)
 
               return (
                 <button

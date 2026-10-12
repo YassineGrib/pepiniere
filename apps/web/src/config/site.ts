@@ -1,5 +1,5 @@
 export const siteConfig = {
-  name: "Nexora",
+  name: "Pépinière ERP",
   description:
-    "A modern CRM SaaS starter built with TanStack Start and shadcn/ui.",
+    "ERP de production pour pépinières forestières — نظام تسيير إنتاج المشاتل",
 }

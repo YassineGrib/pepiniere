@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
+import type { FormEvent } from "react"
 import {
   AlertTriangle,
   Check,
   CheckCircle2,
-  Copy,
   Eye,
   EyeOff,
   KeyRound,
@@ -130,8 +130,9 @@ export function SecuritySettings() {
       {/* Header */}
       <div>
         <h2 className="text-xl font-bold tracking-tight">Security & Privacy</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">
-          Manage your account password, multi-factor authentication, and active sessions.
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Manage your account password, multi-factor authentication, and active
+          sessions.
         </p>
       </div>
 
@@ -150,7 +151,7 @@ export function SecuritySettings() {
             </div>
           </div>
 
-          <form onSubmit={handlePasswordSubmit} className="p-5 space-y-4">
+          <form onSubmit={handlePasswordSubmit} className="space-y-4 p-5">
             <div className="space-y-1.5">
               <Label htmlFor="current-password">Current password</Label>
               <div className="relative">
@@ -166,9 +167,13 @@ export function SecuritySettings() {
                 <button
                   type="button"
                   onClick={() => setShowCurrentPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  {showCurrentPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  {showCurrentPassword ? (
+                    <EyeOff className="size-4" />
+                  ) : (
+                    <Eye className="size-4" />
+                  )}
                 </button>
               </div>
             </div>
@@ -193,9 +198,13 @@ export function SecuritySettings() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {showNewPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showNewPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
                   </button>
                 </div>
 
@@ -247,9 +256,13 @@ export function SecuritySettings() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground transition-colors"
+                    className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showConfirmPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
                   </button>
                 </div>
               </div>
@@ -283,8 +296,8 @@ export function SecuritySettings() {
         </section>
 
         {/* Section 2: Two-Factor Authentication */}
-        <section className="rounded-xl border bg-card text-card-foreground shadow-xs p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="rounded-xl border bg-card p-5 text-card-foreground shadow-xs">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3.5">
               <div
                 className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
@@ -301,7 +314,9 @@ export function SecuritySettings() {
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-semibold">Two-factor authentication</h3>
+                  <h3 className="text-sm font-semibold">
+                    Two-factor authentication
+                  </h3>
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
                       twoFactorEnabled
@@ -312,9 +327,9 @@ export function SecuritySettings() {
                     {twoFactorEnabled ? "Active" : "Recommended"}
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground max-w-xl">
-                  Add an extra layer of defense by requiring an authentication code in addition
-                  to your main password during login.
+                <p className="max-w-xl text-xs text-muted-foreground">
+                  Add an extra layer of defense by requiring an authentication
+                  code in addition to your main password during login.
                 </p>
               </div>
             </div>
@@ -332,11 +347,11 @@ export function SecuritySettings() {
         </section>
 
         {/* Section 3: Active Sessions */}
-        <section className="rounded-xl border bg-card text-card-foreground shadow-xs p-5 space-y-4">
+        <section className="space-y-4 rounded-xl border bg-card p-5 text-card-foreground shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div>
               <h3 className="text-sm font-semibold">Active sessions</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="mt-0.5 text-xs text-muted-foreground">
                 Devices currently signed into your account.
               </p>
             </div>
@@ -404,21 +419,23 @@ export function SecuritySettings() {
                   key={session.id}
                   className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex min-w-0 items-center gap-3.5">
                     <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
                       <DeviceIcon className="size-4 text-muted-foreground" />
                     </div>
 
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-semibold truncate">{session.device}</p>
+                        <p className="truncate text-xs font-semibold">
+                          {session.device}
+                        </p>
                         {session.current && (
                           <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                             Current session
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-muted-foreground truncate">
+                      <p className="truncate text-[11px] text-muted-foreground">
                         {session.browser} • {session.location}
                       </p>
                       <p className="text-[10px] text-muted-foreground/80">

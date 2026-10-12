@@ -1,4 +1,3 @@
-
 "use client"
 
 import type { LucideIcon } from "lucide-react"
@@ -31,9 +30,8 @@ import {
   activityTypeStyles,
   activityStatusStyles,
   activityPriorityStyles,
-  type Activity,
-  type ActivityType,
 } from "./activity-data"
+import type { Activity, ActivityType } from "./activity-data"
 
 type ActivityDetailsSheetProps = {
   activity: Activity | null
@@ -55,8 +53,7 @@ const activityIconColors: Record<ActivityType, string> = {
   Meeting:
     "bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-400",
   Email: "bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400",
-  Task:
-    "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
+  Task: "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400",
   Note: "bg-muted text-muted-foreground",
 }
 
@@ -110,7 +107,7 @@ function DetailItem({
 
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <div className="break-words text-sm font-medium">{children}</div>
+        <div className="text-sm font-medium break-words">{children}</div>
       </div>
     </div>
   )
@@ -173,9 +170,7 @@ export function ActivityDetailsSheet({
 
           <div className="flex items-center gap-2 pt-2 text-xs text-muted-foreground">
             <Hash className="size-3.5" />
-            <span>
-              Activity ID: {activity.id.slice(0, 8).toUpperCase()}
-            </span>
+            <span>Activity ID: {activity.id.slice(0, 8).toUpperCase()}</span>
           </div>
         </SheetHeader>
 
@@ -196,7 +191,7 @@ export function ActivityDetailsSheet({
             </div>
 
             <div className="rounded-xl border bg-muted/20 p-4">
-              <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+              <p className="text-sm leading-6 whitespace-pre-wrap text-muted-foreground">
                 {activity.description || "No description provided."}
               </p>
             </div>
@@ -233,9 +228,7 @@ export function ActivityDetailsSheet({
                 <p className="truncate text-sm font-semibold">
                   {activity.owner || "Unassigned"}
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  Activity owner
-                </p>
+                <p className="text-xs text-muted-foreground">Activity owner</p>
               </div>
 
               <UserRound className="size-4 text-muted-foreground" />
@@ -288,9 +281,11 @@ export function ActivityDetailsSheet({
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
                 <div className="mb-2 flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
                   <CheckCircle2 className="size-4" />
-                  <span className="text-xs font-semibold">Activity Outcome</span>
+                  <span className="text-xs font-semibold">
+                    Activity Outcome
+                  </span>
                 </div>
-                <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+                <p className="text-sm leading-6 whitespace-pre-wrap text-muted-foreground">
                   {activity.outcome}
                 </p>
               </div>

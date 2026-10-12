@@ -21,7 +21,7 @@ const groups = [
     icon: Code2,
     title: "Source code",
     items: [
-      "Full Nexora CRM source code",
+      "Full Pépinière ERP source code",
       "All CRM modules included",
       "TanStack Start + React + TS",
       "Tailwind CSS integration",
@@ -55,7 +55,7 @@ export function Pricing() {
         <SectionHeading
           eyebrow="PRICING"
           title="Build faster. Pay once. Own the code."
-          description="Get the complete Nexora CRM template and use it as the foundation for your next CRM, SaaS product, or internal tool."
+          description="Get the complete Pépinière ERP template and use it as the foundation for your next CRM, SaaS product, or internal tool."
         />
       </Reveal>
 
@@ -70,20 +70,18 @@ export function Pricing() {
             >
               <div
                 aria-hidden
-                className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full bg-background/5 blur-2xl"
+                className="pointer-events-none absolute -top-16 -right-16 size-64 rounded-full bg-background/5 blur-2xl"
               />
 
               <div className="relative">
                 <span className="inline-flex rounded-full border border-background/20 px-3 py-1 text-xs font-medium text-background/70">
-                  Nexora CRM · Lifetime access
+                  Pépinière ERP · Lifetime access
                 </span>
 
                 <div className="mt-8 flex items-baseline gap-2">
-                  <span className="text-6xl font-bold tracking-tight">
-                    $49
-                  </span>
+                  <span className="text-6xl font-bold tracking-tight">$49</span>
 
-                  <span className="text-xs font-medium uppercase text-background/60">
+                  <span className="text-xs font-medium text-background/60 uppercase">
                     USD / one-time
                   </span>
                 </div>
@@ -98,7 +96,7 @@ export function Pricing() {
                   variant="secondary"
                   className="mt-8 h-12 w-full gap-2 text-sm font-semibold"
                 >
-                  Get Nexora Now
+                  Get Pépinière ERP Now
                   <ArrowRight className="size-4" />
                 </Button>
               </div>
@@ -117,24 +115,18 @@ export function Pricing() {
             </Reveal>
 
             {/* Features */}
-            <Reveal
-              variant="slideRight"
-              className="p-8 sm:p-10 lg:col-span-7"
-            >
+            <Reveal variant="slideRight" className="p-8 sm:p-10 lg:col-span-7">
               <h3 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                 Everything you need to launch immediately.
               </h3>
 
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Customize the codebase, connect your backend APIs, and ship
-                your product in days.
+                Customize the codebase, connect your backend APIs, and ship your
+                product in days.
               </p>
 
               {/* Feature Groups */}
-              <Stagger
-                delay={0.05}
-                className="mt-8 grid gap-8 sm:grid-cols-2"
-              >
+              <Stagger delay={0.05} className="mt-8 grid gap-8 sm:grid-cols-2">
                 {groups.map((group) => {
                   const Icon = group.icon
 
@@ -153,10 +145,7 @@ export function Pricing() {
 
                         <ul className="mt-4 space-y-2.5">
                           {group.items.map((item) => (
-                            <li
-                              key={item}
-                              className="flex items-start gap-2.5"
-                            >
+                            <li key={item} className="flex items-start gap-2.5">
                               <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />
 
                               <span className="text-xs text-foreground/80">

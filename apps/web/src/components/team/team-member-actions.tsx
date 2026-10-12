@@ -22,12 +22,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-import {
-  TEAM_ROLES,
-  type TeamMember,
-  type TeamRole,
-  type TeamStatus,
-} from "./team-data"
+import { TEAM_ROLES } from "./team-data"
+import type { TeamMember, TeamRole, TeamStatus } from "./team-data"
 import { TeamDeleteDialog } from "./team-delete-dialog"
 
 interface TeamMemberActionsProps {
@@ -55,7 +51,7 @@ export function TeamMemberActions({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={`Actions for ${member.name}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
@@ -74,7 +70,9 @@ export function TeamMemberActions({
               <DropdownMenuSubContent>
                 <DropdownMenuRadioGroup
                   value={member.role}
-                  onValueChange={(role) => onChangeRole(member.id, role as TeamRole)}
+                  onValueChange={(role) =>
+                    onChangeRole(member.id, role as TeamRole)
+                  }
                 >
                   {TEAM_ROLES.map((role) => (
                     <DropdownMenuRadioItem key={role} value={role}>
@@ -93,7 +91,10 @@ export function TeamMemberActions({
               {!isInvited && (
                 <DropdownMenuItem
                   onClick={() =>
-                    onSetStatus(member.id, isDeactivated ? "Active" : "Deactivated")
+                    onSetStatus(
+                      member.id,
+                      isDeactivated ? "Active" : "Deactivated"
+                    )
                   }
                 >
                   {isDeactivated ? (

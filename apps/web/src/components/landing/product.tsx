@@ -14,7 +14,7 @@ export function Product() {
     >
       {/* Background Radial Dot Pattern */}
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_100%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.12)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_at_center,black_40%,transparent_100%)] [background-size:24px_24px]"
         aria-hidden="true"
       />
 
@@ -23,7 +23,7 @@ export function Product() {
         <SectionHeading
           eyebrow="PRODUCT"
           title="Everything your team needs to manage the entire sales process."
-          description="Nexora brings leads, contacts, companies, deals, activities, and analytics into one focused workspace."
+          description="Pépinière ERP brings leads, contacts, companies, deals, activities, and analytics into one focused workspace."
         />
       </Reveal>
 
@@ -36,14 +36,14 @@ export function Product() {
               ONE WORKSPACE
             </p>
 
-            <h3 className="mt-5 text-balance text-3xl font-semibold tracking-[-0.035em] sm:text-4xl">
+            <h3 className="mt-5 text-3xl font-semibold tracking-[-0.035em] text-balance sm:text-4xl">
               Keep your entire customer journey connected.
             </h3>
 
             <p className="mt-5 text-base leading-7 text-muted-foreground">
-              Stop jumping between disconnected tools. Nexora gives your team
-              one place to organize relationships, track opportunities, and keep
-              every part of the sales process moving.
+              Stop jumping between disconnected tools. Pépinière ERP gives your
+              team one place to organize relationships, track opportunities, and
+              keep every part of the sales process moving.
             </p>
 
             {/* Benefits */}
@@ -132,7 +132,7 @@ export function Product() {
                 </div>
 
                 <div className="mx-auto hidden h-6 w-64 items-center justify-center rounded-md border bg-background text-[11px] text-muted-foreground sm:flex">
-                  app.nexora.crm/dashboard
+                  app.pepiniere.dz/dashboard
                 </div>
 
                 <div className="w-12" />
@@ -142,7 +142,7 @@ export function Product() {
               <div className="overflow-hidden bg-muted/20">
                 <img
                   src={`${import.meta.env.BASE_URL}screenshots/calender.png`}
-                  alt="Nexora CRM dashboard"
+                  alt="Pépinière ERP dashboard"
                   className="block h-auto w-full dark:hidden"
                 />
 

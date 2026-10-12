@@ -1,18 +1,13 @@
-
 "use client"
 
 import { useMemo, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { ActivitiesHeader } from "@/components/activities/activities-header"
-import {
-  ActivitiesToolbar,
-  type ActivityFilters,
-} from "@/components/activities/activities-toolbar"
-import {
-  ActivitiesTabs,
-  type ActivityTab,
-} from "@/components/activities/activities-tabs"
+import { ActivitiesToolbar } from "@/components/activities/activities-toolbar"
+import type { ActivityFilters } from "@/components/activities/activities-toolbar"
+import { ActivitiesTabs } from "@/components/activities/activities-tabs"
+import type { ActivityTab } from "@/components/activities/activities-tabs"
 import { ActivitiesList } from "@/components/activities/activities-list"
 import { CreateActivitySheet } from "@/components/activities/create-activity-sheet"
 import { ActivityDetailsSheet } from "@/components/activities/activity-details-sheet"
@@ -42,12 +37,8 @@ function getDateOffset(days: number) {
 }
 
 function ActivitiesPage() {
-  const {
-    activities,
-    createActivity,
-    completeActivity,
-    deleteActivity,
-  } = useActivities()
+  const { activities, createActivity, completeActivity, deleteActivity } =
+    useActivities()
 
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isDetailsOpen, setIsDetailsOpen] = useState(false)
@@ -85,8 +76,7 @@ function ActivitiesPage() {
     past7Days: string,
     search: string
   ) => {
-    const matchesType =
-      filters.type === "all" || activity.type === filters.type
+    const matchesType = filters.type === "all" || activity.type === filters.type
 
     const matchesStatus =
       filters.status === "all" || activity.status === filters.status
@@ -124,8 +114,7 @@ function ActivitiesPage() {
         search
       )
 
-      const matchesTab =
-        activeTab === "all" || activity.status === activeTab
+      const matchesTab = activeTab === "all" || activity.status === activeTab
 
       return matchesFilters && matchesTab
     })
@@ -138,13 +127,7 @@ function ActivitiesPage() {
     const search = searchQuery.trim().toLowerCase()
 
     const matchingActivities = activities.filter((activity) =>
-      matchesToolbarFilters(
-        activity,
-        today,
-        next7Days,
-        past7Days,
-        search
-      )
+      matchesToolbarFilters(activity, today, next7Days, past7Days, search)
     )
 
     return {
@@ -190,9 +173,7 @@ function ActivitiesPage() {
 
   return (
     <div className="space-y-6">
-      <ActivitiesHeader
-        onCreate={() => setIsCreateOpen(true)}
-      />
+      <ActivitiesHeader onCreate={() => setIsCreateOpen(true)} />
 
       <ActivitiesToolbar
         searchQuery={searchQuery}

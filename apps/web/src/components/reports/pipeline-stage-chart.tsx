@@ -20,8 +20,8 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from "@workspace/ui/components/chart"
+import type { ChartConfig } from "@workspace/ui/components/chart"
 
 // -----------------------------------------------------------------------------
 // Data
@@ -105,29 +105,19 @@ const chartConfig = {
 
 export function PipelineStageChart() {
   const open = stages.filter(
-    (stage) =>
-      stage.stage !== "Won" &&
-      stage.stage !== "Lost",
+    (stage) => stage.stage !== "Won" && stage.stage !== "Lost"
   )
 
-  const openDeals = open.reduce(
-    (sum, stage) => sum + stage.deals,
-    0,
-  )
+  const openDeals = open.reduce((sum, stage) => sum + stage.deals, 0)
 
-  const openValue = open.reduce(
-    (sum, stage) => sum + stage.value,
-    0,
-  )
+  const openValue = open.reduce((sum, stage) => sum + stage.value, 0)
 
   return (
     <Card className="w-full">
       <CardHeader>
         <CardTitle>Pipeline by Stage</CardTitle>
 
-        <CardDescription>
-          Current opportunity distribution
-        </CardDescription>
+        <CardDescription>Current opportunity distribution</CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
@@ -144,21 +134,14 @@ export function PipelineStageChart() {
           </div>
 
           <div className="text-right">
-            <p className="text-sm font-semibold">
-              {openDeals}
-            </p>
+            <p className="text-sm font-semibold">{openDeals}</p>
 
-            <p className="text-xs text-muted-foreground">
-              Open deals
-            </p>
+            <p className="text-xs text-muted-foreground">Open deals</p>
           </div>
         </div>
 
         {/* Chart */}
-        <ChartContainer
-          config={chartConfig}
-          className="h-[320px] w-full"
-        >
+        <ChartContainer config={chartConfig} className="h-[320px] w-full">
           <BarChart
             data={stages}
             margin={{
@@ -202,11 +185,7 @@ export function PipelineStageChart() {
                     patternUnits="userSpaceOnUse"
                     patternTransform="rotate(45)"
                   >
-                    <rect
-                      width="8"
-                      height="8"
-                      fill={stage.fill}
-                    />
+                    <rect width="8" height="8" fill={stage.fill} />
 
                     <line
                       x1="0"
@@ -250,9 +229,7 @@ export function PipelineStageChart() {
               axisLine={false}
               width={45}
               tick={{ fontSize: 11 }}
-              tickFormatter={(value) =>
-                formatCompactCurrency(value)
-              }
+              tickFormatter={(value) => formatCompactCurrency(value)}
             />
 
             <ChartTooltip
@@ -262,29 +239,18 @@ export function PipelineStageChart() {
               }}
               content={
                 <ChartTooltipContent
-                  formatter={(value) =>
-                    formatCompactCurrency(Number(value))
-                  }
+                  formatter={(value) => formatCompactCurrency(Number(value))}
                 />
               }
             />
 
-            <Bar
-              dataKey="value"
-              radius={[6, 6, 0, 0]}
-              barSize={42}
-            >
+            <Bar dataKey="value" radius={[6, 6, 0, 0]} barSize={42}>
               {stages.map((stage) => {
                 const patternId = `pipeline-stripe-${stage.stage
                   .replace(/\s+/g, "-")
                   .toLowerCase()}`
 
-                return (
-                  <Cell
-                    key={stage.stage}
-                    fill={`url(#${patternId})`}
-                  />
-                )
+                return <Cell key={stage.stage} fill={`url(#${patternId})`} />
               })}
 
               <LabelList

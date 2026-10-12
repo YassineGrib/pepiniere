@@ -13,12 +13,10 @@ import {
 } from "@workspace/ui/components/sheet"
 import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
-import {
-  EVENT_TYPES,
-  EVENT_TYPE_CONFIG,
-  type CalendarEvent,
-} from "./calendar-data"
-import { draftToEvent, type EventDraft } from "./calendar-draft"
+import { EVENT_TYPES, EVENT_TYPE_CONFIG } from "./calendar-data"
+import type { CalendarEvent } from "./calendar-data"
+import { draftToEvent } from "./calendar-draft"
+import type { EventDraft } from "./calendar-draft"
 
 interface EventFormSheetProps {
   open: boolean
@@ -39,7 +37,10 @@ export function EventFormSheet({
 
   const isEdit = Boolean(initial.id)
 
-  const update = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => {
+  const update = <TKey extends keyof EventDraft>(
+    key: TKey,
+    value: EventDraft[TKey]
+  ) => {
     setDraft((current) => ({ ...current, [key]: value }))
     setError("")
   }

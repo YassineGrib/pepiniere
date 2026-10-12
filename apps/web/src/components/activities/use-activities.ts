@@ -1,13 +1,9 @@
-
 "use client"
 
 import { useState } from "react"
 
-import {
-  activities as initialActivities,
-  type Activity,
-  type ActivityStatus,
-} from "./activity-data"
+import { activities as initialActivities } from "./activity-data"
+import type { Activity } from "./activity-data"
 
 export function useActivities() {
   const [activities, setActivities] = useState<Activity[]>(initialActivities)
@@ -26,17 +22,13 @@ export function useActivities() {
   const completeActivity = (activity: Activity) => {
     setActivities((prev) =>
       prev.map((item) =>
-        item.id === activity.id
-          ? { ...item, status: "Completed" as ActivityStatus }
-          : item
+        item.id === activity.id ? { ...item, status: "Completed" } : item
       )
     )
   }
 
   const deleteActivity = (activity: Activity) => {
-    setActivities((prev) =>
-      prev.filter((item) => item.id !== activity.id)
-    )
+    setActivities((prev) => prev.filter((item) => item.id !== activity.id))
   }
 
   const updateActivity = (updatedActivity: Activity) => {

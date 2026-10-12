@@ -1,10 +1,6 @@
 import { Badge } from "@workspace/ui/components/badge"
-import {
-  ROLE_CONFIG,
-  STATUS_CONFIG,
-  type TeamRole,
-  type TeamStatus,
-} from "./team-data"
+import { ROLE_CONFIG, STATUS_CONFIG } from "./team-data"
+import type { TeamRole, TeamStatus } from "./team-data"
 
 export function RoleBadge({ role }: { role: TeamRole }) {
   const Icon = ROLE_CONFIG[role].icon

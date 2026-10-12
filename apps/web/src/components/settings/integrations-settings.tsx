@@ -31,11 +31,7 @@ import { Label } from "@workspace/ui/components/label"
 // -----------------------------------------------------------------------------
 
 type IntegrationCategory =
-  | "Communication"
-  | "Productivity"
-  | "Automation"
-  | "Payments"
-  | "Storage"
+  "Communication" | "Productivity" | "Automation" | "Payments" | "Storage"
 
 type Integration = {
   id: string
@@ -56,7 +52,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "gmail",
     name: "Gmail",
-    description: "Sync emails, threads, and manage customer communications seamlessly.",
+    description:
+      "Sync emails, threads, and manage customer communications seamlessly.",
     category: "Communication",
     icon: Mail,
     connected: true,
@@ -66,7 +63,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "slack",
     name: "Slack",
-    description: "Receive instant CRM notifications and stage updates in Slack channels.",
+    description:
+      "Receive instant CRM notifications and stage updates in Slack channels.",
     category: "Communication",
     icon: MessageSquare,
     connected: false,
@@ -93,7 +91,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "zapier",
     name: "Zapier",
-    description: "Automate complex workflows between Nexora and 5,000+ apps.",
+    description:
+      "Automate complex workflows between Pépinière ERP and 5,000+ apps.",
     category: "Automation",
     icon: Workflow,
     connected: false,
@@ -102,7 +101,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "stripe",
     name: "Stripe",
-    description: "Sync customer payment activity, invoices, and subscriptions with CRM records.",
+    description:
+      "Sync customer payment activity, invoices, and subscriptions with CRM records.",
     category: "Payments",
     icon: CreditCard,
     connected: false,
@@ -110,7 +110,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "google-drive",
     name: "Google Drive",
-    description: "Access, attach, and organize customer-related documents and contracts.",
+    description:
+      "Access, attach, and organize customer-related documents and contracts.",
     category: "Storage",
     icon: Cloud,
     connected: false,
@@ -118,7 +119,8 @@ const initialIntegrations: Integration[] = [
   {
     id: "webhooks",
     name: "Webhooks",
-    description: "Send realtime event payloads directly to your internal custom applications.",
+    description:
+      "Send realtime event payloads directly to your internal custom applications.",
     category: "Automation",
     icon: Plug,
     connected: false,
@@ -144,8 +146,7 @@ export function IntegrationsSettings() {
   const [integrations, setIntegrations] =
     useState<Integration[]>(initialIntegrations)
   const [search, setSearch] = useState("")
-  const [activeCategory, setActiveCategory] =
-    useState<CategoryFilter>("All")
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All")
   const [showConnectedOnly, setShowConnectedOnly] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [isSyncing, setIsSyncing] = useState(false)
@@ -214,9 +215,12 @@ export function IntegrationsSettings() {
       {/* Page Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Integrations & Apps</h2>
+          <h2 className="text-xl font-bold tracking-tight">
+            Integrations & Apps
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Connect your tech stack to automate workflows and sync data with Nexora.
+            Connect your tech stack to automate workflows and sync data with
+            Pépinière ERP.
           </p>
         </div>
 
@@ -227,7 +231,9 @@ export function IntegrationsSettings() {
           disabled={isSyncing}
           className="self-start sm:self-auto"
         >
-          <RefreshCw className={`mr-2 size-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+          <RefreshCw
+            className={`mr-2 size-3.5 ${isSyncing ? "animate-spin" : ""}`}
+          />
           {isSyncing ? "Refreshing..." : "Sync Status"}
         </Button>
       </div>
@@ -261,7 +267,9 @@ export function IntegrationsSettings() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-bold tabular-nums">{integrations.length}</span>
+            <span className="text-2xl font-bold tabular-nums">
+              {integrations.length}
+            </span>
             <span className="text-xs text-muted-foreground">available</span>
           </div>
         </div>
@@ -276,11 +284,12 @@ export function IntegrationsSettings() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <span className="text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
               {connectedCount}
             </span>
             <span className="text-xs text-muted-foreground">
-              {Math.round((connectedCount / integrations.length) * 100)}% enabled
+              {Math.round((connectedCount / integrations.length) * 100)}%
+              enabled
             </span>
           </div>
         </div>
@@ -295,7 +304,9 @@ export function IntegrationsSettings() {
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-2xl font-bold tabular-nums text-primary">100%</span>
+            <span className="text-2xl font-bold text-primary tabular-nums">
+              100%
+            </span>
             <span className="text-xs text-muted-foreground">Operational</span>
           </div>
         </div>
@@ -305,7 +316,7 @@ export function IntegrationsSettings() {
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -315,7 +326,7 @@ export function IntegrationsSettings() {
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3.5" />
               </button>
@@ -353,7 +364,7 @@ export function IntegrationsSettings() {
               >
                 {cat}
                 <span
-                  className={`ml-1.5 rounded-full px-1.5 py-0.2 text-[10px] ${
+                  className={`py-0.2 ml-1.5 rounded-full px-1.5 text-[10px] ${
                     activeCategory === cat
                       ? "bg-primary-foreground/20 text-primary-foreground"
                       : "bg-muted text-muted-foreground"
@@ -377,7 +388,9 @@ export function IntegrationsSettings() {
               <div
                 key={item.id}
                 className={`group relative flex flex-col justify-between rounded-xl border bg-card p-5 transition-all hover:shadow-xs ${
-                  item.connected ? "border-emerald-500/30" : "hover:border-primary/40"
+                  item.connected
+                    ? "border-emerald-500/30"
+                    : "hover:border-primary/40"
                 }`}
               >
                 <div>
@@ -396,11 +409,14 @@ export function IntegrationsSettings() {
                     <div className="flex items-center gap-1.5">
                       {item.connected ? (
                         <Badge className="gap-1 border-0 bg-emerald-500/10 text-[11px] font-medium text-emerald-600 hover:bg-emerald-500/10 dark:text-emerald-400">
-                          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
                           Connected
                         </Badge>
                       ) : item.popular ? (
-                        <Badge variant="secondary" className="text-[11px] font-normal">
+                        <Badge
+                          variant="secondary"
+                          className="text-[11px] font-normal"
+                        >
                           Popular
                         </Badge>
                       ) : null}
@@ -415,14 +431,14 @@ export function IntegrationsSettings() {
                         {item.category}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground leading-relaxed line-clamp-2">
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                       {item.description}
                     </p>
                   </div>
                 </div>
 
                 {/* Footer Controls */}
-                <div className="mt-5 pt-3 border-t flex items-center gap-2">
+                <div className="mt-5 flex items-center gap-2 border-t pt-3">
                   <Button
                     className="flex-1 text-xs"
                     size="sm"
@@ -490,13 +506,16 @@ export function IntegrationsSettings() {
               <Code2 className="size-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold">Developer API & Custom Webhooks</h3>
+              <h3 className="text-sm font-semibold">
+                Developer API & Custom Webhooks
+              </h3>
               <p className="text-xs text-muted-foreground">
-                Build bespoke integrations or stream CRM events to your own servers.
+                Build bespoke integrations or stream CRM events to your own
+                servers.
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="text-[11px] font-mono">
+          <Badge variant="outline" className="font-mono text-[11px]">
             API v2.0
           </Badge>
         </div>
@@ -513,9 +532,9 @@ export function IntegrationsSettings() {
                   type="password"
                   readOnly
                   value="nx_live_994a02f883b120c85d7e"
-                  className="font-mono text-xs pr-10"
+                  className="pr-10 font-mono text-xs"
                 />
-                <Key className="absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Key className="absolute top-1/2 right-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
               </div>
               <Button size="sm" variant="outline" onClick={handleCopyApiKey}>
                 <Copy className="mr-1.5 size-3.5" />
@@ -527,9 +546,7 @@ export function IntegrationsSettings() {
           <p className="text-xs text-muted-foreground">
             Looking to configure outgoing endpoints? Head to the{" "}
             <button
-              onClick={() =>
-                setNotice("Webhook management console loaded.")
-              }
+              onClick={() => setNotice("Webhook management console loaded.")}
               className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
             >
               Webhook Console
@@ -553,7 +570,9 @@ export function IntegrationsSettings() {
                   })()}
                 </div>
                 <div>
-                  <h3 className="font-semibold">{selectedIntegration.name} Settings</h3>
+                  <h3 className="font-semibold">
+                    {selectedIntegration.name} Settings
+                  </h3>
                   <p className="text-xs text-muted-foreground">
                     Configure synchronization preferences
                   </p>
@@ -570,7 +589,7 @@ export function IntegrationsSettings() {
             <div className="mt-4 space-y-4">
               <div className="space-y-1">
                 <Label className="text-xs">Sync Frequency</Label>
-                <select className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring">
+                <select className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
                   <option value="realtime">Real-time (Instant)</option>
                   <option value="15min">Every 15 minutes</option>
                   <option value="hourly">Hourly</option>

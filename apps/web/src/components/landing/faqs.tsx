@@ -14,42 +14,42 @@ import { Reveal } from "./motion"
 
 const faqs = [
   {
-    question: "What is Nexora CRM?",
+    question: "What is Pépinière ERP?",
     answer:
-      "Nexora is a modern CRM template built for developers who want a polished starting point for building CRM and SaaS applications. It includes ready-made interfaces for leads, contacts, companies, deals, activities, calendar, team management, reports, and settings.",
+      "Pépinière ERP is a modern CRM template built for developers who want a polished starting point for building CRM and SaaS applications. It includes ready-made interfaces for leads, contacts, companies, deals, activities, calendar, team management, reports, and settings.",
   },
   {
-    question: "What technologies does Nexora use?",
+    question: "What technologies does Pépinière ERP use?",
     answer:
-      "Nexora is built with TanStack Start, React, TypeScript, Tailwind CSS, and shadcn/ui. It also uses TanStack Table for data-heavy interfaces and modern React libraries for charts and other UI functionality.",
+      "Pépinière ERP is built with TanStack Start, React, TypeScript, Tailwind CSS, and shadcn/ui. It also uses TanStack Table for data-heavy interfaces and modern React libraries for charts and other UI functionality.",
   },
   {
     question: "Do I get the full source code?",
     answer:
-      "Yes. The purchase includes the complete Nexora source code so you can customize the interface, modify components, connect your own backend, and adapt the template to your project.",
+      "Yes. The purchase includes the complete Pépinière ERP source code so you can customize the interface, modify components, connect your own backend, and adapt the template to your project.",
   },
   {
-    question: "Can I customize Nexora?",
+    question: "Can I customize Pépinière ERP?",
     answer:
-      "Yes. Nexora is designed to be customized. You can change the branding, colors, layouts, components, navigation, CRM workflows, and connect it to your own APIs or backend services.",
+      "Yes. Pépinière ERP is designed to be customized. You can change the branding, colors, layouts, components, navigation, CRM workflows, and connect it to your own APIs or backend services.",
   },
   {
-    question: "Is Nexora responsive?",
+    question: "Is Pépinière ERP responsive?",
     answer:
       "Yes. The interface is designed to work across desktop, tablet, and mobile screen sizes. The layouts, tables, navigation, forms, and other CRM interfaces are built with responsive behavior in mind.",
   },
   {
-    question: "Does Nexora include a backend?",
+    question: "Does Pépinière ERP include a backend?",
     answer:
-      "Nexora is primarily a frontend CRM template and UI foundation. You can connect it to your preferred backend, database, authentication system, APIs, or SaaS infrastructure.",
+      "Pépinière ERP is primarily a frontend CRM template and UI foundation. You can connect it to your preferred backend, database, authentication system, APIs, or SaaS infrastructure.",
   },
   {
-    question: "Does Nexora include dark mode?",
+    question: "Does Pépinière ERP include dark mode?",
     answer:
-      "Yes. Nexora includes both light and dark themes using the application's theme system, allowing you to provide users with a consistent experience in either mode.",
+      "Yes. Pépinière ERP includes both light and dark themes using the application's theme system, allowing you to provide users with a consistent experience in either mode.",
   },
   {
-    question: "Will Nexora receive updates?",
+    question: "Will Pépinière ERP receive updates?",
     answer:
       "Yes. Updates can include improvements, bug fixes, UI enhancements, and compatibility updates as the project evolves.",
   },
@@ -62,14 +62,11 @@ export function Faqs() {
         <SectionHeading
           eyebrow="FAQS"
           title="Questions & Answers"
-          description="Everything you need to know about Nexora CRM and how to get started."
+          description="Everything you need to know about Pépinière ERP and how to get started."
         />
       </Reveal>
 
-      <Reveal
-        variant="scaleIn"
-        className="mx-auto mt-16 max-w-4xl"
-      >
+      <Reveal variant="scaleIn" className="mx-auto mt-16 max-w-4xl">
         <Accordion className="w-full divide-y rounded-3xl border bg-card px-6 sm:px-10">
           {faqs.map((faq, index) => (
             <motion.div
@@ -83,10 +80,7 @@ export function Faqs() {
                 ease: [0.22, 1, 0.36, 1],
               }}
             >
-              <AccordionItem
-                value={`item-${index}`}
-                className="border-b-0"
-              >
+              <AccordionItem value={`item-${index}`} className="border-b-0">
                 <AccordionTrigger className="gap-4 py-6 text-left hover:no-underline">
                   <span className="flex items-baseline gap-4">
                     <span className="font-mono text-xs text-muted-foreground/60">
@@ -99,7 +93,7 @@ export function Faqs() {
                   </span>
                 </AccordionTrigger>
 
-                <AccordionContent className="pb-6 pl-9 pr-8 text-sm leading-7 text-muted-foreground">
+                <AccordionContent className="pr-8 pb-6 pl-9 text-sm leading-7 text-muted-foreground">
                   {faq.answer}
                 </AccordionContent>
               </AccordionItem>

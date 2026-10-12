@@ -1,13 +1,9 @@
 "use client"
 
-import {
-  motion,
-  useReducedMotion,
-  type HTMLMotionProps,
-  type Variants,
-} from "motion/react"
+import { motion, useReducedMotion } from "motion/react"
+import type { HTMLMotionProps, Variants } from "motion/react"
 
-import { type CSSProperties } from "react"
+import type { CSSProperties } from "react"
 
 /* ---------- Tokens (change once, updates everywhere) ---------- */
 export const EASE = [0.22, 1, 0.36, 1] as const

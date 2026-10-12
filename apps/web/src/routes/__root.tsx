@@ -1,5 +1,6 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
 
+import { siteConfig } from "@/config/site"
 import appCss from "@workspace/ui/globals.css?url"
 
 import { ThemeProvider } from "@workspace/ui/components/theme-provider"
@@ -25,12 +26,11 @@ export const Route = createRootRoute({
         content: "width=device-width, initial-scale=1",
       },
       {
-        title: "Nexora CRM",
+        title: siteConfig.name,
       },
       {
         name: "description",
-        content:
-          "Nexora CRM — a modern CRM SaaS starter built with TanStack Start and shadcn/ui.",
+        content: siteConfig.description,
       },
     ],
     links: [

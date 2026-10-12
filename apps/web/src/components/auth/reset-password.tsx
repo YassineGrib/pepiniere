@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
+import type { FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { AnimatePresence, motion } from "motion/react"
 import { Eye, EyeOff, GalleryVerticalEnd, LockKeyhole } from "lucide-react"
@@ -52,7 +53,7 @@ export function ResetPassword() {
     <button
       type="button"
       onClick={() => setShowPassword((v) => !v)}
-      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+      className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
       aria-label={showPassword ? "Hide password" : "Show password"}
       aria-pressed={showPassword}
     >
@@ -78,7 +79,7 @@ export function ResetPassword() {
   return (
     <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
       {/* Dot pattern */}
-      <div className="pointer-events-none absolute inset-0 text-neutral-400/70 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)]" />
+      <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)] [background-size:16px_16px] text-neutral-400/70" />
 
       <header className="relative z-20 flex h-20 items-center justify-between px-6 lg:px-12">
         <Link
@@ -89,7 +90,7 @@ export function ResetPassword() {
           <div className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
             <GalleryVerticalEnd className="size-4" />
           </div>
-          Nexora
+          Pépinière ERP
         </Link>
         <p className="hero-in text-sm text-muted-foreground" style={step(1)}>
           Remembered your password?{" "}
@@ -127,7 +128,7 @@ export function ResetPassword() {
             </p>
 
             <div className="hero-in" style={step(5)}>
-              <p className="mb-5 mt-16 text-sm font-medium text-muted-foreground">
+              <p className="mt-16 mb-5 text-sm font-medium text-muted-foreground">
                 Trusted by leading teams
               </p>
               <div className="flex flex-wrap items-center gap-x-8 gap-y-4 opacity-80 dark:opacity-100">
@@ -153,7 +154,7 @@ export function ResetPassword() {
             <h2 className="text-xl font-semibold tracking-tight">
               Set a new password
             </h2>
-            <p className="mb-7 mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-1.5 mb-7 text-sm text-muted-foreground">
               Your new password must be different from the one you used before.
             </p>
 
@@ -262,7 +263,7 @@ export function ResetPassword() {
       </main>
 
       <footer
-        className="hero-in relative z-20 flex flex-col items-center justify-between gap-4 px-6 pb-6 pt-4 text-xs text-muted-foreground sm:flex-row sm:px-10 lg:px-12"
+        className="hero-in relative z-20 flex flex-col items-center justify-between gap-4 px-6 pt-4 pb-6 text-xs text-muted-foreground sm:flex-row sm:px-10 lg:px-12"
         style={step(6)}
       >
         <p>

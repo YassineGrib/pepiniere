@@ -1,15 +1,12 @@
 import { useState } from "react"
 import {
   AlertTriangle,
-  ArrowUpRight,
   Check,
   CreditCard,
   Download,
-  ExternalLink,
   FileText,
   HelpCircle,
   Plus,
-  Receipt,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -175,7 +172,9 @@ export function BillingSettings() {
     if (!plan) return
 
     setCurrentPlan(planId)
-    triggerNotice(`Your subscription has been updated to the ${plan.name} Plan.`)
+    triggerNotice(
+      `Your subscription has been updated to the ${plan.name} Plan.`
+    )
   }
 
   const handleAddPaymentMethod = (e: React.FormEvent) => {
@@ -270,7 +269,7 @@ export function BillingSettings() {
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold">{activePlan.name} Plan</h3>
                 <Badge className="border-0 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  <span className="mr-1.5 size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="mr-1.5 size-1.5 animate-pulse rounded-full bg-emerald-500" />
                   Active Subscription
                 </Badge>
               </div>
@@ -287,13 +286,16 @@ export function BillingSettings() {
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-2 border-t pt-4 md:border-t-0 md:pt-0 md:items-end">
+          <div className="flex flex-col items-start gap-2 border-t pt-4 md:items-end md:border-t-0 md:pt-0">
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-extrabold tracking-tight">
                 ${getPrice(activePlan)}
               </span>
               <span className="text-xs text-muted-foreground">
-                / {billingCycle === "yearly" ? "month (billed annually)" : "month"}
+                /{" "}
+                {billingCycle === "yearly"
+                  ? "month (billed annually)"
+                  : "month"}
               </span>
             </div>
             <Button
@@ -310,7 +312,7 @@ export function BillingSettings() {
         </div>
 
         {/* Usage Indicators */}
-        <div className="grid grid-cols-1 border-t bg-muted/20 px-6 py-4 sm:grid-cols-3 gap-4 text-xs">
+        <div className="grid grid-cols-1 gap-4 border-t bg-muted/20 px-6 py-4 text-xs sm:grid-cols-3">
           <div>
             <div className="flex justify-between text-muted-foreground">
               <span>Seats used</span>
@@ -334,7 +336,9 @@ export function BillingSettings() {
           <div>
             <div className="flex justify-between text-muted-foreground">
               <span>Monthly Workflows</span>
-              <span className="font-semibold text-foreground">1,420 / 2,500</span>
+              <span className="font-semibold text-foreground">
+                1,420 / 2,500
+              </span>
             </div>
             <div className="mt-1.5 h-1.5 w-full rounded-full bg-muted">
               <div className="h-full w-[56%] rounded-full bg-primary" />
@@ -344,7 +348,7 @@ export function BillingSettings() {
       </section>
 
       {/* Available Plans Selector */}
-      <section id="available-plans" className="space-y-4 scroll-mt-6">
+      <section id="available-plans" className="scroll-mt-6 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h3 className="text-base font-bold">Select Subscription Plan</h3>
@@ -360,7 +364,7 @@ export function BillingSettings() {
               onClick={() => setBillingCycle("monthly")}
               className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
                 billingCycle === "monthly"
-                  ? "bg-background shadow-xs text-foreground"
+                  ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -371,7 +375,7 @@ export function BillingSettings() {
               onClick={() => setBillingCycle("yearly")}
               className={`flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-all ${
                 billingCycle === "yearly"
-                  ? "bg-background shadow-xs text-foreground"
+                  ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -414,7 +418,7 @@ export function BillingSettings() {
                       </Badge>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-muted-foreground min-h-8">
+                  <p className="mt-1 min-h-8 text-xs text-muted-foreground">
                     {plan.description}
                   </p>
 
@@ -429,7 +433,7 @@ export function BillingSettings() {
 
                   <div className="my-4 border-t" />
 
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
+                  <p className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                     Features included
                   </p>
                   <ul className="space-y-2.5 text-xs text-muted-foreground">
@@ -444,11 +448,15 @@ export function BillingSettings() {
 
                 <Button
                   className="mt-6 w-full text-xs"
-                  variant={isCurrent ? "outline" : plan.popular ? "default" : "outline"}
+                  variant={
+                    isCurrent ? "outline" : plan.popular ? "default" : "outline"
+                  }
                   disabled={isCurrent}
                   onClick={() => handlePlanChange(plan.id)}
                 >
-                  {isCurrent ? "Current Active Plan" : `Upgrade to ${plan.name}`}
+                  {isCurrent
+                    ? "Current Active Plan"
+                    : `Upgrade to ${plan.name}`}
                 </Button>
               </div>
             )
@@ -498,7 +506,7 @@ export function BillingSettings() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
                     Expires {pm.expiry}
                   </p>
                 </div>
@@ -571,7 +579,9 @@ export function BillingSettings() {
                 </div>
                 <div>
                   <p className="font-semibold">{invoice.id}</p>
-                  <p className="text-[11px] text-muted-foreground">{invoice.plan}</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    {invoice.plan}
+                  </p>
                 </div>
               </div>
 
@@ -604,7 +614,9 @@ export function BillingSettings() {
                   size="sm"
                   variant="ghost"
                   className="h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-                  onClick={() => triggerNotice(`Downloading PDF for ${invoice.id}...`)}
+                  onClick={() =>
+                    triggerNotice(`Downloading PDF for ${invoice.id}...`)
+                  }
                 >
                   <Download className="size-3.5" />
                   PDF
@@ -623,14 +635,15 @@ export function BillingSettings() {
               Cancel Subscription
             </h3>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Once canceled, your account will downgrade to Free at the end of current cycle.
+              Once canceled, your account will downgrade to Free at the end of
+              current cycle.
             </p>
           </div>
 
           <Button
             variant="outline"
             size="sm"
-            className="border-destructive/30 text-destructive hover:bg-destructive/10 text-xs"
+            className="border-destructive/30 text-xs text-destructive hover:bg-destructive/10"
             onClick={() => setShowCancelModal(true)}
           >
             Cancel Subscription
@@ -666,7 +679,7 @@ export function BillingSettings() {
                   placeholder="4532 •••• •••• 8888"
                   value={newCardNumber}
                   onChange={(e) => setNewCardNumber(e.target.value)}
-                  className="text-xs font-mono"
+                  className="font-mono text-xs"
                   required
                 />
               </div>
@@ -681,7 +694,7 @@ export function BillingSettings() {
                     placeholder="MM/YY"
                     value={newCardExpiry}
                     onChange={(e) => setNewCardExpiry(e.target.value)}
-                    className="text-xs font-mono"
+                    className="font-mono text-xs"
                     required
                   />
                 </div>
@@ -696,15 +709,17 @@ export function BillingSettings() {
                     maxLength={4}
                     value={newCardCvc}
                     onChange={(e) => setNewCardCvc(e.target.value)}
-                    className="text-xs font-mono"
+                    className="font-mono text-xs"
                     required
                   />
                 </div>
               </div>
 
               <div className="flex items-center gap-2 rounded-lg bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
-                <ShieldCheck className="size-4 text-emerald-500 shrink-0" />
-                <span>256-bit SSL encrypted & PCI-DSS compliant payment processing.</span>
+                <ShieldCheck className="size-4 shrink-0 text-emerald-500" />
+                <span>
+                  256-bit SSL encrypted & PCI-DSS compliant payment processing.
+                </span>
               </div>
 
               <div className="flex justify-end gap-2 border-t pt-4">
@@ -734,8 +749,12 @@ export function BillingSettings() {
               <h3 className="font-bold">Cancel Subscription?</h3>
             </div>
 
-            <p className="mt-4 text-xs text-muted-foreground leading-relaxed">
-              Are you sure you want to cancel your <strong>{activePlan.name} Plan</strong>? You will lose access to team collaboration tools, custom reporting, and workflow automation at the end of your current cycle on <strong>November 01, 2026</strong>.
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              Are you sure you want to cancel your{" "}
+              <strong>{activePlan.name} Plan</strong>? You will lose access to
+              team collaboration tools, custom reporting, and workflow
+              automation at the end of your current cycle on{" "}
+              <strong>November 01, 2026</strong>.
             </p>
 
             <div className="mt-6 flex justify-end gap-2 border-t pt-4">

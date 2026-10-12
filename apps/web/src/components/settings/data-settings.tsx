@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState } from "react"
+import type { DragEvent, ReactNode } from "react"
 import {
   Activity,
   AlertTriangle,
@@ -17,8 +18,8 @@ import {
   Upload,
   Users,
   X,
-  type LucideIcon,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
@@ -37,12 +38,48 @@ const initialCounts: Record<DataType, number> = {
   activities: 415,
 }
 
-const dataTypes: { id: DataType; label: string; description: string; icon: LucideIcon; color: string }[] = [
-  { id: "leads", label: "Leads", description: "Lead records and prospect information", icon: Users, color: "#3b82f6" },
-  { id: "contacts", label: "Contacts", description: "People and customer contact details", icon: Contact, color: "#10b981" },
-  { id: "companies", label: "Companies", description: "Organizations and account records", icon: Building2, color: "#8b5cf6" },
-  { id: "deals", label: "Deals", description: "Sales opportunities and deal records", icon: Archive, color: "#f59e0b" },
-  { id: "activities", label: "Activities", description: "Tasks, calls, meetings, and notes", icon: Activity, color: "#f43f5e" },
+const dataTypes: {
+  id: DataType
+  label: string
+  description: string
+  icon: LucideIcon
+  color: string
+}[] = [
+  {
+    id: "leads",
+    label: "Leads",
+    description: "Lead records and prospect information",
+    icon: Users,
+    color: "#3b82f6",
+  },
+  {
+    id: "contacts",
+    label: "Contacts",
+    description: "People and customer contact details",
+    icon: Contact,
+    color: "#10b981",
+  },
+  {
+    id: "companies",
+    label: "Companies",
+    description: "Organizations and account records",
+    icon: Building2,
+    color: "#8b5cf6",
+  },
+  {
+    id: "deals",
+    label: "Deals",
+    description: "Sales opportunities and deal records",
+    icon: Archive,
+    color: "#f59e0b",
+  },
+  {
+    id: "activities",
+    label: "Activities",
+    description: "Tasks, calls, meetings, and notes",
+    icon: Activity,
+    color: "#f43f5e",
+  },
 ]
 
 const sampleCsv: Record<DataType, string> = {
@@ -143,17 +180,25 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <Card className={`gap-0 border py-0 shadow-xs ring-0 ${danger ? "border-destructive/30" : ""}`}>
+    <Card
+      className={`gap-0 border py-0 shadow-xs ring-0 ${danger ? "border-destructive/30" : ""}`}
+    >
       <div className="flex items-start gap-3 border-b p-5">
         <div
           className={`flex size-9 shrink-0 items-center justify-center rounded-lg border ${
-            danger ? "border-destructive/20 bg-destructive/10 text-destructive" : "bg-muted/50 text-muted-foreground"
+            danger
+              ? "border-destructive/20 bg-destructive/10 text-destructive"
+              : "bg-muted/50 text-muted-foreground"
           }`}
         >
           <Icon className="size-4" />
         </div>
         <div>
-          <h3 className={`text-base font-semibold leading-tight ${danger ? "text-destructive" : ""}`}>{title}</h3>
+          <h3
+            className={`text-base leading-tight font-semibold ${danger ? "text-destructive" : ""}`}
+          >
+            {title}
+          </h3>
           <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
         </div>
       </div>
@@ -181,12 +226,18 @@ function TypeChips({
           aria-pressed={value === id}
           onClick={() => onChange(id)}
           className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-            value === id ? "border-primary bg-primary/5" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+            value === id
+              ? "border-primary bg-primary/5"
+              : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           }`}
         >
           <Icon className="size-4" />
           {label}
-          {counts && <span className="text-xs font-normal text-muted-foreground">{counts[id].toLocaleString()}</span>}
+          {counts && (
+            <span className="text-xs font-normal text-muted-foreground">
+              {counts[id].toLocaleString()}
+            </span>
+          )}
         </button>
       ))}
     </div>
@@ -208,7 +259,13 @@ export function DataSettings() {
   const [exportType, setExportType] = useState<DataType>("leads")
   const [retention, setRetention] = useState("365")
   const [backups, setBackups] = useState<Backup[]>([
-    { id: 1, name: "Initial demo backup", date: "Oct 01, 2026", size: "2.4 MB", status: "Completed" },
+    {
+      id: 1,
+      name: "Initial demo backup",
+      date: "Oct 01, 2026",
+      size: "2.4 MB",
+      status: "Completed",
+    },
   ])
   const [confirmClear, setConfirmClear] = useState(false)
   const [toast, setToast] = useState("")
@@ -220,7 +277,10 @@ export function DataSettings() {
     return () => clearTimeout(timer)
   }, [toast])
 
-  const totalRecords = Object.values(counts).reduce((total, count) => total + count, 0)
+  const totalRecords = Object.values(counts).reduce(
+    (total, count) => total + count,
+    0
+  )
 
   // ----- Import -----
   const loadFile = async (file: File | undefined) => {
@@ -233,10 +293,14 @@ export function DataSettings() {
     }
 
     try {
-      const lines = (await file.text()).split(/\r?\n/).filter((line) => line.trim())
+      const lines = (await file.text())
+        .split(/\r?\n/)
+        .filter((line) => line.trim())
       if (lines.length < 2) {
         setUpload(null)
-        return setImportError("The CSV file must contain a header and at least one row.")
+        return setImportError(
+          "The CSV file must contain a header and at least one row."
+        )
       }
       setUpload({
         file,
@@ -263,13 +327,17 @@ export function DataSettings() {
 
   const prepareImport = () => {
     if (!upload) return
-    setToast(`Import preview ready for ${upload.file.name}. Backend integration is required to import records.`)
+    setToast(
+      `Import preview ready for ${upload.file.name}. Backend integration is required to import records.`
+    )
   }
 
   // ----- Export -----
   const exportSample = () => {
-    downloadCsv(sampleCsv[exportType], `nexora-${exportType}-sample.csv`)
-    setToast(`A sample CSV for ${exportType} has been downloaded. Connect the backend to export live CRM records.`)
+    downloadCsv(sampleCsv[exportType], `pepiniere-${exportType}-sample.csv`)
+    setToast(
+      `A sample CSV for ${exportType} has been downloaded. Connect the backend to export live CRM records.`
+    )
   }
 
   // ----- Backups -----
@@ -284,7 +352,9 @@ export function DataSettings() {
       },
       ...current,
     ])
-    setToast("Demo backup entry created locally. Actual backups require backend storage.")
+    setToast(
+      "Demo backup entry created locally. Actual backups require backend storage."
+    )
   }
 
   // ----- Demo data -----
@@ -305,14 +375,22 @@ export function DataSettings() {
       {/* Header */}
       <div>
         <h2 className="text-xl font-semibold tracking-tight">Data</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Import, export, and manage your workspace data.</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Import, export, and manage your workspace data.
+        </p>
       </div>
 
       {/* Overview */}
-      <Section icon={Database} title="Data overview" description="A summary of the records in your workspace.">
+      <Section
+        icon={Database}
+        title="Data overview"
+        description="A summary of the records in your workspace."
+      >
         <div className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-3xl font-semibold tabular-nums tracking-tight">{totalRecords.toLocaleString()}</p>
+            <p className="text-3xl font-semibold tracking-tight tabular-nums">
+              {totalRecords.toLocaleString()}
+            </p>
             <p className="text-sm text-muted-foreground">Total records</p>
           </div>
         </div>
@@ -323,7 +401,10 @@ export function DataSettings() {
               <div
                 key={id}
                 className="h-full transition-all"
-                style={{ width: `${(counts[id] / totalRecords) * 100}%`, backgroundColor: color }}
+                style={{
+                  width: `${(counts[id] / totalRecords) * 100}%`,
+                  backgroundColor: color,
+                }}
               />
             ))}
         </div>
@@ -332,26 +413,39 @@ export function DataSettings() {
           {dataTypes.map(({ id, label, description, icon: Icon, color }) => (
             <div key={id} title={description} className="rounded-lg border p-3">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="flex size-6 items-center justify-center rounded-md" style={{ backgroundColor: `${color}1a`, color }}>
+                <span
+                  className="flex size-6 items-center justify-center rounded-md"
+                  style={{ backgroundColor: `${color}1a`, color }}
+                >
                   <Icon className="size-3.5" />
                 </span>
                 {label}
               </div>
-              <p className="mt-2 text-xl font-semibold tabular-nums">{counts[id].toLocaleString()}</p>
+              <p className="mt-2 text-xl font-semibold tabular-nums">
+                {counts[id].toLocaleString()}
+              </p>
               <p className="text-xs text-muted-foreground">
-                {totalRecords > 0 ? Math.round((counts[id] / totalRecords) * 100) : 0}% of total
+                {totalRecords > 0
+                  ? Math.round((counts[id] / totalRecords) * 100)
+                  : 0}
+                % of total
               </p>
             </div>
           ))}
         </div>
 
         <p className="text-xs text-muted-foreground">
-          These are sample counts for the frontend demo, not live database records.
+          These are sample counts for the frontend demo, not live database
+          records.
         </p>
       </Section>
 
       {/* Import */}
-      <Section icon={Upload} title="Import data" description="Upload a CSV file to prepare records for import into Nexora CRM.">
+      <Section
+        icon={Upload}
+        title="Import data"
+        description="Upload a CSV file to prepare records for import into Pépinière ERP."
+      >
         <div className="space-y-2">
           <p className="text-sm font-medium">Import to</p>
           <TypeChips value={importType} onChange={setImportType} />
@@ -380,26 +474,40 @@ export function DataSettings() {
             onDragLeave={() => setDragging(false)}
             onDrop={handleDrop}
             className={`flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
-              dragging ? "border-primary bg-primary/5" : "hover:border-foreground/30 hover:bg-muted/30"
+              dragging
+                ? "border-primary bg-primary/5"
+                : "hover:border-foreground/30 hover:bg-muted/30"
             }`}
           >
             <span className="flex size-11 items-center justify-center rounded-full border bg-background text-muted-foreground">
               <Upload className="size-5" />
             </span>
-            <span className="text-sm font-medium">Drop your CSV here, or click to browse</span>
-            <span className="text-xs text-muted-foreground">CSV files only. The first row must be a header.</span>
+            <span className="text-sm font-medium">
+              Drop your CSV here, or click to browse
+            </span>
+            <span className="text-xs text-muted-foreground">
+              CSV files only. The first row must be a header.
+            </span>
           </button>
         ) : (
           <div className="space-y-3">
             <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
               <FileSpreadsheet className="size-5 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{upload.file.name}</p>
+                <p className="truncate text-sm font-medium">
+                  {upload.file.name}
+                </p>
                 <p className="text-xs text-muted-foreground">
-                  {upload.rows} data rows · {(upload.file.size / 1024).toFixed(1)} KB
+                  {upload.rows} data rows ·{" "}
+                  {(upload.file.size / 1024).toFixed(1)} KB
                 </p>
               </div>
-              <Button type="button" variant="ghost" size="sm" onClick={removeUpload}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={removeUpload}
+              >
                 Remove
               </Button>
             </div>
@@ -409,7 +517,10 @@ export function DataSettings() {
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
                     {upload.headers.map((header, i) => (
-                      <th key={i} className="whitespace-nowrap px-3 py-2 font-medium">
+                      <th
+                        key={i}
+                        className="px-3 py-2 font-medium whitespace-nowrap"
+                      >
                         {header}
                       </th>
                     ))}
@@ -419,7 +530,7 @@ export function DataSettings() {
                   {upload.preview.map((row, r) => (
                     <tr key={r}>
                       {upload.headers.map((_, c) => (
-                        <td key={c} className="whitespace-nowrap px-3 py-2">
+                        <td key={c} className="px-3 py-2 whitespace-nowrap">
                           {row[c] ?? ""}
                         </td>
                       ))}
@@ -429,18 +540,25 @@ export function DataSettings() {
               </table>
             </div>
             <p className="text-xs text-muted-foreground">
-              Showing the first {upload.preview.length} of {upload.rows} rows. This is a preview only; no records have
-              been imported.
+              Showing the first {upload.preview.length} of {upload.rows} rows.
+              This is a preview only; no records have been imported.
             </p>
           </div>
         )}
 
-        {importError && <p className="text-sm text-destructive">{importError}</p>}
+        {importError && (
+          <p className="text-sm text-destructive">{importError}</p>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => downloadCsv(sampleCsv[importType], `nexora-${importType}-template.csv`)}
+            onClick={() =>
+              downloadCsv(
+                sampleCsv[importType],
+                `pepiniere-${importType}-template.csv`
+              )
+            }
             className="text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
             Download a {importType} CSV template
@@ -453,14 +571,23 @@ export function DataSettings() {
       </Section>
 
       {/* Export */}
-      <Section icon={Download} title="Export data" description="Download a CSV sample for a CRM data category.">
+      <Section
+        icon={Download}
+        title="Export data"
+        description="Download a CSV sample for a CRM data category."
+      >
         <div className="space-y-2">
           <p className="text-sm font-medium">Data type</p>
-          <TypeChips value={exportType} onChange={setExportType} counts={counts} />
+          <TypeChips
+            value={exportType}
+            onChange={setExportType}
+            counts={counts}
+          />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">
-            This downloads sample rows only. Live exports require backend integration.
+            This downloads sample rows only. Live exports require backend
+            integration.
           </p>
           <Button type="button" variant="outline" onClick={exportSample}>
             <Download className="mr-2 size-4" />
@@ -470,11 +597,17 @@ export function DataSettings() {
       </Section>
 
       {/* Backup */}
-      <Section icon={HardDrive} title="Data backup" description="Review demo backup entries and prepare the backup interface.">
+      <Section
+        icon={HardDrive}
+        title="Data backup"
+        description="Review demo backup entries and prepare the backup interface."
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium">Workspace backup</p>
-            <p className="text-sm text-muted-foreground">Create a local demo backup entry.</p>
+            <p className="text-sm text-muted-foreground">
+              Create a local demo backup entry.
+            </p>
           </div>
           <Button type="button" variant="outline" onClick={createBackup}>
             <RefreshCw className="mr-2 size-4" />
@@ -484,7 +617,10 @@ export function DataSettings() {
 
         <ul className="divide-y rounded-lg border">
           {backups.map((backup) => (
-            <li key={backup.id} className="flex flex-wrap items-center gap-3 p-3">
+            <li
+              key={backup.id}
+              className="flex flex-wrap items-center gap-3 p-3"
+            >
               <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                 <Archive className="size-4" />
               </div>
@@ -495,7 +631,9 @@ export function DataSettings() {
                   {backup.date}
                 </p>
               </div>
-              <span className="text-xs text-muted-foreground">{backup.size}</span>
+              <span className="text-xs text-muted-foreground">
+                {backup.size}
+              </span>
               <span className="flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                 <CheckCircle2 className="size-3.5" />
                 {backup.status}
@@ -505,7 +643,8 @@ export function DataSettings() {
         </ul>
 
         <p className="text-xs text-muted-foreground">
-          Backup entries are stored in local component state only. No files or database snapshots are created.
+          Backup entries are stored in local component state only. No files or
+          database snapshots are created.
         </p>
       </Section>
 
@@ -538,7 +677,11 @@ export function DataSettings() {
         <div className="flex justify-end">
           <Button
             type="button"
-            onClick={() => setToast("Retention preference saved locally. Backend enforcement is not configured.")}
+            onClick={() =>
+              setToast(
+                "Retention preference saved locally. Backend enforcement is not configured."
+              )
+            }
           >
             Save preference
           </Button>
@@ -555,9 +698,15 @@ export function DataSettings() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-medium">Clear demo data</p>
-            <p className="text-sm text-muted-foreground">Set the displayed sample record counts to zero.</p>
+            <p className="text-sm text-muted-foreground">
+              Set the displayed sample record counts to zero.
+            </p>
           </div>
-          <Button type="button" variant="destructive" onClick={() => setConfirmClear(true)}>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => setConfirmClear(true)}
+          >
             <Trash2 className="mr-2 size-4" />
             Clear demo data
           </Button>
@@ -565,9 +714,16 @@ export function DataSettings() {
 
         {confirmClear && (
           <div className="flex flex-col gap-3 rounded-lg border border-destructive/25 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm">Clear the displayed record counts? This only changes this page's local state.</p>
+            <p className="text-sm">
+              Clear the displayed record counts? This only changes this page's
+              local state.
+            </p>
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setConfirmClear(false)}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setConfirmClear(false)}
+              >
                 Cancel
               </Button>
               <Button size="sm" variant="destructive" onClick={clearDemoData}>
@@ -580,7 +736,9 @@ export function DataSettings() {
         <div className="flex flex-col justify-between gap-3 border-t pt-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-medium">Reset demo data</p>
-            <p className="text-sm text-muted-foreground">Restore the original sample record counts.</p>
+            <p className="text-sm text-muted-foreground">
+              Restore the original sample record counts.
+            </p>
           </div>
           <Button type="button" variant="outline" onClick={resetDemoData}>
             <RefreshCw className="mr-2 size-4" />
@@ -594,7 +752,7 @@ export function DataSettings() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+          className="fixed right-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" />
           <p className="text-sm">{toast}</p>

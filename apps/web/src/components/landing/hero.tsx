@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, type CSSProperties } from "react"
+import { useState } from "react"
+import type { CSSProperties } from "react"
 import { Link } from "@tanstack/react-router"
 import { motion } from "motion/react"
 import {
@@ -54,7 +55,7 @@ export function Hero() {
           <div className="hero-in" style={step(0)}>
             <a
               href="#features"
-              className="group mb-6 inline-flex items-center gap-2 rounded-full border bg-background/70 py-1 pl-1 pr-3.5 text-xs font-medium shadow-xs backdrop-blur transition-colors hover:bg-muted"
+              className="group mb-6 inline-flex items-center gap-2 rounded-full border bg-background/70 py-1 pr-3.5 pl-1 text-xs font-medium shadow-xs backdrop-blur transition-colors hover:bg-muted"
             >
               <span className="flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-background">
                 <Sparkles className="size-3" />
@@ -66,7 +67,7 @@ export function Hero() {
           </div>
 
           <h1
-            className="hero-in text-balance text-4xl font-medium leading-[1.04] tracking-[-0.04em] sm:text-5xl lg:text-6xl"
+            className="hero-in text-4xl leading-[1.04] font-medium tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl"
             style={step(1)}
           >
             The modern CRM
@@ -75,7 +76,7 @@ export function Hero() {
           </h1>
 
           <p
-            className="hero-in mx-auto mt-6 max-w-2xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg"
+            className="hero-in mx-auto mt-6 max-w-2xl text-base leading-7 text-pretty text-muted-foreground sm:text-lg"
             style={step(2)}
           >
             Build your next CRM faster with a polished, production-ready
@@ -92,7 +93,7 @@ export function Hero() {
                 href="#pricing"
                 className={`${buttonVariants({ size: "lg" })} h-11 gap-2 px-6 shadow-lg shadow-foreground/10`}
               >
-                Get Nexora
+                Get Pépinière ERP
                 <ArrowRight className="size-4" />
               </a>
             </motion.div>
@@ -110,7 +111,7 @@ export function Hero() {
           </div>
 
           <div className="hero-in" style={step(4)}>
-            <p className="mb-3 mt-6 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            <p className="mt-6 mb-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
               Built with modern web technologies
             </p>
             <ul className="flex flex-wrap items-center justify-center gap-2">
@@ -134,7 +135,7 @@ export function Hero() {
           <div className="mb-4 flex justify-center">
             <div
               role="tablist"
-              className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border bg-background/80 p-1.5 shadow-xs backdrop-blur-md [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="inline-flex max-w-full [scrollbar-width:none] items-center gap-1 overflow-x-auto rounded-full border bg-background/80 p-1.5 shadow-xs backdrop-blur-md [&::-webkit-scrollbar]:hidden"
             >
               {TABS.map((t) => {
                 const active = tab.id === t.id
@@ -146,20 +147,27 @@ export function Hero() {
                     aria-selected={active}
                     aria-label={t.label}
                     onClick={() => setTab(t)}
-                    className={`relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition-colors sm:px-4 ${active
+                    className={`relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition-colors sm:px-4 ${
+                      active
                         ? "text-primary-foreground"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      }`}
+                    }`}
                   >
                     {active && (
                       <motion.span
                         layoutId="hero-tab"
-                        transition={{ type: "spring", bounce: 0.2, duration: 0.5 }}
+                        transition={{
+                          type: "spring",
+                          bounce: 0.2,
+                          duration: 0.5,
+                        }}
                         className="absolute inset-0 rounded-full bg-primary shadow-xs"
                       />
                     )}
                     <t.icon className="relative size-3.5" />
-                    <span className={`relative ${active ? "" : "hidden sm:inline"}`}>
+                    <span
+                      className={`relative ${active ? "" : "hidden sm:inline"}`}
+                    >
                       {t.label}
                     </span>
                   </button>
@@ -178,7 +186,7 @@ export function Hero() {
                 )}
               </div>
               <div className="mx-auto hidden h-6 w-72 items-center justify-center rounded-md border bg-background text-[11px] text-muted-foreground sm:flex">
-                app.nexora.crm/{tab.id}
+                app.pepiniere.dz/{tab.id}
               </div>
               <span className="inline-flex w-12 items-center justify-end gap-1 text-[10px] text-muted-foreground">
                 <CheckCircle2 className="size-3 text-emerald-500" />

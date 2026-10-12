@@ -1,10 +1,5 @@
-import {
-  LifeBuoy,
-  ShieldCheck,
-  Target,
-  Users,
-  type LucideIcon,
-} from "lucide-react"
+import { LifeBuoy, ShieldCheck, Target, Users } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 
 export type TeamRole = "Admin" | "Sales Manager" | "Sales Rep" | "Support"
 export type TeamStatus = "Active" | "Away" | "Invited" | "Deactivated"
@@ -49,36 +44,43 @@ export const ROLE_CONFIG: Record<
   TeamRole,
   { icon: LucideIcon; description: string }
 > = {
-  Admin: { icon: ShieldCheck, description: "Full access, billing and settings" },
-  "Sales Manager": { icon: Users, description: "Manages reps, deals and forecasts" },
+  Admin: {
+    icon: ShieldCheck,
+    description: "Full access, billing and settings",
+  },
+  "Sales Manager": {
+    icon: Users,
+    description: "Manages reps, deals and forecasts",
+  },
   "Sales Rep": { icon: Target, description: "Works leads, contacts and deals" },
   Support: { icon: LifeBuoy, description: "Handles customer requests" },
 }
 
-export const STATUS_CONFIG: Record<TeamStatus, { dot: string; badge: string }> = {
-  Active: {
-    dot: "bg-emerald-500",
-    badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-  },
-  Away: {
-    dot: "bg-amber-500",
-    badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  },
-  Invited: {
-    dot: "bg-blue-500",
-    badge: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
-  },
-  Deactivated: {
-    dot: "bg-zinc-400",
-    badge: "bg-muted text-muted-foreground",
-  },
-}
+export const STATUS_CONFIG: Record<TeamStatus, { dot: string; badge: string }> =
+  {
+    Active: {
+      dot: "bg-emerald-500",
+      badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    },
+    Away: {
+      dot: "bg-amber-500",
+      badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+    },
+    Invited: {
+      dot: "bg-blue-500",
+      badge: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
+    },
+    Deactivated: {
+      dot: "bg-zinc-400",
+      badge: "bg-muted text-muted-foreground",
+    },
+  }
 
 export const initialMembers: TeamMember[] = [
   {
     id: "member-1",
     name: "Alex Morgan",
-    email: "alex@nexora.dev",
+    email: "alex@pepiniere.dz",
     title: "Head of Sales",
     role: "Admin",
     status: "Active",
@@ -95,7 +97,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-2",
     name: "Jamie Wilson",
-    email: "jamie@nexora.dev",
+    email: "jamie@pepiniere.dz",
     title: "Sales Manager",
     role: "Sales Manager",
     status: "Active",
@@ -111,7 +113,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-3",
     name: "Priya Sharma",
-    email: "priya@nexora.dev",
+    email: "priya@pepiniere.dz",
     title: "Account Executive",
     role: "Sales Rep",
     status: "Active",
@@ -126,7 +128,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-4",
     name: "Daniel Kim",
-    email: "daniel@nexora.dev",
+    email: "daniel@pepiniere.dz",
     title: "Account Executive",
     role: "Sales Rep",
     status: "Away",
@@ -141,7 +143,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-5",
     name: "Maria Lopez",
-    email: "maria@nexora.dev",
+    email: "maria@pepiniere.dz",
     title: "Customer Success Manager",
     role: "Support",
     status: "Active",
@@ -156,7 +158,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-6",
     name: "Ethan Brooks",
-    email: "ethan@nexora.dev",
+    email: "ethan@pepiniere.dz",
     title: "Sales Development Rep",
     role: "Sales Rep",
     status: "Active",
@@ -171,7 +173,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-7",
     name: "Aisha Khan",
-    email: "aisha@nexora.dev",
+    email: "aisha@pepiniere.dz",
     title: "Account Executive",
     role: "Sales Rep",
     status: "Invited",
@@ -185,7 +187,7 @@ export const initialMembers: TeamMember[] = [
   {
     id: "member-8",
     name: "Lucas Meyer",
-    email: "lucas@nexora.dev",
+    email: "lucas@pepiniere.dz",
     title: "Support Specialist",
     role: "Support",
     status: "Deactivated",

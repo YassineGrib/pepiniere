@@ -9,7 +9,7 @@ import { Item, Reveal, Stagger } from "./motion"
 const testimonials = [
   {
     quote:
-      "Nexora gives you a strong starting point for building a CRM without spending weeks creating the UI from scratch.",
+      "Pépinière ERP gives you a strong starting point for building a CRM without spending weeks creating the UI from scratch.",
     name: "Alex Rivera",
     role: "SaaS Builder",
     initials: "AR",
@@ -57,28 +57,22 @@ export function Testimonials() {
         <SectionHeading
           eyebrow="TESTIMONIALS"
           title="A better starting point for your next CRM."
-          description="Nexora is designed to help developers move from an empty project to a polished CRM experience much faster."
+          description="Pépinière ERP is designed to help developers move from an empty project to a polished CRM experience much faster."
         />
       </Reveal>
 
       {/* Testimonials */}
       <div className="mt-16 grid gap-4 lg:grid-cols-5">
         {/* Featured Testimonial */}
-        <Reveal
-          variant="slideLeft"
-          className="lg:col-span-3"
-        >
+        <Reveal variant="slideLeft" className="lg:col-span-3">
           <figure className="relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border bg-foreground p-8 text-background sm:p-10">
-            <Quote className="absolute right-6 top-6 size-24 text-background/5" />
+            <Quote className="absolute top-6 right-6 size-24 text-background/5" />
 
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex gap-1 text-amber-400">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className="size-4 fill-current"
-                    />
+                    <Star key={i} className="size-4 fill-current" />
                   ))}
                 </div>
 
@@ -87,7 +81,7 @@ export function Testimonials() {
                 </span>
               </div>
 
-              <blockquote className="mt-8 text-xl font-medium leading-relaxed tracking-tight sm:text-2xl">
+              <blockquote className="mt-8 text-xl leading-relaxed font-medium tracking-tight sm:text-2xl">
                 “{featured.quote}”
               </blockquote>
             </div>
@@ -98,9 +92,7 @@ export function Testimonials() {
               </div>
 
               <div>
-                <div className="text-sm font-semibold">
-                  {featured.name}
-                </div>
+                <div className="text-sm font-semibold">{featured.name}</div>
 
                 <div className="text-xs text-background/60">
                   {featured.role}
@@ -111,26 +103,18 @@ export function Testimonials() {
         </Reveal>
 
         {/* Supporting Testimonials */}
-        <Stagger
-          delay={0.05}
-          className="grid gap-4 lg:col-span-2"
-        >
+        <Stagger delay={0.05} className="grid gap-4 lg:col-span-2">
           {rest.map((t) => (
             <Item key={t.name}>
               <figure className="flex h-full flex-col justify-between rounded-2xl border bg-card p-6 shadow-xs transition-colors hover:bg-muted/30">
                 <div className="flex items-center justify-between">
                   <div className="flex gap-0.5 text-amber-500">
                     {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className="size-3 fill-current"
-                      />
+                      <Star key={i} className="size-3 fill-current" />
                     ))}
                   </div>
 
-                  <span className="text-xs text-muted-foreground">
-                    {t.tag}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{t.tag}</span>
                 </div>
 
                 <blockquote className="mt-4 text-sm leading-relaxed text-foreground">

@@ -10,7 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui/components/dialog"
-import { EVENT_TYPE_CONFIG, type CalendarEvent } from "./calendar-data"
+import { EVENT_TYPE_CONFIG } from "./calendar-data"
+import type { CalendarEvent } from "./calendar-data"
 import { formatEventWhen } from "./calendar-utils"
 
 interface EventDetailsDialogProps {

@@ -25,15 +25,6 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-passw
 import { Route as AuthTwoFactorRouteImport } from './routes/auth.two-factor'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
-import { Route as AdminCompaniesIndexRouteImport } from './routes/_admin.companies.index'
-import { Route as AdminCompaniesCompanyIdRouteImport } from './routes/_admin.companies.$companyId'
-import { Route as AdminContactsIndexRouteImport } from './routes/_admin.contacts.index'
-import { Route as AdminContactsContactIdRouteImport } from './routes/_admin.contacts.$contactId'
-import { Route as AdminDealsIndexRouteImport } from './routes/_admin.deals.index'
-import { Route as AdminDealsPipelineRouteImport } from './routes/_admin.deals.pipeline'
-import { Route as AdminLeadsIndexRouteImport } from './routes/_admin.leads.index'
-import { Route as AdminLeadsNewRouteImport } from './routes/_admin.leads.new'
-import { Route as AdminLeadsPipelineRouteImport } from './routes/_admin.leads.pipeline'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -114,51 +105,6 @@ const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
   path: '/activities/',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminCompaniesIndexRoute = AdminCompaniesIndexRouteImport.update({
-  id: '/companies/',
-  path: '/companies/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminCompaniesCompanyIdRoute = AdminCompaniesCompanyIdRouteImport.update({
-  id: '/companies/$companyId',
-  path: '/companies/$companyId',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminContactsIndexRoute = AdminContactsIndexRouteImport.update({
-  id: '/contacts/',
-  path: '/contacts/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminContactsContactIdRoute = AdminContactsContactIdRouteImport.update({
-  id: '/contacts/$contactId',
-  path: '/contacts/$contactId',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDealsIndexRoute = AdminDealsIndexRouteImport.update({
-  id: '/deals/',
-  path: '/deals/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDealsPipelineRoute = AdminDealsPipelineRouteImport.update({
-  id: '/deals/pipeline',
-  path: '/deals/pipeline',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLeadsIndexRoute = AdminLeadsIndexRouteImport.update({
-  id: '/leads/',
-  path: '/leads/',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLeadsNewRoute = AdminLeadsNewRouteImport.update({
-  id: '/leads/new',
-  path: '/leads/new',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLeadsPipelineRoute = AdminLeadsPipelineRouteImport.update({
-  id: '/leads/pipeline',
-  path: '/leads/pipeline',
-  getParentRoute: () => AdminRoute,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -175,16 +121,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
-  '/companies/$companyId': typeof AdminCompaniesCompanyIdRoute
-  '/contacts/$contactId': typeof AdminContactsContactIdRoute
-  '/deals/pipeline': typeof AdminDealsPipelineRoute
-  '/leads/new': typeof AdminLeadsNewRoute
-  '/leads/pipeline': typeof AdminLeadsPipelineRoute
   '/activities/': typeof AdminActivitiesIndexRoute
-  '/companies/': typeof AdminCompaniesIndexRoute
-  '/contacts/': typeof AdminContactsIndexRoute
-  '/deals/': typeof AdminDealsIndexRoute
-  '/leads/': typeof AdminLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -201,16 +138,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
-  '/companies/$companyId': typeof AdminCompaniesCompanyIdRoute
-  '/contacts/$contactId': typeof AdminContactsContactIdRoute
-  '/deals/pipeline': typeof AdminDealsPipelineRoute
-  '/leads/new': typeof AdminLeadsNewRoute
-  '/leads/pipeline': typeof AdminLeadsPipelineRoute
   '/activities': typeof AdminActivitiesIndexRoute
-  '/companies': typeof AdminCompaniesIndexRoute
-  '/contacts': typeof AdminContactsIndexRoute
-  '/deals': typeof AdminDealsIndexRoute
-  '/leads': typeof AdminLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -229,16 +157,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
-  '/_admin/companies/$companyId': typeof AdminCompaniesCompanyIdRoute
-  '/_admin/contacts/$contactId': typeof AdminContactsContactIdRoute
-  '/_admin/deals/pipeline': typeof AdminDealsPipelineRoute
-  '/_admin/leads/new': typeof AdminLeadsNewRoute
-  '/_admin/leads/pipeline': typeof AdminLeadsPipelineRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
-  '/_admin/companies/': typeof AdminCompaniesIndexRoute
-  '/_admin/contacts/': typeof AdminContactsIndexRoute
-  '/_admin/deals/': typeof AdminDealsIndexRoute
-  '/_admin/leads/': typeof AdminLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -257,16 +176,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
-    | '/companies/$companyId'
-    | '/contacts/$contactId'
-    | '/deals/pipeline'
-    | '/leads/new'
-    | '/leads/pipeline'
     | '/activities/'
-    | '/companies/'
-    | '/contacts/'
-    | '/deals/'
-    | '/leads/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -283,16 +193,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
-    | '/companies/$companyId'
-    | '/contacts/$contactId'
-    | '/deals/pipeline'
-    | '/leads/new'
-    | '/leads/pipeline'
     | '/activities'
-    | '/companies'
-    | '/contacts'
-    | '/deals'
-    | '/leads'
   id:
     | '__root__'
     | '/'
@@ -310,16 +211,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
-    | '/_admin/companies/$companyId'
-    | '/_admin/contacts/$contactId'
-    | '/_admin/deals/pipeline'
-    | '/_admin/leads/new'
-    | '/_admin/leads/pipeline'
     | '/_admin/activities/'
-    | '/_admin/companies/'
-    | '/_admin/contacts/'
-    | '/_admin/deals/'
-    | '/_admin/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -449,69 +341,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminActivitiesIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/_admin/companies/': {
-      id: '/_admin/companies/'
-      path: '/companies'
-      fullPath: '/companies/'
-      preLoaderRoute: typeof AdminCompaniesIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/companies/$companyId': {
-      id: '/_admin/companies/$companyId'
-      path: '/companies/$companyId'
-      fullPath: '/companies/$companyId'
-      preLoaderRoute: typeof AdminCompaniesCompanyIdRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/contacts/': {
-      id: '/_admin/contacts/'
-      path: '/contacts'
-      fullPath: '/contacts/'
-      preLoaderRoute: typeof AdminContactsIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/contacts/$contactId': {
-      id: '/_admin/contacts/$contactId'
-      path: '/contacts/$contactId'
-      fullPath: '/contacts/$contactId'
-      preLoaderRoute: typeof AdminContactsContactIdRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/deals/': {
-      id: '/_admin/deals/'
-      path: '/deals'
-      fullPath: '/deals/'
-      preLoaderRoute: typeof AdminDealsIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/deals/pipeline': {
-      id: '/_admin/deals/pipeline'
-      path: '/deals/pipeline'
-      fullPath: '/deals/pipeline'
-      preLoaderRoute: typeof AdminDealsPipelineRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/leads/': {
-      id: '/_admin/leads/'
-      path: '/leads'
-      fullPath: '/leads/'
-      preLoaderRoute: typeof AdminLeadsIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/leads/new': {
-      id: '/_admin/leads/new'
-      path: '/leads/new'
-      fullPath: '/leads/new'
-      preLoaderRoute: typeof AdminLeadsNewRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/leads/pipeline': {
-      id: '/_admin/leads/pipeline'
-      path: '/leads/pipeline'
-      fullPath: '/leads/pipeline'
-      preLoaderRoute: typeof AdminLeadsPipelineRouteImport
-      parentRoute: typeof AdminRoute
-    }
   }
 }
 
@@ -521,16 +350,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTeamRoute: typeof AdminTeamRoute
-  AdminCompaniesCompanyIdRoute: typeof AdminCompaniesCompanyIdRoute
-  AdminContactsContactIdRoute: typeof AdminContactsContactIdRoute
-  AdminDealsPipelineRoute: typeof AdminDealsPipelineRoute
-  AdminLeadsNewRoute: typeof AdminLeadsNewRoute
-  AdminLeadsPipelineRoute: typeof AdminLeadsPipelineRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
-  AdminCompaniesIndexRoute: typeof AdminCompaniesIndexRoute
-  AdminContactsIndexRoute: typeof AdminContactsIndexRoute
-  AdminDealsIndexRoute: typeof AdminDealsIndexRoute
-  AdminLeadsIndexRoute: typeof AdminLeadsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -539,16 +359,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminTeamRoute: AdminTeamRoute,
-  AdminCompaniesCompanyIdRoute: AdminCompaniesCompanyIdRoute,
-  AdminContactsContactIdRoute: AdminContactsContactIdRoute,
-  AdminDealsPipelineRoute: AdminDealsPipelineRoute,
-  AdminLeadsNewRoute: AdminLeadsNewRoute,
-  AdminLeadsPipelineRoute: AdminLeadsPipelineRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
-  AdminCompaniesIndexRoute: AdminCompaniesIndexRoute,
-  AdminContactsIndexRoute: AdminContactsIndexRoute,
-  AdminDealsIndexRoute: AdminDealsIndexRoute,
-  AdminLeadsIndexRoute: AdminLeadsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

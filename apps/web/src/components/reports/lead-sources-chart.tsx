@@ -12,8 +12,8 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from "@workspace/ui/components/chart"
+import type { ChartConfig } from "@workspace/ui/components/chart"
 
 import {
   BarChart3,
@@ -30,7 +30,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-
 
 // -----------------------------------------------------------------------------
 // Lead Source Data
@@ -69,10 +68,7 @@ const leadSources = [
   },
 ]
 
-const total = leadSources.reduce(
-  (sum, source) => sum + source.leads,
-  0,
-)
+const total = leadSources.reduce((sum, source) => sum + source.leads, 0)
 
 // -----------------------------------------------------------------------------
 // Chart Config
@@ -115,14 +111,12 @@ export function LeadSourcesChart() {
         <div>
           <CardTitle>Lead Sources</CardTitle>
 
-          <CardDescription>
-            Where new leads come from
-          </CardDescription>
+          <CardDescription>Where new leads come from</CardDescription>
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent bg-transparent p-0 text-foreground shadow-none transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-md border border-transparent bg-transparent p-0 text-foreground shadow-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label="Lead source actions"
           >
             <MoreHorizontal className="size-4" />
@@ -189,11 +183,7 @@ export function LeadSourcesChart() {
                     height="8"
                     patternUnits="userSpaceOnUse"
                   >
-                    <rect
-                      width="8"
-                      height="8"
-                      fill={source.color}
-                    />
+                    <rect width="8" height="8" fill={source.color} />
 
                     <line
                       x1="0"
@@ -210,12 +200,7 @@ export function LeadSourcesChart() {
               <ChartTooltip
                 cursor={false}
                 wrapperStyle={{ zIndex: 50 }}
-                content={
-                  <ChartTooltipContent
-                    hideLabel
-                    nameKey="key"
-                  />
-                }
+                content={<ChartTooltipContent hideLabel nameKey="key" />}
               />
 
               <Pie
@@ -241,7 +226,7 @@ export function LeadSourcesChart() {
           {/* Center */}
           <div className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center">
             <div className="flex size-20 flex-col items-center justify-center rounded-full border border-border/50 bg-background/90 shadow-xs backdrop-blur-sm">
-              <span className="text-2xl font-bold leading-none tracking-tight">
+              <span className="text-2xl leading-none font-bold tracking-tight">
                 {total}
               </span>
 
@@ -256,9 +241,7 @@ export function LeadSourcesChart() {
         <ul className="grid grid-cols-1 gap-2 border-t pt-4">
           {leadSources.map((source) => {
             const percentage =
-              total > 0
-                ? Math.round((source.leads / total) * 100)
-                : 0
+              total > 0 ? Math.round((source.leads / total) * 100) : 0
 
             return (
               <li
@@ -281,17 +264,15 @@ export function LeadSourcesChart() {
                     }}
                   />
 
-                  <span className="truncate font-medium">
-                    {source.label}
-                  </span>
+                  <span className="truncate font-medium">{source.label}</span>
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="text-xs font-semibold tabular-nums text-muted-foreground">
+                  <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                     {source.leads}
                   </span>
 
-                  <span className="w-11 rounded-full bg-muted/60 px-2 py-0.5 text-center text-[10px] font-bold tabular-nums text-muted-foreground">
+                  <span className="w-11 rounded-full bg-muted/60 px-2 py-0.5 text-center text-[10px] font-bold text-muted-foreground tabular-nums">
                     {percentage}%
                   </span>
                 </div>

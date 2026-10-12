@@ -1,4 +1,5 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from "react"
+import { useState, useRef } from "react"
+import type { FormEvent, ChangeEvent } from "react"
 import {
   Building2,
   Calendar,
@@ -95,7 +96,8 @@ export function WorkspaceSettings() {
       <div>
         <h2 className="text-xl font-bold tracking-tight">Workspace Settings</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Manage your organization's identity, regional formats, and operational rules.
+          Manage your organization's identity, regional formats, and operational
+          rules.
         </p>
       </div>
 
@@ -109,7 +111,8 @@ export function WorkspaceSettings() {
             <div>
               <h3 className="text-sm font-semibold">Company branding</h3>
               <p className="text-xs text-muted-foreground">
-                Customize how your company identity is represented across the platform.
+                Customize how your company identity is represented across the
+                platform.
               </p>
             </div>
           </div>
@@ -165,7 +168,8 @@ export function WorkspaceSettings() {
                   )}
                 </div>
                 <p className="text-[11px] text-muted-foreground">
-                  Recommended size: 512×512px. Accepts SVG, PNG, or JPG (max. 2 MB).
+                  Recommended size: 512×512px. Accepts SVG, PNG, or JPG (max. 2
+                  MB).
                 </p>
                 <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                   Active logo: {logoName}
@@ -225,19 +229,30 @@ export function WorkspaceSettings() {
               <Label htmlFor="industry" className="text-xs font-medium">
                 Industry
               </Label>
-              <Select value={industry} onValueChange={(val) => setIndustry(val ?? "")}>
+              <Select
+                value={industry}
+                onValueChange={(val) => setIndustry(val ?? "")}
+              >
                 <SelectTrigger id="industry" className="w-full text-xs">
                   <SelectValue placeholder="Select industry" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Software & Technology">Software & Technology</SelectItem>
-                  <SelectItem value="Financial Services">Financial Services</SelectItem>
+                  <SelectItem value="Software & Technology">
+                    Software & Technology
+                  </SelectItem>
+                  <SelectItem value="Financial Services">
+                    Financial Services
+                  </SelectItem>
                   <SelectItem value="Healthcare">Healthcare</SelectItem>
                   <SelectItem value="Education">Education</SelectItem>
                   <SelectItem value="Real Estate">Real Estate</SelectItem>
-                  <SelectItem value="Retail & E-commerce">Retail & E-commerce</SelectItem>
+                  <SelectItem value="Retail & E-commerce">
+                    Retail & E-commerce
+                  </SelectItem>
                   <SelectItem value="Manufacturing">Manufacturing</SelectItem>
-                  <SelectItem value="Marketing & Advertising">Marketing & Advertising</SelectItem>
+                  <SelectItem value="Marketing & Advertising">
+                    Marketing & Advertising
+                  </SelectItem>
                   <SelectItem value="Consulting">Consulting</SelectItem>
                   <SelectItem value="Other">Other</SelectItem>
                 </SelectContent>
@@ -262,11 +277,17 @@ export function WorkspaceSettings() {
 
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="currency" className="flex items-center gap-1.5 text-xs font-medium">
+              <Label
+                htmlFor="currency"
+                className="flex items-center gap-1.5 text-xs font-medium"
+              >
                 <Coins className="size-3.5 text-muted-foreground" />
                 Default currency
               </Label>
-              <Select value={currency} onValueChange={(val) => setCurrency(val ?? "")}>
+              <Select
+                value={currency}
+                onValueChange={(val) => setCurrency(val ?? "")}
+              >
                 <SelectTrigger id="currency" className="w-full text-xs">
                   <SelectValue placeholder="Select currency" />
                 </SelectTrigger>
@@ -276,7 +297,9 @@ export function WorkspaceSettings() {
                   <SelectItem value="EUR">EUR - Euro (€)</SelectItem>
                   <SelectItem value="GBP">GBP - British Pound (£)</SelectItem>
                   <SelectItem value="CAD">CAD - Canadian Dollar ($)</SelectItem>
-                  <SelectItem value="AUD">AUD - Australian Dollar ($)</SelectItem>
+                  <SelectItem value="AUD">
+                    AUD - Australian Dollar ($)
+                  </SelectItem>
                   <SelectItem value="JPY">JPY - Japanese Yen (¥)</SelectItem>
                   <SelectItem value="AED">AED - UAE Dirham</SelectItem>
                 </SelectContent>
@@ -284,11 +307,17 @@ export function WorkspaceSettings() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="date-format" className="flex items-center gap-1.5 text-xs font-medium">
+              <Label
+                htmlFor="date-format"
+                className="flex items-center gap-1.5 text-xs font-medium"
+              >
                 <Calendar className="size-3.5 text-muted-foreground" />
                 Date format
               </Label>
-              <Select value={dateFormat} onValueChange={(val) => setDateFormat(val ?? "")}>
+              <Select
+                value={dateFormat}
+                onValueChange={(val) => setDateFormat(val ?? "")}
+              >
                 <SelectTrigger id="date-format" className="w-full text-xs">
                   <SelectValue placeholder="Select date format" />
                 </SelectTrigger>
@@ -302,11 +331,17 @@ export function WorkspaceSettings() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="time-format" className="flex items-center gap-1.5 text-xs font-medium">
+              <Label
+                htmlFor="time-format"
+                className="flex items-center gap-1.5 text-xs font-medium"
+              >
                 <Clock className="size-3.5 text-muted-foreground" />
                 Time format
               </Label>
-              <Select value={timeFormat} onValueChange={(val) => setTimeFormat(val ?? "")}>
+              <Select
+                value={timeFormat}
+                onValueChange={(val) => setTimeFormat(val ?? "")}
+              >
                 <SelectTrigger id="time-format" className="w-full text-xs">
                   <SelectValue placeholder="Select time format" />
                 </SelectTrigger>
@@ -318,16 +353,27 @@ export function WorkspaceSettings() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="workspace-timezone" className="flex items-center gap-1.5 text-xs font-medium">
+              <Label
+                htmlFor="workspace-timezone"
+                className="flex items-center gap-1.5 text-xs font-medium"
+              >
                 <Globe className="size-3.5 text-muted-foreground" />
                 Time zone
               </Label>
-              <Select value={timezone} onValueChange={(val) => setTimezone(val ?? "")}>
-                <SelectTrigger id="workspace-timezone" className="w-full text-xs">
+              <Select
+                value={timezone}
+                onValueChange={(val) => setTimezone(val ?? "")}
+              >
+                <SelectTrigger
+                  id="workspace-timezone"
+                  className="w-full text-xs"
+                >
                   <SelectValue placeholder="Select timezone" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Asia/Kolkata">India Standard Time (UTC+05:30)</SelectItem>
+                  <SelectItem value="Asia/Kolkata">
+                    India Standard Time (UTC+05:30)
+                  </SelectItem>
                   <SelectItem value="America/New_York">
                     Eastern Time (UTC-05:00 / UTC-04:00)
                   </SelectItem>
@@ -340,9 +386,15 @@ export function WorkspaceSettings() {
                   <SelectItem value="Europe/Paris">
                     Central European Time (UTC+01:00 / UTC+02:00)
                   </SelectItem>
-                  <SelectItem value="Asia/Dubai">Gulf Standard Time (UTC+04:00)</SelectItem>
-                  <SelectItem value="Asia/Singapore">Singapore Time (UTC+08:00)</SelectItem>
-                  <SelectItem value="Asia/Tokyo">Japan Standard Time (UTC+09:00)</SelectItem>
+                  <SelectItem value="Asia/Dubai">
+                    Gulf Standard Time (UTC+04:00)
+                  </SelectItem>
+                  <SelectItem value="Asia/Singapore">
+                    Singapore Time (UTC+08:00)
+                  </SelectItem>
+                  <SelectItem value="Asia/Tokyo">
+                    Japan Standard Time (UTC+09:00)
+                  </SelectItem>
                   <SelectItem value="Australia/Sydney">
                     Australian Eastern Time (UTC+10:00 / UTC+11:00)
                   </SelectItem>
@@ -362,7 +414,8 @@ export function WorkspaceSettings() {
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold">Fiscal year</h3>
                 <p className="max-w-md text-xs text-muted-foreground">
-                  Specify when your financial reporting cycle begins for analytics and workspace summaries.
+                  Specify when your financial reporting cycle begins for
+                  analytics and workspace summaries.
                 </p>
               </div>
             </div>
@@ -371,7 +424,10 @@ export function WorkspaceSettings() {
               <Label htmlFor="fiscal-year" className="text-xs font-medium">
                 Starts in
               </Label>
-              <Select value={fiscalYearStart} onValueChange={(val) => setFiscalYearStart(val ?? "")}>
+              <Select
+                value={fiscalYearStart}
+                onValueChange={(val) => setFiscalYearStart(val ?? "")}
+              >
                 <SelectTrigger id="fiscal-year" className="w-full text-xs">
                   <SelectValue placeholder="Select month" />
                 </SelectTrigger>

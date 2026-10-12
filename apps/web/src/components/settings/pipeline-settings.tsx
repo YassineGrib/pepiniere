@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
+import type { FormEvent } from "react"
 import {
   ArrowDown,
   ArrowUp,
@@ -153,17 +154,15 @@ export function PipelineSettings() {
       {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Pipeline Settings</h2>
+          <h2 className="text-xl font-bold tracking-tight">
+            Pipeline Settings
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Configure your sales stages, deal progression rules, and probability metrics.
+            Configure your sales stages, deal progression rules, and probability
+            metrics.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleReset}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={handleReset}>
           <RotateCcw className="mr-1.5 size-3.5" />
           Reset to defaults
         </Button>
@@ -209,7 +208,7 @@ export function PipelineSettings() {
                 }}
                 placeholder="Describe the workflow..."
                 rows={3}
-                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-hidden focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary placeholder:text-muted-foreground"
+                className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs outline-hidden placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
               />
             </div>
           </div>
@@ -218,17 +217,23 @@ export function PipelineSettings() {
         {/* Section 2: Summary Stats */}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-muted-foreground">Total Stages</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Total Stages
+            </p>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl font-bold tabular-nums">{stages.length}</span>
+              <span className="text-2xl font-bold tabular-nums">
+                {stages.length}
+              </span>
               <span className="text-xs text-muted-foreground">configured</span>
             </div>
           </div>
 
           <div className="rounded-xl border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-muted-foreground">Active Open Stages</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Active Open Stages
+            </p>
             <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-2xl font-bold tabular-nums text-primary">
+              <span className="text-2xl font-bold text-primary tabular-nums">
                 {openStagesCount}
               </span>
               <span className="text-xs text-muted-foreground">in-progress</span>
@@ -236,13 +241,21 @@ export function PipelineSettings() {
           </div>
 
           <div className="rounded-xl border bg-card p-4 shadow-xs">
-            <p className="text-xs font-medium text-muted-foreground">Terminal Outcomes</p>
+            <p className="text-xs font-medium text-muted-foreground">
+              Terminal Outcomes
+            </p>
             <div className="mt-2 flex items-baseline gap-3">
-              <span className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
-                {wonStagesCount} <span className="text-xs font-normal text-muted-foreground">Won</span>
+              <span className="text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                {wonStagesCount}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  Won
+                </span>
               </span>
-              <span className="text-2xl font-bold tabular-nums text-rose-600 dark:text-rose-400">
-                {lostStagesCount} <span className="text-xs font-normal text-muted-foreground">Lost</span>
+              <span className="text-2xl font-bold text-rose-600 tabular-nums dark:text-rose-400">
+                {lostStagesCount}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  Lost
+                </span>
               </span>
             </div>
           </div>
@@ -254,7 +267,8 @@ export function PipelineSettings() {
             <div>
               <h3 className="text-sm font-semibold">Deal Stages</h3>
               <p className="text-xs text-muted-foreground">
-                Define and order the sequential steps deals follow toward completion.
+                Define and order the sequential steps deals follow toward
+                completion.
               </p>
             </div>
 
@@ -293,7 +307,9 @@ export function PipelineSettings() {
                       <div>
                         <Input
                           value={stage.name}
-                          onChange={(e) => updateStage(stage.id, "name", e.target.value)}
+                          onChange={(e) =>
+                            updateStage(stage.id, "name", e.target.value)
+                          }
                           placeholder="Stage name"
                           className="h-9 font-medium"
                         />
@@ -316,7 +332,8 @@ export function PipelineSettings() {
                                           ? 100
                                           : type === "lost"
                                             ? 0
-                                            : item.probability === 0 || item.probability === 100
+                                            : item.probability === 0 ||
+                                                item.probability === 100
                                               ? 20
                                               : item.probability,
                                     }
@@ -325,7 +342,7 @@ export function PipelineSettings() {
                             )
                             setSavedStatus(null)
                           }}
-                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-medium shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs font-medium shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden"
                         >
                           <option value="open">Open</option>
                           <option value="won">Won</option>
@@ -343,7 +360,10 @@ export function PipelineSettings() {
                           disabled={stage.type !== "open"}
                           onChange={(e) => {
                             const value = Number(e.target.value)
-                            if (e.target.value === "" || (value >= 0 && value <= 100)) {
+                            if (
+                              e.target.value === "" ||
+                              (value >= 0 && value <= 100)
+                            ) {
                               updateStage(
                                 stage.id,
                                 "probability",
@@ -353,7 +373,7 @@ export function PipelineSettings() {
                           }}
                           className="h-9 pr-7 text-xs tabular-nums"
                         />
-                        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-muted-foreground">
+                        <span className="absolute top-1/2 right-2.5 -translate-y-1/2 text-xs font-medium text-muted-foreground">
                           %
                         </span>
                       </div>
@@ -450,8 +470,10 @@ export function PipelineSettings() {
                     <select
                       id="new-stage-type"
                       value={newStageType}
-                      onChange={(e) => setNewStageType(e.target.value as StageType)}
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                      onChange={(e) =>
+                        setNewStageType(e.target.value as StageType)
+                      }
+                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden"
                     >
                       <option value="open">Open</option>
                       <option value="won">Won</option>
@@ -501,8 +523,9 @@ export function PipelineSettings() {
             <div className="flex items-start gap-2.5 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
               <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <p className="leading-relaxed">
-                Win probability auto-calculates forecasted deal values in reporting. Terminal outcomes
-                are locked to fixed probabilities: Won (100%) and Lost (0%).
+                Win probability auto-calculates forecasted deal values in
+                reporting. Terminal outcomes are locked to fixed probabilities:
+                Won (100%) and Lost (0%).
               </p>
             </div>
           </div>
@@ -513,13 +536,14 @@ export function PipelineSettings() {
           <div className="border-b p-5">
             <h3 className="text-sm font-semibold">Visual Pipeline Preview</h3>
             <p className="text-xs text-muted-foreground">
-              Interactive preview of how your stages appear in kanban board columns.
+              Interactive preview of how your stages appear in kanban board
+              columns.
             </p>
           </div>
 
           <div className="p-5">
             <div className="overflow-x-auto pb-2">
-              <div className="flex items-stretch gap-3 min-w-max">
+              <div className="flex min-w-max items-stretch gap-3">
                 {stages.map((stage, index) => (
                   <div
                     key={stage.id}
@@ -543,7 +567,9 @@ export function PipelineSettings() {
                     </div>
 
                     <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span className="font-medium tabular-nums">{stage.probability}%</span>
+                      <span className="font-medium tabular-nums">
+                        {stage.probability}%
+                      </span>
                       <span className="capitalize">{stage.type}</span>
                     </div>
                   </div>
@@ -563,7 +589,12 @@ export function PipelineSettings() {
 
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-2">
-          <Button type="button" variant="outline" size="sm" onClick={handleReset}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+          >
             Cancel
           </Button>
           <Button type="button" size="sm" onClick={handleSave}>

@@ -1,4 +1,5 @@
-import { useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react"
+import { useRef, useState } from "react"
+import type { ClipboardEvent, FormEvent, KeyboardEvent } from "react"
 import { Link } from "@tanstack/react-router"
 import { AnimatePresence, motion } from "motion/react"
 import { GalleryVerticalEnd, ShieldCheck } from "lucide-react"
@@ -49,7 +50,7 @@ export function TwoFactor() {
   return (
     <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
       {/* Dot pattern */}
-      <div className="pointer-events-none absolute inset-0 text-neutral-400/70 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [background-size:16px_16px] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)]" />
+      <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)] [background-size:16px_16px] text-neutral-400/70" />
 
       <header className="relative z-20 flex h-20 items-center justify-between px-6 lg:px-12">
         <Link
@@ -60,7 +61,7 @@ export function TwoFactor() {
           <div className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
             <GalleryVerticalEnd className="size-4" />
           </div>
-          Nexora
+          Pépinière ERP
         </Link>
         <p className="hero-in text-sm text-muted-foreground" style={step(1)}>
           Wrong account?{" "}
@@ -93,12 +94,12 @@ export function TwoFactor() {
               className="hero-in mt-6 max-w-lg text-base leading-7 text-muted-foreground"
               style={step(3)}
             >
-              Two-factor authentication keeps your pipeline, contacts and
-              deals safe, even if your password is ever compromised.
+              Two-factor authentication keeps your pipeline, contacts and deals
+              safe, even if your password is ever compromised.
             </p>
 
             <div className="hero-in" style={step(5)}>
-              <p className="mb-5 mt-16 text-sm font-medium text-muted-foreground">
+              <p className="mt-16 mb-5 text-sm font-medium text-muted-foreground">
                 Trusted by leading teams
               </p>
               <div className="flex flex-wrap items-center gap-x-8 gap-y-4 opacity-80 dark:opacity-100">
@@ -124,7 +125,7 @@ export function TwoFactor() {
             <h2 className="text-xl font-semibold tracking-tight">
               Two-factor authentication
             </h2>
-            <p className="mb-7 mt-1.5 text-sm text-muted-foreground">
+            <p className="mt-1.5 mb-7 text-sm text-muted-foreground">
               Enter the 6-digit code from your authenticator app to continue.
             </p>
 
@@ -146,7 +147,7 @@ export function TwoFactor() {
                     onPaste={handlePaste}
                     animate={{ scale: digit ? [1, 1.08, 1] : 1 }}
                     transition={{ duration: 0.18 }}
-                    className="size-11 rounded-md border border-input bg-transparent text-center text-lg font-semibold shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+                    className="size-11 rounded-md border border-input bg-transparent text-center text-lg font-semibold shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
                   />
                 ))}
               </div>
@@ -179,7 +180,9 @@ export function TwoFactor() {
               Can't access your app?{" "}
               <button
                 type="button"
-                onClick={() => setMessage("Backup codes are not configured yet.")}
+                onClick={() =>
+                  setMessage("Backup codes are not configured yet.")
+                }
                 className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
               >
                 Use a backup code
@@ -190,7 +193,7 @@ export function TwoFactor() {
       </main>
 
       <footer
-        className="hero-in relative z-20 flex flex-col items-center justify-between gap-4 px-6 pb-6 pt-4 text-xs text-muted-foreground sm:flex-row sm:px-10 lg:px-12"
+        className="hero-in relative z-20 flex flex-col items-center justify-between gap-4 px-6 pt-4 pb-6 text-xs text-muted-foreground sm:flex-row sm:px-10 lg:px-12"
         style={step(6)}
       >
         <p>

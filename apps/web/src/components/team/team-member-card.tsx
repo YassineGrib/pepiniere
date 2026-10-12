@@ -1,6 +1,6 @@
 import { Mail, MapPin } from "lucide-react"
 
-import { formatDealValue } from "@/components/deals/deals-data"
+import { formatCompactDZD } from "@/lib/format"
 import { Badge } from "@workspace/ui/components/badge"
 import { Card } from "@workspace/ui/components/card"
 import { RoleBadge, StatusBadge } from "./team-badges"
@@ -41,7 +41,7 @@ export function TeamMemberCard({
 
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="truncate text-sm font-semibold leading-tight">
+              <h3 className="truncate text-sm leading-tight font-semibold">
                 {member.name}
               </h3>
               {member.isYou && (
@@ -87,16 +87,20 @@ export function TeamMemberCard({
         {/* Performance */}
         <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-3 text-center">
           <div>
-            <div className="text-base font-bold leading-tight">{member.openDeals}</div>
+            <div className="text-base leading-tight font-bold">
+              {member.openDeals}
+            </div>
             <div className="text-[11px] text-muted-foreground">Open</div>
           </div>
           <div>
-            <div className="text-base font-bold leading-tight">{member.dealsWon}</div>
+            <div className="text-base leading-tight font-bold">
+              {member.dealsWon}
+            </div>
             <div className="text-[11px] text-muted-foreground">Won</div>
           </div>
           <div>
-            <div className="text-base font-bold leading-tight">
-              {formatDealValue(member.revenue)}
+            <div className="text-base leading-tight font-bold">
+              {formatCompactDZD(member.revenue)}
             </div>
             <div className="text-[11px] text-muted-foreground">Revenue</div>
           </div>

@@ -1,12 +1,6 @@
 "use client"
 
-import * as React from "react"
-import {
-  MonitorIcon,
-  MoonIcon,
-  PaletteIcon,
-  SunIcon,
-} from "lucide-react"
+import { MonitorIcon, MoonIcon, PaletteIcon, SunIcon } from "lucide-react"
 
 import { cn } from "@workspace/ui/lib/utils"
 import { useTheme } from "@workspace/ui/components/theme-provider"
@@ -65,7 +59,7 @@ export function ThemeToggle({ compact = false }: ThemeToggleProps) {
                 "relative flex size-6 items-center justify-center rounded-full transition-colors",
                 active
                   ? "text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:text-foreground"
               )}
             >
               {active && (

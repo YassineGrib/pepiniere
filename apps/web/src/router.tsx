@@ -4,7 +4,7 @@ import { routeTree } from "./routeTree.gen"
 export function getRouter() {
   const router = createTanStackRouter({
     routeTree,
-    basepath: "/nexora-tanstack",
+    basepath: "/pepiniere-tanstack",
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,

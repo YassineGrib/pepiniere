@@ -1,4 +1,4 @@
-import { formatDealValue } from "@/components/deals/deals-data"
+import { formatCompactDZD } from "@/lib/format"
 import { Badge } from "@workspace/ui/components/badge"
 import {
   Table,
@@ -61,9 +61,14 @@ export function TeamTable({
                     <TeamMemberAvatar member={member} size="sm" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">{member.name}</span>
+                        <span className="truncate font-medium">
+                          {member.name}
+                        </span>
                         {member.isYou && (
-                          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                          <Badge
+                            variant="secondary"
+                            className="h-4 px-1.5 text-[10px]"
+                          >
                             You
                           </Badge>
                         )}
@@ -90,7 +95,7 @@ export function TeamTable({
                   {member.dealsWon}
                 </TableCell>
                 <TableCell className="text-right font-medium tabular-nums">
-                  {formatDealValue(member.revenue)}
+                  {formatCompactDZD(member.revenue)}
                 </TableCell>
 
                 <TableCell>

@@ -1,6 +1,7 @@
 import { CalendarX2, MapPin } from "lucide-react"
 
-import { EVENT_TYPE_CONFIG, type CalendarEvent } from "./calendar-data"
+import { EVENT_TYPE_CONFIG } from "./calendar-data"
+import type { CalendarEvent } from "./calendar-data"
 import {
   addDays,
   eventsOnDay,
@@ -25,11 +26,15 @@ export function CalendarAgendaView({
   events,
   onEventClick,
 }: CalendarAgendaViewProps) {
-  const firstDay = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
+  const firstDay = new Date(
+    currentDate.getFullYear(),
+    currentDate.getMonth(),
+    1
+  )
   const daysInMonth = new Date(
     currentDate.getFullYear(),
     currentDate.getMonth() + 1,
-    0,
+    0
   ).getDate()
 
   const groups = Array.from({ length: daysInMonth }, (_, i) => {
@@ -54,7 +59,7 @@ export function CalendarAgendaView({
         return (
           <div key={toDateInput(day)} className="flex gap-4 p-4">
             <div className="w-14 shrink-0 text-center">
-              <div className="text-[11px] font-medium uppercase text-muted-foreground">
+              <div className="text-[11px] font-medium text-muted-foreground uppercase">
                 {day.toLocaleDateString("en-US", { weekday: "short" })}
               </div>
               <div

@@ -27,32 +27,30 @@ import {
 const data = {
   user: {
     name: "Alex Morgan",
-    email: "alex@nexora.dev",
+    email: "alex@pepiniere.dz",
     avatar: "https://untitledui.com/images/avatars/aliah-lane",
   },
 
   teams: [
-  {
-    name: "Nexora",
-    logo: <TargetIcon className="size-4" />,
-    plan: "CRM",
-  },
-  {
-    name: "Marketing",
-    logo: <MegaphoneIcon className="size-4" />,
-    plan: "Marketing",
-  },
-  {
-    name: "Analytics",
-    logo: <ChartNoAxesCombinedIcon className="size-4" />,
-    plan: "Analytics",
-  },
-],
+    {
+      name: "Pépinière ERP",
+      logo: <TargetIcon className="size-4" />,
+      plan: "CRM",
+    },
+    {
+      name: "Marketing",
+      logo: <MegaphoneIcon className="size-4" />,
+      plan: "Marketing",
+    },
+    {
+      name: "Analytics",
+      logo: <ChartNoAxesCombinedIcon className="size-4" />,
+      plan: "Analytics",
+    },
+  ],
 }
 
-export function AppSidebar({
-  ...props
-}: React.ComponentProps<typeof Sidebar>) {
+export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar variant="inset" {...props} collapsible="icon">
       <SidebarHeader>

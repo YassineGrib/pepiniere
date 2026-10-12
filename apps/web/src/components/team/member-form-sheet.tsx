@@ -12,11 +12,8 @@ import {
   SheetTitle,
 } from "@workspace/ui/components/sheet"
 import { ROLE_CONFIG, TEAM_ROLES } from "./team-data"
-import {
-  draftToValues,
-  type MemberDraft,
-  type MemberValues,
-} from "./team-draft"
+import { draftToValues } from "./team-draft"
+import type { MemberDraft, MemberValues } from "./team-draft"
 
 interface MemberFormSheetProps {
   open: boolean
@@ -38,7 +35,10 @@ export function MemberFormSheet({
 
   const isEdit = Boolean(initial.id)
 
-  const update = <K extends keyof MemberDraft>(key: K, value: MemberDraft[K]) => {
+  const update = <TKey extends keyof MemberDraft>(
+    key: TKey,
+    value: MemberDraft[TKey]
+  ) => {
     setDraft((current) => ({ ...current, [key]: value }))
     setError("")
   }
@@ -62,11 +62,13 @@ export function MemberFormSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="flex !w-full flex-col sm:!w-[500px] sm:!max-w-[500px]">
         <SheetHeader>
-          <SheetTitle>{isEdit ? "Edit member" : "Invite team member"}</SheetTitle>
+          <SheetTitle>
+            {isEdit ? "Edit member" : "Invite team member"}
+          </SheetTitle>
           <SheetDescription>
             {isEdit
               ? "Update this member's details, role and quota."
-              : "They'll receive an email invitation to join Nexora CRM."}
+              : "They'll receive an email invitation to join Pépinière ERP."}
           </SheetDescription>
         </SheetHeader>
 
@@ -126,7 +128,9 @@ export function MemberFormSheet({
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-medium">{role}</div>
-                      <div className="text-xs text-muted-foreground">{description}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {description}
+                      </div>
                     </div>
                   </button>
                 )

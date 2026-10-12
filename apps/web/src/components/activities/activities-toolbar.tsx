@@ -15,11 +15,7 @@ import {
 
 import type { ActivityStatus, ActivityType } from "./activity-data"
 
-export type ActivityDateFilter =
-  | "all"
-  | "today"
-  | "next7days"
-  | "past7days"
+export type ActivityDateFilter = "all" | "today" | "next7days" | "past7days"
 
 export type ActivityFilters = {
   type: ActivityType | "all"
@@ -44,9 +40,9 @@ export function ActivitiesToolbar({
   hasActiveFilters,
   onClearFilters,
 }: ActivitiesToolbarProps) {
-  const updateFilter = <K extends keyof ActivityFilters>(
-    key: K,
-    value: ActivityFilters[K]
+  const updateFilter = <TKey extends keyof ActivityFilters>(
+    key: TKey,
+    value: ActivityFilters[TKey]
   ) => {
     onFiltersChange({
       ...filters,
@@ -59,7 +55,7 @@ export function ActivitiesToolbar({
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
         {/* Search */}
         <div className="relative w-full md:max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search activities..."
             value={searchQuery}
@@ -151,7 +147,10 @@ export function ActivitiesToolbar({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {searchQuery && (
-              <Badge variant="outline" className="h-6 gap-1 text-[11px] font-normal">
+              <Badge
+                variant="outline"
+                className="h-6 gap-1 text-[11px] font-normal"
+              >
                 Search: "{searchQuery}"
                 <X
                   className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
@@ -160,7 +159,10 @@ export function ActivitiesToolbar({
               </Badge>
             )}
             {filters.type !== "all" && (
-              <Badge variant="outline" className="h-6 gap-1 text-[11px] font-normal">
+              <Badge
+                variant="outline"
+                className="h-6 gap-1 text-[11px] font-normal"
+              >
                 Type: {filters.type}
                 <X
                   className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
@@ -169,7 +171,10 @@ export function ActivitiesToolbar({
               </Badge>
             )}
             {filters.status !== "all" && (
-              <Badge variant="outline" className="h-6 gap-1 text-[11px] font-normal">
+              <Badge
+                variant="outline"
+                className="h-6 gap-1 text-[11px] font-normal"
+              >
                 Status: {filters.status}
                 <X
                   className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"
@@ -178,7 +183,10 @@ export function ActivitiesToolbar({
               </Badge>
             )}
             {filters.date !== "all" && (
-              <Badge variant="outline" className="h-6 gap-1 text-[11px] font-normal">
+              <Badge
+                variant="outline"
+                className="h-6 gap-1 text-[11px] font-normal"
+              >
                 Date: {filters.date}
                 <X
                   className="h-3 w-3 cursor-pointer text-muted-foreground hover:text-foreground"

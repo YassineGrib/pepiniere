@@ -1,5 +1,6 @@
 import { Avatar, AvatarFallback } from "@workspace/ui/components/avatar"
-import { STATUS_CONFIG, type TeamMember } from "./team-data"
+import { STATUS_CONFIG } from "./team-data"
+import type { TeamMember } from "./team-data"
 import { getAvatarColor, getInitials } from "./team-utils"
 
 interface TeamMemberAvatarProps {
@@ -8,7 +9,10 @@ interface TeamMemberAvatarProps {
 }
 
 /** Initials avatar with a small status dot. */
-export function TeamMemberAvatar({ member, size = "lg" }: TeamMemberAvatarProps) {
+export function TeamMemberAvatar({
+  member,
+  size = "lg",
+}: TeamMemberAvatarProps) {
   const isLarge = size === "lg"
 
   return (
@@ -22,7 +26,7 @@ export function TeamMemberAvatar({ member, size = "lg" }: TeamMemberAvatarProps)
       </Avatar>
       <span
         title={member.status}
-        className={`absolute bottom-0 right-0 rounded-full ring-2 ring-card ${
+        className={`absolute right-0 bottom-0 rounded-full ring-2 ring-card ${
           isLarge ? "h-3 w-3" : "h-2.5 w-2.5"
         } ${STATUS_CONFIG[member.status].dot}`}
       />

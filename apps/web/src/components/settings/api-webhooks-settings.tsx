@@ -53,23 +53,58 @@ const EVENT_GROUPS: Record<string, string[]> = {
   contact: ["created"],
 }
 const ALL_EVENTS = Object.entries(EVENT_GROUPS).flatMap(([group, actions]) =>
-  actions.map((action) => `${group}.${action}`),
+  actions.map((action) => `${group}.${action}`)
 )
 
 const INITIAL_KEYS: ApiKey[] = [
-  { id: "key-1", name: "Production API", key: "nx_live_demo_8f2a4d6b9c1e", access: "Read & write", createdAt: "Sep 12, 2026", lastUsed: "2 hours ago", revoked: false },
-  { id: "key-2", name: "Development", key: "nx_test_demo_3c7e1a5b2d9f", access: "Read only", createdAt: "Aug 25, 2026", lastUsed: "Yesterday", revoked: false },
+  {
+    id: "key-1",
+    name: "Production API",
+    key: "nx_live_demo_8f2a4d6b9c1e",
+    access: "Read & write",
+    createdAt: "Sep 12, 2026",
+    lastUsed: "2 hours ago",
+    revoked: false,
+  },
+  {
+    id: "key-2",
+    name: "Development",
+    key: "nx_test_demo_3c7e1a5b2d9f",
+    access: "Read only",
+    createdAt: "Aug 25, 2026",
+    lastUsed: "Yesterday",
+    revoked: false,
+  },
 ]
 
 const INITIAL_HOOKS: WebhookEndpoint[] = [
-  { id: "hook-1", name: "Production webhook", url: "https://api.example.com/webhooks/nexora", events: ["lead.created", "deal.won", "deal.updated"], active: true, createdAt: "Sep 18, 2026" },
-  { id: "hook-2", name: "Development endpoint", url: "https://dev.example.com/hooks/crm", events: ["lead.created", "lead.updated"], active: false, createdAt: "Sep 10, 2026" },
+  {
+    id: "hook-1",
+    name: "Production webhook",
+    url: "https://api.example.com/webhooks/pepiniere",
+    events: ["lead.created", "deal.won", "deal.updated"],
+    active: true,
+    createdAt: "Sep 18, 2026",
+  },
+  {
+    id: "hook-2",
+    name: "Development endpoint",
+    url: "https://dev.example.com/hooks/crm",
+    events: ["lead.created", "lead.updated"],
+    active: false,
+    createdAt: "Sep 10, 2026",
+  },
 ]
 
 const today = () =>
-  new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })
+  new Date().toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  })
 
-const maskKey = (key: string) => `${key.slice(0, 8)}${"•".repeat(16)}${key.slice(-4)}`
+const maskKey = (key: string) =>
+  `${key.slice(0, 8)}${"•".repeat(16)}${key.slice(-4)}`
 
 const statusClass = (on: boolean) =>
   on
@@ -114,7 +149,15 @@ function ConfirmBar({
   )
 }
 
-function EmptyState({ icon: Icon, title, text }: { icon: typeof KeyRound; title: string; text: string }) {
+function EmptyState({
+  icon: Icon,
+  title,
+  text,
+}: {
+  icon: typeof KeyRound
+  title: string
+  text: string
+}) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
       <Icon className="size-8 text-muted-foreground" />
@@ -137,12 +180,21 @@ export function ApiWebhooksSettings() {
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [toast, setToast] = useState("")
 
-  const [keyForm, setKeyForm] = useState<{ open: boolean; name: string; access: Access }>({
+  const [keyForm, setKeyForm] = useState<{
+    open: boolean
+    name: string
+    access: Access
+  }>({
     open: false,
     name: "",
     access: "Read only",
   })
-  const [hookForm, setHookForm] = useState<{ open: boolean; name: string; url: string; events: string[] }>({
+  const [hookForm, setHookForm] = useState<{
+    open: boolean
+    name: string
+    url: string
+    events: string[]
+  }>({
     open: false,
     name: "",
     url: "",
@@ -177,17 +229,23 @@ export function ApiWebhooksSettings() {
     setApiKeys((current) => [newKey, ...current])
     setRevealed((current) => [...current, newKey.id])
     setKeyForm({ open: false, name: "", access: "Read only" })
-    setToast("API key created. Copy it now (demo value, not a real credential).")
+    setToast(
+      "API key created. Copy it now (demo value, not a real credential)."
+    )
   }
 
   const revokeKey = (id: string) => {
-    setApiKeys((current) => current.map((k) => (k.id === id ? { ...k, revoked: true } : k)))
+    setApiKeys((current) =>
+      current.map((k) => (k.id === id ? { ...k, revoked: true } : k))
+    )
     setConfirmId(null)
     setToast("API key revoked.")
   }
 
   const toggleReveal = (id: string) =>
-    setRevealed((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
+    setRevealed((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id]
+    )
 
   const copyKey = async (apiKey: ApiKey) => {
     try {
@@ -203,7 +261,9 @@ export function ApiWebhooksSettings() {
   const toggleFormEvent = (event: string) =>
     setHookForm((form) => ({
       ...form,
-      events: form.events.includes(event) ? form.events.filter((e) => e !== event) : [...form.events, event],
+      events: form.events.includes(event)
+        ? form.events.filter((e) => e !== event)
+        : [...form.events, event],
     }))
 
   const createHook = () => {
@@ -213,14 +273,23 @@ export function ApiWebhooksSettings() {
 
     try {
       const { protocol } = new URL(url)
-      if (protocol !== "https:" && protocol !== "http:") throw new Error("protocol")
+      if (protocol !== "https:" && protocol !== "http:")
+        throw new Error("protocol")
     } catch {
       return setToast("Please enter a valid HTTP or HTTPS URL.")
     }
-    if (hookForm.events.length === 0) return setToast("Select at least one event.")
+    if (hookForm.events.length === 0)
+      return setToast("Select at least one event.")
 
     setWebhooks((current) => [
-      { id: `hook-${Date.now()}`, name, url, events: hookForm.events, active: true, createdAt: today() },
+      {
+        id: `hook-${Date.now()}`,
+        name,
+        url,
+        events: hookForm.events,
+        active: true,
+        createdAt: today(),
+      },
       ...current,
     ])
     setHookForm({ open: false, name: "", url: "", events: ["lead.created"] })
@@ -228,7 +297,9 @@ export function ApiWebhooksSettings() {
   }
 
   const setHookActive = (id: string, active: boolean) =>
-    setWebhooks((current) => current.map((w) => (w.id === id ? { ...w, active } : w)))
+    setWebhooks((current) =>
+      current.map((w) => (w.id === id ? { ...w, active } : w))
+    )
 
   const deleteHook = (id: string) => {
     setWebhooks((current) => current.filter((w) => w.id !== id))
@@ -238,7 +309,12 @@ export function ApiWebhooksSettings() {
 
   const TABS = [
     { id: "api", label: "API keys", icon: KeyRound, count: apiKeys.length },
-    { id: "webhooks", label: "Webhooks", icon: Webhook, count: webhooks.length },
+    {
+      id: "webhooks",
+      label: "Webhooks",
+      icon: Webhook,
+      count: webhooks.length,
+    },
   ] as const
 
   return (
@@ -246,9 +322,12 @@ export function ApiWebhooksSettings() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-semibold tracking-tight">API & Webhooks</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            API & Webhooks
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage API access and configure event notifications for your applications.
+            Manage API access and configure event notifications for your
+            applications.
           </p>
         </div>
         <Button
@@ -266,9 +345,24 @@ export function ApiWebhooksSettings() {
       <Card className="gap-0 border py-0 shadow-xs ring-0">
         <div className="grid grid-cols-3 divide-x">
           {[
-            { label: "Active API keys", value: activeKeys, hint: `${apiKeys.length} total`, icon: KeyRound },
-            { label: "Active webhooks", value: activeHooks, hint: `${webhooks.length} total`, icon: Webhook },
-            { label: "Event types", value: ALL_EVENTS.length, hint: "available", icon: Activity },
+            {
+              label: "Active API keys",
+              value: activeKeys,
+              hint: `${apiKeys.length} total`,
+              icon: KeyRound,
+            },
+            {
+              label: "Active webhooks",
+              value: activeHooks,
+              hint: `${webhooks.length} total`,
+              icon: Webhook,
+            },
+            {
+              label: "Event types",
+              value: ALL_EVENTS.length,
+              hint: "available",
+              icon: Activity,
+            },
           ].map(({ label, value, hint, icon: Icon }) => (
             <div key={label} className="space-y-1 p-5">
               <div className="flex items-center justify-between text-muted-foreground">
@@ -285,8 +379,11 @@ export function ApiWebhooksSettings() {
       <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
         <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Keep your keys secret.</span> Never expose them in
-          client-side code or commit them to source control. The keys on this page are demo values.
+          <span className="font-medium text-foreground">
+            Keep your keys secret.
+          </span>{" "}
+          Never expose them in client-side code or commit them to source
+          control. The keys on this page are demo values.
         </p>
       </div>
 
@@ -308,7 +405,9 @@ export function ApiWebhooksSettings() {
           >
             <Icon className="size-4" />
             {label}
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none">{count}</span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[11px] leading-none">
+              {count}
+            </span>
           </button>
         ))}
       </div>
@@ -319,14 +418,22 @@ export function ApiWebhooksSettings() {
           <div className="flex items-center justify-between gap-4 border-b p-5">
             <div>
               <h2 className="text-base font-semibold">API keys</h2>
-              <p className="text-sm text-muted-foreground">Credentials for accessing the CRM API.</p>
+              <p className="text-sm text-muted-foreground">
+                Credentials for accessing the CRM API.
+              </p>
             </div>
             <Button
               size="sm"
               className="gap-2"
-              onClick={() => setKeyForm((f) => ({ ...f, open: !f.open, name: "" }))}
+              onClick={() =>
+                setKeyForm((f) => ({ ...f, open: !f.open, name: "" }))
+              }
             >
-              {keyForm.open ? <X className="size-4" /> : <Plus className="size-4" />}
+              {keyForm.open ? (
+                <X className="size-4" />
+              ) : (
+                <Plus className="size-4" />
+              )}
               {keyForm.open ? "Cancel" : "Create key"}
             </Button>
           </div>
@@ -339,7 +446,9 @@ export function ApiWebhooksSettings() {
                   id="key-name"
                   placeholder="e.g. Mobile app"
                   value={keyForm.name}
-                  onChange={(e) => setKeyForm((f) => ({ ...f, name: e.target.value }))}
+                  onChange={(e) =>
+                    setKeyForm((f) => ({ ...f, name: e.target.value }))
+                  }
                 />
               </div>
               <div className="grid gap-2">
@@ -351,12 +460,16 @@ export function ApiWebhooksSettings() {
                       type="button"
                       onClick={() => setKeyForm((f) => ({ ...f, access }))}
                       className={`rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                        keyForm.access === access ? "border-primary bg-primary/5" : "bg-background hover:bg-muted/50"
+                        keyForm.access === access
+                          ? "border-primary bg-primary/5"
+                          : "bg-background hover:bg-muted/50"
                       }`}
                     >
                       <span className="font-medium">{access}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {access === "Read only" ? "View data only" : "Create and update data"}
+                        {access === "Read only"
+                          ? "View data only"
+                          : "Create and update data"}
                       </span>
                     </button>
                   ))}
@@ -369,28 +482,39 @@ export function ApiWebhooksSettings() {
           )}
 
           {apiKeys.length === 0 ? (
-            <EmptyState icon={KeyRound} title="No API keys yet" text="Create a key to get started." />
+            <EmptyState
+              icon={KeyRound}
+              title="No API keys yet"
+              text="Create a key to get started."
+            />
           ) : (
             <ul className="divide-y">
               {apiKeys.map((apiKey) => {
                 const shown = revealed.includes(apiKey.id)
                 return (
-                  <li key={apiKey.id} className={`p-5 ${apiKey.revoked ? "opacity-60" : ""}`}>
+                  <li
+                    key={apiKey.id}
+                    className={`p-5 ${apiKey.revoked ? "opacity-60" : ""}`}
+                  >
                     <div className="flex items-start gap-4">
                       <IconTile icon={KeyRound} />
                       <div className="min-w-0 flex-1 space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-medium">{apiKey.name}</h3>
-                          <Badge variant="secondary" className={statusClass(!apiKey.revoked)}>
+                          <Badge
+                            variant="secondary"
+                            className={statusClass(!apiKey.revoked)}
+                          >
                             {apiKey.revoked ? "Revoked" : "Active"}
                           </Badge>
                           <Badge variant="outline">{apiKey.access}</Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Created {apiKey.createdAt} · Last used {apiKey.lastUsed}
+                          Created {apiKey.createdAt} · Last used{" "}
+                          {apiKey.lastUsed}
                         </p>
 
-                        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 py-1.5 pl-3 pr-1.5">
+                        <div className="flex items-center justify-between gap-2 rounded-lg border bg-muted/30 py-1.5 pr-1.5 pl-3">
                           <code className="truncate text-xs text-muted-foreground">
                             {shown ? apiKey.key : maskKey(apiKey.key)}
                           </code>
@@ -399,11 +523,17 @@ export function ApiWebhooksSettings() {
                               size="icon"
                               variant="ghost"
                               className="size-8"
-                              aria-label={shown ? "Hide API key" : "Show API key"}
+                              aria-label={
+                                shown ? "Hide API key" : "Show API key"
+                              }
                               disabled={apiKey.revoked}
                               onClick={() => toggleReveal(apiKey.id)}
                             >
-                              {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                              {shown ? (
+                                <EyeOff className="size-4" />
+                              ) : (
+                                <Eye className="size-4" />
+                              )}
                             </Button>
                             <Button
                               size="icon"
@@ -457,14 +587,20 @@ export function ApiWebhooksSettings() {
           <div className="flex items-center justify-between gap-4 border-b p-5">
             <div>
               <h2 className="text-base font-semibold">Webhook endpoints</h2>
-              <p className="text-sm text-muted-foreground">Get notified at a URL when CRM events happen.</p>
+              <p className="text-sm text-muted-foreground">
+                Get notified at a URL when CRM events happen.
+              </p>
             </div>
             <Button
               size="sm"
               className="gap-2"
               onClick={() => setHookForm((f) => ({ ...f, open: !f.open }))}
             >
-              {hookForm.open ? <X className="size-4" /> : <Plus className="size-4" />}
+              {hookForm.open ? (
+                <X className="size-4" />
+              ) : (
+                <Plus className="size-4" />
+              )}
               {hookForm.open ? "Cancel" : "Add endpoint"}
             </Button>
           </div>
@@ -478,7 +614,9 @@ export function ApiWebhooksSettings() {
                     id="hook-name"
                     placeholder="e.g. Production server"
                     value={hookForm.name}
-                    onChange={(e) => setHookForm((f) => ({ ...f, name: e.target.value }))}
+                    onChange={(e) =>
+                      setHookForm((f) => ({ ...f, name: e.target.value }))
+                    }
                   />
                 </div>
                 <div className="grid gap-2">
@@ -487,7 +625,9 @@ export function ApiWebhooksSettings() {
                     id="hook-url"
                     placeholder="https://example.com/webhooks"
                     value={hookForm.url}
-                    onChange={(e) => setHookForm((f) => ({ ...f, url: e.target.value }))}
+                    onChange={(e) =>
+                      setHookForm((f) => ({ ...f, url: e.target.value }))
+                    }
                   />
                 </div>
               </div>
@@ -495,8 +635,13 @@ export function ApiWebhooksSettings() {
               <div className="grid gap-3">
                 <Label>Events to send</Label>
                 {Object.entries(EVENT_GROUPS).map(([group, actions]) => (
-                  <div key={group} className="flex flex-wrap items-center gap-2">
-                    <span className="w-20 text-xs font-medium capitalize text-muted-foreground">{group}</span>
+                  <div
+                    key={group}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <span className="w-20 text-xs font-medium text-muted-foreground capitalize">
+                      {group}
+                    </span>
                     {actions.map((action) => {
                       const event = `${group}.${action}`
                       const on = hookForm.events.includes(event)
@@ -527,7 +672,11 @@ export function ApiWebhooksSettings() {
           )}
 
           {webhooks.length === 0 ? (
-            <EmptyState icon={Webhook} title="No webhook endpoints" text="Add an endpoint to receive event notifications." />
+            <EmptyState
+              icon={Webhook}
+              title="No webhook endpoints"
+              text="Add an endpoint to receive event notifications."
+            />
           ) : (
             <ul className="divide-y">
               {webhooks.map((hook) => (
@@ -538,30 +687,45 @@ export function ApiWebhooksSettings() {
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-sm font-medium">{hook.name}</h3>
-                          <Badge variant="secondary" className={statusClass(hook.active)}>
+                          <Badge
+                            variant="secondary"
+                            className={statusClass(hook.active)}
+                          >
                             {hook.active ? "Active" : "Paused"}
                           </Badge>
                         </div>
-                        <code className="mt-1 block truncate text-xs text-muted-foreground">{hook.url}</code>
+                        <code className="mt-1 block truncate text-xs text-muted-foreground">
+                          {hook.url}
+                        </code>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {hook.events.slice(0, 3).map((event) => (
-                          <Badge key={event} variant="outline" className="font-mono text-[11px] font-normal">
+                          <Badge
+                            key={event}
+                            variant="outline"
+                            className="font-mono text-[11px] font-normal"
+                          >
                             {event}
                           </Badge>
                         ))}
                         {hook.events.length > 3 && (
-                          <span className="text-xs text-muted-foreground">+{hook.events.length - 3} more</span>
+                          <span className="text-xs text-muted-foreground">
+                            +{hook.events.length - 3} more
+                          </span>
                         )}
-                        <span className="ml-auto text-xs text-muted-foreground">Created {hook.createdAt}</span>
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          Created {hook.createdAt}
+                        </span>
                       </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
                       <Switch
                         checked={hook.active}
-                        onCheckedChange={(checked) => setHookActive(hook.id, checked === true)}
+                        onCheckedChange={(checked) =>
+                          setHookActive(hook.id, checked === true)
+                        }
                         aria-label={`${hook.active ? "Pause" : "Enable"} ${hook.name}`}
                       />
                       <Button
@@ -596,7 +760,7 @@ export function ApiWebhooksSettings() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
+          className="fixed right-6 bottom-6 z-50 flex max-w-sm items-start gap-3 rounded-lg border bg-background px-4 py-3 shadow-lg"
         >
           <p className="text-sm">{toast}</p>
           <button

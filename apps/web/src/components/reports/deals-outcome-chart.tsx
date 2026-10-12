@@ -7,8 +7,8 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  type ChartConfig,
 } from "@workspace/ui/components/chart"
+import type { ChartConfig } from "@workspace/ui/components/chart"
 
 // -----------------------------------------------------------------------------
 // Data
@@ -45,11 +45,13 @@ const chartConfig = {
 const SWATCH = {
   won: {
     backgroundColor: WON_COLOR,
-    backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.4) 0 1.5px, transparent 1.5px 4px)",
+    backgroundImage:
+      "repeating-linear-gradient(45deg, rgba(255,255,255,0.4) 0 1.5px, transparent 1.5px 4px)",
   },
   lost: {
     backgroundColor: LOST_COLOR,
-    backgroundImage: "radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1.3px)",
+    backgroundImage:
+      "radial-gradient(rgba(255,255,255,0.5) 1px, transparent 1.3px)",
     backgroundSize: "4px 4px",
   },
 }
@@ -64,7 +66,11 @@ const winRateOf = (points: OutcomePoint[]) => {
 // Component
 // -----------------------------------------------------------------------------
 
-export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePoint[] }) {
+export function DealsOutcomeChart({
+  data = dealOutcomeData,
+}: {
+  data?: OutcomePoint[]
+}) {
   // useId() returns ":r1:", which is not valid inside url(#...), so strip the colons
   const uid = useId().replace(/:/g, "")
   const wonPattern = `won-pattern-${uid}`
@@ -76,7 +82,10 @@ export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePo
 
   // Win rate of the second half of the period compared with the first half
   const half = Math.floor(data.length / 2)
-  const trend = Math.round((winRateOf(data.slice(half)) - winRateOf(data.slice(0, half))) * 10) / 10
+  const trend =
+    Math.round(
+      (winRateOf(data.slice(half)) - winRateOf(data.slice(0, half))) * 10
+    ) / 10
   const trendUp = trend >= 0
   const TrendIcon = trendUp ? ArrowUpRight : ArrowDownRight
 
@@ -87,12 +96,16 @@ export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePo
       {/* Header */}
       <div className="flex items-start justify-between gap-4 px-4 pb-1">
         <div className="space-y-0.5">
-          <h3 className="text-base font-semibold leading-tight">Won vs Lost</h3>
-          <p className="text-sm text-muted-foreground">Deal outcomes over time</p>
+          <h3 className="text-base leading-tight font-semibold">Won vs Lost</h3>
+          <p className="text-sm text-muted-foreground">
+            Deal outcomes over time
+          </p>
         </div>
 
         <div className="text-right">
-          <p className="text-2xl font-bold leading-none tracking-tight tabular-nums">{winRate}%</p>
+          <p className="text-2xl leading-none font-bold tracking-tight tabular-nums">
+            {winRate}%
+          </p>
           <p className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
             Win rate
             <span
@@ -114,22 +127,35 @@ export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePo
       <div className="mx-4 grid grid-cols-3 divide-x rounded-lg border bg-muted/30">
         <div className="px-4 py-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="size-2 rounded-full" style={{ backgroundColor: WON_COLOR }} />
+            <span
+              className="size-2 rounded-full"
+              style={{ backgroundColor: WON_COLOR }}
+            />
             Won
           </p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums">{totalWon}</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums">
+            {totalWon}
+          </p>
         </div>
         <div className="px-4 py-3">
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="size-2 rounded-full" style={{ backgroundColor: LOST_COLOR }} />
+            <span
+              className="size-2 rounded-full"
+              style={{ backgroundColor: LOST_COLOR }}
+            />
             Lost
           </p>
-          <p className="mt-0.5 text-lg font-semibold tabular-nums">{totalLost}</p>
+          <p className="mt-0.5 text-lg font-semibold tabular-nums">
+            {totalLost}
+          </p>
         </div>
         <div className="px-4 py-3">
           <p className="text-xs text-muted-foreground">Best month</p>
           <p className="mt-0.5 text-lg font-semibold">
-            {best.label} <span className="text-sm font-normal text-muted-foreground">· {best.won} won</span>
+            {best.label}{" "}
+            <span className="text-sm font-normal text-muted-foreground">
+              · {best.won} won
+            </span>
           </p>
         </div>
       </div>
@@ -137,22 +163,45 @@ export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePo
       {/* Chart */}
       <div className="flex-1 p-4 pt-4">
         <ChartContainer config={chartConfig} className="h-[230px] w-full">
-          <BarChart data={data} margin={{ left: -12, right: 0, top: 8, bottom: 0 }}>
+          <BarChart
+            data={data}
+            margin={{ left: -12, right: 0, top: 8, bottom: 0 }}
+          >
             <defs>
               {/* Won: diagonal hatch */}
-              <pattern id={wonPattern} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <pattern
+                id={wonPattern}
+                width="8"
+                height="8"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
                 <rect width="8" height="8" fill={WON_COLOR} />
                 <rect width="2.5" height="8" fill="rgba(255,255,255,0.32)" />
               </pattern>
               {/* Lost: dots */}
-              <pattern id={lostPattern} width="7" height="7" patternUnits="userSpaceOnUse">
+              <pattern
+                id={lostPattern}
+                width="7"
+                height="7"
+                patternUnits="userSpaceOnUse"
+              >
                 <rect width="7" height="7" fill={LOST_COLOR} />
                 <circle cx="2" cy="2" r="1.1" fill="rgba(255,255,255,0.45)" />
-                <circle cx="5.5" cy="5.5" r="1.1" fill="rgba(255,255,255,0.45)" />
+                <circle
+                  cx="5.5"
+                  cy="5.5"
+                  r="1.1"
+                  fill="rgba(255,255,255,0.45)"
+                />
               </pattern>
             </defs>
 
-            <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+            <CartesianGrid
+              vertical={false}
+              strokeDasharray="3 3"
+              stroke="var(--border)"
+            />
 
             <XAxis
               dataKey="label"
@@ -179,10 +228,15 @@ export function DealsOutcomeChart({ data = dealOutcomeData }: { data?: OutcomePo
                     return (
                       <div className="flex w-full items-center justify-between gap-6">
                         <span className="flex items-center gap-2 text-muted-foreground">
-                          <span className="size-2.5 rounded-[2px]" style={SWATCH[key]} />
+                          <span
+                            className="size-2.5 rounded-[2px]"
+                            style={SWATCH[key]}
+                          />
                           {chartConfig[key]?.label ?? key}
                         </span>
-                        <span className="font-mono font-medium tabular-nums text-foreground">{String(value)}</span>
+                        <span className="font-mono font-medium text-foreground tabular-nums">
+                          {String(value)}
+                        </span>
                       </div>
                     )
                   }}

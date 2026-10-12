@@ -5,18 +5,18 @@ import viteReact from "@vitejs/plugin-react"
 import tailwindcss from "@tailwindcss/vite"
 
 const config = defineConfig({
-  base: "/nexora-tanstack/",
+  base: "/",
   resolve: { tsconfigPaths: true },
   plugins: [
-  devtools(),
-  tailwindcss(),
-  tanstackStart({
-    spa: {
-      enabled: true,
-    },
-  }),
-  viteReact(),
-],
+    devtools(),
+    tailwindcss(),
+    tanstackStart({
+      spa: {
+        enabled: true,
+      },
+    }),
+    viteReact(),
+  ],
 })
 
 export default config

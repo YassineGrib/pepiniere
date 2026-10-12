@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { CALENDAR_VIEWS, type CalendarView } from "./calendar-data"
+import { CALENDAR_VIEWS } from "./calendar-data"
+import type { CalendarView } from "./calendar-data"
 
 interface CalendarToolbarProps {
   label: string
@@ -59,7 +60,7 @@ export function CalendarToolbar({
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-56">
-          <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute top-2 left-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Search events..."

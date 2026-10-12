@@ -51,7 +51,7 @@ type Accent = (typeof accentColors)[number]["id"]
 type Density = "comfortable" | "compact"
 type SidebarMode = "expanded" | "icon-only"
 
-const STORAGE_KEY = "nexora_appearance_settings"
+const STORAGE_KEY = "pepiniere_appearance_settings"
 
 export function AppearanceSettings() {
   const [theme, setTheme] = useState<Theme>("light")
@@ -104,17 +104,15 @@ export function AppearanceSettings() {
       {/* Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold tracking-tight">Appearance Settings</h2>
+          <h2 className="text-xl font-bold tracking-tight">
+            Appearance Settings
+          </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            Customize the aesthetic, layout spacing, and navigation behavior of your workspace.
+            Customize the aesthetic, layout spacing, and navigation behavior of
+            your workspace.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleReset}
-        >
+        <Button type="button" variant="outline" size="sm" onClick={handleReset}>
           <RotateCcw className="mr-1.5 size-3.5" />
           Reset to defaults
         </Button>
@@ -186,12 +184,16 @@ export function AppearanceSettings() {
                           <div className="flex flex-1 flex-col gap-1">
                             <div
                               className={`h-1.5 w-full rounded-xs ${
-                                option.id === "dark" ? "bg-slate-600" : "bg-muted"
+                                option.id === "dark"
+                                  ? "bg-slate-600"
+                                  : "bg-muted"
                               }`}
                             />
                             <div
                               className={`h-1.5 w-2/3 rounded-xs ${
-                                option.id === "dark" ? "bg-slate-700" : "bg-muted/80"
+                                option.id === "dark"
+                                  ? "bg-slate-700"
+                                  : "bg-muted/80"
                               }`}
                             />
                             <div
@@ -207,7 +209,9 @@ export function AppearanceSettings() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <Icon className="size-4 text-foreground" />
-                          <span className="text-sm font-semibold">{option.label}</span>
+                          <span className="text-sm font-semibold">
+                            {option.label}
+                          </span>
                         </div>
                         {isSelected && (
                           <div className="flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
@@ -215,7 +219,7 @@ export function AppearanceSettings() {
                           </div>
                         )}
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {option.description}
                       </p>
                     </div>
@@ -235,7 +239,8 @@ export function AppearanceSettings() {
             <div>
               <h3 className="text-sm font-semibold">Accent Color</h3>
               <p className="text-xs text-muted-foreground">
-                Set active highlight colors across buttons, badges, and focus rings.
+                Set active highlight colors across buttons, badges, and focus
+                rings.
               </p>
             </div>
           </div>
@@ -404,12 +409,12 @@ export function AppearanceSettings() {
 
           <div className="p-5">
             <div className="overflow-hidden rounded-lg border bg-background shadow-xs">
-              <div className="flex items-center gap-3 border-b p-3 bg-muted/20">
+              <div className="flex items-center gap-3 border-b bg-muted/20 p-3">
                 <div className="flex size-7 items-center justify-center rounded-md bg-muted">
                   <LayoutDashboard className="size-3.5 text-muted-foreground" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-xs font-semibold">Nexora Workspace</p>
+                  <p className="text-xs font-semibold">Pépinière Ain Zaroug</p>
                   <p className="text-[10px] text-muted-foreground capitalize">
                     {theme} theme · {density} · {sidebar} sidebar
                   </p>
@@ -423,7 +428,9 @@ export function AppearanceSettings() {
                 </button>
               </div>
 
-              <div className={`flex ${density === "compact" ? "gap-2 p-2" : "gap-4 p-4"}`}>
+              <div
+                className={`flex ${density === "compact" ? "gap-2 p-2" : "gap-4 p-4"}`}
+              >
                 {/* Mock Sidebar */}
                 <div
                   className={`flex shrink-0 flex-col items-center gap-2 rounded-md bg-muted/40 transition-all ${
@@ -436,7 +443,9 @@ export function AppearanceSettings() {
                 </div>
 
                 {/* Mock Main Content */}
-                <div className={`min-w-0 flex-1 ${density === "compact" ? "space-y-2" : "space-y-3"}`}>
+                <div
+                  className={`min-w-0 flex-1 ${density === "compact" ? "space-y-2" : "space-y-3"}`}
+                >
                   <div className="h-3 w-1/4 rounded-xs bg-muted" />
                   <div
                     className={`rounded-md border bg-card ${
@@ -472,7 +481,12 @@ export function AppearanceSettings() {
 
         {/* Footer Actions */}
         <div className="flex justify-end gap-3 pt-2">
-          <Button type="button" variant="outline" size="sm" onClick={handleReset}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+          >
             Cancel
           </Button>
           <Button type="button" size="sm" onClick={handleSave}>

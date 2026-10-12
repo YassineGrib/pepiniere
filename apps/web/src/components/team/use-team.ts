@@ -1,23 +1,11 @@
 import { useMemo, useState } from "react"
 
-import {
-  initialMembers,
-  type TeamMember,
-  type TeamRole,
-  type TeamStatus,
-  type TeamView,
-} from "./team-data"
-import {
-  createDraft,
-  draftFromMember,
-  type MemberDraft,
-  type MemberValues,
-} from "./team-draft"
-import {
-  DEFAULT_TEAM_FILTERS,
-  applyTeamFilters,
-  type TeamFilters,
-} from "./team-utils"
+import { initialMembers } from "./team-data"
+import type { TeamMember, TeamRole, TeamStatus, TeamView } from "./team-data"
+import { createDraft, draftFromMember } from "./team-draft"
+import type { MemberDraft, MemberValues } from "./team-draft"
+import { DEFAULT_TEAM_FILTERS, applyTeamFilters } from "./team-utils"
+import type { TeamFilters } from "./team-utils"
 
 export function useTeam() {
   const [members, setMembers] = useState<TeamMember[]>(initialMembers)
@@ -26,13 +14,15 @@ export function useTeam() {
   const [view, setView] = useState<TeamView>("grid")
 
   // Invite / edit sheet. `key` forces a fresh form every time it opens.
-  const [form, setForm] = useState<{ open: boolean; key: number; draft: MemberDraft }>(
-    () => ({ open: false, key: 0, draft: createDraft() }),
-  )
+  const [form, setForm] = useState<{
+    open: boolean
+    key: number
+    draft: MemberDraft
+  }>(() => ({ open: false, key: 0, draft: createDraft() }))
 
   const filteredMembers = useMemo(
     () => applyTeamFilters(members, search, filters),
-    [members, search, filters],
+    [members, search, filters]
   )
 
   const hasActiveFilters =
@@ -71,7 +61,11 @@ export function useTeam() {
     setForm((f) => ({ open: true, key: f.key + 1, draft: createDraft() }))
 
   const openEdit = (member: TeamMember) =>
-    setForm((f) => ({ open: true, key: f.key + 1, draft: draftFromMember(member) }))
+    setForm((f) => ({
+      open: true,
+      key: f.key + 1,
+      draft: draftFromMember(member),
+    }))
 
   const setFormOpen = (open: boolean) => setForm((f) => ({ ...f, open }))
 
@@ -84,7 +78,7 @@ export function useTeam() {
 
     if (id) {
       setMembers((current) =>
-        current.map((m) => (m.id === id ? { ...m, ...values } : m)),
+        current.map((m) => (m.id === id ? { ...m, ...values } : m))
       )
     } else {
       setMembers((current) => [
@@ -106,15 +100,21 @@ export function useTeam() {
 
   // ----- row actions -----
   const changeRole = (id: string, role: TeamRole) =>
-    setMembers((current) => current.map((m) => (m.id === id ? { ...m, role } : m)))
+    setMembers((current) =>
+      current.map((m) => (m.id === id ? { ...m, role } : m))
+    )
 
   const setStatus = (id: string, status: TeamStatus) =>
     setMembers((current) =>
       current.map((m) =>
         m.id === id
-          ? { ...m, status, lastActive: status === "Active" ? "Active now" : m.lastActive }
-          : m,
-      ),
+          ? {
+              ...m,
+              status,
+              lastActive: status === "Active" ? "Active now" : m.lastActive,
+            }
+          : m
+      )
     )
 
   const removeMember = (id: string) =>

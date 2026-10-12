@@ -1,4 +1,5 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from "react"
+import { useState, useRef } from "react"
+import type { FormEvent, ChangeEvent } from "react"
 import {
   Briefcase,
   Building2,
@@ -15,7 +16,6 @@ import {
   User,
 } from "lucide-react"
 
-
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
@@ -23,8 +23,8 @@ import { SocialProfilesSection } from "./social-profiles-section"
 
 export function ProfileSettings() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
-  "https://untitledui.com/images/avatars/aliah-lane"
-)
+    "https://untitledui.com/images/avatars/aliah-lane"
+  )
   const [isSaved, setIsSaved] = useState(false)
   const [message, setMessage] = useState("")
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -51,21 +51,20 @@ export function ProfileSettings() {
     setIsSaved(true)
     setMessage("Demo mode: backend changes simulated successfully!")
   }
-  
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       {/* Header Banner & Overview */}
       <div className="relative overflow-hidden rounded-2xl border bg-card shadow-xs">
         {/* Decorative Top Accent Banner */}
-        <div className="h-28 bg-gradient-to-r from-primary/10 via-primary/5 to-muted/20 border-b" />
+        <div className="h-28 border-b bg-gradient-to-r from-primary/10 via-primary/5 to-muted/20" />
 
-        <div className="px-6 pb-6 pt-0">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between -mt-12">
+        <div className="px-6 pt-0 pb-6">
+          <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             {/* Avatar & User Details */}
             <div className="flex items-end gap-4">
-              <div className="relative group">
-                <div className="relative flex size-24 shrink-0 items-center justify-center rounded-2xl border-4 border-card bg-muted text-xl font-semibold shadow-md overflow-hidden">
+              <div className="group relative">
+                <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-card bg-muted text-xl font-semibold shadow-md">
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
@@ -73,13 +72,15 @@ export function ProfileSettings() {
                       className="size-full object-cover"
                     />
                   ) : (
-                    <span className="text-2xl font-bold text-muted-foreground">AM</span>
+                    <span className="text-2xl font-bold text-muted-foreground">
+                      AM
+                    </span>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-1 right-1 flex size-7 items-center justify-center rounded-full border bg-background shadow-xs transition-transform hover:scale-105"
+                  className="absolute right-1 bottom-1 flex size-7 items-center justify-center rounded-full border bg-background shadow-xs transition-transform hover:scale-105"
                   title="Change photo"
                 >
                   <Camera className="size-3.5 text-muted-foreground" />
@@ -87,8 +88,12 @@ export function ProfileSettings() {
               </div>
 
               <div className="mb-1 space-y-0.5">
-                <h2 className="text-xl font-bold tracking-tight">Alex Morgan</h2>
-                <p className="text-xs text-muted-foreground">Sales Manager • Nexora CRM</p>
+                <h2 className="text-xl font-bold tracking-tight">
+                  Alex Morgan
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Sales Manager • Pépinière ERP
+                </p>
               </div>
             </div>
 
@@ -108,10 +113,10 @@ export function ProfileSettings() {
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <div className="space-y-6">
             {/* Section 1: Personal Information */}
-            <section className="rounded-xl border bg-card p-6 shadow-xs space-y-6">
+            <section className="space-y-6 rounded-xl border bg-card p-6 shadow-xs">
               <div>
                 <h3 className="text-base font-semibold">Personal details</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Update your personal info, job details, and contact details.
                 </p>
               </div>
@@ -150,7 +155,7 @@ export function ProfileSettings() {
                       variant="ghost"
                       size="sm"
                       onClick={handleRemoveAvatar}
-                      className="text-destructive hover:text-destructive text-xs gap-1"
+                      className="gap-1 text-xs text-destructive hover:text-destructive"
                     >
                       <Trash2 className="size-3.5" />
                       Remove
@@ -166,7 +171,7 @@ export function ProfileSettings() {
                     Full name
                   </Label>
                   <div className="relative">
-                    <User className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <User className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="full-name"
                       name="fullName"
@@ -182,7 +187,7 @@ export function ProfileSettings() {
                     Job title
                   </Label>
                   <div className="relative">
-                    <Briefcase className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Briefcase className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="job-title"
                       name="jobTitle"
@@ -194,16 +199,19 @@ export function ProfileSettings() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="profile-email" className="text-xs font-medium">
+                  <Label
+                    htmlFor="profile-email"
+                    className="text-xs font-medium"
+                  >
                     Email address
                   </Label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Mail className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="profile-email"
                       name="email"
                       type="email"
-                      defaultValue="alex@nexora.dev"
+                      defaultValue="alex@pepiniere.dz"
                       placeholder="Enter your email"
                       className="pl-9 text-xs"
                     />
@@ -215,7 +223,7 @@ export function ProfileSettings() {
                     Phone number
                   </Label>
                   <div className="relative">
-                    <Phone className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Phone className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="phone"
                       name="phone"
@@ -232,7 +240,7 @@ export function ProfileSettings() {
                     Department
                   </Label>
                   <div className="relative">
-                    <Building2 className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Building2 className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="department"
                       name="department"
@@ -248,7 +256,7 @@ export function ProfileSettings() {
                     Location / Office
                   </Label>
                   <div className="relative">
-                    <MapPin className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <MapPin className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <Input
                       id="location"
                       name="location"
@@ -269,18 +277,20 @@ export function ProfileSettings() {
                   id="bio"
                   name="bio"
                   rows={3}
-                  defaultValue="Leading the enterprise sales team at Nexora. Passionate about CRM workflows and high-converting customer pipelines."
+                  defaultValue="Leading the enterprise sales team at Pépinière ERP. Passionate about CRM workflows and high-converting customer pipelines."
                   placeholder="Write a short summary about yourself..."
-                  className="w-full rounded-md border border-input bg-background p-3 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="w-full rounded-md border border-input bg-background p-3 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 />
               </div>
             </section>
 
             {/* Section 2: Regional Preferences */}
-            <section className="rounded-xl border bg-card p-6 shadow-xs space-y-6">
+            <section className="space-y-6 rounded-xl border bg-card p-6 shadow-xs">
               <div>
-                <h3 className="text-base font-semibold">Regional & Locale Preferences</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">
+                <h3 className="text-base font-semibold">
+                  Regional & Locale Preferences
+                </h3>
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   Tailor your date formats, time zones, and language options.
                 </p>
               </div>
@@ -291,15 +301,19 @@ export function ProfileSettings() {
                     Time zone
                   </Label>
                   <div className="relative">
-                    <Globe className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Globe className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <select
                       id="timezone"
                       name="timezone"
                       defaultValue="Asia/Kolkata"
-                      className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
-                      <option value="Asia/Kolkata">Asia/Kolkata (GMT +05:30)</option>
-                      <option value="America/New_York">America/New York (EST)</option>
+                      <option value="Asia/Kolkata">
+                        Asia/Kolkata (GMT +05:30)
+                      </option>
+                      <option value="America/New_York">
+                        America/New York (EST)
+                      </option>
                       <option value="Europe/London">Europe/London (GMT)</option>
                       <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
                     </select>
@@ -311,12 +325,12 @@ export function ProfileSettings() {
                     Language
                   </Label>
                   <div className="relative">
-                    <Globe2 className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
+                    <Globe2 className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
                     <select
                       id="language"
                       name="language"
                       defaultValue="English (US)"
-                      className="w-full rounded-md border border-input bg-background py-2 pl-9 pr-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-md border border-input bg-background py-2 pr-3 pl-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       <option value="English (US)">English (US)</option>
                       <option value="English (UK)">English (UK)</option>
@@ -335,7 +349,7 @@ export function ProfileSettings() {
                     id="dateFormat"
                     name="dateFormat"
                     defaultValue="DD/MM/YYYY"
-                    className="w-full rounded-md border border-input bg-background py-2 px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
                     <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
@@ -351,7 +365,7 @@ export function ProfileSettings() {
                     id="firstDay"
                     name="firstDay"
                     defaultValue="Monday"
-                    className="w-full rounded-md border border-input bg-background py-2 px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <option value="Monday">Monday</option>
                     <option value="Sunday">Sunday</option>
@@ -365,16 +379,18 @@ export function ProfileSettings() {
           {/* Sidebar Area */}
           <aside className="space-y-6">
             {/* Social Links Panel */}
-            <SocialProfilesSection/>
+            <SocialProfilesSection />
 
             {/* Quick Tips Box */}
-            <div className="rounded-xl border bg-muted/30 p-4 text-xs text-muted-foreground space-y-1.5">
-              <p className="font-medium text-foreground flex items-center gap-1.5">
+            <div className="space-y-1.5 rounded-xl border bg-muted/30 p-4 text-xs text-muted-foreground">
+              <p className="flex items-center gap-1.5 font-medium text-foreground">
                 <Sparkles className="size-3.5 text-amber-500" />
                 Profile visibility
               </p>
               <p className="leading-relaxed">
-                Your profile information is visible to other members inside your Nexora workspace. Email address is kept private except to admins.
+                Your profile information is visible to other members inside your
+                Pépinière ERP workspace. Email address is kept private except to
+                admins.
               </p>
             </div>
           </aside>
@@ -389,7 +405,10 @@ export function ProfileSettings() {
                 {message}
               </span>
             ) : (
-              <span>Changes made to your profile will automatically save upon clicking.</span>
+              <span>
+                Changes made to your profile will automatically save upon
+                clicking.
+              </span>
             )}
           </div>
 
