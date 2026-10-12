@@ -43,6 +43,20 @@
       "when": 1791827248121,
       "tag": "0005_sachet_code_ci",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791829224997,
+      "tag": "0006_catalogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1791829226870,
+      "tag": "0007_catalogs_rls",
+      "breakpoints": true
     }
   ]
 }

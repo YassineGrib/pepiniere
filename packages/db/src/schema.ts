@@ -184,3 +184,84 @@ export const authSchema = {
   member: members,
   invitation: invitations,
 }
+
+/*
+ * Catalogs managed by the generic catalog engine (@workspace/domain catalogs/*).
+ * Column = snake_case of the spec field; every table is tenant-scoped with forced RLS (0007).
+ */
+
+const catalogBase = () => ({
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+})
+
+export const materials = pgTable(
+  "materials",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    baseUnit: text("base_unit").notNull(),
+    minStock: quantity("min_stock"),
+    tracksLots: boolean("tracks_lots").notNull().default(false),
+    tracksExpiry: boolean("tracks_expiry").notNull().default(false),
+  },
+  (t) => [uniqueIndex("materials_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const stockLocations = pgTable(
+  "stock_locations",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+  },
+  (t) => [uniqueIndex("stock_locations_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const treeSpecies = pgTable(
+  "tree_species",
+  {
+    ...catalogBase(),
+    nameAr: text("name_ar").notNull(),
+    nameFr: text("name_fr").notNull(),
+    scientificName: text("scientific_name"),
+    category: text("category").notNull(),
+  },
+  (t) => [uniqueIndex("tree_species_tenant_name_ar_ci").on(t.tenantId, sql`lower(${t.nameAr})`)]
+)
+
+export const seedProfiles = pgTable(
+  "seed_profiles",
+  {
+    ...catalogBase(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    seedsPerKg: integer("seeds_per_kg"),
+    expectedGerminationPct: numeric("expected_germination_pct", { precision: 5, scale: 2, mode: "number" }),
+    seedsPerSachet: integer("seeds_per_sachet"),
+    pretreatment: text("pretreatment").notNull(),
+    pretreatmentCost: money("pretreatment_cost"),
+    germinationDays: integer("germination_days"),
+    thinningRule: text("thinning_rule").notNull(),
+  },
+  (t) => [uniqueIndex("seed_profiles_tenant_species").on(t.tenantId, t.speciesId)]
+)
+
+export const wageRules = pgTable(
+  "wage_rules",
+  {
+    ...catalogBase(),
+    task: text("task").notNull(),
+    basis: text("basis").notNull(),
+    rate: money("rate").notNull(),
+    payOn: text("pay_on").notNull(),
+    dailyTarget: quantity("daily_target"),
+    minDaily: money("min_daily"),
+    bonusRule: text("bonus_rule"),
+  },
+  (t) => [uniqueIndex("wage_rules_tenant_task").on(t.tenantId, t.task)]
+)
