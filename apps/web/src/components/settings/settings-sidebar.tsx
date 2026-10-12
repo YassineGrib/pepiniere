@@ -11,6 +11,7 @@ import {
   CreditCard,
   Database,
   FlaskConical,
+  FlaskRound,
   Package,
   Palette,
   ShieldCheck,
@@ -32,6 +33,7 @@ export const SETTING_SECTIONS = [
   "seed-profiles",
   "quality-criteria",
   "treatments",
+  "recipes",
   "wage-rules",
   "locations",
   "price-lists",
@@ -85,6 +87,7 @@ const navGroups: NavGroup[] = [
       { id: "seed-profiles", label: "settings.sections.seedProfiles", icon: Sprout },
       { id: "quality-criteria", label: "settings.sections.qualityCriteria", icon: BadgeCheck },
       { id: "treatments", label: "settings.sections.treatments", icon: FlaskConical },
+      { id: "recipes", label: "settings.sections.recipes", icon: FlaskRound },
     ],
   },
   {

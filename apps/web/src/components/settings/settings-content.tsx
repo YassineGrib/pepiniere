@@ -7,6 +7,7 @@ import { BillingSettings } from "@/components/settings/billing-settings"
 import { DataSettings } from "@/components/settings/data-settings"
 import { PoliciesSettings } from "@/components/settings/policies-settings"
 import { SachetTypesSettings } from "@/components/settings/sachet-types-settings"
+import { RecipesSettings } from "@/components/settings/recipes-settings"
 import { CatalogSettings } from "@/components/settings/catalog-settings"
 
 export function SettingsContent({ activeSection }: { activeSection: SettingSection }) {
@@ -20,6 +21,8 @@ export function SettingsContent({ activeSection }: { activeSection: SettingSecti
       return <PoliciesSettings />
     case "sachet-types":
       return <SachetTypesSettings />
+    case "recipes":
+      return <RecipesSettings />
     case "profile":
       return <ProfileSettings />
     case "security":
