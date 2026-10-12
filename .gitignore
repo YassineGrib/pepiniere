@@ -1,0 +1,8 @@
+node_modules/
+.output/
+dist/
+.turbo/
+.env*
+!.env.example
+# UI template source (will be copied into the monorepo)
+nexoratanstack-10/
