@@ -6,6 +6,7 @@ export const wageRules = {
   table: "wage_rules",
   labelField: "task",
   uniqueField: "task",
+  readPermission: "wages.view",
   fields: [
     {
       name: "task",

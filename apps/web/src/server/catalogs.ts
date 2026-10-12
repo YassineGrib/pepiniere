@@ -2,13 +2,14 @@ import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
 import {
+  PermissionDeniedError,
   createCatalogRecord,
   listCatalog,
   setCatalogRecordActive,
   updateCatalogRecord,
   type CatalogRow,
 } from "@workspace/db"
-import { CATALOGS, NotFoundError, isCatalogName, type CatalogName } from "@workspace/domain"
+import { CATALOGS, NotFoundError, can, isCatalogName, type CatalogName } from "@workspace/domain"
 
 import { action, type ActionResult } from "./action"
 import { tenantFn } from "./tenant"
@@ -49,11 +50,23 @@ export const getCatalog = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const name = catalogName(data.name)
     const spec = CATALOGS[name]
-    const rows = await listCatalog(context.appDb, context.tenant, name, { includeInactive: data.includeInactive })
+    let rows: CatalogRow[]
+    try {
+      rows = await listCatalog(context.appDb, context.tenant, name, { includeInactive: data.includeInactive })
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
+      }
+      throw error
+    }
     const references: Record<string, ReferenceOption[]> = {}
     for (const field of spec.fields) {
       if (field.kind !== "reference" || !field.catalog) continue
       const target = CATALOGS[field.catalog]
+      if (target.readPermission && !can(context.tenant.permissions, target.readPermission)) {
+        references[field.name] = []
+        continue
+      }
       const options = await listCatalog(context.appDb, context.tenant, field.catalog, { includeInactive: true })
       references[field.name] = options.map((option) => ({
         id: option.id,

@@ -85,7 +85,7 @@ export async function listCatalog(
   opts: { includeInactive?: boolean } = {}
 ): Promise<CatalogRow[]> {
   const { spec, table } = resolve(name)
-  return runAsTenant(db, ctx, null, async (tx) => {
+  return runAsTenant(db, ctx, spec.readPermission ?? null, async (tx) => {
     const rows = await tx
       .select()
       .from(table)

@@ -1,4 +1,5 @@
 import { ValidationError } from "../errors.ts"
+import type { Permission } from "../permissions.ts"
 import { toBase, type Unit } from "../units.ts"
 import { isBlank, isParseError, parseOptionalMoney, parseOptionalNumber } from "./parse.ts"
 
@@ -40,6 +41,8 @@ export type CatalogSpec = {
   uniqueField?: string
   /** Field shown when another catalog references a record. */
   labelField: string
+  /** Required to list the catalog at all (e.g. wage rules need wages.view). Writes always need settings.manage. */
+  readPermission?: Permission
 }
 
 export type CatalogValue = string | number | boolean | bigint | null

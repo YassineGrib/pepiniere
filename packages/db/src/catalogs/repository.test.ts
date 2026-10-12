@@ -140,6 +140,16 @@ describe("catalog repository", () => {
     )
   })
 
+  test("viewer cannot list wage rules", async () => {
+    await expect(listCatalog(testDb.db, viewerA, "wage_rules")).rejects.toBeInstanceOf(PermissionDeniedError)
+  })
+
+  test("labor supervisor can list wage rules", async () => {
+    const supervisorA: TenantContext = { ...A, userId: "supervisor-a", permissions: DEFAULT_ROLES.labor_supervisor }
+    await createCatalogRecord(testDb.db, A, "wage_rules", filling)
+    await expect(listCatalog(testDb.db, supervisorA, "wage_rules")).resolves.toMatchObject([{ task: "filling" }])
+  })
+
   test("rejects unknown catalog names", async () => {
     await expect(listCatalog(testDb.db, A, "users" as never)).rejects.toBeInstanceOf(NotFoundError)
     await expect(createCatalogRecord(testDb.db, A, "__proto__" as never, material)).rejects.toBeInstanceOf(NotFoundError)
