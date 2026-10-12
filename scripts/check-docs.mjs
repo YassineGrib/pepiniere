@@ -27,7 +27,7 @@ const BINDING = /`→ (policy|catalog|tenant|note)(:[A-Za-z0-9_.]+)?`/
 async function readText(path) {
   try {
     const raw = await readFile(path, "utf8")
-    return raw.replace(/^﻿/, "").replace(/\r\n/g, "\n")
+    return (raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw).replace(/\r\n/g, "\n")
   } catch {
     return null
   }

@@ -157,5 +157,5 @@ test("handles CRLF files", async () => {
 })
 
 test("handles BOM", async () => {
-  assert.deepEqual(await issuesFor({}, (s) => "﻿" + s), [])
+  assert.deepEqual(await issuesFor({}, (s) => String.fromCharCode(0xfeff) + s), [])
 })

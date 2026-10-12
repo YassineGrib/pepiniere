@@ -23,6 +23,9 @@ stateDiagram-v2
   planned --> cancelled
   in_production --> growing
   in_production --> cancelled
+  growing --> cancelled
+  quality_review --> cancelled
+  ready --> cancelled
   growing --> quality_review
   quality_review --> growing
   quality_review --> ready
@@ -112,7 +115,7 @@ stateDiagram-v2
 | Lot | quality_review → ready | Contrôle validé avec plants sains > 0 ; la quantité entre dans `nursery_stock` | `quality.approve` |
 | Lot | ready → closed | Plus de stock restant, ou clôture manuelle avec note de régularisation | `batch.approve` |
 | Lot | draft/planned → cancelled | Aucune | `batch.create` |
-| Lot | in_production → cancelled | Retour ou mise au rebut documentée des matières restantes | `batch.approve` + `stock.adjust` |
+| Lot | in_production/growing/quality_review/ready → cancelled | Retour ou mise au rebut documentée des matières et plants restants, avec motif ; le coût cumulé est passé en perte | `batch.approve` + `stock.adjust` |
 | Opération | in_progress → completed | Données obligatoires complètes ; soldes suffisants | Selon le type d’opération |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |

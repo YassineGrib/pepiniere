@@ -10,6 +10,7 @@ Ce questionnaire est le **contenu initial (version 1)** du modèle de questionna
 **L’étiquette de liaison** à la fin de chaque question indique où va la réponse lors de l’« application » (voir [10-saas-settings](10-saas-settings.md)) :
 
 - `→ catalog:<table>.<champ>` remplit un catalogue des paramètres.
+- `→ catalog:<table>` (sans champ) réponse à plusieurs champs appliquée comme une ligne complète du catalogue via `fieldMap`.
 - `→ policy:<clé>` règle une politique.
 - `→ tenant:<champ>` remplit les données de la pépinière.
 - `→ note` est conservée comme note (information d’analyse sans paramètre direct).
@@ -35,6 +36,15 @@ Ce questionnaire est le **contenu initial (version 1)** du modèle de questionna
 6. La pépinière produit-elle autre chose que des arbres forestiers et de reboisement ? `→ note`
 7. Qui sont les principaux clients : particuliers, entrepreneurs, sociétés de reboisement, administrations ou autres ? `→ catalog:price_lists.segment`
 8. La production est-elle à la commande, pour constituer un stock à vendre, ou les deux ? `→ note`
+
+**Parties manquantes dans la source :** la maquette d’origine présente cette section en quatre parties (27 questions, compteur « 3 / 27 ») :
+
+- Informations générales (8) — questions ci-dessus.
+- Cycle de production réel (8) — texte des questions absent de la source.
+- Calendrier et saisons (6) — texte des questions absent de la source.
+- Mesure et documentation actuelles (5) — texte des questions absent de la source.
+
+Les 19 questions manquantes seront rédigées et ajoutées dans l’éditeur de modèle de questionnaire de la plateforme avant la publication de la version 1.
 
 ## 2. Caractéristiques du sachet (Sachet / Grow Bag)
 
@@ -74,7 +84,7 @@ C’est l’une des sections les plus importantes : la taille du sachet détermi
 3. Existe-t-il un pont-bascule ou une autre balance ? `→ note`
 4. Le poids brut du camion et son poids à vide sont-ils enregistrés ? `→ note`
 5. Y a-t-il un coût de transport distinct du prix de la terre ? `→ policy:costing.include_transport_in_material`
-6. La terre est-elle stockée en tas différents selon la source ou la qualité ? `→ catalog:stock_locations.type`
+6. La terre est-elle stockée en tas différents selon la source ou la qualité ? `→ note`
 7. Quel type de terre est utilisé ? Existe-t-il des qualités ou des classes ? `→ catalog:materials.name`
 8. Combien de tonnes entrent au criblage par opération ? `→ note`
 9. Combien de tonnes ressortent utilisables après criblage ? `→ note`
@@ -82,7 +92,7 @@ C’est l’une des sections les plus importantes : la taille du sachet détermi
 11. Existe-t-il un salaire spécifique par tonne criblée ? `→ catalog:wage_rules.rate`
 12. Le coût du criblage varie-t-il selon le type de terre ou la méthode ? `→ note`
 13. La terre criblée peut-elle être stockée avant le mélange ? `→ catalog:stock_locations.type`
-14. Faut-il suivre séparément le stock de terre brute et de terre criblée ? `→ catalog:materials.name`
+14. Faut-il suivre séparément le stock de terre brute et de terre criblée ? `→ note`
 
 ### b. Sable
 
@@ -114,7 +124,7 @@ Un kilogramme de semences ne donne pas le même nombre de plants pour toutes les
 
 ### Fiche semences
 
-1. Nom de l’arbre (local et scientifique). `→ catalog:tree_species.scientific_name`
+1. Nom de l’arbre (local et scientifique). `→ catalog:tree_species`
 2. Origine ou fournisseur (nom du fournisseur ou lieu de récolte). `→ note`
 3. Quantité achetée en kilogrammes (ex. 10 kg). `→ note`
 4. Prix du kilogramme en dinars algériens. `→ note`
@@ -181,12 +191,12 @@ Le système enregistre uniquement les doses validées par l’agronome et ne pro
 
 Pour chaque tâche : base de paiement, tarif unitaire en dinars et production journalière visée (le cas échéant).
 
-1. Criblage de la terre : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
-2. Mélange du substrat : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
-3. Remplissage des sachets : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
-4. Semis : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
-5. Arrosage : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
-6. Tri : base, tarif, objectif journalier. `→ catalog:wage_rules.rate`
+1. Criblage de la terre : base, tarif, objectif journalier. `→ catalog:wage_rules`
+2. Mélange du substrat : base, tarif, objectif journalier. `→ catalog:wage_rules`
+3. Remplissage des sachets : base, tarif, objectif journalier. `→ catalog:wage_rules`
+4. Semis : base, tarif, objectif journalier. `→ catalog:wage_rules`
+5. Arrosage : base, tarif, objectif journalier. `→ catalog:wage_rules`
+6. Tri : base, tarif, objectif journalier. `→ catalog:wage_rules`
 
 ### Questions détaillées
 
@@ -211,7 +221,7 @@ Pour chaque tâche : base de paiement, tarif unitaire en dinars et production jo
 4. Qui fixe l’heure d’arrosage ? `→ note`
 5. Comment l’ouvrier enregistre-t-il que l’arrosage a été fait ? `→ note`
 6. Enregistre-t-on la quantité d’eau ou seulement l’exécution ? `→ note`
-7. Y a-t-il un coût de l’eau, du pompage ou de l’énergie ? `→ policy:costing.overhead_allocation`
+7. Y a-t-il un coût de l’eau, du pompage ou de l’énergie ? `→ note`
 8. Existe-t-il un programme de fertilisation périodique ? `→ catalog:care_programs.type`
 9. Chaque traitement est-il enregistré séparément ? `→ note`
 10. Existe-t-il des tâches récurrentes planifiables ? `→ catalog:care_programs.recurrence`
@@ -230,7 +240,7 @@ Pour chaque tâche : base de paiement, tarif unitaire en dinars et production jo
 6. Comment les plants perdus ou malades sont-ils enregistrés ? `→ note`
 7. Les sachets qui n’ont pas germé sont-ils ressemés ? `→ note`
 8. En cas de ressemis, le sachet garde-t-il le même numéro de lot ou est-il enregistré comme sous-opération ? `→ note`
-9. Quel est le critère d’un plant prêt pour le reboisement : âge, hauteur, diamètre de tige, racines ou autres ? `→ catalog:quality_criteria.min_height_cm`
+9. Quel est le critère d’un plant prêt pour le reboisement : âge, hauteur, diamètre de tige, racines ou autres ? `→ catalog:quality_criteria`
 10. Qui valide la décision qualité ? `→ note`
 11. Faut-il conserver des photos ou des rapports de contrôle ? `→ note`
 12. Le lot nécessite-t-il une période d’endurcissement avant le transfert vers les sites de reboisement ? `→ catalog:quality_criteria.hardening_days`
@@ -246,7 +256,7 @@ Nous demandons des données réelles sur la production passée afin de tester le
 3. Les résultats varient-ils beaucoup d’un lot à l’autre ? `→ note`
 4. Quel taux de germination est considéré comme acceptable ? `→ note`
 5. Quel taux de perte est considéré comme normal selon l’expérience ? `→ note`
-6. Quelle est la qualité minimale d’un plant vendable ? `→ catalog:quality_criteria.min_height_cm`
+6. Quelle est la qualité minimale d’un plant vendable ? `→ catalog:quality_criteria`
 7. Voulez-vous comparer les résultats réels aux prévisions ? `→ note`
 8. Voulez-vous que le système apprenne des lots passés pour améliorer les prévisions (estimations statistiques simples) ? `→ note`
 
@@ -261,10 +271,10 @@ Nous demandons des données réelles sur la production passée afin de tester le
 5. Engrais : prix au kilo ou au litre. `→ note`
 6. Produits phytosanitaires : prix unitaire et quantité consommée. `→ note`
 7. Ouvriers : salaire selon la tâche ou l’unité. `→ catalog:wage_rules.rate`
-8. Eau et énergie : coût mensuel ou coût de consommation. `→ policy:costing.overhead_allocation`
-9. Matériel : carburant, entretien et réparations. `→ policy:costing.overhead_allocation`
+8. Eau et énergie : coût mensuel ou coût de consommation. `→ note`
+9. Matériel : carburant, entretien et réparations. `→ note`
 10. Transport et livraison : coût par voyage ou par quantité livrée. `→ note`
-11. Autres dépenses : loyer, fournitures et frais d’exploitation validés. `→ policy:costing.overhead_allocation`
+11. Autres dépenses : loyer, fournitures et frais d’exploitation validés. `→ note`
 
 ### Questions comptables
 
@@ -312,7 +322,7 @@ Nous demandons des données réelles sur la production passée afin de tester le
 1. Qui utilisera le système au quotidien ? `→ note`
 2. Les ouvriers utiliseront-ils leur téléphone pour saisir les tâches ? `→ note`
 3. Le superviseur doit-il valider les données avant le calcul des salaires ? `→ policy:wages.require_supervisor_approval`
-4. Voulez-vous un écran simple en arabe pour les ouvriers ? `→ policy:locale.default_language`
+4. Voulez-vous un écran simple en arabe pour les ouvriers ? `→ note`
 5. Le directeur a-t-il besoin de rapports quotidiens, hebdomadaires et mensuels ? `→ note`
 6. Voulez-vous des rapports exportables en Excel ou PDF ? `→ note`
 7. Faut-il imprimer les listes de production et d’ouvriers ? `→ note`

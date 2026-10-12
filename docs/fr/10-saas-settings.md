@@ -72,7 +72,7 @@ Les valeurs par défaut sont définies dans le code avec des types stricts ; une
 
 Une question sans liaison est conservée comme **note**, visible dans Paramètres → Questionnaire.
 
-Dans le document [11-questionnaire](11-questionnaire.md), chaque question porte une étiquette de liaison abrégée : `→ catalog:<table>.<champ>`, `→ policy:<clé>`, `→ tenant:<champ>` ou `→ note`.
+Dans le document [11-questionnaire](11-questionnaire.md), chaque question porte une étiquette de liaison abrégée : `→ catalog:<table>.<champ>`, `→ catalog:<table>` (ligne complète via `fieldMap`), `→ policy:<clé>`, `→ tenant:<champ>` ou `→ note`.
 
 **Versions :** la publication crée une version figée. Chaque pépinière conserve la version à laquelle elle a répondu, et la plateforme peut l’inviter à répondre uniquement aux nouvelles questions (AC-17).
 

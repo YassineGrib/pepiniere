@@ -23,6 +23,9 @@ stateDiagram-v2
   planned --> cancelled
   in_production --> growing
   in_production --> cancelled
+  growing --> cancelled
+  quality_review --> cancelled
+  ready --> cancelled
   growing --> quality_review
   quality_review --> growing
   quality_review --> ready
@@ -112,7 +115,7 @@ stateDiagram-v2
 | دفعة | quality_review → ready | فحص معتمد بعدد سليم > 0؛ الكمية تدخل `nursery_stock` | `quality.approve` |
 | دفعة | ready → closed | لا رصيد متبقٍ، أو إغلاق يدوي مع ملاحظة تسوية | `batch.approve` |
 | دفعة | draft/planned → cancelled | لا شيء | `batch.create` |
-| دفعة | in_production → cancelled | عكس أو إتلاف المواد المتبقية مع توثيق | `batch.approve` + `stock.adjust` |
+| دفعة | in_production/growing/quality_review/ready → cancelled | عكس أو إتلاف المواد والشتلات المتبقية مع توثيق السبب؛ تُشطب التكلفة المتراكمة كخسارة | `batch.approve` + `stock.adjust` |
 | عملية | in_progress → completed | البيانات الإلزامية كاملة؛ الأرصدة كافية | حسب نوع العملية |
 | طلب بيع | draft → confirmed | الكمية ≤ المتاح بعد الحجوزات | `sales.create` |
 | تسليم | prepared → dispatched | الكمية ≤ المتبقي في الطلب المؤكد | `delivery.approve` |
