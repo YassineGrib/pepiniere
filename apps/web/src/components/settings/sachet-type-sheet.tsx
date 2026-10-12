@@ -16,6 +16,7 @@ import type { SachetTypeInput } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
+import { callAction } from "@/lib/call-action"
 import { saveSachetType, type SachetTypeDto } from "@/server/settings"
 
 type FieldName = Exclude<keyof SachetTypeInput, "reusable">
@@ -93,15 +94,18 @@ export function SachetTypeSheet({
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setPending(true)
-    const result = await saveSachetType({ data: { id: editing?.id, values: draft } })
+    const result = await callAction(() => saveSachetType({ data: { id: editing?.id, values: draft } }))
     setPending(false)
     if (result.ok) {
       onSaved()
       onOpenChange(false)
       return
     }
-    setFieldErrors(result.error.fieldErrors ?? {})
-    setFormError(result.error.fieldErrors ? null : (result.error.key as MessageKey))
+    const fieldErrors = result.error.fieldErrors ?? {}
+    setFieldErrors(fieldErrors)
+    // Errors without a matching input (e.g. a shape error under "form") are shown at the top.
+    const unmatched = Object.keys(fieldErrors).some((name) => !FIELDS.some((field) => field.name === name))
+    setFormError(!result.error.fieldErrors || unmatched ? (result.error.key as MessageKey) : null)
   }
 
   return (

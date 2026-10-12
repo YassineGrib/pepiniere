@@ -123,3 +123,17 @@ describe("sachet types", () => {
     await expect(createSachetType(testDb.db, viewerA, sachet)).rejects.toBeInstanceOf(PermissionDeniedError)
   })
 })
+
+describe("review fixes", () => {
+  test("count_method is stored canonically (extra fields dropped)", async () => {
+    await updatePolicy(testDb.db, A, "quality.count_method", { method: "full", junk: "x".repeat(50) })
+    expect((await listPolicies(testDb.db, A))["quality.count_method"]).toEqual({ method: "full" })
+    const [entry] = await audits(A)
+    expect(entry?.after).toEqual({ method: "full" })
+  })
+
+  test("a malformed id is NotFound, not a database error", async () => {
+    await expect(updateSachetType(testDb.db, A, "not-a-uuid", sachet)).rejects.toBeInstanceOf(NotFoundError)
+    await expect(setSachetTypeActive(testDb.db, A, "not-a-uuid", false)).rejects.toBeInstanceOf(NotFoundError)
+  })
+})

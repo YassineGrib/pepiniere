@@ -25,7 +25,8 @@ const countMethod: Definition<CountMethod> = {
     return (
       v.method === "sample" &&
       typeof v.samplePct === "number" &&
-      v.samplePct > 0 &&
+      Number.isInteger(v.samplePct) &&
+      v.samplePct >= 1 &&
       v.samplePct <= 100
     )
   },
@@ -33,7 +34,8 @@ const countMethod: Definition<CountMethod> = {
 
 const counterPattern: Definition<string> = {
   default: "NUR-{YYYY}-{#####}",
-  validate: (value): value is string => typeof value === "string" && /\{#+\}/.test(value),
+  validate: (value): value is string =>
+    typeof value === "string" && value.length <= 40 && /\{#+\}/.test(value),
 }
 
 export const POLICY_DEFINITIONS = {
@@ -63,6 +65,19 @@ function isPolicyKey(key: string): key is PolicyKey {
 
 export function validatePolicyValue(key: PolicyKey, value: unknown) {
   return POLICY_DEFINITIONS[key].validate(value)
+}
+
+/**
+ * The canonical value to store, or undefined when invalid. Strips extra fields from object values
+ * (e.g. count_method) so clients cannot smuggle data into policy rows.
+ */
+export function normalizePolicyValue(key: PolicyKey, value: unknown): unknown {
+  if (!validatePolicyValue(key, value)) return undefined
+  if (key === "quality.count_method") {
+    const v = value as CountMethod
+    return v.method === "full" ? { method: "full" } : { method: "sample", samplePct: v.samplePct }
+  }
+  return value
 }
 
 export function resolvePolicies(stored: ReadonlyArray<{ key: string; value: unknown }>): Policies {

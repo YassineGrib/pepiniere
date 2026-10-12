@@ -13,6 +13,7 @@ import { formatDZD } from "@workspace/domain"
 import { formatNumber, intlLocale, type MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
+import { callAction, rejectionKey } from "@/lib/call-action"
 import { getSachetTypes, toggleSachetType, type SachetTypeDto } from "@/server/settings"
 
 import { SachetTypeSheet } from "./sachet-type-sheet"
@@ -31,7 +32,12 @@ export function SachetTypesSettings() {
   const [error, setError] = useState<MessageKey | null>(null)
 
   const load = useCallback(async () => {
-    setRows(await getSachetTypes({ data: { includeInactive } }))
+    try {
+      setRows(await getSachetTypes({ data: { includeInactive } }))
+    } catch (failure) {
+      setRows([])
+      setError(rejectionKey(failure))
+    }
   }, [includeInactive])
 
   useEffect(() => {
@@ -40,7 +46,7 @@ export function SachetTypesSettings() {
 
   const toggle = useCallback(
     async (row: SachetTypeDto) => {
-      const result = await toggleSachetType({ data: { id: row.id, active: !row.active } })
+      const result = await callAction(() => toggleSachetType({ data: { id: row.id, active: !row.active } }))
       setError(result.ok ? null : (result.error.key as MessageKey))
       await load()
     },

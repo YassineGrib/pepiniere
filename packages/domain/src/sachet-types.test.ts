@@ -74,3 +74,11 @@ describe("errors", () => {
     expect(new ValidationError({ a: "errors.field.required" }).key).toBe("errors.validation")
   })
 })
+
+describe("review fixes", () => {
+  test("price above the storage limit is a range error, not a crash", () => {
+    expect(fieldErrorsOf({ ...base, unitPriceDzd: "999999999999999999" })).toMatchObject({
+      unitPriceDzd: "errors.field.range",
+    })
+  })
+})

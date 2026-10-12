@@ -11,6 +11,7 @@ import type { Policies, PolicyKey } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
+import { callAction, rejectionKey } from "@/lib/call-action"
 import { getPolicies, savePolicy } from "@/server/settings"
 
 /** UI description of each policy control. Values mirror POLICY_DEFINITIONS (spec §5.2). */
@@ -72,14 +73,17 @@ export function PoliciesSettings() {
   const canEdit = viewer.permissions.includes("settings.manage")
   const [policies, setPolicies] = useState<Policies | null>(null)
   const [status, setStatus] = useState<Status>(null)
+  const [loadError, setLoadError] = useState<MessageKey | null>(null)
 
   useEffect(() => {
-    void getPolicies().then(setPolicies)
+    getPolicies()
+      .then(setPolicies)
+      .catch((error: unknown) => setLoadError(rejectionKey(error)))
   }, [])
 
   const save = async (key: PolicyKey, value: unknown) => {
     setStatus({ key, state: "saving" })
-    const result = await savePolicy({ data: { key, value } })
+    const result = await callAction(() => savePolicy({ data: { key, value } }))
     if (result.ok) {
       setPolicies(result.data)
       setStatus({ key, state: "saved" })
@@ -91,6 +95,7 @@ export function PoliciesSettings() {
   const label = (key: PolicyKey, suffix: "label" | "help") => t(`settings.policies.${key}.${suffix}` as MessageKey)
   const optionLabel = (key: PolicyKey, option: string) => t(`settings.policies.${key}.options.${option}` as MessageKey)
 
+  if (loadError) return <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{t(loadError)}</p>
   if (!policies) return <div className="h-40 animate-pulse rounded-xl border bg-muted/30" />
 
   return (

@@ -38,6 +38,9 @@ export type SachetTypeValues = {
 
 type NumberRule = { integer?: boolean; min?: number; max: number }
 
+/** 10 billion DZD: far above any sachet price, far below the bigint column limit. */
+const MAX_PRICE_CENTIMES = 1_000_000_000_000n
+
 const NUMBER = /^\d+(?:[.,]\d+)?$/
 
 /** Returns null for blank, a number when valid, or an error key. */
@@ -81,6 +84,7 @@ export function normalizeSachetType(input: unknown): SachetTypeValues {
   if (priceText) {
     try {
       unitPrice = parseDZD(priceText)
+      if (unitPrice > MAX_PRICE_CENTIMES) errors.unitPriceDzd = "errors.field.range"
     } catch {
       errors.unitPriceDzd = "errors.field.money"
     }

@@ -28,7 +28,9 @@ async function action<T>(run: () => Promise<T>): Promise<ActionResult<T>> {
     }
     if (error instanceof DomainError) return { ok: false, error: { key: error.key } }
     if (error instanceof PermissionDeniedError) return { ok: false, error: { key: "errors.permission" } }
-    console.error(error)
+    // Log the kind of failure only: driver errors embed SQL text and parameters.
+    const cause = (error as { cause?: { code?: string } }).cause
+    console.error("[settings action] unexpected", error instanceof Error ? error.name : typeof error, cause?.code ?? "")
     return { ok: false, error: { key: "errors.unexpected" } }
   }
 }

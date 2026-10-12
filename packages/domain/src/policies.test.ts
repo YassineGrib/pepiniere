@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { POLICY_DEFINITIONS, resolvePolicies, validatePolicyValue } from "./policies.ts"
+import { POLICY_DEFINITIONS, normalizePolicyValue, resolvePolicies, validatePolicyValue } from "./policies.ts"
 
 describe("policies", () => {
   test("defaults match spec §5.2", () => {
@@ -52,5 +52,29 @@ describe("policies", () => {
   test("boolean policies reject non-booleans", () => {
     expect(validatePolicyValue("wages.require_supervisor_approval", "yes")).toBe(false)
     expect(validatePolicyValue("wages.require_supervisor_approval", false)).toBe(true)
+  })
+})
+
+describe("normalizePolicyValue (review fixes)", () => {
+  test("count_method keeps only canonical fields", () => {
+    expect(normalizePolicyValue("quality.count_method", { method: "full", junk: "x" })).toEqual({ method: "full" })
+    expect(normalizePolicyValue("quality.count_method", { method: "sample", samplePct: 10, junk: 1 })).toEqual({
+      method: "sample",
+      samplePct: 10,
+    })
+  })
+
+  test("sample percentage must be a whole number from 1 to 100", () => {
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 0.0001 })).toBe(false)
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 12.5 })).toBe(false)
+  })
+
+  test("batch format is at most 40 characters", () => {
+    expect(validatePolicyValue("numbering.batch_format", `${"X".repeat(40)}{#}`)).toBe(false)
+    expect(validatePolicyValue("numbering.batch_format", "NUR-{YYYY}-{#####}")).toBe(true)
+  })
+
+  test("invalid values normalise to undefined", () => {
+    expect(normalizePolicyValue("costing.valuation", "lifo")).toBeUndefined()
   })
 })

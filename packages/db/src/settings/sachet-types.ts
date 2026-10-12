@@ -27,7 +27,11 @@ export function listSachetTypes(
   )
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 async function findVisible(tx: Tx, id: string) {
+  // A malformed id can never match a row: answer NotFound instead of a Postgres cast error.
+  if (!UUID.test(id)) throw new NotFoundError(NOT_FOUND)
   const [row] = await tx.select().from(sachetTypes).where(eq(sachetTypes.id, id))
   if (!row) throw new NotFoundError(NOT_FOUND)
   return row

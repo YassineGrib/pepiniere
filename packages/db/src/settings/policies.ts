@@ -1,4 +1,4 @@
-import { POLICY_DEFINITIONS, ValidationError, resolvePolicies, validatePolicyValue, type Policies, type PolicyKey } from "@workspace/domain"
+import { POLICY_DEFINITIONS, ValidationError, normalizePolicyValue, resolvePolicies, type Policies, type PolicyKey } from "@workspace/domain"
 
 import type { Db } from "../client.ts"
 import { writeAudit } from "../audit.ts"
@@ -19,9 +19,11 @@ export function listPolicies(db: Db, ctx: TenantContext): Promise<Policies> {
 /** Validates against the policy registry, upserts, audits, and returns the resolved policies. */
 export function updatePolicy(db: Db, ctx: TenantContext, key: string, value: unknown): Promise<Policies> {
   return runAsTenant(db, ctx, "settings.manage", async (tx) => {
-    if (!isPolicyKey(key) || !validatePolicyValue(key, value)) {
+    const canonical = isPolicyKey(key) ? normalizePolicyValue(key, value) : undefined
+    if (!isPolicyKey(key) || canonical === undefined) {
       throw new ValidationError({ value: "errors.policy.invalid" })
     }
+    value = canonical
     const stored = await tx.select({ key: tenantPolicies.key, value: tenantPolicies.value }).from(tenantPolicies)
     const before = resolvePolicies(stored)[key]
     await tx
