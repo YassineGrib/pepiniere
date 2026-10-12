@@ -1,9 +1,15 @@
+import { DirectionProvider } from "@base-ui/react/direction-provider"
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
+
+import { dirOf } from "@workspace/i18n"
+import { I18nProvider, useI18n } from "@workspace/i18n/react"
 
 import { siteConfig } from "@/config/site"
 import appCss from "@workspace/ui/globals.css?url"
 
 import { ThemeProvider } from "@workspace/ui/components/theme-provider"
+
+import { getLocale } from "@/server/locale"
 
 const themeInitScript = `
 (function() {
@@ -16,6 +22,9 @@ const themeInitScript = `
 `
 
 export const Route = createRootRoute({
+  // Resolved on the server for the first paint (correct lang/dir, no LTR→RTL flash).
+  beforeLoad: async () => ({ locale: await getLocale() }),
+
   head: () => ({
     meta: [
       {
@@ -58,26 +67,37 @@ export const Route = createRootRoute({
     ],
   }),
 
-  notFoundComponent: () => (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>404</h1>
-      <p>The requested page could not be found.</p>
-    </main>
-  ),
+  notFoundComponent: NotFound,
 
   shellComponent: RootDocument,
 })
 
-function RootDocument({ children }: { children: React.ReactNode }) {
+function NotFound() {
+  const { t } = useI18n()
   return (
-    <html lang="en" suppressHydrationWarning>
+    <main className="container mx-auto p-4 pt-16">
+      <h1 className="text-2xl font-semibold">404 · {t("errors.notFound")}</h1>
+      <p className="mt-2 text-muted-foreground">{t("errors.notFoundBody")}</p>
+    </main>
+  )
+}
+
+function RootDocument({ children }: { children: React.ReactNode }) {
+  const { locale } = Route.useRouteContext()
+  const dir = dirOf(locale)
+  return (
+    <html lang={locale} dir={dir} suppressHydrationWarning>
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
 
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <DirectionProvider direction={dir}>
+          <I18nProvider locale={locale}>
+            <ThemeProvider>{children}</ThemeProvider>
+          </I18nProvider>
+        </DirectionProvider>
         <Scripts />
       </body>
     </html>

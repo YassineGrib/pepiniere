@@ -5,7 +5,9 @@ import { SproutIcon } from "lucide-react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
+import { useI18n } from "@workspace/i18n/react"
 
+import { LocaleSwitcher } from "@/components/locale-switcher"
 import { authClient } from "@/lib/auth-client"
 import { nurserySlug } from "@/lib/slug"
 import { getViewer } from "@/server/tenant"
@@ -23,6 +25,7 @@ export const Route = createFileRoute("/onboarding/nursery")({
 /** Recovery step for a signed-in user without a nursery (e.g. registration interrupted). */
 function CreateNurseryPage() {
   const { user } = Route.useRouteContext()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [message, setMessage] = useState("")
   const [pending, setPending] = useState(false)
@@ -34,7 +37,7 @@ function CreateNurseryPage() {
     const { error } = await authClient.organization.create({ name, slug: nurserySlug(name) })
     setPending(false)
     if (error) {
-      setMessage(error.message ?? "Could not create the nursery.")
+      setMessage(error.message ?? t("auth.onboarding.failed"))
       return
     }
     await navigate({ to: "/dashboard" })
@@ -46,26 +49,27 @@ function CreateNurseryPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-6">
+    <main className="relative flex min-h-svh items-center justify-center bg-background px-6">
+      <LocaleSwitcher className="absolute top-6 end-6" />
       <div className="w-full max-w-sm rounded-2xl border bg-background p-7 shadow-xl">
         <div className="mb-5 flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <SproutIcon className="size-5" />
         </div>
-        <h1 className="text-xl font-semibold tracking-tight">Create your nursery</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{t("auth.onboarding.title")}</h1>
         <p className="mt-1.5 mb-6 text-sm text-muted-foreground">
-          Signed in as {user.email}. Name your nursery to continue.
+          {t("auth.onboarding.subtitle", { email: user.email })}
         </p>
         <form className="grid gap-5" onSubmit={handleSubmit} onChange={() => setMessage("")}>
           <div className="grid gap-2">
-            <Label htmlFor="nursery">Nursery name</Label>
-            <Input id="nursery" placeholder="Pépinière Ain Zaroug" autoComplete="organization" required />
+            <Label htmlFor="nursery">{t("auth.register.nurseryName")}</Label>
+            <Input id="nursery" placeholder={t("auth.register.nurseryPlaceholder")} autoComplete="organization" required />
           </div>
           {message && <p className="text-sm text-destructive">{message}</p>}
           <Button type="submit" disabled={pending}>
-            Create nursery
+            {t("auth.onboarding.submit")}
           </Button>
           <Button type="button" variant="ghost" onClick={signOut}>
-            Sign out
+            {t("auth.onboarding.signOut")}
           </Button>
         </form>
       </div>

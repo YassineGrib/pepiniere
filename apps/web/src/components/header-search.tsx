@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@workspace/i18n/react"
 import * as React from "react"
 import {
     Building2Icon,
@@ -33,6 +34,7 @@ import {
 } from "@workspace/ui/components/command"
 
 export function HeaderSearch() {
+    const { t } = useI18n()
     const [open, setOpen] = React.useState(false)
 
     React.useEffect(() => {
@@ -86,7 +88,7 @@ export function HeaderSearch() {
             hover:bg-muted/50
           "
                 >
-                    Search...
+                    {t("header.search")}…
                 </div>
 
                 <kbd
@@ -119,7 +121,7 @@ export function HeaderSearch() {
           hover:text-foreground
           md:hidden
         "
-                aria-label="Search"
+                aria-label={t("header.search")}
                 onClick={() => setOpen(true)}
             >
                 <SearchIcon className="size-4" />
@@ -128,10 +130,10 @@ export function HeaderSearch() {
             {/* Search dialog */}
             <CommandDialog open={open} onOpenChange={setOpen}>
                 <Command>
-                    <CommandInput placeholder="Search leads, contacts, companies..." />
+                    <CommandInput placeholder={t("header.searchPlaceholder")} />
 
                     <CommandList>
-                        <CommandEmpty>No results found.</CommandEmpty>
+                        <CommandEmpty>{t("header.noResults")}</CommandEmpty>
 
                         <CommandGroup heading="Leads">
                             <CommandItem onSelect={() => setOpen(false)}>

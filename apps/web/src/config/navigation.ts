@@ -7,12 +7,18 @@ import {
   Users,
 } from "lucide-react"
 
-export const navigation = [
+import type { MessageKey } from "@workspace/i18n"
+
+/** Labels and titles are message keys, translated in NavMain. */
+export const navigation: ReadonlyArray<{
+  label: MessageKey
+  items: ReadonlyArray<{ title: MessageKey; url: string; icon: typeof Settings }>
+}> = [
   {
-    label: "Overview",
+    label: "nav.groups.overview",
     items: [
       {
-        title: "Dashboard",
+        title: "nav.dashboard",
         url: "/dashboard",
         icon: LayoutDashboard,
       },
@@ -20,10 +26,10 @@ export const navigation = [
   },
 
   {
-    label: "Analytics",
+    label: "nav.groups.analytics",
     items: [
       {
-        title: "Reports",
+        title: "nav.reports",
         url: "/reports",
         icon: BarChart3,
       },
@@ -31,15 +37,15 @@ export const navigation = [
   },
 
   {
-    label: "Engagement",
+    label: "nav.groups.engagement",
     items: [
       {
-        title: "Activities",
+        title: "nav.activities",
         url: "/activities",
         icon: Activity,
       },
       {
-        title: "Calendar",
+        title: "nav.calendar",
         url: "/calendar",
         icon: CalendarDays,
       },
@@ -47,10 +53,10 @@ export const navigation = [
   },
 
   {
-    label: "Workspace",
+    label: "nav.groups.workspace",
     items: [
       {
-        title: "Team",
+        title: "nav.team",
         url: "/team",
         icon: Users,
       },
@@ -58,13 +64,13 @@ export const navigation = [
   },
 
   {
-    label: "Settings",
+    label: "nav.groups.settings",
     items: [
       {
-        title: "Settings",
+        title: "nav.settings",
         url: "/settings",
         icon: Settings,
       },
     ],
   },
-] as const
+]

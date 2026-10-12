@@ -1,5 +1,6 @@
 "use client"
 
+import { useI18n } from "@workspace/i18n/react"
 import * as React from "react"
 
 import {
@@ -29,6 +30,7 @@ export function TeamSwitcher({
   }[]
 }) {
   const { isMobile } = useSidebar()
+  const { t } = useI18n()
   const [activeTeam, setActiveTeam] = React.useState(teams[0])
   if (!activeTeam) {
     return null
@@ -57,12 +59,12 @@ export function TeamSwitcher({
           <DropdownMenuContent
             className="w-56 p-2"
             align="start"
-            side={isMobile ? "bottom" : "right"}
+            side={isMobile ? "bottom" : "inline-end"}
             sideOffset={4}
           >
             <DropdownMenuGroup>
               <DropdownMenuLabel className="text-xs text-muted-foreground">
-                Applications
+                {t("nursery.switcher")}
               </DropdownMenuLabel>
 
               {teams.map((team) => {
@@ -95,12 +97,12 @@ export function TeamSwitcher({
             <DropdownMenuGroup>
               <DropdownMenuItem className="gap-2">
                 <PlusIcon className="size-4" />
-                <span>Create Application</span>
+                <span>{t("nursery.create")}</span>
               </DropdownMenuItem>
 
               <DropdownMenuItem className="gap-2">
                 <SettingsIcon className="size-4" />
-                <span>Manage Applications</span>
+                <span>{t("nursery.manage")}</span>
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </DropdownMenuContent>

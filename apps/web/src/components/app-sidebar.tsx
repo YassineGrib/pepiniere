@@ -20,14 +20,17 @@ import { ScrollArea } from "@workspace/ui/components/scroll-area"
 
 import { SproutIcon } from "lucide-react"
 
+import { useI18n } from "@workspace/i18n/react"
+
 import type { Viewer } from "@/server/tenant"
 
 export function AppSidebar({
   viewer,
   ...props
 }: React.ComponentProps<typeof Sidebar> & { viewer: Viewer }) {
+  const { t } = useI18n()
   // Multi-nursery switching arrives with the organization switcher (phase 1d); one nursery for now.
-  const teams = [{ name: viewer.tenant.name, logo: <SproutIcon className="size-4" />, plan: "Pépinière" }]
+  const teams = [{ name: viewer.tenant.name, logo: <SproutIcon className="size-4" />, plan: t("nursery.plan") }]
 
   return (
     <Sidebar variant="inset" {...props} collapsible="icon">

@@ -30,7 +30,8 @@
     "@workspace/auth": "*",
     "@workspace/db": "*",
     "@workspace/domain": "*",
-    "better-auth": "1.7.7"
+    "better-auth": "1.7.7",
+    "@workspace/i18n": "*"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "latest",

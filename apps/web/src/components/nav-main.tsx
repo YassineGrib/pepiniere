@@ -1,5 +1,7 @@
 "use client"
 
+import type { MessageKey } from "@workspace/i18n"
+import { useI18n } from "@workspace/i18n/react"
 import type { LucideIcon } from "lucide-react"
 import { ChevronRight } from "lucide-react"
 import { Link, useLocation } from "@tanstack/react-router"
@@ -22,19 +24,19 @@ import {
 } from "@workspace/ui/components/sidebar"
 
 type NavSubItem = {
-  title: string
+  title: MessageKey
   url: string
 }
 
 type NavItem = {
-  title: string
+  title: MessageKey
   url: string
   icon?: LucideIcon
   items?: readonly NavSubItem[]
 }
 
 type NavGroup = {
-  label: string
+  label: MessageKey
   items: readonly NavItem[]
 }
 
@@ -85,6 +87,7 @@ export function NavMain({
 }: {
   groups: readonly NavGroup[]
 }) {
+  const { t } = useI18n()
   const location = useLocation()
   const pathname = location.pathname
 
@@ -98,7 +101,7 @@ export function NavMain({
       {groups.map((group) => (
         <SidebarGroup key={group.label}>
           <SidebarGroupLabel className="text-muted-foreground">
-            {group.label}
+            {t(group.label)}
           </SidebarGroupLabel>
 
           <SidebarMenu className="group-data-[collapsible=icon]:items-center">
@@ -118,7 +121,7 @@ export function NavMain({
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
-                      tooltip={item.title}
+                      tooltip={t(item.title)}
                       render={<Link to={item.url} />}
                       isActive={active}
                       className={`${menuButtonCollapsedClasses} ${itemClasses}`}
@@ -126,7 +129,7 @@ export function NavMain({
                       {Icon && <Icon />}
 
                       <span className="group-data-[collapsible=icon]:hidden">
-                        {item.title}
+                        {t(item.title)}
                       </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -148,7 +151,7 @@ export function NavMain({
                     <CollapsibleTrigger
                       render={
                         <SidebarMenuButton
-                          tooltip={item.title}
+                          tooltip={t(item.title)}
                           isActive={groupActive}
                           className={`${menuButtonCollapsedClasses} ${itemClasses}`}
                         />
@@ -157,7 +160,7 @@ export function NavMain({
                       {Icon && <Icon />}
 
                       <span className="group-data-[collapsible=icon]:hidden">
-                        {item.title}
+                        {t(item.title)}
                       </span>
 
                       <ChevronRight
@@ -185,7 +188,7 @@ export function NavMain({
                                 isActive={subActive}
                                 className={itemClasses}
                               >
-                                <span>{subItem.title}</span>
+                                <span>{t(subItem.title)}</span>
                               </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
                           )

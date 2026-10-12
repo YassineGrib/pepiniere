@@ -35,6 +35,7 @@ import {
 
 import { ThemeToggle } from "@workspace/ui/components/theme-toggle"
 import { useNavigate } from "@tanstack/react-router"
+import { useI18n } from "@workspace/i18n/react"
 
 import { authClient } from "@/lib/auth-client"
 
@@ -50,6 +51,8 @@ export function NavUser({
   const { isMobile } = useSidebar()
 
   const navigate = useNavigate()
+  const { t } = useI18n()
+  const initials = user.name.trim().slice(0, 1).toUpperCase() || "?"
 
   const handleLogout = async () => {
     await authClient.signOut()
@@ -78,7 +81,7 @@ export function NavUser({
           >
             <Avatar>
               <AvatarImage src={user.avatar} alt={user.name}/>
-              <AvatarFallback>CN</AvatarFallback>
+              <AvatarFallback>{initials}</AvatarFallback>
             </Avatar>
 
             <div className="grid flex-1 text-start text-sm leading-tight">
@@ -96,7 +99,7 @@ export function NavUser({
 
           <DropdownMenuContent
             className="w-56 p-2"
-            side={isMobile ? "bottom" : "right"}
+            side={isMobile ? "bottom" : "inline-end"}
             align="end"
             sideOffset={4}
           >
@@ -109,7 +112,7 @@ export function NavUser({
                       src={user.avatar}
                       alt={user.name}
                     />
-                    <AvatarFallback>CN</AvatarFallback>
+                    <AvatarFallback>{initials}</AvatarFallback>
                   </Avatar>
 
                   <div className="grid flex-1 text-start text-sm leading-tight">
@@ -136,7 +139,7 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuItem>
                 <SparklesIcon />
-                Upgrade to Pro
+                {t("user.upgrade")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
 
@@ -146,22 +149,22 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuItem>
                 <BadgeCheckIcon />
-                Account
+                {t("user.account")}
               </DropdownMenuItem>
 
               <DropdownMenuItem>
                 <CreditCardIcon />
-                Billing
+                {t("user.billing")}
               </DropdownMenuItem>
 
               <DropdownMenuItem>
                 <BellIcon />
-                Notifications
+                {t("user.notifications")}
               </DropdownMenuItem>
 
               <DropdownMenuItem>
                 <SettingsIcon />
-                Settings
+                {t("user.settings")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
 
@@ -173,7 +176,7 @@ export function NavUser({
               onClick={handleLogout}
             >
               <LogOutIcon />
-              Log out
+              {t("user.logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
