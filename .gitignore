@@ -6,3 +6,5 @@ dist/
 !.env.example
 # UI template source (will be copied into the monorepo)
 nexoratanstack-10/
+# client source notes (private, kept local)
+New Text Document.txt
