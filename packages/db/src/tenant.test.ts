@@ -8,6 +8,9 @@ import { PermissionDeniedError, runAsTenant, type TenantContext } from "./tenant
 import { writeAudit } from "./audit.ts"
 import { auditLogs, sachetTypes, tenantPolicies, tenants } from "./schema.ts"
 
+/** Raw execute() results are driver-typed as unknown; PGlite returns { rows }. */
+const rowsOf = (result: unknown) => (result as { rows: Record<string, unknown>[] }).rows
+
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
 let B: TenantContext
@@ -123,7 +126,7 @@ describe("isolation outside the gateway", () => {
       await tx.execute(sql`reset role`)
       return tx.execute(sql`select current_user as who, (select rolsuper from pg_roles where rolname = current_user) as su`)
     })
-    expect(result.rows[0]).toMatchObject({ su: false })
+    expect(rowsOf(result)[0]).toMatchObject({ su: false })
   })
 
   test("tenant sees only its own tenants row", async () => {
@@ -143,7 +146,7 @@ describe("isolation outside the gateway", () => {
                or c.relname = 'tenants')
         order by c.relname`)
     )
-    expect(rows.rows.length).toBeGreaterThan(0)
-    for (const row of rows.rows) expect(row).toMatchObject({ rls: true, forced: true, has_policy: true })
+    expect(rowsOf(rows).length).toBeGreaterThan(0)
+    for (const row of rowsOf(rows)) expect(row).toMatchObject({ rls: true, forced: true, has_policy: true })
   })
 })

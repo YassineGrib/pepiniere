@@ -22,6 +22,20 @@
       "when": 1791813430299,
       "tag": "0002_tenants_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1791814193188,
+      "tag": "0003_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1791814194897,
+      "tag": "0004_auth_grants",
+      "breakpoints": true
     }
   ]
 }

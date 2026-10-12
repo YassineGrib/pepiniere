@@ -28,12 +28,15 @@ const quantity = (name: string) => numeric(name, { precision: 14, scale: 3, mode
 
 const money = (name: string) => bigint(name, { mode: "bigint" })
 
-/** Platform table: one row per nursery. Not tenant-scoped (no RLS). */
+/** One row per nursery (= Better Auth organization). RLS: a tenant sees only its own row (0002). */
 export const tenants = pgTable("tenants", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   locale: text("locale").notNull().default("ar"),
+  // Better Auth organization fields (organization model = tenants).
+  logo: text("logo"),
+  metadata: text("metadata"),
   createdAt: createdAt(),
 })
 
@@ -83,3 +86,99 @@ export const sachetTypes = pgTable(
 
 /** Tables protected by the tenant_isolation RLS policy. Keep in sync with the rls migration. */
 export const TENANT_TABLES = ["tenant_policies", "audit_logs", "sachet_types"] as const
+
+/*
+ * Better Auth tables (fields per better-auth 1.7.7 getAuthTables + organization plugin).
+ * Privileged access only: app_user has no grants on these tables (migration auth_grants).
+ */
+
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+
+export const users = pgTable("user", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const sessions = pgTable("session", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  activeOrganizationId: uuid("active_organization_id"),
+})
+
+export const accounts = pgTable("account", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const verifications = pgTable("verification", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const members = pgTable("member", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  createdAt: createdAt(),
+})
+
+export const invitations = pgTable("invitation", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: text("role"),
+  status: text("status").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  inviterId: uuid("inviter_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+})
+
+/** Model map for the Better Auth drizzle adapter (organization model renamed to tenants). */
+export const authSchema = {
+  user: users,
+  session: sessions,
+  account: accounts,
+  verification: verifications,
+  tenants,
+  member: members,
+  invitation: invitations,
+}
