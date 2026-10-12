@@ -1,0 +1,97 @@
+---
+title: Architecture technique
+lang: fr
+---
+
+# Architecture technique
+
+## Technologies retenues
+
+| Couche | Choix |
+|---|---|
+| Framework | TanStack Start (mode SSR avec Server Functions via `createServerFn`) et TanStack Router (routage par fichiers) |
+| Interface | React 19, TypeScript, Tailwind CSS v4, composants shadcn/ui (Base UI) dans le paquet `@workspace/ui`, TanStack Table, Recharts, Motion, lucide-react |
+| Formulaires et validation | TanStack Form + zod |
+| Base de données | PostgreSQL + Drizzle ORM (migrations via drizzle-kit) |
+| Authentification et multi-locataire | Better Auth avec le plugin organisations (organisation = pépinière), membres, rôles, invitations, double authentification |
+| Tests | Vitest (règles métier et serveur), Playwright (scénarios de bout en bout) |
+| Build | Vite, Turborepo, npm workspaces |
+
+L’interface est construite sur le modèle **Nexora** (mêmes composants, même expérience utilisateur).
+
+## Structure du dépôt
+
+```
+pepiniere/
+├─ apps/web/
+│  ├─ src/routes/
+│  │  ├─ index.tsx …          site public (accueil et tarifs)
+│  │  ├─ auth.*               écrans d’authentification
+│  │  ├─ onboarding.*         questionnaire de démarrage d’une nouvelle pépinière
+│  │  ├─ _app.*               application de la pépinière
+│  │  └─ _platform.*          console du propriétaire : locataires, offres, éditeur de questionnaire
+│  ├─ src/components/<module>/  composants par module (header/toolbar/table/columns/sheet/dialog)
+│  └─ src/server/<module>.ts    fonctions serveur (fines)
+├─ packages/ui/               composants du modèle
+├─ packages/db/               schéma Drizzle, politiques RLS, migrations, données initiales
+├─ packages/domain/           règles métier pures (sans entrées/sorties)
+├─ packages/i18n/             ar.json et fr.json, clés de traduction typées
+└─ docs/                      documentation (ar/ et fr/)
+```
+
+## Multi-locataire et sécurité
+
+- **Locataire = organisation Better Auth = pépinière.** Un utilisateur peut appartenir à plusieurs pépinières et passer de l’une à l’autre via le sélecteur de la barre latérale.
+- Chaque table métier porte un `tenant_id`.
+- **Double protection :**
+  1. Le middleware serveur `tenantFn` détermine la session, la pépinière active et les permissions du membre, et rejette toute requête incomplète.
+  2. Chaque requête s’exécute dans une transaction qui commence par `SET LOCAL app.tenant_id = …`, et les politiques **Row-Level Security** de PostgreSQL limitent les lignes à la pépinière courante. L’application se connecte avec un rôle qui n’est pas propriétaire des tables : RLS ne peut pas être contourné.
+- Les permissions sont vérifiées côté serveur à chaque lecture ou écriture ; masquer un bouton ne suffit pas.
+- Le propriétaire de la plateforme (super-admin) est un indicateur distinct sur l’utilisateur ; il accède aux routes `_platform.*`.
+- Le journal d’audit conserve chaque validation, modification, annulation et correction : utilisateur, date, entité, valeur avant/après.
+
+## Parcours d’une requête
+
+```mermaid
+sequenceDiagram
+  participant UI as Interface (formulaire/loader)
+  participant SF as Server Function
+  participant D as packages/domain
+  participant DB as PostgreSQL
+  UI->>SF: données + clé d’idempotence
+  SF->>SF: validation zod
+  SF->>SF: tenantFn : session + pépinière + permission
+  SF->>DB: BEGIN + SET LOCAL app.tenant_id
+  SF->>D: application des règles métier
+  D-->>SF: mouvements de stock, saisies de salaires, instantanés de coût
+  SF->>DB: écriture des mouvements + audit
+  SF->>DB: COMMIT
+  SF-->>UI: résultat typé ou erreur typée
+```
+
+- Toute opération liée (sortie de stock + coût + salaires + audit) s’exécute dans **une seule transaction**.
+- Une **clé d’idempotence** unique sur les mouvements et validations, avec verrouillage des lignes de solde (`SELECT … FOR UPDATE`) : une requête renvoyée ou des requêtes simultanées ne déduisent jamais deux fois la même quantité.
+
+## Langues et sens d’écriture
+
+- Le paquet `packages/i18n` contient des clés typées et deux dictionnaires : `ar` (par défaut) et `fr`.
+- La langue est mémorisée par utilisateur ; la langue par défaut de la pépinière vient de la politique `locale.default_language`.
+- La route racine définit `<html lang dir>` selon la langue.
+- Un passage unique sur le modèle convertit les classes physiques en classes logiques : `ml/mr → ms/me`, `left/right → start/end`, `text-left → text-start`, et inverse les icônes directionnelles.
+- Nombres, dates et devises sont formatés via `Intl` en `ar-DZ` ou `fr-DZ`.
+- Une police arabe (ex. IBM Plex Sans Arabic) est ajoutée à côté de Geist.
+- Les noms visibles par les clients (essences) ont un champ arabe et un champ français.
+
+## Gestion des erreurs
+
+- Les fonctions serveur renvoient des erreurs typées : `ValidationError`, `PermissionDenied`, `Conflict`, `NotFound` ; l’interface les affiche en erreurs de champ ou en notifications.
+- Les violations des règles métier portent une clé de traduction et des paramètres, jamais un texte brut.
+- En cas d’erreur, la transaction est entièrement annulée ; aucune opération n’apparaît partiellement enregistrée.
+
+## Exigences techniques générales
+
+- Les quantités sont stockées en unités de base : masse en grammes, volume en millilitres, comptage en pièces (`numeric(14,3)`).
+- Les montants sont stockés en centimes (`bigint`) de dinar algérien.
+- Dates et heures selon le fuseau horaire de la pépinière.
+- Sauvegardes planifiées et test de restauration régulier.
+- L’interface ne décide ni des permissions ni du coût final ; le serveur fait foi.
