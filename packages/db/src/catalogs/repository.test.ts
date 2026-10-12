@@ -172,6 +172,17 @@ describe("catalog repository", () => {
     await expect(listCatalog(testDb.db, supervisorA, "wage_rules")).resolves.toMatchObject([{ task: "filling" }])
   })
 
+  test("viewer cannot list price lists", async () => {
+    await expect(listCatalog(testDb.db, viewerA, "price_lists")).rejects.toBeInstanceOf(PermissionDeniedError)
+  })
+
+  test("accountant can list price lists", async () => {
+    const accountantA: TenantContext = { ...A, userId: "accountant-a", permissions: DEFAULT_ROLES.accountant }
+    const species = await createCatalogRecord(testDb.db, A, "tree_species", pine)
+    await createCatalogRecord(testDb.db, A, "price_lists", priceFor(species.id))
+    await expect(listCatalog(testDb.db, accountantA, "price_lists")).resolves.toMatchObject([{ segment: "contractor" }])
+  })
+
   test("rejects unknown catalog names", async () => {
     await expect(listCatalog(testDb.db, A, "users" as never)).rejects.toBeInstanceOf(NotFoundError)
     await expect(createCatalogRecord(testDb.db, A, "__proto__" as never, material)).rejects.toBeInstanceOf(NotFoundError)
@@ -212,6 +223,20 @@ describe("catalog repository", () => {
     ).toMatchObject({ materialId: "errors.field.reference" })
   })
 
+  test("updating a treatment protocol to reference another nursery's species is rejected", async () => {
+    const mat = await createCatalogRecord(testDb.db, A, "materials", material)
+    const proto = await createCatalogRecord(testDb.db, A, "treatment_protocols", protocolFor(mat.id, ""))
+    const theirs = await createCatalogRecord(testDb.db, B, "tree_species", pine)
+    expect(
+      await errorKeysOf(
+        updateCatalogRecord(testDb.db, A, "treatment_protocols", proto.id, {
+          ...protocolFor(mat.id),
+          speciesId: theirs.id,
+        })
+      )
+    ).toMatchObject({ speciesId: "errors.field.reference" })
+  })
+
   test("duplicate price row with blank age is a conflict", async () => {
     const speciesA = await createCatalogRecord(testDb.db, A, "tree_species", pine)
     await createCatalogRecord(testDb.db, A, "price_lists", priceFor(speciesA.id, "", "45,00"))
@@ -227,5 +252,19 @@ describe("catalog repository", () => {
     await expect(
       createCatalogRecord(testDb.db, B, "price_lists", priceFor(speciesB.id, "", "45,00"))
     ).resolves.toMatchObject({ segment: "contractor" })
+  })
+
+  test("treatment dose validation enforces scale and positive range", async () => {
+    const mat = await createCatalogRecord(testDb.db, A, "materials", material)
+    expect(
+      await errorKeysOf(
+        createCatalogRecord(testDb.db, A, "treatment_protocols", { ...protocolFor(mat.id), dose: "0,0004" })
+      )
+    ).toMatchObject({ dose: "errors.field.decimals" })
+    expect(
+      await errorKeysOf(
+        createCatalogRecord(testDb.db, A, "treatment_protocols", { ...protocolFor(mat.id), dose: "0" })
+      )
+    ).toMatchObject({ dose: "errors.field.range" })
   })
 })

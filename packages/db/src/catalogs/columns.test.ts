@@ -17,6 +17,9 @@ describe("catalog spec ↔ table column drift guard", () => {
       for (const field of spec.fields) {
         expect(columnKeys).toContain(field.name)
         expect(FORBIDDEN_FIELDS).not.toContain(field.name)
+        if (!field.required && field.kind !== "boolean") {
+          expect(columns[field.name]!.notNull, `${name}.${field.name} should be nullable`).toBe(false)
+        }
       }
     })
   }

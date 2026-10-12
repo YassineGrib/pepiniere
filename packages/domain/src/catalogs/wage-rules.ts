@@ -22,7 +22,7 @@ export const wageRules = {
     },
     { name: "rate", kind: "money", required: true },
     { name: "payOn", kind: "enum", required: true, options: ["produced", "accepted"] },
-    { name: "dailyTarget", kind: "number", min: 0, max: 10_000_000, showInTable: false },
+    { name: "dailyTarget", kind: "number", min: 0, max: 10_000_000, decimals: 3, showInTable: false },
     { name: "minDaily", kind: "money", showInTable: false },
     { name: "bonusRule", kind: "text", maxLength: 200, showInTable: false },
   ],

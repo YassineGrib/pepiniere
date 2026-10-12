@@ -94,9 +94,12 @@ export function CatalogRecordSheet({
       options = (field.options ?? []).map((option) => ({ value: option, label: t(optionLabel(spec, field, option)) }))
     } else if (field.kind === "reference") {
       // Active records, plus the record's current (possibly deactivated) value.
-      options = (references[field.name] ?? [])
+      const refOptions = (references[field.name] ?? [])
         .filter((option) => option.active || option.id === editing?.[field.name])
         .map((option) => ({ value: option.id, label: referenceLabel(option, locale) }))
+      options = field.required
+        ? refOptions
+        : [{ value: "", label: t(`catalogs.${spec.name}.empty.${field.name}` as MessageKey) }, ...refOptions]
     }
     return (
       <div className="space-y-1.5">
@@ -106,12 +109,16 @@ export function CatalogRecordSheet({
         </Label>
         {options ? (
           <Select
-            value={typeof value === "string" && value ? value : null}
+            value={typeof value === "string" && options.some((o) => o.value === value) ? value : null}
             items={options}
             onValueChange={(next) => set(field.name, next === null ? "" : String(next))}
           >
             <SelectTrigger id={id} className="w-full" aria-invalid={Boolean(fieldErrors[field.name])}>
-              <SelectValue placeholder={t("catalogs.common.choose")} />
+              <SelectValue placeholder={t("catalogs.common.choose")}>
+                {value === "" && options.some((o) => o.value === "")
+                  ? options.find((o) => o.value === "")?.label
+                  : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {options.map((option) => (

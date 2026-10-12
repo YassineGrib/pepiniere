@@ -5,6 +5,7 @@ export const priceLists = {
   name: "price_lists",
   table: "price_lists",
   labelField: "segment",
+  readPermission: "pricing.manage",
   fields: [
     {
       name: "segment",

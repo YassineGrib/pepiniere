@@ -16,7 +16,7 @@ export const treatmentProtocols = {
       required: true,
       options: ["germination", "seedling", "growth", "hardening", "any"],
     },
-    { name: "dose", kind: "number", min: 0, max: 1_000_000, required: true },
+    { name: "dose", kind: "number", min: 0.001, max: 1_000_000, decimals: 3, required: true },
     {
       name: "doseUnit",
       kind: "enum",

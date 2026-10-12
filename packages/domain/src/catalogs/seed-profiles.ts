@@ -9,7 +9,7 @@ export const seedProfiles = {
   fields: [
     { name: "speciesId", kind: "reference", catalog: "tree_species", required: true },
     { name: "seedsPerKg", kind: "number", integer: true, min: 1, max: 10_000_000 },
-    { name: "expectedGerminationPct", kind: "number", min: 0, max: 100 },
+    { name: "expectedGerminationPct", kind: "number", min: 0, max: 100, decimals: 2 },
     { name: "seedsPerSachet", kind: "number", integer: true, min: 1, max: 20 },
     { name: "pretreatment", kind: "enum", required: true, options: ["none", "soak", "scarify", "stratify"] },
     { name: "pretreatmentCost", kind: "money", showInTable: false },

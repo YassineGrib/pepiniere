@@ -9,8 +9,8 @@ export const qualityCriteria = {
   fields: [
     { name: "speciesId", kind: "reference", catalog: "tree_species", required: true },
     { name: "minAgeDays", kind: "number", integer: true, min: 0, max: 1095 },
-    { name: "minHeightCm", kind: "number", min: 0, max: 500 },
-    { name: "minStemMm", kind: "number", min: 0, max: 100 },
+    { name: "minHeightCm", kind: "number", min: 0, max: 500, decimals: 1 },
+    { name: "minStemMm", kind: "number", min: 0, max: 100, decimals: 2 },
     { name: "rootCriteria", kind: "text", maxLength: 200, showInTable: false },
     { name: "hardeningDays", kind: "number", integer: true, min: 0, max: 365 },
   ],

@@ -442,6 +442,9 @@ export const fr = {
           g_per_m2: "g/m²",
         },
       },
+      empty: {
+        speciesId: "Toutes les essences",
+      },
     },
     price_lists: {
       title: "Listes de prix",
@@ -477,6 +480,7 @@ export const fr = {
       money: "Saisissez un montant valide (ex. 3,50).",
       choice: "Choisissez une valeur dans la liste.",
       reference: "L’élément choisi est introuvable ou inactif.",
+      decimals: "Trop de décimales.",
     },
     policy: {
       invalid: "Valeur invalide pour cette politique.",

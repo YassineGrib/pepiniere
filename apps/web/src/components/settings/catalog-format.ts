@@ -21,7 +21,12 @@ export function displayValue(
   value: unknown,
   ctx: { t: Translator; locale: Locale; references: Record<string, ReferenceOption[]> }
 ): string {
-  if (value === null || value === undefined || value === "") return "—"
+  if (value === null || value === undefined || value === "") {
+    if (field.kind === "reference" && !field.required) {
+      return ctx.t(`catalogs.${spec.name}.empty.${field.name}` as MessageKey)
+    }
+    return "—"
+  }
   switch (field.kind) {
     case "money":
       return formatDZD(BigInt(String(value)), intlLocale(ctx.locale))

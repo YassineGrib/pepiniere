@@ -15,7 +15,7 @@ export const materials = {
       options: ["soil", "sand", "fertilizer", "amendment", "insecticide", "fungicide", "herbicide", "bag", "consumable", "other"],
     },
     { name: "baseUnit", kind: "enum", required: true, options: ["g", "ml", "unit"] },
-    { name: "minStock", kind: "number", min: 0, max: 1_000_000_000 },
+    { name: "minStock", kind: "number", min: 0, max: 1_000_000_000, decimals: 3 },
     { name: "tracksLots", kind: "boolean", showInTable: false },
     { name: "tracksExpiry", kind: "boolean", showInTable: false },
   ],

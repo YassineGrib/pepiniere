@@ -31,6 +31,7 @@ export type FieldSpec = {
   min?: number
   max?: number
   integer?: boolean
+  decimals?: number
   /** number entered in `from` and stored in `to` (e.g. kg → g) */
   storeAs?: { from: Unit; to: Unit }
   /** enum */
@@ -74,7 +75,12 @@ function normalizeField(field: FieldSpec, raw: unknown): CatalogValue | { error:
       return text.length > (field.maxLength ?? 200) ? { error: "errors.field.range" } : text
     }
     case "number": {
-      const parsed = parseOptionalNumber(raw, { integer: field.integer, min: field.min, max: field.max ?? 1e12 })
+      const parsed = parseOptionalNumber(raw, {
+        integer: field.integer,
+        min: field.min,
+        max: field.max ?? 1e12,
+        decimals: field.decimals,
+      })
       if (isParseError(parsed) || parsed === null) return parsed
       return field.storeAs ? toBase(parsed, field.storeAs.from) / toBase(1, field.storeAs.to) : parsed
     }

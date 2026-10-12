@@ -60,6 +60,23 @@ describe("normalizeRecord", () => {
     expect(errorsOf({ ...ok, qty: "abc" })).toMatchObject({ qty: "errors.field.number" })
   })
 
+  test("numbers: decimals rule", () => {
+    const decimalsSpec: CatalogSpec = {
+      name: "materials",
+      table: "test",
+      labelField: "val",
+      fields: [{ name: "val", kind: "number", decimals: 2 }],
+    }
+    expect(normalizeRecord(decimalsSpec, { val: "3,45" })).toEqual({ val: 3.45 })
+    try {
+      normalizeRecord(decimalsSpec, { val: "3,456" })
+      expect.unreachable()
+    } catch (error) {
+      expect(error).toBeInstanceOf(ValidationError)
+      expect((error as ValidationError).fieldErrors).toMatchObject({ val: "errors.field.decimals" })
+    }
+  })
+
   test("money: format and maximum", () => {
     expect(errorsOf({ ...ok, price: "abc" })).toMatchObject({ price: "errors.field.money" })
     expect(errorsOf({ ...ok, price: "999999999999999999" })).toMatchObject({ price: "errors.field.range" })

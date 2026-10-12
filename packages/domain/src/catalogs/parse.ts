@@ -3,7 +3,7 @@ import { parseDZD } from "../money.ts"
 /** 10 billion DZD: far above any catalog price, far below the bigint column limit. */
 export const MAX_PRICE_CENTIMES = 1_000_000_000_000n
 
-export type NumberRule = { integer?: boolean; min?: number; max: number }
+export type NumberRule = { integer?: boolean; min?: number; max: number; decimals?: number }
 
 /** Parsed value, null for blank, or an i18n error key. */
 export type Parsed<T> = T | null | { error: string }
@@ -19,6 +19,11 @@ export function parseOptionalNumber(raw: unknown, rule: NumberRule): Parsed<numb
   if (isBlank(raw)) return null
   const text = String(raw).trim()
   if (!NUMBER.test(text)) return { error: "errors.field.number" }
+  if (rule.decimals !== undefined) {
+    const sep = text.includes(",") ? "," : text.includes(".") ? "." : null
+    const fractionalDigits = sep ? text.length - text.indexOf(sep) - 1 : 0
+    if (fractionalDigits > rule.decimals) return { error: "errors.field.decimals" }
+  }
   const value = Number(text.replace(",", "."))
   if (rule.integer && !Number.isInteger(value)) return { error: "errors.field.number" }
   if (value < (rule.min ?? 0) || value > rule.max) return { error: "errors.field.range" }
