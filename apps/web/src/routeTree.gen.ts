@@ -24,6 +24,7 @@ import { Route as AuthRegisterRouteImport } from './routes/auth.register'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthTwoFactorRouteImport } from './routes/auth.two-factor'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
+import { Route as OnboardingNurseryRouteImport } from './routes/onboarding.nursery'
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
@@ -101,6 +102,11 @@ const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   path: '/auth/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingNurseryRoute = OnboardingNurseryRouteImport.update({
+  id: '/onboarding/nursery',
+  path: '/onboarding/nursery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
   id: '/activities/',
   path: '/activities/',
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/activities/': typeof AdminActivitiesIndexRoute
 }
@@ -145,6 +152,7 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/activities': typeof AdminActivitiesIndexRoute
 }
@@ -165,6 +173,7 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
+  '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
 }
@@ -185,6 +194,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
+    | '/onboarding/nursery'
     | '/api/auth/$'
     | '/activities/'
   fileRoutesByTo: FileRoutesByTo
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
+    | '/onboarding/nursery'
     | '/api/auth/$'
     | '/activities'
   id:
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/two-factor'
     | '/auth/verify-email'
+    | '/onboarding/nursery'
     | '/api/auth/$'
     | '/_admin/activities/'
   fileRoutesById: FileRoutesById
@@ -237,6 +249,7 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthTwoFactorRoute: typeof AuthTwoFactorRoute
   AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute
+  OnboardingNurseryRoute: typeof OnboardingNurseryRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -347,6 +360,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding/nursery': {
+      id: '/onboarding/nursery'
+      path: '/onboarding/nursery'
+      fullPath: '/onboarding/nursery'
+      preLoaderRoute: typeof OnboardingNurseryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_admin/activities/': {
       id: '/_admin/activities/'
       path: '/activities'
@@ -395,6 +415,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthTwoFactorRoute: AuthTwoFactorRoute,
   AuthVerifyEmailRoute: AuthVerifyEmailRoute,
+  OnboardingNurseryRoute: OnboardingNurseryRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

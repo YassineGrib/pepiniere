@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm"
 import { createTestDb, members, runAsTenant, sachetTypes } from "@workspace/db"
 
 import { createAuth, type Auth } from "./auth.ts"
-import { permissionsForRoles, resolveTenantContext } from "./tenant-context.ts"
+import { permissionsForRoles, resolveTenantContext, resolveViewerState } from "./tenant-context.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let auth: Auth
@@ -98,5 +98,40 @@ describe("resolveTenantContext", () => {
 
   test("no cookie gets no context", async () => {
     expect(await resolve(new Headers())).toBeNull()
+  })
+})
+
+describe("resolveViewerState", () => {
+  const state = (headers: Headers) => admin(() => resolveViewerState(auth, testDb.db, headers))
+
+  test("anonymous without a session", async () => {
+    expect(await state(new Headers())).toEqual({ status: "anonymous" })
+  })
+
+  test("signed-up user without a nursery needs onboarding (not anonymous)", async () => {
+    const { headers } = await signUp("stuck@example.com")
+    expect(await state(headers)).toMatchObject({ status: "needs-nursery", user: { email: "stuck@example.com" } })
+  })
+
+  test("member gets user, tenant context and nursery name", async () => {
+    const { headers } = await signUp("ready@example.com")
+    const tenantId = await createNursery(headers, "Ready Nursery")
+    expect(await state(headers)).toMatchObject({
+      status: "ready",
+      user: { email: "ready@example.com" },
+      tenant: { tenantId },
+      nurseryName: "Ready Nursery",
+    })
+  })
+})
+
+describe("organization lifecycle", () => {
+  test("owners cannot delete a nursery through the auth API (membership stays intact)", async () => {
+    const { headers } = await signUp("deleter@example.com")
+    const tenantId = await createNursery(headers, "Keep Me")
+    await admin(() =>
+      auth.api.deleteOrganization({ body: { organizationId: tenantId }, headers }).catch(() => undefined)
+    )
+    expect((await resolve(headers))?.tenantId).toBe(tenantId)
   })
 })

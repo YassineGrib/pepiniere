@@ -3,6 +3,7 @@ import type { FormEvent } from "react"
 import { useNavigate, Link } from "@tanstack/react-router"
 
 import { authClient } from "@/lib/auth-client"
+import { nurserySlug } from "@/lib/slug"
 import { AnimatePresence, motion } from "motion/react"
 import { Check, Eye, EyeOff, GalleryVerticalEnd } from "lucide-react"
 import { FaGithub } from "react-icons/fa6"
@@ -44,17 +45,6 @@ const getScore = (p: string) =>
     /[^A-Za-z0-9]/.test(p),
   ].filter(Boolean).length
 
-function slugify(text: string) {
-  return (
-    text
-      .normalize("NFKD")
-      .replace(/[^\w\s-]/g, "")
-      .trim()
-      .toLowerCase()
-      .replace(/[\s_-]+/g, "-") || "pepiniere"
-  )
-}
-
 export function Register() {
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState("")
@@ -78,14 +68,12 @@ export function Register() {
         password,
       })
       if (signUp.error) throw new Error(signUp.error.message ?? "Registration failed.")
-      const nurseryName = field("nursery")
+      // Account exists from here on. If the nursery step fails, onboarding lets the user retry.
       const nursery = await authClient.organization.create({
-        name: nurseryName,
-        slug: `${slugify(nurseryName)}-${Math.random().toString(36).slice(2, 6)}`,
+        name: field("nursery"),
+        slug: nurserySlug(field("nursery")),
       })
-      if (nursery.error) throw new Error(nursery.error.message ?? "Could not create the nursery.")
-      await authClient.organization.setActive({ organizationId: nursery.data.id })
-      await navigate({ to: "/dashboard" })
+      await navigate({ to: nursery.error ? "/onboarding/nursery" : "/dashboard" })
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Registration failed.")
     } finally {

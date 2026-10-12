@@ -1,12 +1,18 @@
-
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { Register } from "@/components/auth/register"
+import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/auth/register")({
-  component: RegisterPage,
+  // Already signed in: go to the app (or finish onboarding) instead of showing the form again.
+  beforeLoad: async () => {
+    const viewer = await getViewer()
+    if (viewer.status === "ready") throw redirect({ to: "/dashboard" })
+    if (viewer.status === "needs-nursery") throw redirect({ to: "/onboarding/nursery" })
+  },
+  component: AuthRegisterPage,
 })
 
-function RegisterPage() {
+function AuthRegisterPage() {
   return <Register />
 }

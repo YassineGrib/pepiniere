@@ -16,7 +16,8 @@ import { getViewer } from "@/server/tenant"
 export const Route = createFileRoute("/_admin")({
   beforeLoad: async () => {
     const viewer = await getViewer()
-    if (!viewer) throw redirect({ to: "/auth/login" })
+    if (viewer.status === "anonymous") throw redirect({ to: "/auth/login" })
+    if (viewer.status === "needs-nursery") throw redirect({ to: "/onboarding/nursery" })
     return { viewer }
   },
   component: AdminLayout,

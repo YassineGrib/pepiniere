@@ -18,12 +18,19 @@ export function createAuth({ db, secret, baseURL, plugins = [] }: CreateAuthOpti
   return betterAuth({
     secret,
     baseURL,
+    // No adapter transactions: on PGlite (one exclusive connection) they deadlock with the session
+    // hook below, which queries db directly. The dangerous multi-step op (org deletion) is disabled.
     database: drizzleAdapter(db, { provider: "pg", schema: authSchema }),
     advanced: { database: { generateId: "uuid" } },
     emailAndPassword: { enabled: true, autoSignIn: true, minPasswordLength: 8 },
     plugins: [
       // A nursery is an organization; its rows live in our `tenants` table.
-      organization({ creatorRole: "owner", schema: { organization: { modelName: "tenants" } } }),
+      // Deleting a nursery is a platform action (audited, data-aware), never a self-service API call.
+      organization({
+        creatorRole: "owner",
+        disableOrganizationDeletion: true,
+        schema: { organization: { modelName: "tenants" } },
+      }),
       ...plugins,
     ],
     databaseHooks: {
