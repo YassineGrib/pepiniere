@@ -10,7 +10,8 @@
     "typecheck": "turbo typecheck",
     "docs:check": "node scripts/check-docs.mjs",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
-    "test": "turbo test"
+    "test": "turbo test",
+    "rtl:codemod": "node scripts/rtl-codemod.mjs apps/web/src packages/ui/src"
   },
   "devDependencies": {
     "prettier": "^3.8.3",
