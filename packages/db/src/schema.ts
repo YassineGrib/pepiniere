@@ -265,3 +265,59 @@ export const wageRules = pgTable(
   },
   (t) => [uniqueIndex("wage_rules_tenant_task").on(t.tenantId, t.task)]
 )
+
+export const qualityCriteria = pgTable(
+  "quality_criteria",
+  {
+    ...catalogBase(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    minAgeDays: integer("min_age_days"),
+    minHeightCm: numeric("min_height_cm", { precision: 6, scale: 1, mode: "number" }),
+    minStemMm: numeric("min_stem_mm", { precision: 6, scale: 2, mode: "number" }),
+    rootCriteria: text("root_criteria"),
+    hardeningDays: integer("hardening_days"),
+  },
+  (t) => [uniqueIndex("quality_criteria_tenant_species").on(t.tenantId, t.speciesId)]
+)
+
+export const treatmentProtocols = pgTable(
+  "treatment_protocols",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    growthStage: text("growth_stage").notNull(),
+    dose: quantity("dose").notNull(),
+    doseUnit: text("dose_unit").notNull(),
+    dilution: text("dilution"),
+    approvedBy: text("approved_by").notNull(),
+  },
+  (t) => [uniqueIndex("treatment_protocols_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const priceLists = pgTable(
+  "price_lists",
+  {
+    ...catalogBase(),
+    segment: text("segment").notNull(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    ageMonths: integer("age_months"),
+    unitPrice: money("unit_price").notNull(),
+  },
+  (t) => [
+    uniqueIndex("price_lists_tenant_segment_species_age").on(
+      t.tenantId,
+      t.segment,
+      t.speciesId,
+      sql`coalesce(${t.ageMonths}, -1)`
+    ),
+  ]
+)
+

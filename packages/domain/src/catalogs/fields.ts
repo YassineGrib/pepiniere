@@ -4,7 +4,16 @@ import { toBase, type Unit } from "../units.ts"
 import { isBlank, isParseError, parseOptionalMoney, parseOptionalNumber } from "./parse.ts"
 
 /** Names of the catalogs editable in Settings (explicit to avoid a type cycle with the specs). */
-export const CATALOG_NAMES = ["materials", "stock_locations", "tree_species", "seed_profiles", "wage_rules"] as const
+export const CATALOG_NAMES = [
+  "materials",
+  "stock_locations",
+  "tree_species",
+  "seed_profiles",
+  "wage_rules",
+  "quality_criteria",
+  "treatment_protocols",
+  "price_lists",
+] as const
 export type CatalogName = (typeof CATALOG_NAMES)[number]
 
 /**

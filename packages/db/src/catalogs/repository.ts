@@ -15,7 +15,16 @@ import {
 
 import type { Db, Tx } from "../client.ts"
 import { writeAudit } from "../audit.ts"
-import { materials, seedProfiles, stockLocations, treeSpecies, wageRules } from "../schema.ts"
+import {
+  materials,
+  priceLists,
+  qualityCriteria,
+  seedProfiles,
+  stockLocations,
+  treatmentProtocols,
+  treeSpecies,
+  wageRules,
+} from "../schema.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 
@@ -26,6 +35,9 @@ export const CATALOG_TABLES: Record<CatalogName, PgTable> = {
   tree_species: treeSpecies,
   seed_profiles: seedProfiles,
   wage_rules: wageRules,
+  quality_criteria: qualityCriteria,
+  treatment_protocols: treatmentProtocols,
+  price_lists: priceLists,
 }
 
 export type CatalogRow = Record<string, unknown> & { id: string; active: boolean }

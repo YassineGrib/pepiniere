@@ -44,6 +44,28 @@ const profileFor = (speciesId: string) => ({
   thinningRule: "keep_one",
 })
 const filling = { task: "filling", basis: "per_bag", rate: "2,00", payOn: "accepted" }
+const criteriaFor = (speciesId: string) => ({
+  speciesId,
+  minAgeDays: "180",
+  minHeightCm: "25",
+  minStemMm: "4",
+  hardeningDays: "14",
+})
+const protocolFor = (materialId: string, speciesId = "") => ({
+  name: "Traitement Fongicide",
+  materialId,
+  speciesId,
+  growthStage: "seedling",
+  dose: "2,5",
+  doseUnit: "ml_per_l",
+  approvedBy: "Ingénieur Agronome",
+})
+const priceFor = (speciesId: string, ageMonths = "", unitPrice = "45,00") => ({
+  segment: "contractor",
+  speciesId,
+  ageMonths,
+  unitPrice,
+})
 
 const errorKeysOf = async (promise: Promise<unknown>) => {
   try {
@@ -153,5 +175,57 @@ describe("catalog repository", () => {
   test("rejects unknown catalog names", async () => {
     await expect(listCatalog(testDb.db, A, "users" as never)).rejects.toBeInstanceOf(NotFoundError)
     await expect(createCatalogRecord(testDb.db, A, "__proto__" as never, material)).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  test("quality criteria are unique per species", async () => {
+    const species = await createCatalogRecord(testDb.db, A, "tree_species", pine)
+    await createCatalogRecord(testDb.db, A, "quality_criteria", criteriaFor(species.id))
+    await expect(
+      createCatalogRecord(testDb.db, A, "quality_criteria", criteriaFor(species.id))
+    ).rejects.toBeInstanceOf(ConflictError)
+  })
+
+  test("treatment for all species stores null species", async () => {
+    const mat = await createCatalogRecord(testDb.db, A, "materials", material)
+    const saved = await createCatalogRecord(testDb.db, A, "treatment_protocols", protocolFor(mat.id, ""))
+    expect(saved).toMatchObject({ speciesId: null, name: "Traitement Fongicide" })
+
+    const otherSpecies = await createCatalogRecord(testDb.db, B, "tree_species", pine)
+    expect(
+      await errorKeysOf(
+        createCatalogRecord(
+          testDb.db,
+          A,
+          "treatment_protocols",
+          { ...protocolFor(mat.id, otherSpecies.id), name: "Autre Traitement" }
+        )
+      )
+    ).toMatchObject({ speciesId: "errors.field.reference" })
+  })
+
+  test("rejects a treatment for another nursery's material", async () => {
+    const matB = await createCatalogRecord(testDb.db, B, "materials", material)
+    expect(
+      await errorKeysOf(
+        createCatalogRecord(testDb.db, A, "treatment_protocols", protocolFor(matB.id))
+      )
+    ).toMatchObject({ materialId: "errors.field.reference" })
+  })
+
+  test("duplicate price row with blank age is a conflict", async () => {
+    const speciesA = await createCatalogRecord(testDb.db, A, "tree_species", pine)
+    await createCatalogRecord(testDb.db, A, "price_lists", priceFor(speciesA.id, "", "45,00"))
+    await expect(
+      createCatalogRecord(testDb.db, A, "price_lists", priceFor(speciesA.id, "", "45,00"))
+    ).rejects.toBeInstanceOf(ConflictError)
+
+    await expect(
+      createCatalogRecord(testDb.db, A, "price_lists", priceFor(speciesA.id, "12", "45,00"))
+    ).resolves.toMatchObject({ segment: "contractor", ageMonths: 12 })
+
+    const speciesB = await createCatalogRecord(testDb.db, B, "tree_species", pine)
+    await expect(
+      createCatalogRecord(testDb.db, B, "price_lists", priceFor(speciesB.id, "", "45,00"))
+    ).resolves.toMatchObject({ segment: "contractor" })
   })
 })

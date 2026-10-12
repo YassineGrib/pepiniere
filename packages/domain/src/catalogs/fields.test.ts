@@ -89,6 +89,9 @@ describe("normalizeRecord", () => {
 describe("registry", () => {
   test("isCatalogName only accepts registered catalogs", () => {
     expect(isCatalogName("materials")).toBe(true)
+    expect(isCatalogName("quality_criteria")).toBe(true)
+    expect(isCatalogName("treatment_protocols")).toBe(true)
+    expect(isCatalogName("price_lists")).toBe(true)
     expect(isCatalogName("users")).toBe(false)
     expect(isCatalogName("__proto__")).toBe(false)
     expect(isCatalogName(undefined)).toBe(false)

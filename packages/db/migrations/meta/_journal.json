@@ -57,6 +57,20 @@
       "when": 1791829226870,
       "tag": "0007_catalogs_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1791832093891,
+      "tag": "0008_more_catalogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1791832103902,
+      "tag": "0009_more_catalogs_rls",
+      "breakpoints": true
     }
   ]
 }
