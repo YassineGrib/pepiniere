@@ -321,3 +321,54 @@ export const priceLists = pgTable(
   ]
 )
 
+/*
+ * Versioned soil recipes (spec §5.1, §6 integrity).
+ * Line items + lifecycle (draft / approved / archived); partial unique indexes enforce
+ * at most one approved and at most one draft per family.
+ */
+
+export const soilRecipes = pgTable(
+  "soil_recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    createdAt: createdAt(),
+    name: text("name").notNull(),
+    version: integer("version").notNull(),
+    status: text("status").notNull().default("draft"),
+    fertilizerStage: text("fertilizer_stage").notNull(),
+    expectedLossPct: numeric("expected_loss_pct", { precision: 5, scale: 2, mode: "number" }),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    notes: text("notes"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    approvedBy: text("approved_by"),
+  },
+  (t) => [
+    uniqueIndex("soil_recipes_family_version").on(t.tenantId, sql`lower(${t.name})`, t.version),
+    uniqueIndex("soil_recipes_one_approved")
+      .on(t.tenantId, sql`lower(${t.name})`)
+      .where(sql`status = 'approved'`),
+    uniqueIndex("soil_recipes_one_draft")
+      .on(t.tenantId, sql`lower(${t.name})`)
+      .where(sql`status = 'draft'`),
+  ]
+)
+
+export const soilRecipeItems = pgTable(
+  "soil_recipe_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => soilRecipes.id, { onDelete: "cascade" }),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    quantityG: quantity("quantity_g").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [uniqueIndex("soil_recipe_items_recipe_material").on(t.recipeId, t.materialId)]
+)
+
+

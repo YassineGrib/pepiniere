@@ -71,6 +71,20 @@
       "when": 1791832103902,
       "tag": "0009_more_catalogs_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791846463284,
+      "tag": "0010_soil_recipes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1791846465457,
+      "tag": "0011_soil_recipes_rls",
+      "breakpoints": true
     }
   ]
 }
