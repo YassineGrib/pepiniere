@@ -1,0 +1,2 @@
+ALTER TABLE "sachet_types" DROP CONSTRAINT "sachet_types_tenant_id_code_unique";--> statement-breakpoint
+CREATE UNIQUE INDEX "sachet_types_tenant_code_ci" ON "sachet_types" USING btree ("tenant_id",lower("code"));

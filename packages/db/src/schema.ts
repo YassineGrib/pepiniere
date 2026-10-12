@@ -8,9 +8,10 @@ import {
   primaryKey,
   text,
   timestamp,
-  unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
 
 /**
  * Conventions (spec §6): every tenant table has tenant_id + RLS (see migrations/*_rls.sql);
@@ -81,7 +82,8 @@ export const sachetTypes = pgTable(
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [unique().on(t.tenantId, t.code)]
+  // Codes are unique per nursery, case-insensitively ("s-01" = "S-01").
+  (t) => [uniqueIndex("sachet_types_tenant_code_ci").on(t.tenantId, sql`lower(${t.code})`)]
 )
 
 /** Tables protected by the tenant_isolation RLS policy. Keep in sync with the rls migration. */
