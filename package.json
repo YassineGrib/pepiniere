@@ -9,7 +9,8 @@
     "format": "turbo format",
     "typecheck": "turbo typecheck",
     "docs:check": "node scripts/check-docs.mjs",
-    "test:scripts": "node --test \"scripts/*.test.mjs\""
+    "test:scripts": "node --test \"scripts/*.test.mjs\"",
+    "test": "turbo test"
   },
   "devDependencies": {
     "prettier": "^3.8.3",
