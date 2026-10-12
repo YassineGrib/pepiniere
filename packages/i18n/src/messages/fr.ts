@@ -117,8 +117,175 @@ export const fr = {
       failed: "Impossible de créer la pépinière.",
     },
   },
+  settings: {
+    title: "Paramètres",
+    subtitle: "Configurez votre pépinière : politiques, catalogues et compte.",
+    saved: "Enregistré",
+    saving: "Enregistrement…",
+    readOnly: "Lecture seule : la permission de gérer les paramètres est nécessaire pour modifier.",
+    groups: {
+      nursery: "Pépinière",
+      account: "Compte",
+      workspace: "Espace de travail",
+    },
+    sections: {
+      policies: "Politiques",
+      sachetTypes: "Types de sachets",
+      profile: "Profil",
+      security: "Sécurité",
+      notifications: "Notifications",
+      appearance: "Apparence",
+      billing: "Facturation",
+      data: "Données",
+    },
+    policyGroups: {
+      costing: "Coûts",
+      stock: "Stock",
+      production: "Production",
+      wages: "Salaires",
+      quality: "Qualité",
+      sales: "Ventes",
+      general: "Général",
+    },
+    policies: {
+      costing: {
+        valuation: {
+          label: "Méthode de valorisation du stock",
+          help: "Comment le coût des matières consommées est calculé.",
+          options: { weighted_average: "Coût moyen pondéré", fifo: "Premier entré, premier sorti (FIFO)" },
+        },
+        include_transport_in_material: {
+          label: "Intégrer le transport au coût des matières",
+          help: "Le transport de la terre et du sable s’ajoute à leur coût.",
+          options: { true: "Oui", false: "Non" },
+        },
+        overhead_allocation: {
+          label: "Répartition des frais généraux",
+          help: "Eau, énergie, carburant et entretien.",
+          options: { per_sachet: "Au nombre de sachets", per_batch_days: "Selon la durée du lot", none: "Aucune répartition" },
+        },
+      },
+      stock: {
+        allow_negative: {
+          label: "Stock négatif",
+          help: "Autoriser une sortie au-delà du stock disponible ?",
+          options: { false: "Interdit", with_permission: "Sur autorisation spéciale" },
+        },
+      },
+      production: {
+        over_consumption: {
+          label: "Dépassement de la recette",
+          help: "Quand la consommation réelle dépasse la recette validée.",
+          options: { needs_approval: "Approbation requise", allow: "Autorisé", block: "Bloqué" },
+        },
+        base_unit_of_output: {
+          label: "Unité de production de référence",
+          help: "Ce que la direction compte comme « production » dans les rapports.",
+          options: { healthy_seedling: "Plant sain", sown_sachet: "Sachet semé", ready_seedling: "Plant prêt à la vente" },
+        },
+      },
+      wages: {
+        pay_period: {
+          label: "Périodicité des salaires",
+          help: "Quand les ouvriers sont payés.",
+          options: { weekly: "Hebdomadaire", daily: "Journalière", monthly: "Mensuelle" },
+        },
+        require_supervisor_approval: {
+          label: "Validation du superviseur avant calcul du salaire",
+          help: "Le travail saisi n’entre dans les salaires qu’après validation.",
+          options: { true: "Oui", false: "Non" },
+        },
+      },
+      quality: {
+        count_method: {
+          label: "Méthode de comptage germination/qualité",
+          help: "Compter tous les sachets ou un échantillon.",
+          options: { full: "Comptage complet", sample: "Échantillon" },
+          samplePct: "Taux d’échantillonnage (%)",
+        },
+      },
+      sales: {
+        reserve_on: {
+          label: "Réservation des plants",
+          help: "Quand les quantités sont réservées pour une commande.",
+          options: { confirmation: "À la confirmation", manual: "Manuellement" },
+        },
+        returns_go_to: {
+          label: "Plants retournés",
+          help: "Où vont les plants rendus par le client.",
+          options: { quality_review: "Vers le contrôle qualité", stock: "Directement en stock" },
+        },
+      },
+      numbering: {
+        batch_format: {
+          label: "Format du numéro de lot",
+          help: "{YYYY} pour l’année et {#####} pour le compteur. Ex. NUR-2026-00125",
+        },
+      },
+      locale: {
+        default_language: {
+          label: "Langue par défaut de la pépinière",
+          help: "Langue des nouveaux membres.",
+          options: { ar: "العربية", fr: "Français" },
+        },
+      },
+      display: {
+        weight_unit: {
+          label: "Unité d’affichage des grands poids",
+          help: "La terre et le sable sont toujours stockés en grammes.",
+          options: { ton: "Tonne", kg: "Kilogramme" },
+        },
+      },
+    },
+    sachetTypes: {
+      description: "Tailles de sachets, poids de remplissage et prix. Utilisés par les lots et les coûts.",
+      add: "Ajouter un type de sachet",
+      edit: "Modifier le type de sachet",
+      editAction: "Modifier",
+      empty: "Aucun type de sachet pour l’instant.",
+      showInactive: "Afficher les inactifs",
+      deactivate: "Désactiver",
+      activate: "Activer",
+      active: "Actif",
+      inactive: "Inactif",
+      reusableYes: "Réutilisable",
+      save: "Enregistrer",
+      cancel: "Annuler",
+      actions: "Actions",
+      fields: {
+        code: "Code",
+        name: "Nom",
+        lengthCm: "Longueur (cm)",
+        widthCm: "Largeur (cm)",
+        size: "Dimensions (cm)",
+        thicknessMicron: "Épaisseur (microns)",
+        fillWeightKg: "Remplissage (kg)",
+        emptyWeightG: "Poids à vide (g)",
+        drainHoles: "Trous de drainage",
+        reusable: "Réutilisable",
+        unitPriceDzd: "Prix unitaire (DA)",
+      },
+    },
+  },
   errors: {
     notFound: "Page introuvable",
     notFoundBody: "La page demandée est introuvable.",
+    validation: "Veuillez corriger les champs indiqués.",
+    unauthenticated: "Session expirée. Veuillez vous reconnecter.",
+    permission: "Vous n’avez pas la permission pour cette action.",
+    unexpected: "Une erreur inattendue est survenue.",
+    field: {
+      required: "Ce champ est obligatoire.",
+      number: "Saisissez un nombre valide.",
+      range: "Valeur hors de la plage autorisée.",
+      money: "Saisissez un montant valide (ex. 3,50).",
+    },
+    policy: {
+      invalid: "Valeur invalide pour cette politique.",
+    },
+    sachetType: {
+      duplicateCode: "Ce code est déjà utilisé par un autre type de sachet.",
+      notFound: "Type de sachet introuvable.",
+    },
   },
 } satisfies Messages

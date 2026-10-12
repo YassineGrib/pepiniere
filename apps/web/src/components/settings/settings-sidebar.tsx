@@ -1,94 +1,88 @@
+import { Link } from "@tanstack/react-router"
 import {
   Bell,
-  Building2,
   ChevronRight,
   CreditCard,
   Database,
+  Package,
   Palette,
-  Plug,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
-  Webhook,
-  Workflow,
+  type LucideIcon,
 } from "lucide-react"
-import type { LucideIcon } from "lucide-react"
 
-export type SettingSection =
-  | "profile"
-  | "security"
-  | "notifications"
-  | "appearance"
-  | "workspace"
-  | "pipeline"
-  | "billing"
-  | "integrations"
-  | "api-webhooks"
-  | "data"
+import type { MessageKey } from "@workspace/i18n"
+import { useI18n } from "@workspace/i18n/react"
+
+export const SETTING_SECTIONS = [
+  "policies",
+  "sachet-types",
+  "profile",
+  "security",
+  "notifications",
+  "appearance",
+  "billing",
+  "data",
+] as const
+
+export type SettingSection = (typeof SETTING_SECTIONS)[number]
+
+export function isSettingSection(value: string): value is SettingSection {
+  return (SETTING_SECTIONS as readonly string[]).includes(value)
+}
 
 interface NavItem {
   id: SettingSection
-  label: string
+  label: MessageKey
   icon: LucideIcon
 }
 
 interface NavGroup {
-  groupLabel?: string
+  groupLabel: MessageKey
   items: NavItem[]
 }
 
 const navGroups: NavGroup[] = [
   {
-    groupLabel: "Account",
+    groupLabel: "settings.groups.nursery",
     items: [
-      { id: "profile", label: "Profile", icon: UserRound },
-      { id: "security", label: "Security", icon: ShieldCheck },
-      { id: "notifications", label: "Notifications", icon: Bell },
-      { id: "appearance", label: "Appearance", icon: Palette },
+      { id: "policies", label: "settings.sections.policies", icon: SlidersHorizontal },
+      { id: "sachet-types", label: "settings.sections.sachetTypes", icon: Package },
     ],
   },
   {
-    groupLabel: "Workspace",
+    groupLabel: "settings.groups.account",
     items: [
-      { id: "workspace", label: "Workspace", icon: Building2 },
-      { id: "pipeline", label: "Pipeline", icon: Workflow },
-      { id: "billing", label: "Billing", icon: CreditCard },
+      { id: "profile", label: "settings.sections.profile", icon: UserRound },
+      { id: "security", label: "settings.sections.security", icon: ShieldCheck },
+      { id: "notifications", label: "settings.sections.notifications", icon: Bell },
+      { id: "appearance", label: "settings.sections.appearance", icon: Palette },
     ],
   },
   {
-    groupLabel: "Developer & Data",
+    groupLabel: "settings.groups.workspace",
     items: [
-      { id: "integrations", label: "Integrations", icon: Plug },
-      { id: "api-webhooks", label: "API & Webhooks", icon: Webhook },
-      { id: "data", label: "Data", icon: Database },
+      { id: "billing", label: "settings.sections.billing", icon: CreditCard },
+      { id: "data", label: "settings.sections.data", icon: Database },
     ],
   },
 ]
 
-interface SettingsSidebarProps {
-  activeSection: SettingSection
-  onSectionChange: (section: SettingSection) => void
-}
+export function SettingsSidebar({ activeSection }: { activeSection: SettingSection }) {
+  const { t } = useI18n()
 
-export function SettingsSidebar({
-  activeSection,
-  onSectionChange,
-}: SettingsSidebarProps) {
   return (
     <nav
-      aria-label="Settings sections"
+      aria-label={t("settings.title")}
       className="w-full shrink-0 overflow-x-auto rounded-xl border p-4 sm:w-64 sm:overflow-visible"
     >
       <div className="flex flex-row gap-1 border-b pb-2 sm:flex-col sm:gap-6 sm:border-none sm:pb-0">
-        {navGroups.map((group, groupIdx) => (
-          <div
-            key={groupIdx}
-            className="flex flex-row gap-1 sm:flex-col sm:gap-1"
-          >
-            {group.groupLabel && (
-              <p className="hidden px-3 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase sm:block">
-                {group.groupLabel}
-              </p>
-            )}
+        {navGroups.map((group) => (
+          <div key={group.groupLabel} className="flex flex-row gap-1 sm:flex-col sm:gap-1">
+            <p className="hidden px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/80 sm:block">
+              {t(group.groupLabel)}
+            </p>
 
             <div className="flex flex-row gap-1 sm:flex-col sm:gap-0.5">
               {group.items.map((item) => {
@@ -96,12 +90,12 @@ export function SettingsSidebar({
                 const isActive = activeSection === item.id
 
                 return (
-                  <button
+                  <Link
                     key={item.id}
-                    type="button"
-                    onClick={() => onSectionChange(item.id)}
+                    to="/settings/$section"
+                    params={{ section: item.id }}
                     aria-current={isActive ? "page" : undefined}
-                    className={`group relative flex items-center gap-2.5 rounded-lg px-2 py-1 text-start text-xs font-medium transition-all focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none sm:text-sm ${
+                    className={`group relative flex items-center gap-2.5 rounded-lg px-2 py-1 text-start text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 sm:text-sm ${
                       isActive
                         ? "bg-primary/10 text-primary dark:bg-primary/20"
                         : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
@@ -109,22 +103,18 @@ export function SettingsSidebar({
                   >
                     <Icon
                       className={`size-4 shrink-0 transition-colors ${
-                        isActive
-                          ? "text-primary"
-                          : "text-muted-foreground group-hover:text-foreground"
+                        isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
                       }`}
                     />
 
-                    <span className="whitespace-nowrap">{item.label}</span>
+                    <span className="whitespace-nowrap">{t(item.label)}</span>
 
                     <ChevronRight
                       className={`rtl:-scale-x-100 ms-auto hidden size-3.5 shrink-0 transition-transform sm:block ${
-                        isActive
-                          ? "translate-x-0 rtl:-translate-x-0 text-primary opacity-100"
-                          : "-translate-x-1 rtl:translate-x-1 opacity-0 group-hover:opacity-40"
+                        isActive ? "translate-x-0 text-primary opacity-100" : "-translate-x-1 rtl:translate-x-1 opacity-0 group-hover:opacity-40"
                       }`}
                     />
-                  </button>
+                  </Link>
                 )
               })}
             </div>

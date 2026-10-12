@@ -1,7 +1,8 @@
 import { createMiddleware, createServerFn } from "@tanstack/react-start"
-import { getRequestHeaders } from "@tanstack/react-start/server"
+import { getRequestHeaders, setResponseStatus } from "@tanstack/react-start/server"
 
 import { resolveViewerState } from "@workspace/auth"
+import { UnauthenticatedError } from "@workspace/domain"
 
 import { getAuth } from "./auth"
 import { getDatabase } from "./db"
@@ -15,10 +16,14 @@ async function viewerState() {
 /**
  * Server-function middleware: every handler behind it gets a verified TenantContext and the app
  * handle. Tenant data must still be read/written through runAsTenant(appDb, tenant, permission, …).
+ * Unauthenticated calls get HTTP 401.
  */
 export const tenantFn = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const state = await viewerState()
-  if (state.status !== "ready") throw new Error("UNAUTHENTICATED")
+  if (state.status !== "ready") {
+    setResponseStatus(401)
+    throw new UnauthenticatedError()
+  }
   const { appDb } = await getDatabase()
   return next({ context: { tenant: state.tenant, appDb } })
 })
@@ -26,6 +31,8 @@ export const tenantFn = createMiddleware({ type: "function" }).server(async ({ n
 export type Viewer = {
   user: { name: string; email: string }
   tenant: { id: string; name: string }
+  /** For hiding controls only; the server enforces permissions on every call. */
+  permissions: string[]
 }
 
 export type ViewerStatus =
@@ -39,5 +46,10 @@ export const getViewer = createServerFn({ method: "GET" }).handler(async (): Pro
   if (state.status === "anonymous") return { status: "anonymous" }
   const user = { name: state.user.name, email: state.user.email }
   if (state.status === "needs-nursery") return { status: "needs-nursery", user }
-  return { status: "ready", user, tenant: { id: state.tenant.tenantId, name: state.nurseryName } }
+  return {
+    status: "ready",
+    user,
+    tenant: { id: state.tenant.tenantId, name: state.nurseryName },
+    permissions: [...state.tenant.permissions],
+  }
 })

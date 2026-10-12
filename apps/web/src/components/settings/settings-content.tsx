@@ -1,55 +1,30 @@
-
 import { ProfileSettings } from "@/components/settings/profile-settings"
 import type { SettingSection } from "@/components/settings/settings-sidebar"
 import { SecuritySettings } from "@/components/settings/security-settings"
-import { WorkspaceSettings } from "@/components/settings/workspace-settings"
 import { NotificationsSettings } from "@/components/settings/notifications-settings"
 import { AppearanceSettings } from "@/components/settings/appearance-settings"
-import { PipelineSettings } from "@/components/settings/pipeline-settings"
-import { IntegrationsSettings } from "@/components/settings/integrations-settings"
 import { BillingSettings } from "@/components/settings/billing-settings"
-import { ApiWebhooksSettings } from "@/components/settings/api-webhooks-settings"
 import { DataSettings } from "@/components/settings/data-settings"
+import { PoliciesSettings } from "@/components/settings/policies-settings"
+import { SachetTypesSettings } from "@/components/settings/sachet-types-settings"
 
-interface SettingsContentProps {
-  activeSection: SettingSection
-}
-
-export function SettingsContent({
-  activeSection,
-}: SettingsContentProps) {
+export function SettingsContent({ activeSection }: { activeSection: SettingSection }) {
   switch (activeSection) {
+    case "policies":
+      return <PoliciesSettings />
+    case "sachet-types":
+      return <SachetTypesSettings />
     case "profile":
       return <ProfileSettings />
-
     case "security":
       return <SecuritySettings />
-
-    case "workspace":
-      return <WorkspaceSettings />
-
     case "notifications":
       return <NotificationsSettings />
-
     case "appearance":
       return <AppearanceSettings />
-
-    case "pipeline":
-      return <PipelineSettings />
-
-    case "integrations":
-      return <IntegrationsSettings />
-
     case "billing":
       return <BillingSettings />
-
-    case "api-webhooks":
-      return <ApiWebhooksSettings />
-
     case "data":
       return <DataSettings />
-
-    default:
-      return null
   }
 }

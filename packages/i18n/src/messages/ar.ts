@@ -116,8 +116,175 @@ export const ar = {
       failed: "تعذّر إنشاء المشتل.",
     },
   },
+  settings: {
+    title: "الإعدادات",
+    subtitle: "اضبط مشتلك: السياسات والكتالوجات والحساب.",
+    saved: "تم الحفظ",
+    saving: "جارٍ الحفظ…",
+    readOnly: "عرض فقط: تحتاج صلاحية إدارة الإعدادات للتعديل.",
+    groups: {
+      nursery: "المشتل",
+      account: "الحساب",
+      workspace: "مساحة العمل",
+    },
+    sections: {
+      policies: "السياسات",
+      sachetTypes: "أنواع الساشيات",
+      profile: "الملف الشخصي",
+      security: "الأمان",
+      notifications: "الإشعارات",
+      appearance: "المظهر",
+      billing: "الفوترة",
+      data: "البيانات",
+    },
+    policyGroups: {
+      costing: "التكاليف",
+      stock: "المخزون",
+      production: "الإنتاج",
+      wages: "الأجور",
+      quality: "الجودة",
+      sales: "المبيعات",
+      general: "عام",
+    },
+    policies: {
+      costing: {
+        valuation: {
+          label: "طريقة تقييم المخزون",
+          help: "كيف تُحسب تكلفة المواد المستهلكة.",
+          options: { weighted_average: "المتوسط المرجح", fifo: "الوارد أولًا صادر أولًا (FIFO)" },
+        },
+        include_transport_in_material: {
+          label: "إضافة النقل إلى تكلفة المادة",
+          help: "يُضاف ثمن نقل التراب والرمل إلى تكلفتهما.",
+          options: { true: "نعم", false: "لا" },
+        },
+        overhead_allocation: {
+          label: "توزيع المصاريف العامة",
+          help: "المياه والطاقة والوقود والصيانة.",
+          options: { per_sachet: "حسب عدد الساشيات", per_batch_days: "حسب مدة الدفعة", none: "بدون توزيع" },
+        },
+      },
+      stock: {
+        allow_negative: {
+          label: "الرصيد السالب",
+          help: "هل يُسمح بالصرف فوق الرصيد المتاح؟",
+          options: { false: "ممنوع", with_permission: "بتفويض خاص" },
+        },
+      },
+      production: {
+        over_consumption: {
+          label: "تجاوز استهلاك الوصفة",
+          help: "عندما يتجاوز الاستهلاك الفعلي الوصفة المعتمدة.",
+          options: { needs_approval: "يحتاج موافقة", allow: "مسموح", block: "ممنوع" },
+        },
+        base_unit_of_output: {
+          label: "وحدة الإنتاج المرجعية",
+          help: "ما الذي تعتبره الإدارة «إنتاجًا» في التقارير.",
+          options: { healthy_seedling: "الشتلة السليمة", sown_sachet: "الساشي المبذور", ready_seedling: "الشتلة الجاهزة للبيع" },
+        },
+      },
+      wages: {
+        pay_period: {
+          label: "فترة صرف الأجور",
+          help: "متى تُدفع أجور العمال.",
+          options: { weekly: "أسبوعيًا", daily: "يوميًا", monthly: "شهريًا" },
+        },
+        require_supervisor_approval: {
+          label: "اعتماد المشرف قبل احتساب الأجر",
+          help: "لا يدخل العمل المسجّل في الأجور قبل اعتماده.",
+          options: { true: "نعم", false: "لا" },
+        },
+      },
+      quality: {
+        count_method: {
+          label: "طريقة عدّ الإنبات والجودة",
+          help: "عدّ كل الساشيات أو أخذ عيّنة.",
+          options: { full: "عدّ كامل", sample: "عيّنة" },
+          samplePct: "نسبة العيّنة (%)",
+        },
+      },
+      sales: {
+        reserve_on: {
+          label: "حجز الشتلات",
+          help: "متى تُحجز الكميات لطلب البيع.",
+          options: { confirmation: "عند تأكيد الطلب", manual: "يدويًا" },
+        },
+        returns_go_to: {
+          label: "الشتلات المرتجعة",
+          help: "أين تذهب الشتلات التي يعيدها العميل.",
+          options: { quality_review: "إلى فحص الجودة", stock: "إلى المخزون مباشرة" },
+        },
+      },
+      numbering: {
+        batch_format: {
+          label: "صيغة رقم الدفعة",
+          help: "{YYYY} للسنة و{#####} للعداد. مثال: NUR-2026-00125",
+        },
+      },
+      locale: {
+        default_language: {
+          label: "اللغة الافتراضية للمشتل",
+          help: "لغة الأعضاء الجدد.",
+          options: { ar: "العربية", fr: "Français" },
+        },
+      },
+      display: {
+        weight_unit: {
+          label: "وحدة عرض الأوزان الكبيرة",
+          help: "التراب والرمل يُخزنان دائمًا بالغرام.",
+          options: { ton: "طن", kg: "كيلوغرام" },
+        },
+      },
+    },
+    sachetTypes: {
+      description: "أحجام الساشيات وكمية التعبئة وسعرها. تُستعمل في الدفعات والتكاليف.",
+      add: "إضافة نوع ساشي",
+      edit: "تعديل نوع الساشي",
+      editAction: "تعديل",
+      empty: "لا توجد أنواع ساشيات بعد.",
+      showInactive: "إظهار غير النشطة",
+      deactivate: "تعطيل",
+      activate: "تفعيل",
+      active: "نشط",
+      inactive: "معطّل",
+      reusableYes: "يعاد استعماله",
+      save: "حفظ",
+      cancel: "إلغاء",
+      actions: "إجراءات",
+      fields: {
+        code: "الكود",
+        name: "الاسم",
+        lengthCm: "الطول (سم)",
+        widthCm: "العرض (سم)",
+        size: "المقاس (سم)",
+        thicknessMicron: "السماكة (ميكرون)",
+        fillWeightKg: "كمية التعبئة (كغ)",
+        emptyWeightG: "وزن الساشي فارغًا (غ)",
+        drainHoles: "ثقوب التصريف",
+        reusable: "يعاد استعماله",
+        unitPriceDzd: "سعر الوحدة (دج)",
+      },
+    },
+  },
   errors: {
     notFound: "الصفحة غير موجودة",
     notFoundBody: "لم نعثر على الصفحة المطلوبة.",
+    validation: "يرجى تصحيح الحقول المحددة.",
+    unauthenticated: "انتهت الجلسة. يرجى تسجيل الدخول من جديد.",
+    permission: "ليست لديك صلاحية لهذا الإجراء.",
+    unexpected: "حدث خطأ غير متوقع.",
+    field: {
+      required: "هذا الحقل إلزامي.",
+      number: "أدخل رقمًا صحيحًا.",
+      range: "القيمة خارج المجال المسموح.",
+      money: "أدخل مبلغًا صحيحًا (مثال: 3,50).",
+    },
+    policy: {
+      invalid: "قيمة غير صالحة لهذه السياسة.",
+    },
+    sachetType: {
+      duplicateCode: "هذا الكود مستعمل لنوع ساشي آخر.",
+      notFound: "نوع الساشي غير موجود.",
+    },
   },
 }

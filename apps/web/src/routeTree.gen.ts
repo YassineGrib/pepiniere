@@ -14,7 +14,6 @@ import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as AdminCalendarRouteImport } from './routes/_admin.calendar'
 import { Route as AdminDashboardRouteImport } from './routes/_admin.dashboard'
 import { Route as AdminReportsRouteImport } from './routes/_admin.reports'
-import { Route as AdminSettingsRouteImport } from './routes/_admin.settings'
 import { Route as AdminTeamRouteImport } from './routes/_admin.team'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
@@ -26,6 +25,8 @@ import { Route as AuthTwoFactorRouteImport } from './routes/auth.two-factor'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as OnboardingNurseryRouteImport } from './routes/onboarding.nursery'
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
+import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
+import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -50,11 +51,6 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminTeamRoute = AdminTeamRouteImport.update({
@@ -112,6 +108,16 @@ const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
   path: '/activities/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
+  id: '/settings/',
+  path: '/settings/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsSectionRoute = AdminSettingsSectionRouteImport.update({
+  id: '/settings/$section',
+  path: '/settings/$section',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -123,7 +129,6 @@ export interface FileRoutesByFullPath {
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/reports': typeof AdminReportsRoute
-  '/settings': typeof AdminSettingsRoute
   '/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -134,15 +139,16 @@ export interface FileRoutesByFullPath {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/activities/': typeof AdminActivitiesIndexRoute
+  '/settings/': typeof AdminSettingsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/reports': typeof AdminReportsRoute
-  '/settings': typeof AdminSettingsRoute
   '/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -153,8 +159,10 @@ export interface FileRoutesByTo {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/activities': typeof AdminActivitiesIndexRoute
+  '/settings': typeof AdminSettingsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -163,7 +171,6 @@ export interface FileRoutesById {
   '/_admin/calendar': typeof AdminCalendarRoute
   '/_admin/dashboard': typeof AdminDashboardRoute
   '/_admin/reports': typeof AdminReportsRoute
-  '/_admin/settings': typeof AdminSettingsRoute
   '/_admin/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -174,8 +181,10 @@ export interface FileRoutesById {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
+  '/_admin/settings/': typeof AdminSettingsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -184,7 +193,6 @@ export interface FileRouteTypes {
     | '/calendar'
     | '/dashboard'
     | '/reports'
-    | '/settings'
     | '/team'
     | '/auth/accept-invite'
     | '/auth/forgot-password'
@@ -195,15 +203,16 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/settings/$section'
     | '/api/auth/$'
     | '/activities/'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/calendar'
     | '/dashboard'
     | '/reports'
-    | '/settings'
     | '/team'
     | '/auth/accept-invite'
     | '/auth/forgot-password'
@@ -214,8 +223,10 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/settings/$section'
     | '/api/auth/$'
     | '/activities'
+    | '/settings'
   id:
     | '__root__'
     | '/'
@@ -223,7 +234,6 @@ export interface FileRouteTypes {
     | '/_admin/calendar'
     | '/_admin/dashboard'
     | '/_admin/reports'
-    | '/_admin/settings'
     | '/_admin/team'
     | '/auth/accept-invite'
     | '/auth/forgot-password'
@@ -234,8 +244,10 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/_admin/settings/$section'
     | '/api/auth/$'
     | '/_admin/activities/'
+    | '/_admin/settings/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -288,13 +300,6 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/_admin/settings': {
-      id: '/_admin/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/team': {
@@ -374,6 +379,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminActivitiesIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/settings/': {
+      id: '/_admin/settings/'
+      path: '/settings'
+      fullPath: '/settings/'
+      preLoaderRoute: typeof AdminSettingsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/settings/$section': {
+      id: '/_admin/settings/$section'
+      path: '/settings/$section'
+      fullPath: '/settings/$section'
+      preLoaderRoute: typeof AdminSettingsSectionRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -388,18 +407,20 @@ interface AdminRouteChildren {
   AdminCalendarRoute: typeof AdminCalendarRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminReportsRoute: typeof AdminReportsRoute
-  AdminSettingsRoute: typeof AdminSettingsRoute
   AdminTeamRoute: typeof AdminTeamRoute
+  AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
+  AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminCalendarRoute: AdminCalendarRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminReportsRoute: AdminReportsRoute,
-  AdminSettingsRoute: AdminSettingsRoute,
   AdminTeamRoute: AdminTeamRoute,
+  AdminSettingsSectionRoute: AdminSettingsSectionRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
+  AdminSettingsIndexRoute: AdminSettingsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
