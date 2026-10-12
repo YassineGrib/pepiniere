@@ -17,7 +17,9 @@ const cases = [
   ["border-l-2 border-r-0", "border-s-2 border-e-0"],
   ["rounded-tl-lg rounded-br", "rounded-ss-lg rounded-ee"],
   ["rounded-lg rounded-md", "rounded-lg rounded-md"],
-  ["space-x-2", "space-x-2 rtl:space-x-reverse"],
+  // Tailwind 4 space-x uses margin-inline-start/end: already logical, must stay untouched.
+  ["space-x-2", "space-x-2"],
+  ["sm:space-x-4", "sm:space-x-4"],
   ["data-[state=open]:slide-in-from-left", "data-[state=open]:slide-in-from-start"],
   ["data-[state=closed]:slide-out-to-right", "data-[state=closed]:slide-out-to-end"],
   ["group-hover:translate-x-1", "group-hover:translate-x-1 rtl:group-hover:-translate-x-1"],

@@ -1,4 +1,4 @@
-// One-time codemod: physical Tailwind utilities → logical (RTL-safe) ones.
+// One-time codemod (Tailwind 4: space-x is already logical, so it is left alone): physical Tailwind utilities → logical (RTL-safe) ones.
 // Usage: node scripts/rtl-codemod.mjs <dir> [<dir>...]   (rewrites .ts/.tsx/.css in place)
 import { readFile, readdir, writeFile } from "node:fs/promises"
 import { extname, join, resolve } from "node:path"
@@ -36,7 +36,6 @@ const RENAMES = [
   [/^slide-out-to-right(-.+)?$/, "slide-out-to-end$1"],
 ]
 
-const SPACE_X = new RegExp(`^space-x-(${VALUE})$`)
 const TRANSLATE_X = /^translate-x-(\d+(?:\.\d+)?|\d+\/\d+|px|full)$/
 
 /** Splits "group-data-[side=left]:hover:left-0" into prefix "group-data-[side=left]:hover:" and utility. */
@@ -65,7 +64,6 @@ function transformToken(token) {
   for (const [pattern, replacement] of RENAMES) {
     if (pattern.test(core)) return [`${prefix}${important}${sign}${core.replace(pattern, replacement)}`, null]
   }
-  if (SPACE_X.test(core) && !negative) return [token, `rtl:${prefix}space-x-reverse`]
   if (TRANSLATE_X.test(core)) return [token, `rtl:${prefix}${important}${negative ? "" : "-"}${core}`]
   return [token, null]
 }
