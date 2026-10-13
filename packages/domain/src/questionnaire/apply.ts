@@ -2,7 +2,7 @@ import { normalizeRecord, type CatalogValues } from "../catalogs/fields.ts"
 import { CATALOGS, isCatalogName } from "../catalogs/registry.ts"
 import { ValidationError } from "../errors.ts"
 import { POLICY_DEFINITIONS, validatePolicyValue, type PolicyKey } from "../policies.ts"
-import { normalizeSachetType, type SachetTypeValues } from "../sachet-types.ts"
+import { normalizeSachetType, type SachetTypeInput, type SachetTypeValues } from "../sachet-types.ts"
 import type { TemplateDraft } from "./model.ts"
 
 export type PlannedWrite =
@@ -47,6 +47,29 @@ function valuesEqual(a: unknown, b: unknown): boolean {
     return aEntries.every(([k, v]) => valuesEqual(v, (b as Record<string, unknown>)[k]))
   }
   return false
+}
+
+const TRUE_BOOLEAN_STRINGS = new Set(["true", "on", "yes", "oui", "نعم", "1"])
+const FALSE_BOOLEAN_STRINGS = new Set(["false", "no", "non", "لا", "0"])
+
+function coerceBoolean(raw: unknown): boolean | "invalid" {
+  if (raw === true) return true
+  if (raw === false || raw === undefined || raw === null) return false
+  if (typeof raw === "string") {
+    const trimmed = raw.trim().toLowerCase()
+    if (trimmed === "") return false
+    if (TRUE_BOOLEAN_STRINGS.has(trimmed)) return true
+    if (FALSE_BOOLEAN_STRINGS.has(trimmed)) return false
+    return "invalid"
+  }
+  return "invalid"
+}
+
+function toOptionalFieldInput(val: unknown): string | number {
+  if (val === undefined || val === null) return ""
+  if (typeof val === "number") return val
+  if (typeof val === "string") return val.trim() === "" ? "" : val
+  return String(val)
 }
 
 /**
@@ -222,9 +245,45 @@ export function planApply(
               }
 
               if (binding.catalog === "sachet_types") {
+                const reusableRaw = catalogInput.reusable
+                const coercedReusable = coerceBoolean(reusableRaw)
+                if (coercedReusable === "invalid") {
+                  rejected.push({
+                    questionKey: question.key,
+                    row: rowIndex,
+                    errors: { reusable: "errors.field.choice" },
+                  })
+                  continue
+                }
+
+                const rawCode =
+                  catalogInput.code !== undefined && catalogInput.code !== null
+                    ? String(catalogInput.code).trim()
+                    : ""
+                let rawName =
+                  catalogInput.name !== undefined && catalogInput.name !== null
+                    ? String(catalogInput.name).trim()
+                    : ""
+                if (!rawName) {
+                  rawName = rawCode
+                }
+
+                const sachetInput: SachetTypeInput = {
+                  code: rawCode,
+                  name: rawName,
+                  lengthCm: toOptionalFieldInput(catalogInput.lengthCm),
+                  widthCm: toOptionalFieldInput(catalogInput.widthCm),
+                  thicknessMicron: toOptionalFieldInput(catalogInput.thicknessMicron),
+                  fillWeightKg: toOptionalFieldInput(catalogInput.fillWeightKg),
+                  emptyWeightG: toOptionalFieldInput(catalogInput.emptyWeightG),
+                  drainHoles: toOptionalFieldInput(catalogInput.drainHoles),
+                  reusable: coercedReusable,
+                  unitPriceDzd: toOptionalFieldInput(catalogInput.unitPriceDzd),
+                }
+
                 let norm: SachetTypeValues
                 try {
-                  norm = normalizeSachetType(catalogInput)
+                  norm = normalizeSachetType(sachetInput)
                 } catch (err) {
                   if (err instanceof ValidationError) {
                     rejected.push({
@@ -258,6 +317,26 @@ export function planApply(
                 }
               } else if (isCatalogName(binding.catalog)) {
                 const spec = CATALOGS[binding.catalog]
+                let hasInvalidBoolean = false
+                for (const field of spec.fields) {
+                  if (field.kind === "boolean" && Object.hasOwn(catalogInput, field.name)) {
+                    const coerced = coerceBoolean(catalogInput[field.name])
+                    if (coerced === "invalid") {
+                      rejected.push({
+                        questionKey: question.key,
+                        row: rowIndex,
+                        errors: { [field.name]: "errors.field.choice" },
+                      })
+                      hasInvalidBoolean = true
+                      break
+                    }
+                    catalogInput[field.name] = coerced
+                  }
+                }
+                if (hasInvalidBoolean) {
+                  continue
+                }
+
                 let norm: CatalogValues
                 try {
                   norm = normalizeRecord(spec, catalogInput)

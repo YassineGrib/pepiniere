@@ -441,7 +441,7 @@ describe("planApply", () => {
   })
 
   describe("catalog rows (mode: 'rows') & Review Focus 3", () => {
-    test("sachet_types: normalises rows, reports invalid rows without blocking valid ones", () => {
+    test("sachet_types: normalises rows, coerces text booleans, and builds complete schema input", () => {
       const template: TemplateDraft = {
         titleAr: "استبيان",
         titleFr: "Questionnaire",
@@ -459,7 +459,7 @@ describe("planApply", () => {
                 columns: [
                   { key: "code", type: "text", labelAr: "الرمز", labelFr: "Code" },
                   { key: "name", type: "text", labelAr: "الاسم", labelFr: "Nom" },
-                  { key: "reusable", type: "boolean", labelAr: "قابل لإعادة الاستخدام", labelFr: "Réutilisable" },
+                  { key: "reusable", type: "text", labelAr: "قابل لإعادة الاستخدام", labelFr: "Réutilisable" },
                 ],
                 binding: {
                   target: "catalog",
@@ -474,20 +474,26 @@ describe("planApply", () => {
       }
 
       // Row 0: valid, existing code ("s10x15" in defaultCurrent) -> unchanged
-      // Row 1: valid, new code ("S20x30") -> writes
-      // Row 2: invalid (empty name) -> rejected with field error
+      // Row 1: only code+name -> catalogCreate (values include reusable false)
+      // Row 2: reusable "نعم" -> reusable true
+      // Row 3: reusable "peut-être" -> rejected with reusable choice error
+      // Row 4: only name (no code) -> rejected with code required
+      // Row 5: only code (no name) -> name falls back to code -> catalogCreate
       const answers = {
         sachets_table: [
           { code: "s10x15", name: "Sachet 10x15", reusable: true },
-          { code: "S20x30", name: "Sachet 20x30", reusable: false },
-          { code: "S_BAD", name: "", reusable: true },
+          { code: "S20x30", name: "Sachet 20x30" },
+          { code: "S30x40", name: "Sachet 30x40", reusable: "نعم" },
+          { code: "S40x50", name: "Sachet 40x50", reusable: "peut-être" },
+          { name: "Sachet Sans Code" },
+          { code: "S50x60" },
         ],
       }
 
       const plan = planApply(template, answers, defaultCurrent)
 
       // Review Focus 3: Bad rows don't block good rows!
-      expect(plan.writes).toHaveLength(1)
+      expect(plan.writes).toHaveLength(3)
       expect(plan.writes[0]).toMatchObject({
         kind: "catalogCreate",
         catalog: "sachet_types",
@@ -499,17 +505,44 @@ describe("planApply", () => {
           reusable: false,
         },
       })
+      expect(plan.writes[1]).toMatchObject({
+        kind: "catalogCreate",
+        catalog: "sachet_types",
+        questionKey: "sachets_table",
+        row: 2,
+        values: {
+          code: "S30X40",
+          name: "Sachet 30x40",
+          reusable: true,
+        },
+      })
+      expect(plan.writes[2]).toMatchObject({
+        kind: "catalogCreate",
+        catalog: "sachet_types",
+        questionKey: "sachets_table",
+        row: 5,
+        values: {
+          code: "S50X60",
+          name: "S50x60",
+          reusable: false,
+        },
+      })
 
       expect(plan.unchanged).toContainEqual({
         questionKey: "sachets_table",
         detail: "S10X15",
       })
 
-      expect(plan.rejected).toHaveLength(1)
+      expect(plan.rejected).toHaveLength(2)
       expect(plan.rejected[0]).toMatchObject({
         questionKey: "sachets_table",
-        row: 2,
-        errors: { name: "errors.field.required" },
+        row: 3,
+        errors: { reusable: "errors.field.choice" },
+      })
+      expect(plan.rejected[1]).toMatchObject({
+        questionKey: "sachets_table",
+        row: 4,
+        errors: { code: "errors.field.required" },
       })
     })
 
@@ -582,6 +615,75 @@ describe("planApply", () => {
         questionKey: "mat_table",
         row: 2,
         errors: { category: "errors.field.choice" },
+      })
+    })
+
+    test("engine catalog: coerces boolean text and rejects invalid boolean text", () => {
+      const template: TemplateDraft = {
+        titleAr: "استبيان",
+        titleFr: "Questionnaire",
+        sections: [
+          {
+            titleAr: "المواد",
+            titleFr: "Matières",
+            descriptionAr: null,
+            descriptionFr: null,
+            questions: [
+              {
+                ...baseQuestion,
+                key: "mat_lots",
+                type: "repeater",
+                columns: [
+                  { key: "col_name", type: "text", labelAr: "الاسم", labelFr: "Nom" },
+                  { key: "col_kind", type: "choice", labelAr: "النوع", labelFr: "Type" },
+                  { key: "col_unit", type: "choice", labelAr: "الوحدة", labelFr: "Unité" },
+                  { key: "col_lots", type: "text", labelAr: "تتبع الدفعات", labelFr: "Lots" },
+                ],
+                binding: {
+                  target: "catalog",
+                  catalog: "materials",
+                  mode: "rows",
+                  fieldMap: {
+                    col_name: "name",
+                    col_kind: "category",
+                    col_unit: "baseUnit",
+                    col_lots: "tracksLots",
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      }
+
+      const answers = {
+        mat_lots: [
+          { col_name: "Engrais NPK", col_kind: "fertilizer", col_unit: "g", col_lots: "oui" },
+          { col_name: "Tourbe", col_kind: "soil", col_unit: "g", col_lots: "peut-être" },
+        ],
+      }
+
+      const plan = planApply(template, answers, defaultCurrent)
+
+      expect(plan.writes).toHaveLength(1)
+      expect(plan.writes[0]).toMatchObject({
+        kind: "catalogCreate",
+        catalog: "materials",
+        questionKey: "mat_lots",
+        row: 0,
+        values: {
+          name: "Engrais NPK",
+          category: "fertilizer",
+          baseUnit: "g",
+          tracksLots: true,
+        },
+      })
+
+      expect(plan.rejected).toHaveLength(1)
+      expect(plan.rejected[0]).toMatchObject({
+        questionKey: "mat_lots",
+        row: 1,
+        errors: { tracksLots: "errors.field.choice" },
       })
     })
   })
