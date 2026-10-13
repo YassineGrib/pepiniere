@@ -31,6 +31,9 @@ Exigence principale : **tout ce que demande le questionnaire est modifiable dans
 | `stock_locations` | name, type (warehouse, raw_soil_pile, sieved_soil_pile, seed_store, chemical_store, bed, zone, greenhouse, quarantine) | 11 |
 | `price_lists` + `price_list_items` | segment (individual, contractor, administration…), species, sachet_type/age, unit_price | 12 |
 
+> [!NOTE]
+> Le catalogue des fournisseurs (`suppliers`) est géré directement dans le menu opérationnel **Stock** (Stock → Fournisseurs) sous la permission `stock.receive`, et non dans les Paramètres SaaS. Cela sépare les tiers d'approvisionnement des paramètres de configuration structurelle de la pépinière.
+
 Chaque catalogue est géré avec le même modèle que le template : tableau + barre d’outils + formulaire Sheet + boîte de suppression. La suppression réelle est interdite pour un élément utilisé dans des mouvements ou des lots ; il est désactivé à la place (`active = false`).
 
 ## Politiques
@@ -48,7 +51,8 @@ Chaque catalogue est géré avec le même modèle que le template : tableau + ba
 | `quality.count_method` | `full` \| `sample` (+ taux d’échantillon) | Méthode de comptage germination/qualité |
 | `sales.reserve_on` | `confirmation` \| `manual` | Moment de la réservation des plants |
 | `sales.returns_go_to` | `quality_review` \| `stock` | Circuit des plants retournés |
-| `numbering.batch_format` | `NUR-{YYYY}-{#####}` | Format du numéro de lot (et formats similaires pour achats, ventes, livraisons) |
+| `numbering.batch_format` | `NUR-{YYYY}-{#####}` | Format du numéro de lot de production |
+| `numbering.purchase_format` | `ACH-{YYYY}-{#####}` | Format du numéro de bon de commande d'achat |
 | `locale.default_language` | `ar` \| `fr` | Langue par défaut de la pépinière |
 | `display.weight_unit` | `ton` \| `kg` | Unité d’affichage des grands poids |
 
@@ -82,7 +86,8 @@ Dans le document [11-questionnaire](11-questionnaire.md), chaque question porte 
 flowchart TD
   A[Inscription d’une nouvelle pépinière] --> B[Assistant questionnaire : sections + progression + reprise]
   B --> C[q_responses]
-  C --> D{Appliquer}
+  D{Appliquer}
+  C --> D
   D -->|questions liées| E[upsert des catalogues et politiques en une transaction]
   D -->|questions non liées| F[Notes]
   E --> G[Application prête avec les paramètres de la pépinière]
@@ -104,7 +109,7 @@ flowchart TD
 | Production | Sachets, matières, recettes, essences et semences, traitements, programmes d’entretien, critères qualité | Catalogues |
 | Main-d’œuvre | Règles de rémunération | Catalogues |
 | Commerce | Listes de prix, emplacements | Catalogues |
-| Règles | Politiques, unités, numérotation | Politiques |
+| Règles | Politiques, unités, numérotation (formats des lots et des achats) | Politiques |
 | Questionnaire | Réponses, notes, réapplication | Moteur de questionnaire |
 
 ## Administrateur de la plateforme

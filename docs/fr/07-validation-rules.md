@@ -23,6 +23,32 @@ Chaque règle est appliquée côté serveur (`packages/domain/validation`) et af
 | VR-STK-10 | Idempotence et sécurité de soumission : chaque transaction de mouvement porte une clé unique (`idempotency_key`). Une seconde soumission identique renvoie le groupe déjà créé sans dupliquer de mouvement ni réaltérer les soldes. |
 | VR-STK-11 | Annulation par contre-passation : aucune suppression directe. L'annulation crée des mouvements opposés au coût figé d'origine. Un mouvement ne peut être annulé qu'une seule fois (`reverses_id` unique), et une annulation ne peut être contre-passée. |
 
+## Achats et approvisionnements
+
+| ID | Règle |
+|---|---|
+| VR-PUR-01 | Entête de commande et fournisseur : une commande d'achat requiert un fournisseur obligatoire et actif (`supplierId` UUID valide, `errors.field.required`, `errors.field.reference`), une date de commande valide au format `YYYY-MM-DD` (`errors.field.required`, `errors.field.date`), une référence facture fournisseur optionnelle (au maximum 60 caractères, `errors.field.range`), des frais de transport non négatifs (`transportCost ≥ 0`, `errors.field.range`), et des notes optionnelles (au maximum 500 caractères, `errors.field.range`). |
+| VR-PUR-02 | Lignes d'articles et rejet des nombres ambigus : la commande doit comporter entre 1 et 100 lignes d'articles (`errors.purchase.noItems`, `errors.field.range`). Pour chaque article, la matière doit être active (`materialId` existant), la quantité commandée strictement positive (`qty > 0`, `errors.field.range`), et le prix unitaire d'achat non négatif en DZD (`unitPrice ≥ 0`, `errors.field.range`). Toute saisie numérique ambiguë comportant à la fois un point et une virgule (comme `"1.500"`) est strictement rejetée (`errors.field.number`). L'unité de saisie doit être compatible avec la dimension physique de la matière (`errors.stock.unitMismatch`). |
+| VR-PUR-03 | Machine à états des achats : les transitions d'état suivent strictement le cycle de vie : `draft` (modifiable, commandable via `order`, réceptionnable immédiatement au comptant via `receiveNow`, ou annulable via `cancel`) ; `ordered` (réceptionnable via `receive`, ou annulable via `cancel` tant qu'aucune réception n'a eu lieu) ; `partially_received` (réceptionnable via `receive`, ou clôturable anticipé via `close_short`) ; `received` (clôturé) ; `cancelled` (annulé). Toute modification hors brouillon est rejetée (`errors.purchase.notDraft`), toute annulation après un premier début de réception est refusée (`errors.purchase.alreadyReceived`), et toute action incompatible avec l'état courant renvoie `errors.purchase.invalidStatus`. |
+| VR-PUR-04 | Contrôle de sur-réception (Over-receipt) : lors d'une réception, pour chaque ligne, la quantité saisie ne peut dépasser le solde restant à livrer (`qtyMilli ≤ orderedMilli - receivedMilli`). Tout dépassement est strictement rejeté avec l'erreur `errors.purchase.overReceipt` et le paramètre `remaining` indiquant la quantité restante dans l'unité d'origine. |
+| VR-PUR-05 | Répartition des frais de transport (`costing.include_transport_in_material`) : si la politique est active (`true`), les frais de transport sont répartis sur les lignes d'articles au prorata de leur valeur de ligne (`lineValue`) selon la méthode du plus fort reste (les arrondis s'ajustent pour que la somme des quotes-parts égale exactement les frais de transport au centime près). Si toutes les lignes ont une valeur nulle (prix à 0), la ventilation s'effectue au prorata des quantités. La quote-part de transport par unité de base en micro-centimes (`transport_cost_micro`) est figée dès le passage à l'état `ordered` ; ainsi, les réceptions partielles successives partagent le même coût unitaire figé. Si la politique est `false`, le transport est enregistré au niveau de la commande sans impacter les coûts de stock. |
+| VR-PUR-06 | Annulation de réception et consommation de matières : l'annulation d'une réception (`reverseReceipt` avec motif textuel obligatoire jusqu'à 200 caractères) contre-passe tous les mouvements de stock associés via `reverseStock`. Si une partie des matières réceptionnées a déjà été consommée par la production et que la politique interdit le stock négatif (`stock.allow_negative = false`), l'annulation est strictement rejetée (`errors.stock.insufficient`). En cas de succès, les quantités reçues sont déduites (`received_qty`) et le statut repasse à `ordered` (si aucun reliquat reçu) ou `partially_received`. |
+| VR-PUR-07 | Numérotation à la création et tolérance aux discontinuités : le numéro de document (formaté selon la politique `numbering.purchase_format`, défaut `ACH-{YYYY}-{#####}`) est alloué dès la création de l'enregistrement (y compris à l'état `draft`) en incrémentant sous verrou `FOR UPDATE` le compteur annuel de `tenant_counters`. En cas d'annulation ou suppression d'un brouillon, le numéro n'est pas réattribué ; les discontinuités (trous dans la séquence) sont admises. |
+| VR-PUR-08 | Idempotence des réceptions : chaque dialogue de réception soumet une clé d'idempotence unique (`idempotency_key`, au plus 100 caractères). La réémission d'une même clé (ex. double clic) renvoie le résultat de la première réception sans créer de mouvements de stock en double ni réaugmenter `received_qty`. |
+
+### Transitions de statut des commandes d'achat
+
+| État source | Action | État cible | Règles et conditions |
+|---|---|---|---|
+| `draft` | `edit` | `draft` | Seul le brouillon est modifiable (`errors.purchase.notDraft`). |
+| `draft` | `order` | `ordered` | Fige la répartition du transport sur les articles (`transport_cost_micro`). |
+| `draft` | `receive` (`receiveNow`) | `partially_received` / `received` | Commande et réceptionne en une seule transaction atomique. |
+| `draft` | `cancel` | `cancelled` | Annulation immédiate du brouillon. |
+| `ordered` | `receive` | `partially_received` / `received` | Réceptionne les articles livrés. |
+| `ordered` | `cancel` | `cancelled` | Annulation permise uniquement si aucune réception n'a eu lieu (`errors.purchase.alreadyReceived`). |
+| `partially_received` | `receive` | `partially_received` / `received` | Réceptions partielles complémentaires. |
+| `partially_received` | `close_short` | `received` | Clôture sans reliquat (`closed_short = true`). |
+
 ## Production
 
 | ID | Règle |
