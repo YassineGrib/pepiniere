@@ -33,6 +33,7 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `stock.issue` | Saisir la consommation/sortie de matières |
 | `stock.receive` | Réceptionner les achats |
 | `stock.adjust` | Ajustements d’inventaire et mouvements exceptionnels |
+| `stock.negative` | Autoriser le passage d’un solde de stock sous zéro (lorsque la politique stock.allow_negative = with_permission) |
 | `wages.view` | Consulter tarifs et salaires |
 | `wages.record` | Saisir le travail et les paiements |
 | `care.schedule` | Créer les plannings et programmes d’entretien |
@@ -51,6 +52,7 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Création et validation des lots | Oui | Oui | Non | Non | Partiel (création) | Lecture | Non | Lecture |
 | Saisie de la consommation de matières | Oui | Oui | Oui | Non | Traitements assignés | Lecture | Non | Non |
 | Validation des mouvements de stock | Oui | Sur délégation | Oui | Non | Non | Lecture | Non | Non |
+| Dépassement en stock négatif (exceptionnel) | Oui | Non | Non | Non | Non | Non | Non | Non |
 | Saisie des salaires | Oui | Oui | Non | Oui | Selon la tâche | Oui | Non | Non |
 | Planification et saisie de l’entretien | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
 | Validation qualité | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
@@ -62,10 +64,30 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 
 « Sur délégation » signifie que l’administrateur accorde la clé à un utilisateur précis.
 
+## Permissions des actions de stock
+
+Chaque action sur le moteur de stock exige une permission précise vérifiée par le serveur à l'exécution :
+
+| Action de stock | Permission requise | Description |
+|---|---|---|
+| Consultation (Soldes, Lots, Mouvements, Inventaires) | N'importe quelle clé `stock.*` ou `reports.view.stock` | Accès aux écrans de stock et lecture des données physiques (articles, lots, emplacements, quantités). |
+| Visibilité des coûts et valeurs financières | `stock.receive` ou `reports.view.finance` | Affichage des colonnes de prix unitaire, coût unitaire et valeur totale du stock. Sans l'une de ces clés, les coûts sont masqués dans l'interface et omis des réponses API. |
+| Entrée initiale (`opening`) | `stock.adjust` | Saisie du stock de départ avec création de lot et valorisation initiale. |
+| Sortie et consommation (`issue`) | `stock.issue` | Déduction de matières du stock (manuelle ou lors des opérations de production). |
+| Transfert d'emplacement (`transfer`) | `stock.issue` | Déplacement physique entre deux emplacements distincts au sein de la pépinière. |
+| Réception d'achats (`receipt`) | `stock.receive` | Entrée en stock adossée aux bons d'achat et aux livraisons fournisseurs. |
+| Ajustement manuel (`adjustment`) | `stock.adjust` | Correction quantitative manuelle justifiée par un motif écrit. |
+| Mise au rebut (`scrap`) | `stock.adjust` | Sortie pour avarie, péremption ou rebut avec motif catégorisé. |
+| Annulation de mouvement (`reverse`) | `stock.adjust` | Contre-passation intégrale d'un groupe de mouvements avec motif obligatoire. |
+| Gestion des inventaires (`counts`) | `stock.adjust` | Lancement, saisie, annulation et validation comptable d'un inventaire physique. |
+| Passage sous zéro (stock négatif) | `stock.negative` | Dérogation exceptionnelle permettant un solde négatif (active uniquement si la politique est configurée sur `with_permission`). Attribuée par défaut au seul propriétaire (`owner`). |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
 - Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.
+- Les données de coût et de valeur de stock ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; les autres rôles ne reçoivent aucune donnée financière dans les requêtes de stock.
+- Le passage en stock négatif exige `stock.negative` lorsque la politique `stock.allow_negative = with_permission` est activée ; chaque mouvement sous zéro est tracé dans le journal d'audit.
 - Chaque validation, modification, annulation et correction est enregistrée dans le journal d’audit avec l’utilisateur, la date et la référence (AC-14).
 - L’isolement des pépinières est garanti par RLS dans la base de données, pas uniquement par le code.

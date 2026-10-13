@@ -8,10 +8,11 @@ lang: ar
 ## اصطلاحات التخزين
 
 - **قاعدة البيانات:** PostgreSQL، المخطط معرَّف في `packages/db` عبر Drizzle.
-- **تعدد المستأجرين:** كل جدول أعمال يحمل `tenant_id uuid not null` ومحمي بسياسة RLS. كل جدول يحمل أيضًا `created_at` و`created_by`.
+- **تعدد المستأجرين:** كل جدول أعمال يحمل `tenant_id uuid not null` ومحمي بسياسة RLS (`tenant_isolation`). كل جدول يحمل أيضًا `created_at` و`created_by`.
 - **الكميات:** `numeric(14,3)` بوحدات أساسية: الكتلة بالغرام (g)، الحجم بالمليلتر (ml)، العدد بالقطعة (unit). التراب يُدخل بالكغ أو الطن ويُخزَّن بالغرام (2,500 كغ = 2,500,000 g = 2.5 طن)، وهذا يتجنب الأرقام العشرية غير الدقيقة.
-- **المبالغ:** `bigint` بالسنتيم من الدينار الجزائري (1 DZD = 100).
-- **عدم الحذف:** الحركات المخزنية والمالية المعتمدة لا تُعدَّل ولا تُحذف؛ التصحيح بحركة عكسية.
+- **تكلفة الوحدة:** `numeric(18,6)` بالسنتيم من الدينار الجزائري لكل وحدة أساسية. هذا المقياس ضروري للمواد السائبة منخفضة التكلفة: على سبيل المثال، 5,000 دج/طن تعادل 500,000 سنتيم / 1,000,000 غ = 0.5 سنتيم/غ (أي `0.500000`). التخزين بالسنتيم الصحيح كان سيتلف الدقة المالية عند الصرف بكميات صغيرة.
+- **القيم والمبالغ:** `bigint` بالسنتيم من الدينار الجزائري (1 دج = 100 سنتيم). تُحسب قيمة الحركة بالمعادلة `roundHalfAwayFromZero(quantite_milli × cout_micro / 10^9)`.
+- **عدم الحذف (إلحاق فقط append-only):** الحركات المخزنية والقيود المالية المعتمدة لا تُعدَّل ولا تُحذف؛ جدول `stock_movements` مخصص للإلحاق فقط (صلاحيات مقتصرة على `INSERT` و`SELECT` للمستخدم `app_user`، مع مُشغّل قاعدة بيانات يرفض `UPDATE` و`DELETE`). كل تصحيح يمر بحركة إلغاء عكسية (`reversal`).
 - **الأرقام التسلسلية:** الجدول `tenant_counters` يولّد أرقام الدفعات وطلبات الشراء والبيع والتسليم حسب صيغة كل مشتل.
 
 ## مخطط العلاقات
@@ -31,6 +32,17 @@ erDiagram
   SUPPLIERS ||--o{ MATERIAL_LOTS : supplies
   MATERIAL_LOTS ||--o{ STOCK_MOVEMENTS : moves
   MATERIALS ||--o{ STOCK_MOVEMENTS : moves
+  STOCK_LOCATIONS ||--o{ STOCK_MOVEMENTS : stores
+  STOCK_MOVEMENTS ||--o| STOCK_MOVEMENTS : reverses
+  MATERIALS ||--o{ STOCK_BALANCES : tracks
+  MATERIAL_LOTS ||--o{ STOCK_BALANCES : holds
+  STOCK_LOCATIONS ||--o{ STOCK_BALANCES : locates
+  MATERIALS ||--|| MATERIAL_VALUATION : values
+  STOCK_LOCATIONS ||--o{ STOCK_COUNTS : counts
+  STOCK_COUNTS ||--o{ STOCK_COUNT_LINES : contains
+  MATERIALS ||--o{ STOCK_COUNT_LINES : audits
+  MATERIAL_LOTS ||--o{ STOCK_COUNT_LINES : audits
+  STOCK_LOCATIONS ||--o{ STOCK_COUNT_LINES : audits
 
   SOIL_RECIPES ||--o{ RECIPE_ITEMS : contains
   MATERIALS ||--o{ RECIPE_ITEMS : used_in
@@ -107,9 +119,11 @@ erDiagram
 | المشتريات | `suppliers` | name, phone, address |
 | | `purchases` | supplier_id, reference, status (draft → ordered → partially_received → received), date |
 | | `purchase_items` | purchase_id, material_id, quantity, unit_cost, transport_cost |
-| المخزون | `material_lots` | material_id, supplier_id, lot_code, expiry_date, unit_cost, germination_rate (للبذور) |
-| | `stock_movements` | material_id, lot_id, location_id, type (receipt/issue/transfer/adjustment/reversal/scrap), quantity (بإشارة), unit_cost_snapshot, ref_type, ref_id, idempotency_key (فريد), reason |
-| | `stock_counts` + lines | location_id, counted_at, expected, counted, difference |
+| المخزون | `material_lots` | material_id، lot_code (فريد للمستأجر والمادة وغير حساس لحالة الأحرف)، is_auto (منطقي مخفي للمواد غير المتبعة بالدفعة)، supplier_id (يقبل null، مفتاح أجنبي في 2b)، expiry_date (يقبل null، إلزامي إذا كان tracks_expiry مفعلاً)، germination_pct (0–100 للبذور)، unit_cost (تكلفة وحدة الاستلام بالسنتيم/وحدة أساسية)، received_at |
+| | `stock_movements` | سجل إلحاق فقط append-only (صلاحيات SELECT+INSERT لدور app_user، ومُشغّل يمنع UPDATE/DELETE). group_id (معرّف يربط الحركات متعددة البنود والتحويلات وتجزئات FIFO)، type (opening, receipt, issue, transfer_out, transfer_in, adjustment, scrap, reversal)، material_id، lot_id، location_id، qty (كمية بإشارة، ≠ 0، numeric(14,3))، unit_cost (مجمّد عند الحركة، numeric(18,6))، value (قيمة بإشارة، bigint سنتيم)، reason (damaged/expired/other للإتلاف، نص إلزامي للتعديل والإلغاء)، ref_type، ref_id (count, purchase_receipt)، reverses_id (فريد: الحركة تُعكس مرة واحدة فقط)، idempotency_key (فريد للمستأجر لمنع التكرار)، posted_at |
+| | `stock_balances` | material_id، lot_id، location_id (مفتاح فريد للمستأجر)، on_hand (numeric(14,3)). يُحدَّث فقط داخل معاملة الترحيل مع قفل FOR UPDATE؛ ويساوي دائمًا مجموع حركات المخزون المقابلة |
+| | `material_valuation` | material_id (فريد للمستأجر)، total_qty (numeric(14,3) عبر كل المواقع)، avg_unit_cost (numeric(18,6) سنتيم/وحدة أساسية، متوسط التكلفة المرجح يُحدَّث مع كل دخول/خروج/إلغاء) |
+| | `stock_counts` + lines | `stock_counts`: label، location_id (يقبل null = كل المواقع)، status (draft → posted / cancelled)، started_at، posted_at، posting_group_id. `stock_count_lines`: count_id، material_id، lot_id، location_id (مفتاح فريد)، system_qty (لقطة فورية عند البدء)، counted_qty. الاعتماد يُنشئ حركات تعديل للفروق (المحصي - لقطة النظام) |
 | الإنتاج | `production_batches` | batch_code, species_id, sachet_type_id, recipe_version_id, planned_sachets, status, location_id, parent_batch_id, expected_ready_date |
 | | `operations` | batch_id, type (sieving/mixing/filling/sowing/care/sorting), status, started_at, completed_at, data (jsonb) |
 | | `operation_materials` | operation_id, stock_movement_id |
@@ -131,10 +145,14 @@ erDiagram
 
 ## قواعد السلامة
 
-- كل استهلاك يشير إلى حركة مخزون، ومن خلالها إلى عملية ودفعة.
-- `unit_cost_snapshot` يُجمَّد لحظة الاستهلاك: تغيّر أسعار الشراء لاحقًا لا يغيّر تكلفة الدفعات القديمة.
+- كل استهلاك يشير إلى حركة مخزون، ومن خلالها إلى عملية ودفعة مادة.
+- `unit_cost` يُجمَّد لحظة حركة المخزون: تغيّر أسعار الشراء لاحقًا لا يغيّر تكلفة الحركات أو الدفعات السابقة.
+- تصحيح المخزون يتم حصريًا بحركة عكسية (`reversal`): لا يُسمح بأي تعديل أو حذف مباشر في `stock_movements`.
+- حركة المخزون تُعكس مرة واحدة على الأكثر (`reverses_id` فريد وغير فارغ لحركات الإلغاء).
+- قاعدة توازن المخزون الثابتة: لكل ثلاثية (مادة، دفعة، موقع)، الرصيد `stock_balances.on_hand` يطابق تمامًا المجموع الجبري لكميات الحركات المقابلة (`stock_movements.qty`)؛ و`material_valuation.total_qty` يساوي مجموع الأرصدة المتاحة.
+- تسلسل العمليات المتزامنة يضمنه قفل الأسطر بترتيب إلزامي صارم: أولاً `material_valuation` حسب `material_id`، ثم `stock_balances` حسب `(material_id, lot_id, location_id)`.
 - الوصفات المعتمدة غير قابلة للتعديل؛ التعديل ينشئ إصدارًا جديدًا.
 - البذر مرتبط بدفعة البذور (`seed_lot_id`)، وليس بنوع الشجرة فقط.
 - الكميات المسلّمة مرتبطة بأصناف الطلب الأصلي، ولا تتجاوز الكمية المؤكدة المتبقية.
-- مفتاح عدم التكرار الفريد + قفل الأرصدة يمنعان الخصم المزدوج.
+- مفتاح عدم التكرار الفريد (`idempotency_key`) وقفل الأرصدة يمنعان الخصم المزدوج أو التكرار عند إعادة الإرسال.
 - لا عمليات حسابية بين وحدات من أبعاد مختلفة (كتلة/حجم/عدد) دون معامل تحويل معتمد.
