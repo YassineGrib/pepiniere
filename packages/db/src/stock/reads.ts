@@ -439,3 +439,52 @@ export async function listMovements(
     return { rows, nextCursor }
   })
 }
+
+export type LowStockRow = {
+  materialId: string
+  materialName: string
+  baseUnit: string
+  onHand: string
+  minStock: string
+}
+
+export async function listLowStock(
+  db: Db,
+  ctx: TenantContext
+): Promise<LowStockRow[]> {
+  return runAsTenant(db, ctx, null, async (tx) => {
+    checkStockReadPermission(ctx)
+
+    const rows = await tx
+      .select({
+        materialId: materials.id,
+        materialName: materials.name,
+        baseUnit: materials.baseUnit,
+        minStock: materials.minStock,
+        totalOnHand: sql<string>`coalesce(sum(${stockBalances.onHand}), 0)`,
+      })
+      .from(materials)
+      .leftJoin(stockBalances, eq(materials.id, stockBalances.materialId))
+      .where(
+        and(
+          eq(materials.active, true),
+          sql`${materials.minStock} is not null`
+        )
+      )
+      .groupBy(materials.id, materials.name, materials.baseUnit, materials.minStock)
+      .having(sql`coalesce(sum(${stockBalances.onHand}), 0)::numeric < ${materials.minStock}::numeric`)
+      .orderBy(asc(materials.name))
+
+    return rows.map((r) => {
+      const minStockNum = Number(r.minStock)
+      const totalMilli = parseScaled(String(r.totalOnHand), QTY_SCALE)
+      return {
+        materialId: r.materialId,
+        materialName: r.materialName,
+        baseUnit: r.baseUnit,
+        onHand: formatScaled(totalMilli, QTY_SCALE),
+        minStock: minStockNum.toFixed(QTY_SCALE),
+      }
+    })
+  })
+}

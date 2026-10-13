@@ -28,6 +28,9 @@ function getPurchasingErrorKeys(): string[] {
     "errors.purchase.alreadyReceived",
     "errors.purchase.receiptConsumed",
     "errors.purchase.receiptNotFound",
+    "errors.purchase.idempotencyMismatch",
+    "errors.purchase.numberTaken",
+    "errors.purchase.yearLocked",
   ])
 
   const dirUrls = [
@@ -135,5 +138,20 @@ describe("purchasing labels, statuses, actions, errors and nav", () => {
     const remainingText = "1,5 kg"
     expect(tFr("errors.purchase.overReceipt", { remaining: remainingText })).toContain(remainingText)
     expect(tAr("errors.purchase.overReceipt", { remaining: remainingText })).toContain(remainingText)
+  })
+
+  it("covers new purchase error keys in Arabic and French", () => {
+    const keys = [
+      "errors.purchase.idempotencyMismatch",
+      "errors.purchase.numberTaken",
+      "errors.purchase.yearLocked",
+    ] as const
+
+    for (const key of keys) {
+      expect(tAr(key)).toBeDefined()
+      expect(tFr(key)).toBeDefined()
+      expect(tAr(key).trim().length).toBeGreaterThan(0)
+      expect(tFr(key).trim().length).toBeGreaterThan(0)
+    }
   })
 })

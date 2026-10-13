@@ -653,6 +653,7 @@ export const ar = {
       countNotFound: "عملية الجرد غير موجودة.",
       lotCodeTaken: "رمز الدفعة مستخدم بالفعل لهذه المادة.",
       lotCodeNotAllowed: "لا يُسمح بتحديد رمز الدفعة لمادة غير متبعة بالدفعات.",
+      reverseFromSource: "هذه الحركة مرتبطة بمستند مصدر؛ يرجى إلغاؤها من المستند الأصلي.",
     },
     purchase: {
       notFound: "عملية الشراء غير موجودة.",
@@ -663,6 +664,9 @@ export const ar = {
       alreadyReceived: "لا يمكن إلغاء عملية شراء بعد استلام جزء منها.",
       receiptConsumed: "لا يمكن إلغاء هذا الاستلام لأنه تم استهلاك جزء من المواد بالفعل.",
       receiptNotFound: "وصل الاستلام غير موجود.",
+      idempotencyMismatch: "مفتاح معالجة التكرار مستخدم بالفعل بمعلمات مختلفة.",
+      numberTaken: "رقم الشراء هذا مستخدم بالفعل.",
+      yearLocked: "سنة عملية الشراء هذه مقفلة.",
     },
     policy: {
       invalid: "قيمة غير صالحة لهذه السياسة.",
@@ -947,6 +951,9 @@ export const ar = {
       reverseAction: "إلغاء الحركة",
       reversalBadge: "ملغى",
       isReversalBadge: "حركة إلغاء",
+      viewPurchase: "عرض الشراء",
+      viewCount: "عرض الجرد",
+      linkedToPurchaseReceipt: "مرتبط باستلام شراء",
     },
     columns: {
       material: "المادة",

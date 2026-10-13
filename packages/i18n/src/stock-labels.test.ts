@@ -47,6 +47,7 @@ function getStockErrorKeys(): string[] {
     "errors.stock.countNotFound",
     "errors.stock.lotCodeTaken",
     "errors.stock.lotCodeNotAllowed",
+    "errors.stock.reverseFromSource",
   ])
 
   const dirUrls = [
@@ -257,5 +258,27 @@ describe("stock labels, movement types, kinds, scrap reasons, errors and nav", (
     expect(tFr("dashboard.stockAlerts.expiredDays", { days: 3 })).toContain("3")
     expect(tAr("dashboard.stockAlerts.inDays", { days: 5 })).toContain("5")
     expect(tAr("dashboard.stockAlerts.expiredDays", { days: 3 })).toContain("3")
+  })
+
+  it("covers movements source linking labels and reverseFromSource error in Arabic and French", () => {
+    expect(ar.errors.stock.reverseFromSource).toBeDefined()
+    expect(fr.errors.stock.reverseFromSource).toBeDefined()
+    expect(tAr("errors.stock.reverseFromSource")).toBe(ar.errors.stock.reverseFromSource)
+    expect(tFr("errors.stock.reverseFromSource")).toBe(fr.errors.stock.reverseFromSource)
+
+    expect(ar.stock.movements.viewPurchase).toBeDefined()
+    expect(fr.stock.movements.viewPurchase).toBeDefined()
+    expect(tAr("stock.movements.viewPurchase")).toBe(ar.stock.movements.viewPurchase)
+    expect(tFr("stock.movements.viewPurchase")).toBe(fr.stock.movements.viewPurchase)
+
+    expect(ar.stock.movements.viewCount).toBeDefined()
+    expect(fr.stock.movements.viewCount).toBeDefined()
+    expect(tAr("stock.movements.viewCount")).toBe(ar.stock.movements.viewCount)
+    expect(tFr("stock.movements.viewCount")).toBe(fr.stock.movements.viewCount)
+
+    expect(ar.stock.movements.linkedToPurchaseReceipt).toBeDefined()
+    expect(fr.stock.movements.linkedToPurchaseReceipt).toBeDefined()
+    expect(tAr("stock.movements.linkedToPurchaseReceipt")).toBe(ar.stock.movements.linkedToPurchaseReceipt)
+    expect(tFr("stock.movements.linkedToPurchaseReceipt")).toBe(fr.stock.movements.linkedToPurchaseReceipt)
   })
 })

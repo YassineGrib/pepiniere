@@ -501,19 +501,35 @@ describe("normalizeStockLine", () => {
     )
     expect(resReceipt.newLot?.supplierId).toBe(SUPPLIER_UUID)
 
-    // 2. supplierId ignored on opening
-    const resOpening = normalizeStockLine(
-      "opening",
-      {
-        materialId: MAT_UUID,
-        locationId: LOC_UUID,
-        qty: "10",
-        costMicro: 1_000_000n,
-        supplierId: SUPPLIER_UUID,
-      },
-      untrackedMaterial
+    // 2. supplierId rejected on non-receipt kinds (e.g. opening, issue)
+    const errOpening = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "opening",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "10",
+          costMicro: 1_000_000n,
+          supplierId: SUPPLIER_UUID,
+        },
+        untrackedMaterial
+      )
     )
-    expect(resOpening.newLot?.supplierId).toBeNull()
+    expect(errOpening.supplierId).toBe("errors.field.reference")
+
+    const errIssue = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "issue",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "10",
+          supplierId: SUPPLIER_UUID,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errIssue.supplierId).toBe("errors.field.reference")
 
     // 3. Invalid supplierId UUID rejected on receipt
     const err = fieldErrorsOf(() =>

@@ -3,6 +3,7 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm"
 import {
   can,
   type Permission,
+  ConflictError,
   NotFoundError,
   ValidationError,
   COST_SCALE,
@@ -34,6 +35,7 @@ import {
   stockBalances,
   stockLocations,
   stockMovements,
+  suppliers,
 } from "../schema.ts"
 import { readPolicies } from "../settings/policies.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
@@ -184,6 +186,7 @@ async function executePosting(
   const materialIds = new Set<string>()
   const locationIds = new Set<string>()
   const lotIds = new Set<string>()
+  const supplierIds = new Set<string>()
 
   for (const line of request.lines) {
     if (typeof line === "object" && line !== null && !Array.isArray(line)) {
@@ -200,10 +203,19 @@ async function executePosting(
       if (typeof l.lotId === "string" && UUID_REGEX.test(l.lotId.trim())) {
         lotIds.add(l.lotId.trim().toLowerCase())
       }
+      if (request.kind === "receipt") {
+        const rawSupp =
+          (typeof l.newLot === "object" && l.newLot !== null
+            ? (l.newLot as Record<string, unknown>).supplierId
+            : undefined) ?? l.supplierId
+        if (typeof rawSupp === "string" && UUID_REGEX.test(rawSupp.trim())) {
+          supplierIds.add(rawSupp.trim().toLowerCase())
+        }
+      }
     }
   }
 
-  // Load referenced materials, locations, and lots with ONE query per table
+  // Load referenced materials, locations, lots, and suppliers with ONE query per table
   const matRows =
     materialIds.size > 0
       ? await tx
@@ -230,6 +242,15 @@ async function executePosting(
           .where(inArray(materialLots.id, Array.from(lotIds)))
       : []
   const lotMap = new Map(lotRows.map((l) => [l.id, l]))
+
+  const supplierRows =
+    supplierIds.size > 0
+      ? await tx
+          .select({ id: suppliers.id, active: suppliers.active })
+          .from(suppliers)
+          .where(inArray(suppliers.id, Array.from(supplierIds)))
+      : []
+  const supplierMap = new Map(supplierRows.map((s) => [s.id, s]))
 
   const lineErrors: Record<string, string> = {}
   const normalizedLines: NormalizedLineWithIndex[] = []
@@ -280,6 +301,23 @@ async function executePosting(
         lineErrors[`lines.${i}.lotId`] = "errors.field.reference"
       } else if (mat && lot.materialId !== mat.id) {
         lineErrors[`lines.${i}.lotId`] = "errors.stock.lotMismatch"
+      }
+    }
+
+    if (request.kind === "receipt") {
+      const rawSupp =
+        (typeof raw.newLot === "object" && raw.newLot !== null
+          ? (raw.newLot as Record<string, unknown>).supplierId
+          : undefined) ?? raw.supplierId
+      const suppId =
+        typeof rawSupp === "string" && UUID_REGEX.test(rawSupp.trim())
+          ? rawSupp.trim().toLowerCase()
+          : null
+      if (suppId) {
+        const supp = supplierMap.get(suppId)
+        if (!supp || !supp.active) {
+          lineErrors[`lines.${i}.supplierId`] = "errors.field.reference"
+        }
       }
     }
 
@@ -1088,7 +1126,8 @@ async function executeReverse(
   _db: Db,
   ctx: TenantContext,
   movementId: string,
-  cleanReason: string
+  cleanReason: string,
+  allowSourceDoc = false
 ): Promise<{ groupId: string }> {
   if (!UUID_REGEX.test(movementId.trim())) {
       throw new NotFoundError("errors.stock.notFound")
@@ -1107,6 +1146,10 @@ async function executeReverse(
       .from(stockMovements)
       .where(eq(stockMovements.groupId, target.groupId))
       .orderBy(asc(stockMovements.postedAt), asc(stockMovements.id))
+
+    if (!allowSourceDoc && group.some((m) => m.refType === "purchase_receipt" || m.refType === "count")) {
+      throw new ConflictError("errors.stock.reverseFromSource")
+    }
 
     if (group.some((m) => m.type === "reversal")) {
       throw new ValidationError({ movementId: "errors.stock.alreadyReversed" })
@@ -1299,11 +1342,11 @@ export async function reverseStock(
     if (!can(ctx.permissions, perm) && !can(ctx.permissions, "stock.receive")) {
       throw new PermissionDeniedError(perm)
     }
-    return executeReverse(outerTx, db, ctx, movementId, cleanReason)
+    return executeReverse(outerTx, db, ctx, movementId, cleanReason, true)
   }
 
   return runAsTenant(db, ctx, perm, async (tx) => {
-    return executeReverse(tx, db, ctx, movementId, cleanReason)
+    return executeReverse(tx, db, ctx, movementId, cleanReason, false)
   })
 }
 

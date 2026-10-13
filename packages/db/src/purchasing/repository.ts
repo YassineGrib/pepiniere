@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm"
 
 import {
   can,
@@ -29,13 +29,21 @@ import {
   materialLots,
   suppliers,
 } from "../schema.ts"
-import { auditSnapshot } from "../settings/audit-snapshot.ts"
+import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { readPolicies } from "../settings/policies.ts"
 import { checkStockReadPermission } from "../stock/reads.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import { nextDocumentNumber } from "./numbering.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isPurchaseNumberUniqueViolation(error: unknown): boolean {
+  if (!isUniqueViolation(error)) return false
+  const err = error as { constraint?: string; cause?: { constraint?: string }; message?: string }
+  const constraint = err.constraint ?? err.cause?.constraint
+  if (constraint === "purchases_tenant_number") return true
+  return typeof err.message === "string" && err.message.includes("purchases_tenant_number")
+}
 
 export class PurchaseNotDraftError extends ConflictError {
   readonly fieldErrors: Record<string, string> = {
@@ -267,21 +275,30 @@ export async function createPurchase(
 
     const number = await nextDocumentNumber(tx, ctx, "purchase", pattern, orderedDate)
 
-    const [purchaseRow] = await tx
-      .insert(purchases)
-      .values({
-        tenantId: ctx.tenantId,
-        number,
-        supplierId: values.supplierId,
-        orderedAt: values.orderedAt,
-        supplierInvoiceRef: values.supplierInvoiceRef,
-        transportCost: values.transportCost,
-        status: "draft",
-        closedShort: false,
-        notes: values.notes,
-        createdBy: ctx.userId,
-      })
-      .returning()
+    let purchaseRow: typeof purchases.$inferSelect | undefined
+    try {
+      const [row] = await tx
+        .insert(purchases)
+        .values({
+          tenantId: ctx.tenantId,
+          number,
+          supplierId: values.supplierId,
+          orderedAt: values.orderedAt,
+          supplierInvoiceRef: values.supplierInvoiceRef,
+          transportCost: values.transportCost,
+          status: "draft",
+          closedShort: false,
+          notes: values.notes,
+          createdBy: ctx.userId,
+        })
+        .returning()
+      purchaseRow = row
+    } catch (err) {
+      if (isPurchaseNumberUniqueViolation(err)) {
+        throw new ConflictError("errors.purchase.numberTaken")
+      }
+      throw err
+    }
 
     if (!purchaseRow) {
       throw new Error("Failed to insert purchase")
@@ -346,6 +363,13 @@ export async function updatePurchase(
 
     const materialsMap = await loadActiveMaterialsMap(tx, input)
     const values = normalizePurchase(input, materialsMap)
+
+    const newYear = values.orderedAt.split("-")[0]
+    const match = /(?:^|[^\d])(19\d{2}|20\d{2})(?:[^\d]|$)/.exec(purchase.number)
+    const numberYear = match?.[1] ?? purchase.orderedAt.split("-")[0]
+    if (newYear !== numberYear) {
+      throw new ValidationError({ orderedAt: "errors.purchase.yearLocked" })
+    }
 
     const [supplierRow] = await tx
       .select({ id: suppliers.id, active: suppliers.active })
@@ -476,7 +500,12 @@ export async function cancelPurchase(
     const existingReceipts = await tx
       .select({ id: purchaseReceipts.id })
       .from(purchaseReceipts)
-      .where(eq(purchaseReceipts.purchaseId, purchase.id))
+      .where(
+        and(
+          eq(purchaseReceipts.purchaseId, purchase.id),
+          isNull(purchaseReceipts.reversedAt)
+        )
+      )
       .limit(1)
 
     const receivedAny =

@@ -10,7 +10,7 @@ import {
 } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import { postStock, reverseStock } from "./posting.ts"
-import { listBalances, listLots, listMovements } from "./reads.ts"
+import { listBalances, listLots, listLowStock, listMovements } from "./reads.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
@@ -405,5 +405,83 @@ describe("stock reads service", () => {
     const openFiltered = await listMovements(testDb.db, A, { groupId: openRes.groupId })
     expect(openFiltered.rows).toHaveLength(1)
     expect(openFiltered.rows[0]?.groupId).toBe(openRes.groupId)
+  })
+
+  test("materials never received or fully issued appear as low stock", async () => {
+    // 1. Material never received (0 on hand, minStock 50)
+    const { materialId: matNever, locationId1: locId } = await seedPrerequisites(A.tenantId, {
+      minStock: 50,
+      tracksLots: false,
+    })
+
+    // 2. Material fully issued (50 received then 50 issued -> 0 on hand, minStock 30)
+    const { materialId: matIssued } = await seedPrerequisites(A.tenantId, {
+      minStock: 30,
+      tracksLots: false,
+    })
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-issued-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: matIssued,
+          locationId: locId,
+          qty: "50",
+          unit: "g",
+          unitPrice: "10",
+        },
+      ],
+    })
+    await postStock(testDb.db, A, {
+      kind: "issue",
+      idempotencyKey: `issue-all-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: matIssued,
+          locationId: locId,
+          qty: "50",
+          unit: "g",
+        },
+      ],
+    })
+
+    // 3. Material adequately stocked (100 on hand, minStock 20) -> should NOT appear
+    const { materialId: matStocked } = await seedPrerequisites(A.tenantId, {
+      minStock: 20,
+      tracksLots: false,
+    })
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-stocked-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: matStocked,
+          locationId: locId,
+          qty: "100",
+          unit: "g",
+          unitPrice: "10",
+        },
+      ],
+    })
+
+    // 4. Query listLowStock
+    const lowStock = await listLowStock(testDb.db, A)
+    const ids = lowStock.map((r) => r.materialId)
+    expect(ids).toContain(matNever)
+    expect(ids).toContain(matIssued)
+    expect(ids).not.toContain(matStocked)
+
+    const rowNever = lowStock.find((r) => r.materialId === matNever)
+    expect(rowNever).toBeDefined()
+    expect(rowNever?.onHand).toBe("0.000")
+    expect(rowNever?.minStock).toBe("50.000")
+
+    const rowIssued = lowStock.find((r) => r.materialId === matIssued)
+    expect(rowIssued).toBeDefined()
+    expect(rowIssued?.onHand).toBe("0.000")
+    expect(rowIssued?.minStock).toBe("30.000")
+
+    // 5. Read permission rule check
+    await expect(listLowStock(testDb.db, unauthorizedA)).rejects.toThrow(PermissionDeniedError)
   })
 })

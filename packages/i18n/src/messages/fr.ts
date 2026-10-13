@@ -654,6 +654,7 @@ export const fr = {
       countNotFound: "Inventaire de stock introuvable.",
       lotCodeTaken: "Ce code de lot est déjà utilisé pour cette matière.",
       lotCodeNotAllowed: "Le code de lot n'est pas autorisé pour une matière sans suivi par lot.",
+      reverseFromSource: "Ce mouvement est lié à un document source ; effectuez la contrepassation depuis ce document.",
     },
     purchase: {
       notFound: "Achat introuvable.",
@@ -664,6 +665,9 @@ export const fr = {
       alreadyReceived: "Impossible d'annuler un achat ayant déjà fait l'objet d'une réception.",
       receiptConsumed: "Impossible d'annuler cette réception car des matières ont déjà été consommées.",
       receiptNotFound: "Réception introuvable.",
+      idempotencyMismatch: "La clé d'idempotence a déjà été utilisée avec des paramètres différents.",
+      numberTaken: "Ce numéro d'achat est déjà utilisé.",
+      yearLocked: "L'année de cet achat est verrouillée.",
     },
     policy: {
       invalid: "Valeur invalide pour cette politique.",
@@ -948,6 +952,9 @@ export const fr = {
       reverseAction: "Contrepasser",
       reversalBadge: "Contrepassé",
       isReversalBadge: "Contrepassation",
+      viewPurchase: "Voir l’achat",
+      viewCount: "Voir l’inventaire",
+      linkedToPurchaseReceipt: "Lié à une réception d’achat",
     },
     columns: {
       material: "Matière",

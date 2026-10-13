@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { and, eq, inArray, sql } from "drizzle-orm"
 
 import {
+  ConflictError,
   DEFAULT_ROLES,
   parseScaled,
   QTY_SCALE,
@@ -14,13 +15,18 @@ import {
   materialLots,
   materials,
   materialValuation,
+  purchaseReceipts,
   stockBalances,
   stockLocations,
   stockMovements,
+  suppliers,
   tenants,
   tenantPolicies,
 } from "../schema.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
+import { createPurchase, getPurchase, orderPurchase } from "../purchasing/repository.ts"
+import { receivePurchase } from "../purchasing/receiving.ts"
+import { getCount, postCount, setCountedQty, startCount } from "./counts.ts"
 import { postStock, reverseStock } from "./posting.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
@@ -1733,5 +1739,157 @@ describe("stock posting service", () => {
     expect(issueReplay.replayed).toBe(true)
     expect(issueReplay.lines).toEqual(issueResult.lines)
     expect(issueReplay.movementIds).toEqual(issueResult.movementIds)
+  })
+
+  test("receipt movements cannot be reversed from the journal", async () => {
+    const [supplier] = await testDb.asAdmin((admin) =>
+      admin.insert(suppliers).values({ tenantId: A.tenantId, name: "Supplier 1", active: true }).returning()
+    )
+    if (!supplier) throw new Error("Missing supplier")
+
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+
+    const p = await createPurchase(testDb.db, A, {
+      supplierId: supplier.id,
+      orderedAt: "2026-05-10",
+      items: [
+        {
+          materialId,
+          qty: "100",
+          unit: "g",
+          unitPrice: "50",
+        },
+      ],
+    })
+    await orderPurchase(testDb.db, A, p.id)
+
+    const pDetail = await getPurchase(testDb.db, A, p.id)
+    const itemId = pDetail.items[0]?.id
+    if (!itemId) throw new Error("Missing item")
+
+    const receipt = await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: `rec-test-${crypto.randomUUID()}`,
+      lines: [
+        {
+          purchaseItemId: itemId,
+          qty: "100",
+          unit: "g",
+          locationId: locationId1,
+        },
+      ],
+    })
+
+    const [receiptRow] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(purchaseReceipts).where(eq(purchaseReceipts.id, receipt.id))
+    )
+    if (!receiptRow) throw new Error("Missing receipt")
+
+    const [movement] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.groupId, receiptRow.movementGroupId))
+    )
+    if (!movement) throw new Error("Missing movement")
+
+    // Attempt to reverse from journal (standalone reverseStock without outerTx)
+    await expect(reverseStock(testDb.db, A, movement.id, "Reverse attempt")).rejects.toThrow(ConflictError)
+    await expect(reverseStock(testDb.db, A, movement.id, "Reverse attempt")).rejects.toThrow(
+      "errors.stock.reverseFromSource"
+    )
+
+    // Verify purchase item received_qty, receipt reversed_at and stock unchanged
+    const pAfter = await getPurchase(testDb.db, A, p.id)
+    expect(pAfter.items[0]?.receivedQty).toBe("100.000")
+
+    const [receiptAfter] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(purchaseReceipts).where(eq(purchaseReceipts.id, receipt.id))
+    )
+    expect(receiptAfter?.reversedAt).toBeNull()
+
+    const [balanceAfter] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockBalances).where(eq(stockBalances.materialId, materialId))
+    )
+    expect(balanceAfter?.onHand).toBe("100.000")
+  })
+
+  test("count adjustments cannot be reversed from the journal", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+
+    // Initial stock opening so we have a lot and balance
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "50",
+          unitPrice: "10",
+        },
+      ],
+    })
+
+    const count = await startCount(testDb.db, A, { locationId: locationId1 })
+    const countDetail = await getCount(testDb.db, A, count.id)
+    const line = countDetail.lines[0]
+    if (!line) throw new Error("Missing snapshotted line")
+
+    await setCountedQty(testDb.db, A, count.id, line.id, "40")
+    const postCountResult = await postCount(testDb.db, A, count.id)
+    expect(postCountResult.groupId).not.toBeNull()
+    if (!postCountResult.groupId) throw new Error("Expected non-null postCount groupId")
+    const groupId = postCountResult.groupId
+
+    const [adjMovement] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.groupId, groupId))
+    )
+    if (!adjMovement) throw new Error("Missing adj movement")
+
+    await expect(reverseStock(testDb.db, A, adjMovement.id, "Count reverse attempt")).rejects.toThrow(ConflictError)
+    await expect(reverseStock(testDb.db, A, adjMovement.id, "Count reverse attempt")).rejects.toThrow(
+      "errors.stock.reverseFromSource"
+    )
+  })
+
+  test("receipt with another nursery's supplier is rejected", async () => {
+    // Seed supplier under tenant B
+    const [supplierB] = await testDb.asAdmin((admin) =>
+      admin.insert(suppliers).values({ tenantId: B.tenantId, name: "Supplier B", active: true }).returning()
+    )
+    if (!supplierB) throw new Error("Missing supplier B")
+
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+
+    // Tenant A attempts to post receipt with tenant B's supplier
+    await expect(
+      postStock(testDb.db, A, {
+        kind: "receipt",
+        idempotencyKey: `rec-cross-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            qty: "10",
+            supplierId: supplierB.id,
+          },
+        ],
+      })
+    ).rejects.toThrow(ValidationError)
+
+    try {
+      await postStock(testDb.db, A, {
+        kind: "receipt",
+        idempotencyKey: `rec-cross-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            qty: "10",
+            supplierId: supplierB.id,
+          },
+        ],
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors["lines.0.supplierId"]).toBe("errors.field.reference")
+    }
   })
 })

@@ -24,7 +24,7 @@ import {
   purchases,
   stockMovements,
 } from "../schema.ts"
-import { auditSnapshot } from "../settings/audit-snapshot.ts"
+import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { postStock, reverseStock } from "../stock/posting.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import {
@@ -33,6 +33,14 @@ import {
 } from "./repository.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isReceiptIdempotencyUniqueViolation(error: unknown): boolean {
+  if (!isUniqueViolation(error)) return false
+  const err = error as { constraint?: string; cause?: { constraint?: string }; message?: string }
+  const constraint = err.constraint ?? err.cause?.constraint
+  if (constraint === "purchase_receipts_idempotency") return true
+  return typeof err.message === "string" && err.message.includes("purchase_receipts_idempotency")
+}
 
 export class ReceiptAlreadyReversedError extends ConflictError {
   readonly fieldErrors: Record<string, string> = {
@@ -55,7 +63,6 @@ export type ReceivePurchaseLineInput = {
 
 export type ReceivePurchaseInput = {
   idempotencyKey: string
-  receivedAt?: Date | string
   receiveNow?: boolean
   notes?: string | null
   lines: ReceivePurchaseLineInput[]
@@ -84,55 +91,87 @@ export async function receivePurchase(
 ): Promise<ReceivePurchaseResult> {
   const idempotencyKey = validateIdempotencyKey(input.idempotencyKey)
 
-  return runAsTenant(db, ctx, "stock.receive", async (tx) => {
-    // 1. Idempotency check: if receipt exists with this key, return it without validating
-    const [existingReceipt] = await tx
-      .select({ id: purchaseReceipts.id })
-      .from(purchaseReceipts)
-      .where(
-        and(
-          eq(purchaseReceipts.tenantId, ctx.tenantId),
-          eq(purchaseReceipts.idempotencyKey, idempotencyKey)
+  try {
+    return await runAsTenant(db, ctx, "stock.receive", async (tx) => {
+      // 1. Idempotency check: if receipt exists with this key, verify purchaseId and return it
+      const [existingReceipt] = await tx
+        .select({ id: purchaseReceipts.id, purchaseId: purchaseReceipts.purchaseId })
+        .from(purchaseReceipts)
+        .where(
+          and(
+            eq(purchaseReceipts.tenantId, ctx.tenantId),
+            eq(purchaseReceipts.idempotencyKey, idempotencyKey)
+          )
         )
-      )
 
-    if (existingReceipt) {
-      return { id: existingReceipt.id, replayed: true }
-    }
+      if (existingReceipt) {
+        if (existingReceipt.purchaseId !== id.trim()) {
+          throw new ValidationError({ idempotencyKey: "errors.purchase.idempotencyMismatch" })
+        }
+        return { id: existingReceipt.id, replayed: true }
+      }
 
-    if (!UUID_REGEX.test(id.trim())) {
-      throw new NotFoundError("errors.purchase.notFound")
-    }
+      if (!UUID_REGEX.test(id.trim())) {
+        throw new NotFoundError("errors.purchase.notFound")
+      }
 
-    // 2. Lock purchase FOR UPDATE, then items FOR UPDATE ordered by position
-    const [purchase] = await tx
-      .select()
-      .from(purchases)
-      .where(eq(purchases.id, id.trim()))
-      .for("update")
+      // 2. Lock purchase FOR UPDATE, then items FOR UPDATE ordered by position
+      const [purchase] = await tx
+        .select()
+        .from(purchases)
+        .where(eq(purchases.id, id.trim()))
+        .for("update")
 
-    if (!purchase) {
-      throw new NotFoundError("errors.purchase.notFound")
-    }
+      if (!purchase) {
+        throw new NotFoundError("errors.purchase.notFound")
+      }
 
-    let items = await tx
-      .select()
-      .from(purchaseItems)
-      .where(eq(purchaseItems.purchaseId, purchase.id))
-      .orderBy(asc(purchaseItems.position))
-      .for("update")
+      // After locking purchase FOR UPDATE, look the key up AGAIN
+      const [lockedReceipt] = await tx
+        .select({ id: purchaseReceipts.id, purchaseId: purchaseReceipts.purchaseId })
+        .from(purchaseReceipts)
+        .where(
+          and(
+            eq(purchaseReceipts.tenantId, ctx.tenantId),
+            eq(purchaseReceipts.idempotencyKey, idempotencyKey)
+          )
+        )
 
-    if (purchase.status === "draft") {
-      if (input.receiveNow) {
-        const { updatedItems } = await executeOrderStep(tx, ctx, purchase, items)
-        items = updatedItems
-        purchase.status = "ordered"
-      } else {
+      if (lockedReceipt) {
+        if (lockedReceipt.purchaseId !== purchase.id) {
+          throw new ValidationError({ idempotencyKey: "errors.purchase.idempotencyMismatch" })
+        }
+        return { id: lockedReceipt.id, replayed: true }
+      }
+
+      let items = await tx
+        .select()
+        .from(purchaseItems)
+        .where(eq(purchaseItems.purchaseId, purchase.id))
+        .orderBy(asc(purchaseItems.position))
+        .for("update")
+
+      if (purchase.status === "draft") {
+        if (input.receiveNow) {
+          const { updatedItems } = await executeOrderStep(tx, ctx, purchase, items)
+          items = updatedItems
+          purchase.status = "ordered"
+
+          await writeAudit(tx, ctx, {
+            action: "purchase.order",
+            entityType: "purchases",
+            entityId: purchase.id,
+            after: auditSnapshot({
+              id: purchase.id,
+              status: "ordered",
+            }),
+          })
+        } else {
+          throw new PurchaseInvalidStatusError()
+        }
+      } else if (purchase.status !== "ordered" && purchase.status !== "partially_received") {
         throw new PurchaseInvalidStatusError()
       }
-    } else if (purchase.status !== "ordered" && purchase.status !== "partially_received") {
-      throw new PurchaseInvalidStatusError()
-    }
 
     // 3. Per line validation
     if (!Array.isArray(input.lines) || input.lines.length === 0) {
@@ -306,7 +345,7 @@ export async function receivePurchase(
 
     const mvMap = new Map(movementRows.map((m) => [m.id, m.lotId]))
 
-    const receivedAtDate = input.receivedAt ? new Date(input.receivedAt) : new Date()
+    const receivedAtDate = new Date()
 
     await tx.insert(purchaseReceipts).values({
       id: receiptId,
@@ -388,6 +427,28 @@ export async function receivePurchase(
 
     return { id: receiptId, replayed: false }
   })
+  } catch (err) {
+    if (isReceiptIdempotencyUniqueViolation(err)) {
+      const [replayed] = await runAsTenant(db, ctx, "stock.receive", async (tx) =>
+        tx
+          .select({ id: purchaseReceipts.id, purchaseId: purchaseReceipts.purchaseId })
+          .from(purchaseReceipts)
+          .where(
+            and(
+              eq(purchaseReceipts.tenantId, ctx.tenantId),
+              eq(purchaseReceipts.idempotencyKey, idempotencyKey)
+            )
+          )
+      )
+      if (replayed) {
+        if (replayed.purchaseId !== id.trim()) {
+          throw new ValidationError({ idempotencyKey: "errors.purchase.idempotencyMismatch" })
+        }
+        return { id: replayed.id, replayed: true }
+      }
+    }
+    throw err
+  }
 }
 
 export async function reverseReceipt(

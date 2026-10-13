@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import {
+  ConflictError,
   DEFAULT_ROLES,
   ValidationError,
 } from "@workspace/domain"
@@ -10,6 +11,7 @@ import {
   materials,
   stockLocations,
   suppliers,
+  tenantCounters,
   tenantPolicies,
   tenants,
 } from "../schema.ts"
@@ -25,7 +27,7 @@ import {
   PurchaseNotDraftError,
   updatePurchase,
 } from "./repository.ts"
-import { receivePurchase } from "./receiving.ts"
+import { receivePurchase, reverseReceipt } from "./receiving.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
@@ -465,5 +467,115 @@ describe("purchasing repository", () => {
     const list = await listPurchases(testDb.db, A)
     const row = list.find((r) => r.id === p.id)
     expect(row?.receivedPct).toBe(30)
+  })
+
+  test("duplicate purchase number throws ConflictError errors.purchase.numberTaken", async () => {
+    const { supplierId, materialId } = await seedPrerequisites(A.tenantId)
+
+    // Create first purchase -> gets number e.g. ACH-2026-00001
+    const p1 = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "10", unit: "kg", unitPrice: "100" }],
+    })
+    expect(p1.number).toBeTruthy()
+
+    // Reset tenantCounter to 1 to force collision on nextDocumentNumber
+    await testDb.asAdmin((admin) =>
+      admin.update(tenantCounters).set({ nextValue: 1 })
+    )
+
+    // Second purchase will collide on purchases_tenant_number
+    await expect(
+      createPurchase(testDb.db, A, {
+        supplierId,
+        orderedAt: "2026-05-10",
+        items: [{ materialId, qty: "20", unit: "kg", unitPrice: "100" }],
+      })
+    ).rejects.toThrow(ConflictError)
+
+    try {
+      await createPurchase(testDb.db, A, {
+        supplierId,
+        orderedAt: "2026-05-10",
+        items: [{ materialId, qty: "20", unit: "kg", unitPrice: "100" }],
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConflictError)
+      expect((err as ConflictError).message).toBe("errors.purchase.numberTaken")
+    }
+  })
+
+  test("purchase whose receipts were all reversed can be cancelled", async () => {
+    const { supplierId, materialId, locationId } = await seedPrerequisites(A.tenantId)
+
+    const p = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "100", unit: "kg", unitPrice: "50" }],
+    })
+    await orderPurchase(testDb.db, A, p.id)
+
+    const detail = await getPurchase(testDb.db, A, p.id)
+    const itemId = detail.items[0]?.id
+    if (!itemId) throw new Error("Missing item id")
+
+    const receipt = await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: `rec-cancel-${crypto.randomUUID()}`,
+      lines: [{ purchaseItemId: itemId, qty: "100", unit: "kg", locationId }],
+    })
+
+    // Cannot cancel while received
+    await expect(cancelPurchase(testDb.db, A, p.id)).rejects.toThrow(PurchaseAlreadyReceivedError)
+
+    // Reverse all receipts
+    await reverseReceipt(testDb.db, A, receipt.id, "Reversing receipt for cancellation test")
+
+    // Now purchase can be cancelled
+    const res = await cancelPurchase(testDb.db, A, p.id)
+    expect(res.id).toBe(p.id)
+
+    const afterCancel = await getPurchase(testDb.db, A, p.id)
+    expect(afterCancel.status).toBe("cancelled")
+  })
+
+  test("changing orderedAt to a different year than the number's year throws ValidationError", async () => {
+    const { supplierId, materialId } = await seedPrerequisites(A.tenantId)
+
+    const p = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "100", unit: "kg", unitPrice: "50" }],
+    })
+
+    // Updating within the same year (2026) succeeds
+    await updatePurchase(testDb.db, A, p.id, {
+      supplierId,
+      orderedAt: "2026-11-20",
+      items: [{ materialId, qty: "100", unit: "kg", unitPrice: "50" }],
+    })
+
+    const updated = await getPurchase(testDb.db, A, p.id)
+    expect(updated.orderedAt).toBe("2026-11-20")
+
+    // Updating to a different year (2027) throws ValidationError with errors.purchase.yearLocked
+    await expect(
+      updatePurchase(testDb.db, A, p.id, {
+        supplierId,
+        orderedAt: "2027-01-15",
+        items: [{ materialId, qty: "100", unit: "kg", unitPrice: "50" }],
+      })
+    ).rejects.toThrow(ValidationError)
+
+    try {
+      await updatePurchase(testDb.db, A, p.id, {
+        supplierId,
+        orderedAt: "2027-01-15",
+        items: [{ materialId, qty: "100", unit: "kg", unitPrice: "50" }],
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors.orderedAt).toBe("errors.purchase.yearLocked")
+    }
   })
 })

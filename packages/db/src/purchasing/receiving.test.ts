@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
-import { eq, inArray } from "drizzle-orm"
+import { and, eq, inArray } from "drizzle-orm"
 
 import {
   DEFAULT_ROLES,
@@ -8,6 +8,7 @@ import {
 
 import { createTestDb } from "../client.ts"
 import {
+  auditLogs,
   materialLots,
   materials,
   purchaseReceiptLines,
@@ -782,6 +783,120 @@ describe("purchasing receiving", () => {
         expect(mv?.materialId).toBe(expectedMaterialId)
       }
     }
+  })
+
+  test("receipt key reused on another purchase is refused", async () => {
+    const { supplierId, materialId, locationId } = await seedPrerequisites(A.tenantId)
+
+    const p1 = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "50", unit: "g", unitPrice: "10" }],
+    })
+    await orderPurchase(testDb.db, A, p1.id)
+    const detail1 = await getPurchase(testDb.db, A, p1.id)
+    const item1Id = detail1.items[0]?.id
+    if (!item1Id) throw new Error("Missing item 1 id")
+
+    const p2 = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "50", unit: "g", unitPrice: "10" }],
+    })
+    await orderPurchase(testDb.db, A, p2.id)
+    const detail2 = await getPurchase(testDb.db, A, p2.id)
+    const item2Id = detail2.items[0]?.id
+    if (!item2Id) throw new Error("Missing item 2 id")
+
+    const sharedKey = `shared-key-${crypto.randomUUID()}`
+
+    // Receive on p1 succeeds
+    await receivePurchase(testDb.db, A, p1.id, {
+      idempotencyKey: sharedKey,
+      lines: [{ purchaseItemId: item1Id, qty: "50", unit: "g", locationId }],
+    })
+
+    // Reusing the same idempotencyKey on p2 must be refused
+    await expect(
+      receivePurchase(testDb.db, A, p2.id, {
+        idempotencyKey: sharedKey,
+        lines: [{ purchaseItemId: item2Id, qty: "50", unit: "g", locationId }],
+      })
+    ).rejects.toThrow(ValidationError)
+
+    try {
+      await receivePurchase(testDb.db, A, p2.id, {
+        idempotencyKey: sharedKey,
+        lines: [{ purchaseItemId: item2Id, qty: "50", unit: "g", locationId }],
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors.idempotencyKey).toBe(
+        "errors.purchase.idempotencyMismatch"
+      )
+    }
+  })
+
+  test("a replay after the first commit returns the same receipt id", async () => {
+    const { supplierId, materialId, locationId } = await seedPrerequisites(A.tenantId)
+
+    const p = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "50", unit: "g", unitPrice: "10" }],
+    })
+    await orderPurchase(testDb.db, A, p.id)
+    const detail = await getPurchase(testDb.db, A, p.id)
+    const itemId = detail.items[0]?.id
+    if (!itemId) throw new Error("Missing item id")
+
+    const key = `replay-key-${crypto.randomUUID()}`
+
+    const firstResult = await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: key,
+      lines: [{ purchaseItemId: itemId, qty: "50", unit: "g", locationId }],
+    })
+    expect(firstResult.replayed).toBe(false)
+
+    const secondResult = await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: key,
+      lines: [{ purchaseItemId: itemId, qty: "50", unit: "g", locationId }],
+    })
+    expect(secondResult.replayed).toBe(true)
+    expect(secondResult.id).toBe(firstResult.id)
+  })
+
+  test("receive-now path (draft + receiveNow) writes the same purchase.order audit entry as orderPurchase", async () => {
+    const { supplierId, materialId, locationId } = await seedPrerequisites(A.tenantId)
+
+    const p = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [{ materialId, qty: "50", unit: "g", unitPrice: "10" }],
+    })
+
+    const detail = await getPurchase(testDb.db, A, p.id)
+    expect(detail.status).toBe("draft")
+    const itemId = detail.items[0]?.id
+    if (!itemId) throw new Error("Missing item id")
+
+    await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: `rec-now-${crypto.randomUUID()}`,
+      receiveNow: true,
+      lines: [{ purchaseItemId: itemId, qty: "50", unit: "g", locationId }],
+    })
+
+    // Verify audit log has purchase.order action
+    const orderAudit = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(auditLogs)
+        .where(and(eq(auditLogs.entityId, p.id), eq(auditLogs.action, "purchase.order")))
+    )
+    expect(orderAudit).toHaveLength(1)
+    expect(orderAudit[0]?.action).toBe("purchase.order")
+    expect(orderAudit[0]?.entityType).toBe("purchases")
+    expect(orderAudit[0]?.after).toEqual({ id: p.id, status: "ordered" })
   })
 })
 

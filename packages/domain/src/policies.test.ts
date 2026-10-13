@@ -50,8 +50,9 @@ describe("policies", () => {
     expect(validatePolicyValue("numbering.batch_format", "LOT-2026")).toBe(false)
   })
 
-  test("purchase format needs a counter placeholder", () => {
+  test("purchase format needs a counter placeholder and {YYYY}", () => {
     expect(validatePolicyValue("numbering.purchase_format", "ACH-{YYYY}-{####}")).toBe(true)
+    expect(validatePolicyValue("numbering.purchase_format", "ACH-{####}")).toBe(false)
     expect(validatePolicyValue("numbering.purchase_format", "ACH-2026")).toBe(false)
   })
 

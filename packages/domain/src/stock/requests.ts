@@ -32,6 +32,7 @@ export const STOCK_ERRORS = [
   "errors.stock.unitMismatch",
   "errors.stock.alreadyReversed",
   "errors.stock.notFound",
+  "errors.stock.reverseFromSource",
 ] as const
 export type StockError = (typeof STOCK_ERRORS)[number]
 
@@ -248,6 +249,15 @@ export function normalizeStockLine(
 
   // 7. New lot fields (for opening and receipt)
   let newLot: NewLotValues | null = null
+  const rawSupplierId =
+    (typeof source.newLot === "object" && source.newLot !== null
+      ? (source.newLot as Record<string, unknown>).supplierId
+      : undefined) ?? source.supplierId
+
+  if (kind !== "receipt" && !isBlank(rawSupplierId)) {
+    fieldErrors.supplierId = "errors.field.reference"
+  }
+
   if (kind === "opening" || kind === "receipt") {
     const newLotObj = (
       typeof source.newLot === "object" && source.newLot !== null ? source.newLot : source
@@ -299,14 +309,11 @@ export function normalizeStockLine(
     }
 
     let supplierId: string | null = null
-    if (kind === "receipt") {
-      const rawSupplierId = newLotObj.supplierId ?? source.supplierId
-      if (!isBlank(rawSupplierId)) {
-        if (typeof rawSupplierId === "string" && UUID.test(rawSupplierId.trim())) {
-          supplierId = rawSupplierId.trim().toLowerCase()
-        } else {
-          fieldErrors.supplierId = "errors.field.reference"
-        }
+    if (kind === "receipt" && !isBlank(rawSupplierId)) {
+      if (typeof rawSupplierId === "string" && UUID.test(rawSupplierId.trim())) {
+        supplierId = rawSupplierId.trim().toLowerCase()
+      } else {
+        fieldErrors.supplierId = "errors.field.reference"
       }
     }
 
