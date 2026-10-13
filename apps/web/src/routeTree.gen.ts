@@ -25,6 +25,7 @@ import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-passw
 import { Route as AuthTwoFactorRouteImport } from './routes/auth.two-factor'
 import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as OnboardingNurseryRouteImport } from './routes/onboarding.nursery'
+import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding.questionnaire'
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
@@ -111,6 +112,11 @@ const OnboardingNurseryRoute = OnboardingNurseryRouteImport.update({
   path: '/onboarding/nursery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OnboardingQuestionnaireRoute = OnboardingQuestionnaireRouteImport.update({
+  id: '/onboarding/questionnaire',
+  path: '/onboarding/questionnaire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
   id: '/activities/',
   path: '/activities/',
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
@@ -207,6 +215,7 @@ export interface FileRoutesById {
   '/auth/two-factor': typeof AuthTwoFactorRoute
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
+  '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
@@ -232,6 +241,7 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/onboarding/questionnaire'
     | '/settings/$section'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
@@ -255,6 +265,7 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/onboarding/questionnaire'
     | '/settings/$section'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
@@ -279,6 +290,7 @@ export interface FileRouteTypes {
     | '/auth/two-factor'
     | '/auth/verify-email'
     | '/onboarding/nursery'
+    | '/onboarding/questionnaire'
     | '/_admin/settings/$section'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
@@ -300,6 +312,7 @@ export interface RootRouteChildren {
   AuthTwoFactorRoute: typeof AuthTwoFactorRoute
   AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute
   OnboardingNurseryRoute: typeof OnboardingNurseryRoute
+  OnboardingQuestionnaireRoute: typeof OnboardingQuestionnaireRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -417,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingNurseryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/onboarding/questionnaire': {
+      id: '/onboarding/questionnaire'
+      path: '/onboarding/questionnaire'
+      fullPath: '/onboarding/questionnaire'
+      preLoaderRoute: typeof OnboardingQuestionnaireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_admin/activities/': {
       id: '/_admin/activities/'
       path: '/activities'
@@ -511,6 +531,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthTwoFactorRoute: AuthTwoFactorRoute,
   AuthVerifyEmailRoute: AuthVerifyEmailRoute,
   OnboardingNurseryRoute: OnboardingNurseryRoute,
+  OnboardingQuestionnaireRoute: OnboardingQuestionnaireRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

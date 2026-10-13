@@ -10,6 +10,7 @@ import { SachetTypesSettings } from "@/components/settings/sachet-types-settings
 import { RecipesSettings } from "@/components/settings/recipes-settings"
 import { CareProgramsSettings } from "@/components/settings/care-programs-settings"
 import { CatalogSettings } from "@/components/settings/catalog-settings"
+import { QuestionnaireSettings } from "@/components/settings/questionnaire-settings"
 
 export function SettingsContent({ activeSection }: { activeSection: SettingSection }) {
   const catalog = SECTION_CATALOG[activeSection]
@@ -38,5 +39,7 @@ export function SettingsContent({ activeSection }: { activeSection: SettingSecti
       return <BillingSettings />
     case "data":
       return <DataSettings />
+    case "questionnaire":
+      return <QuestionnaireSettings />
   }
 }

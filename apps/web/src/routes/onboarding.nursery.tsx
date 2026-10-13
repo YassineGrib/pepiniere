@@ -40,7 +40,7 @@ function CreateNurseryPage() {
       setMessage(error.message ?? t("auth.onboarding.failed"))
       return
     }
-    await navigate({ to: "/dashboard" })
+    await navigate({ to: "/onboarding/questionnaire" })
   }
 
   const signOut = async () => {

@@ -52,7 +52,7 @@ export function Register() {
         name: field("nursery"),
         slug: nurserySlug(field("nursery")),
       })
-      await navigate({ to: nursery.error ? "/onboarding/nursery" : "/dashboard" })
+      await navigate({ to: nursery.error ? "/onboarding/nursery" : "/onboarding/questionnaire" })
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("auth.register.failed"))
     } finally {

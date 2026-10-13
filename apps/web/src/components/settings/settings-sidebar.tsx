@@ -19,6 +19,7 @@ import {
   SlidersHorizontal,
   Tags,
   UserRound,
+  ClipboardList,
   type LucideIcon,
 } from "lucide-react"
 
@@ -45,6 +46,7 @@ export const SETTING_SECTIONS = [
   "appearance",
   "billing",
   "data",
+  "questionnaire",
 ] as const
 
 export type SettingSection = (typeof SETTING_SECTIONS)[number]
@@ -116,6 +118,7 @@ const navGroups: NavGroup[] = [
   {
     groupLabel: "settings.groups.workspace",
     items: [
+      { id: "questionnaire", label: "settings.sections.questionnaire", icon: ClipboardList },
       { id: "billing", label: "settings.sections.billing", icon: CreditCard },
       { id: "data", label: "settings.sections.data", icon: Database },
     ],
