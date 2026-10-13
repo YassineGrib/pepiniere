@@ -991,6 +991,8 @@ export const fr = {
       transfer: "Transfert",
       adjustment: "Ajustement",
       scrap: "Mise au rebut",
+      production_out: "Consommation de production",
+      production_in: "Production (entrée)",
     },
     types: {
       opening: "Stock initial",
@@ -1001,6 +1003,8 @@ export const fr = {
       adjustment: "Ajustement",
       scrap: "Mise au rebut",
       reversal: "Contrepassation",
+      production_out: "Consommation de production",
+      production_in: "Production (entrée)",
     },
     scrapReasons: {
       damaged: "Endommagé",

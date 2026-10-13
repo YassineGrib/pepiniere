@@ -11,6 +11,7 @@ const MAT_UUID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 const LOC_UUID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
 const LOC2_UUID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 const LOT_UUID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
+const SUPPLIER_UUID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 
 describe("checkNegative", () => {
   test("checkNegative: false policy blocks < 0; with_permission blocks without permission and allows with it; 0 is always fine", () => {
@@ -486,8 +487,6 @@ describe("normalizeStockLine", () => {
   })
 
   test("receipt accepts supplierId on newLot, ignores on opening, rejects invalid UUID", () => {
-    const SUPPLIER_UUID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
-
     // 1. Valid supplierId on receipt
     const resReceipt = normalizeStockLine(
       "receipt",
@@ -545,6 +544,188 @@ describe("normalizeStockLine", () => {
       )
     )
     expect(err.supplierId).toBe("errors.field.reference")
+  })
+
+  test("production_out: same rules as issue (positive qty stored negative, lot optional for untracked, required for tracked)", () => {
+    // Untracked allows null lotId (FIFO) and stores negative qtyMilli
+    const resUntracked = normalizeStockLine(
+      "production_out",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 50_000n,
+      },
+      untrackedMaterial
+    )
+    expect(resUntracked.qtyMilli).toBe(-50_000n)
+    expect(resUntracked.lotId).toBeNull()
+
+    // Tracked requires lotId
+    const errTrackedNoLot = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_out",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 50_000n,
+        },
+        trackedMaterial
+      )
+    )
+    expect(errTrackedNoLot.lotId).toBe("errors.stock.lotRequired")
+
+    // Tracked with lotId succeeds
+    const resTracked = normalizeStockLine(
+      "production_out",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        lotId: LOT_UUID,
+        qtyMilli: 50_000n,
+      },
+      trackedMaterial
+    )
+    expect(resTracked.qtyMilli).toBe(-50_000n)
+    expect(resTracked.lotId).toBe(LOT_UUID)
+
+    // Negative or zero quantity rejected
+    const errZero = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_out",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 0n,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errZero.qty).toBe("errors.field.range")
+
+    const errNeg = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_out",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: -100n,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errNeg.qty).toBe("errors.field.range")
+  })
+
+  test("production_in: requires costMicro, new lot like receipt (auto for untracked, lotCode for tracked, expiry when tracksExpiry)", () => {
+    // Missing costMicro throws costRequired
+    const errNoCost = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_in",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 100_000n,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errNoCost.costMicro).toBe("errors.stock.costRequired")
+
+    // Negative costMicro throws range
+    const errNegCost = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_in",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 100_000n,
+          costMicro: -10n,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errNegCost.costMicro).toBe("errors.field.range")
+
+    // Untracked succeeds with auto lot (no lotCode needed)
+    const resUntracked = normalizeStockLine(
+      "production_in",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 100_000n,
+        costMicro: 588_235n,
+      },
+      untrackedMaterial
+    )
+    expect(resUntracked.qtyMilli).toBe(100_000n)
+    expect(resUntracked.costMicro).toBe(588_235n)
+    expect(resUntracked.newLot?.lotCode).toBeNull()
+
+    // Untracked rejects lotCode
+    const errUntrackedLotCode = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_in",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 100_000n,
+          costMicro: 588_235n,
+          lotCode: "LOT-123",
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errUntrackedLotCode.lotCode).toBe("errors.stock.lotCodeNotAllowed")
+
+    // Tracked requires lotCode and expiryDate
+    const errTrackedMissing = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_in",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 100_000n,
+          costMicro: 588_235n,
+        },
+        trackedMaterial
+      )
+    )
+    expect(errTrackedMissing.lotCode).toBe("errors.field.required")
+    expect(errTrackedMissing.expiryDate).toBe("errors.stock.expiryRequired")
+
+    // Tracked with valid lotCode and expiryDate succeeds
+    const resTracked = normalizeStockLine(
+      "production_in",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 100_000n,
+        costMicro: 588_235n,
+        lotCode: "LOT-OUTPUT-1",
+        expiryDate: "2027-12-31",
+      },
+      trackedMaterial
+    )
+    expect(resTracked.qtyMilli).toBe(100_000n)
+    expect(resTracked.costMicro).toBe(588_235n)
+    expect(resTracked.newLot?.lotCode).toBe("LOT-OUTPUT-1")
+    expect(resTracked.newLot?.expiryDate).toBe("2027-12-31")
+
+    // Supplier ID is rejected on production_in
+    const errSupplier = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "production_in",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 100_000n,
+          costMicro: 588_235n,
+          supplierId: SUPPLIER_UUID,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errSupplier.supplierId).toBe("errors.field.reference")
   })
 })
 

@@ -990,6 +990,8 @@ export const ar = {
       transfer: "تحويل",
       adjustment: "تعديل",
       scrap: "إتلاف",
+      production_out: "استهلاك إنتاج",
+      production_in: "إنتاج (دخول)",
     },
     types: {
       opening: "رصيد افتتاحي",
@@ -1000,6 +1002,8 @@ export const ar = {
       adjustment: "تعديل",
       scrap: "إتلاف",
       reversal: "إلغاء",
+      production_out: "استهلاك إنتاج",
+      production_in: "إنتاج (دخول)",
     },
     scrapReasons: {
       damaged: "تالف",
