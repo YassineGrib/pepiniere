@@ -1,0 +1,85 @@
+# Phase 2a — Stock Engine Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. **Execution:** every task is delegated to Antigravity via `.claude/skills/agy-delegate` (model `gemini-3.8-flash-high`, `--dangerously-skip-permissions`) in **write-only mode**: agy writes files, the orchestrator generates migrations, runs every gate uncached, verifies in the browser, commits and pushes `phase-2`. Each brief appends `.superpowers/briefs/LESSONS.txt`.
+
+**Goal:** The nursery records raw-material stock per material × lot × location through append-only movements (opening stock, issue, transfer, adjustment, scrap, reversal; receipt is supported by the engine for 2b), with balances and valuation (weighted average or FIFO) that always equal the sum of movements, and reconciles physical stock with counts.
+
+**Architecture:** Pure rules in `packages/domain/src/stock/` working on scaled bigints. One DB posting service `postMovements` (row locks in fixed order, idempotency key, audit) used by every screen, counts and later production/purchasing. Web: a new **Stock** nav group with Balances, Lots, Movements and Counts pages.
+
+**Tech Stack:** unchanged (TanStack Start server fns, Drizzle, PostgreSQL/PGlite, Better Auth, i18n ar/fr).
+
+**Spec:** `docs/superpowers/specs/2026-10-13-phase-2-stock-purchasing-design.md` (§3 2a tables, §4 rules, §5 posting service, §6 permissions, §7 screens, §9 testing, §10 docs).
+
+## Global Constraints
+
+- **Scaled integers in domain:** quantity = `bigint` thousandths of a base unit (`qtyMilli`, matches `numeric(14,3)`); unit cost = `bigint` millionths of a centime per base unit (`costMicro`, matches `numeric(18,6)`); value = `bigint` centimes. `value = roundHalfAwayFromZero(qtyMilli × costMicro / 10^9)`. Never use JS floats for stock math. DB numeric strings ↔ bigint via `parseScaled(text, scale)` / `formatScaled(bigint, scale)`.
+- **Base units:** g, ml, unit (material.baseUnit). Entry units: g/kg/t, ml/l, unit — via `units.ts`; a cross-dimension entry → `errors.stock.unitMismatch`. Entry prices are DZD per entry unit (`parseDZD`) → `costMicro` per base unit.
+- **Movement types:** `opening | receipt | issue | transfer_out | transfer_in | adjustment | scrap | reversal`. Signs: opening/receipt/transfer_in > 0; issue/transfer_out/scrap < 0; adjustment ±; reversal = opposite of the reversed movement. qty ≠ 0.
+- **Permissions:** opening, adjustment, scrap, reversal, counts → `stock.adjust`; issue, transfer → `stock.issue`; receipt → `stock.receive`; reads → any `stock.*` or `reports.view.stock`; go below zero when `stock.allow_negative = with_permission` → new `stock.negative` (owner default only). Cost/value fields are returned by the server only when the viewer has `stock.receive` or `reports.view.finance`.
+- **Error keys (ar+fr):** `errors.stock.insufficient` (params `available`), `errors.stock.unitMismatch`, `errors.stock.lotRequired`, `errors.stock.expiryRequired`, `errors.stock.lotMismatch`, `errors.stock.sameLocation`, `errors.stock.alreadyReversed`, `errors.stock.notFound`, `errors.stock.costRequired`, `errors.stock.countNotDraft`, `errors.stock.countNotFound`; reuse `errors.field.required|range|decimals|reference|choice`.
+- **Audit:** `stock.post` (group id, kind, lines), `stock.reverse`, `stock_count.start|post|cancel`.
+- **Tables** (all `tenant_id`, `created_at`, `created_by`, forced RLS `tenant_isolation`): `material_lots`, `stock_movements`, `stock_balances`, `material_valuation`, `stock_counts`, `stock_count_lines` — columns exactly as spec §3. `stock_movements`: app_user SELECT+INSERT only, plus trigger `stock_movements_append_only` raising on UPDATE/DELETE.
+- **Gates (uncached):** `npm test -- --force`, `npm run typecheck -- --force`, `npm run build`, `npm run test:scripts`, `npm run docs:check`.
+- Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+
+## Review Focus
+
+1. **Issue across several lots under FIFO** (untracked material, 3 lots, issue more than the oldest holds) splits into one movement per lot in one group at each lot's own cost, and the total value equals the sum. Test `fifo issue splits across lots`.
+2. **Reversing a receipt/opening after part of it was issued** is refused when the reversal would push that lot/location below zero (policy false), and the weighted average is unchanged. Test `reversal refused when stock was consumed`.
+3. **Double submit** (same idempotency key twice, including a different payload) returns the first group and posts nothing new. Test `idempotency key returns the first posting`.
+4. **Second issue sees the first** — two issues each ≤ balance but together > balance: the second is refused with `available` = remaining. Test `second issue sees the reduced balance`. (PGlite is single-connection; true concurrency rests on the fixed lock order, which the reviewer checks.)
+5. **Count posted after movements happened during the count** adjusts by counted − snapshot, not counted − current. Test `count adjusts against its snapshot`.
+
+---
+
+### Task 1: Domain — stock rules
+
+**Files:** create `packages/domain/src/stock/{scaled,valuation,lots,requests,counts,index}.ts` + one `.test.ts` each; export from `packages/domain/src/index.ts`; `permissions.ts` add `stock.negative` (owner default only) + `permissions.test.ts`; i18n ar/fr label for the permission (wherever existing permission labels live).
+**Produces:**
+- `scaled.ts`: `QTY_SCALE = 3`, `COST_SCALE = 6`; `parseScaled(text: string, scale: number): bigint`; `formatScaled(value: bigint, scale: number): string`; `movementValue(qtyMilli: bigint, costMicro: bigint): bigint`; `entryQtyToMilli(value: string, unit: Unit, baseUnit: "g"|"ml"|"unit"): bigint` (French comma, ≤3 decimals in base after conversion else `errors.field.decimals`, cross-dimension → `errors.stock.unitMismatch`); `entryPriceToCostMicro(priceDzd: string, unit: Unit, baseUnit): bigint`; `costMicroToEntryPrice(costMicro: bigint, unit: Unit): bigint` (centimes, half-up).
+- `valuation.ts`: `type AvgState = { totalQtyMilli: bigint; avgCostMicro: bigint }`; `addIncoming(s, qtyMilli, costMicro): AvgState` (half-up); `removeIncoming(s, qtyMilli, costMicro): AvgState` (Q−q ≤ 0 → keep avg, total = Q−q); `removeOutgoing(s, qtyMilli): AvgState` (avg unchanged).
+- `lots.ts`: `type LotBalance = { lotId: string; receivedAt: Date; expiryDate: string | null; onHandMilli: bigint; unitCostMicro: bigint }`; `suggestLots(lots): LotBalance[]` (on hand > 0; earliest expiry first, null expiry last, then oldest receivedAt); `planFifo(lots, qtyMilli): { lotId; qtyMilli; costMicro }[]` (oldest receivedAt first; throws `ValidationError({ qty: "errors.stock.insufficient" }, { available })` when short); `autoLotCode(date: Date, n: number): string` → `AUTO-20261013-1`.
+- `requests.ts`: `checkNegative(onHandAfterMilli: bigint, policy: false | "with_permission", canGoNegative: boolean): void`; `normalizeStockLine(kind, input, material: { baseUnit; tracksLots; tracksExpiry }): StockLineValues` with `StockLineValues = { materialId; locationId; toLocationId: string|null; lotId: string|null; newLot: { lotCode: string|null; expiryDate: string|null; germinationPct: number|null } | null; qtyMilli: bigint (signed per kind); costMicro: bigint|null; reason: string|null }`. Rules: opening needs cost (`errors.stock.costRequired`) and a new lot (lot code required if tracksLots, expiry if tracksExpiry); transfer needs toLocationId ≠ locationId; scrap reason ∈ damaged|expired|other; adjustment reason text required, qty signed ≠ 0; issue/transfer/scrap on a tracksLots material require lotId (`errors.stock.lotRequired`); positive adjustment requires lotId.
+- `counts.ts`: `countAdjustments(lines: { key: string; systemMilli: bigint; countedMilli: bigint|null }[]): { key; deltaMilli: bigint }[]` (skips null and zero deltas).
+- [ ] Tests first, with these worked numbers: receive 100 000 g at 5 centimes/g then 100 000 g at 7 → avg 6 centimes/g (6 000 000 costMicro); WA issue 50 000 g → value 300 000 centimes; FIFO issue 150 000 g → [lot1 100 000 @5, lot2 50 000 @7], value 850 000; FIFO short → insufficient with available 200 000 g; `removeIncoming` of the second receipt → avg 5; 5 000 DZD/t → costMicro 500 000 per g; "1,5" t → 1 500 000 000 milli-g; "2" l on a g material → unitMismatch; "0,0001" kg → decimals; suggestLots order with null expiry; checkNegative three cases; count deltas skip null/zero; `stock.negative` only in owner defaults. See fail, implement, pass. Commit `feat(domain): stock rules — scaled math, valuation, lots, requests, counts`.
+
+### Task 2: DB — stock tables, RLS, append-only
+
+**Files:** `packages/db/src/schema.ts` (6 tables, add to `TENANT_TABLES` if that list drives tests), migrations `0019_stock.sql` (generated) + `0020_stock_rls.sql` (custom: RLS policies, grants, trigger; agy writes `.sql.draft`), `packages/db/src/stock/schema.test.ts`.
+**Produces:** Drizzle tables `materialLots`, `stockMovements`, `stockBalances`, `materialValuation`, `stockCounts`, `stockCountLines`. Unique: `material_lots (tenant_id, material_id, lower(lot_code))`; `stock_movements (tenant_id, idempotency_key)` where not null; `stock_movements (reverses_id)` where not null; `stock_balances (tenant_id, material_id, lot_id, location_id)`; `material_valuation (tenant_id, material_id)`; `stock_count_lines (count_id, material_id, lot_id, location_id)`. Checks: movement qty ≠ 0; type and count status in their enums. `material_lots.supplier_id` is a nullable uuid without FK (2b adds the FK to `suppliers`).
+- [ ] Tests: `app_user cannot update or delete movements` (both error); `owner role trigger also blocks update`; `tenant isolation on every stock table` (tenant B sees 0 rows of tenant A); `lot code unique per material case-insensitively`. Commit `feat(db): stock tables with RLS and append-only movements`.
+
+### Task 3: DB — posting service and reads
+
+**Files:** `packages/db/src/stock/{posting,reads}.ts` + `posting.test.ts`, `reads.test.ts`; export from `packages/db/src/index.ts`.
+**Consumes:** Task 1 functions, Task 2 tables, `resolvePolicies` over `tenant_policies` read inside the posting transaction (add `readPolicies(tx: Tx): Promise<Policies>` to `packages/db/src/settings/policies.ts` and use it from `listPolicies`) for `costing.valuation` and `stock.allow_negative`.
+**Produces:**
+- `postStock(db, ctx, request: { kind: "opening"|"receipt"|"issue"|"transfer"|"adjustment"|"scrap"; idempotencyKey: string; lines: unknown[]; refType?: string; refId?: string }, tx?: Tx): Promise<{ groupId: string; movementIds: string[]; replayed: boolean }>` — permission by kind (Global Constraints); optional outer `tx` for counts and 2b; each line normalised with `normalizeStockLine`; materials/locations/lots checked visible + active (`errors.field.reference` on `lines.<i>.<field>`), lot must belong to the material (`errors.stock.lotMismatch`); creates new lots (auto code for untracked); FIFO split for untracked issues/scrap/transfer; locks `material_valuation` rows ordered by material_id then `stock_balances` rows ordered by (material_id, lot_id, location_id) with FOR UPDATE after `insert … on conflict do nothing`; costs: incoming opening/receipt use line cost, outgoing use avg (WA) or lot cost (FIFO), transfers keep the lot's cost on both legs, positive adjustment uses avg (WA) / lot cost (FIFO); negative check per balance row using `checkNegative` with `can(ctx.permissions, "stock.negative")`; updates balances + valuation; one audit row.
+- `reverseStock(db, ctx, movementId: string, reason: string): Promise<{ groupId: string }>` — `stock.adjust`; reverses the whole group of the movement; refused if any movement in the group is already reversed or is itself a reversal; negative rule applies; WA uses `removeIncoming` for incoming legs.
+- `listBalances(db, ctx, filter: { materialId?; locationId?; lowOnly?: boolean; expiringWithinDays?: number })` → rows `{ materialId, materialName, baseUnit, locationId, locationName, lotId, lotCode, isAuto, expiryDate, onHand: string, value: string|null, minStock: string|null, low: boolean, expired: boolean, expiringSoon: boolean }`; `listLots(db, ctx, { materialId?; includeEmpty?: boolean })`; `listMovements(db, ctx, { materialId?; locationId?; type?; from?; to?; limit: number; cursor?: string })` newest first. Cost/value fields null unless the ctx has `stock.receive` or `reports.view.finance`.
+- [ ] Tests: the 5 Review Focus tests by name, plus `opening stock creates a lot and balance`, `tracked lot requires code and expiry`, `transfer moves lot to the other location at the same cost`, `scrap needs a reason`, `negative allowed with permission only`, `viewer cannot issue`, `balance equals sum of movements after a mixed sequence` (opening, issue, transfer, adjustment ±, scrap, reversal under both policies — assert Σqty per row and valuation total), `costs hidden without finance permission`. Commit `feat(db): stock posting service with locks, valuation and reversal`.
+
+### Task 4: DB — stock counts
+
+**Files:** `packages/db/src/stock/counts.ts` + `counts.test.ts`, export.
+**Produces:** `startCount(db, ctx, { locationId: string|null; label: string|null }): Promise<{ id }>` (snapshots every balance row in scope with on hand ≠ 0); `addCountLine(db, ctx, countId, { materialId; lotId; locationId })` (system qty = current on hand, may be 0); `setCountedQty(db, ctx, countId, lineId, counted: string|null)` (entry in base unit, ≥ 0, ≤ 3 decimals); `postCount(db, ctx, countId): Promise<{ groupId: string|null }>` (calls `postStock` kind `adjustment` with the outer tx, ref `count`, reason = label or "count", idempotency key `count:<id>`; status → posted); `cancelCount`; `listCounts`, `getCount` (lines with names). All writes `stock.adjust`; non-draft → `errors.stock.countNotDraft`.
+- [ ] Tests: Review Focus 5 by name; `post with no differences posts nothing and closes the count`; `cannot edit a posted count`; `counted below zero rejected`; `count line for a new lot starts at zero`. Commit `feat(db): stock counts`.
+
+### Task 5: Web — Stock menu, balances, lots, movements
+
+**Files:** `apps/web/src/server/stock.ts` (server fns via `tenantFn` + `action`, JSON-safe DTOs — bigints/dates as strings), routes `_admin.stock.index.tsx` (balances), `_admin.stock.lots.tsx`, `_admin.stock.movements.tsx`, components `apps/web/src/components/stock/{balances-table,lots-table,movements-table,movement-sheet,reverse-dialog,quantity-input}.tsx`, `apps/web/src/config/navigation.ts` (group `nav.groups.stock` after overview: Balances `Boxes`, Lots `Tags`, Movements `ArrowLeftRight`, Counts `ClipboardCheck`; hidden without a stock read permission), i18n `stock.*` ar/fr + `packages/i18n/src/stock-labels.test.ts` (every movement type, scrap reason, error key, nav label in both locales).
+- Balances: material × location totals with expand to lots; badges low / expiring ≤ 30 days / expired; filters material, location, "low only"; value column only when returned.
+- Movements: journal with filters; actions (each shown only with its permission): Opening stock, Issue, Transfer, Adjust, Scrap → `movement-sheet` with several lines (material, location, to-location for transfer, lot select with suggestions first / new lot fields for opening, quantity + entry unit limited to the material's dimension, unit price for opening, reason); a fresh idempotency key per open sheet (`crypto.randomUUID()`), submit disabled while pending; errors under each line. Row action Reverse (confirm with reason).
+- Numbers with locale decimal comma; weights shown in `display.weight_unit` for mass materials.
+- [ ] Implement; gates; orchestrator browser check in ar and fr: opening stock (tracked seed lot with expiry + untracked soil in t), issue soil across two lots, transfer, scrap expired seeds, reverse an issue, insufficient-stock error shown with available qty, viewer role sees no cost column. Commit `feat(web): stock menu with balances, lots and movements`.
+
+### Task 6: Web — counts
+
+**Files:** route `_admin.stock.counts.tsx`, `_admin.stock.counts.$id.tsx`, components `apps/web/src/components/stock/{counts-table,count-editor}.tsx`, server fns in `stock.ts`, i18n.
+- List with status; start dialog (location or all, label); editor: lines (material, lot, location, system qty, counted input, difference coloured), add line, save per line, Post (confirm showing the number of adjustments) and Cancel; read-only when posted, with a link to the movements of its group.
+- [ ] Implement; gates; browser check: start count, enter one difference and one equal line, issue something meanwhile, post, verify adjustment = counted − snapshot. Commit `feat(web): stock counts`.
+
+### Task 7: Docs
+
+**Files:** `docs/{fr,ar}/04-data-model.md`, `06-screens.md`, `07-validation-rules.md`, `09-permissions.md` (`stock.negative`). Keep headings parallel (`npm run docs:check`).
+- [ ] Update; gates; commit `docs: phase 2a stock engine`.

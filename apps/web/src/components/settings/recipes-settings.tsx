@@ -19,7 +19,7 @@ import { Card } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
@@ -172,7 +172,7 @@ export function RecipesSettings() {
         header: t("recipes.columns.batchSize"),
         cell: ({ row }) => (
           <span dir="ltr">
-            {new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 3 }).format(
+            {new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 3 }).format(
               row.original.batchSizeKg
             )}
           </span>

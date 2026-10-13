@@ -40,7 +40,7 @@ export function AppSidebar({
 
       <SidebarContent>
         <ScrollArea className="h-full">
-          <NavMain groups={navigation} />
+          <NavMain groups={navigation} permissions={viewer.permissions} />
         </ScrollArea>
       </SidebarContent>
 

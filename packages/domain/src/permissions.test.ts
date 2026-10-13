@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest"
 import { DEFAULT_ROLES, PERMISSIONS, ROLE_KEYS, can } from "./permissions.ts"
 
 describe("permissions", () => {
-  test("there are 20 permission keys and 8 roles", () => {
-    expect(PERMISSIONS).toHaveLength(20)
+  test("there are 21 permission keys and 8 roles", () => {
+    expect(PERMISSIONS).toHaveLength(21)
     expect(ROLE_KEYS).toEqual([
       "owner",
       "production_manager",
@@ -15,6 +15,16 @@ describe("permissions", () => {
       "sales",
       "viewer",
     ])
+  })
+
+  test("only owner has stock.negative by default", () => {
+    for (const role of ROLE_KEYS) {
+      if (role === "owner") {
+        expect(DEFAULT_ROLES.owner).toContain("stock.negative")
+      } else {
+        expect(DEFAULT_ROLES[role]).not.toContain("stock.negative")
+      }
+    }
   })
 
   test("owner has every permission", () => {

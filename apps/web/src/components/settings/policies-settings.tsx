@@ -34,6 +34,7 @@ const CONTROLS: Record<PolicyKey, Control> = {
   "sales.reserve_on": { kind: "select", options: ["confirmation", "manual"] },
   "sales.returns_go_to": { kind: "select", options: ["quality_review", "stock"] },
   "numbering.batch_format": { kind: "pattern" },
+  "numbering.purchase_format": { kind: "pattern" },
   "locale.default_language": { kind: "select", options: ["ar", "fr"] },
   "display.weight_unit": { kind: "select", options: ["ton", "kg"] },
 }
@@ -56,7 +57,7 @@ const GROUPS: { key: MessageKey; icon: LucideIcon; policies: PolicyKey[] }[] = [
   {
     key: "settings.policyGroups.general",
     icon: Hash,
-    policies: ["numbering.batch_format", "locale.default_language", "display.weight_unit"],
+    policies: ["numbering.batch_format", "numbering.purchase_format", "locale.default_language", "display.weight_unit"],
   },
 ]
 

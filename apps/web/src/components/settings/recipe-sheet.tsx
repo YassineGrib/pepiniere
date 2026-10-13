@@ -15,7 +15,7 @@ import {
 } from "@workspace/ui/components/sheet"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { FERTILIZER_STAGES, type FertilizerStage } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
@@ -434,7 +434,7 @@ export function RecipeSheet({
             <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-3 py-2 text-sm">
               <span className="font-medium text-muted-foreground">{t("recipes.total")}</span>
               <span dir="ltr" className="font-semibold">
-                {new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 3 }).format(liveTotalKg)} kg
+                {new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 3 }).format(liveTotalKg)} kg
               </span>
             </div>
           </div>

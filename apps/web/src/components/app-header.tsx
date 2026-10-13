@@ -1,8 +1,9 @@
 "use client"
 
-import { useLocation } from "@tanstack/react-router"
+import { useLocation, useMatches } from "@tanstack/react-router"
 
 import { SidebarTrigger } from "@workspace/ui/components/sidebar"
+import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { navigation } from "@/config/navigation"
@@ -14,11 +15,28 @@ import { HeaderSearch } from "@/components/header-search"
 
 function useCurrentTitle() {
   const { pathname } = useLocation()
+  const matches = useMatches()
   const { t } = useI18n()
-  const item = navigation
-    .flatMap((group) => group.items)
-    .find((entry) => pathname === entry.url || pathname.startsWith(`${entry.url}/`))
-  return item ? t(item.title) : t("app.name")
+
+  // 1. Check if any matched route specifies staticData.title
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const match = matches[i]
+    const titleKey = (match?.staticData as { title?: MessageKey } | undefined)?.title
+    if (titleKey) return t(titleKey)
+  }
+
+  // 2. Exact match in navigation items
+  const entries = navigation.flatMap((group) => group.items)
+  const exact = entries.find((entry) => pathname === entry.url)
+  if (exact) return t(exact.title)
+
+  // 3. Longest prefix match in navigation items
+  const prefixMatch = entries
+    .filter((entry) => pathname.startsWith(`${entry.url}/`))
+    .sort((a, b) => b.url.length - a.url.length)[0]
+  if (prefixMatch) return t(prefixMatch.title)
+
+  return t("app.name")
 }
 
 export function AppHeader() {

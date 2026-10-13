@@ -1,0 +1,2 @@
+# Generated files compared byte-for-byte by tests: keep LF on every platform.
+packages/db/src/questionnaire/seed-v1.json text eol=lf

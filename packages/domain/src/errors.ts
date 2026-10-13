@@ -11,7 +11,10 @@ export class DomainError extends Error {
 
 /** Per-field problems: field name → message key. */
 export class ValidationError extends DomainError {
-  constructor(readonly fieldErrors: Record<string, string>) {
+  constructor(
+    readonly fieldErrors: Record<string, string>,
+    readonly params?: Record<string, string | number>,
+  ) {
     super("errors.validation")
   }
 }

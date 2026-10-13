@@ -8,6 +8,7 @@ export const PERMISSIONS = [
   "stock.issue",
   "stock.receive",
   "stock.adjust",
+  "stock.negative",
   "wages.view",
   "wages.record",
   "care.schedule",

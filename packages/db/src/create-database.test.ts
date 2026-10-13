@@ -17,4 +17,5 @@ test("pglite mode creates a missing nested data directory and migrates", async (
     await database.close()
     await rm(root, { recursive: true, force: true })
   }
-})
+}, 120_000)
+

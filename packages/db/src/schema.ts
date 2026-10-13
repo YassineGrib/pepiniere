@@ -1,12 +1,16 @@
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
+  date,
+  index,
   integer,
   jsonb,
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -23,12 +27,18 @@ import type { QuestionBinding, QuestionOption, RepeaterColumn } from "@workspace
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 
+const createdBy = () => text("created_by")
+
 const tenantId = () =>
   uuid("tenant_id")
     .notNull()
     .references(() => tenants.id)
 
 const quantity = (name: string) => numeric(name, { precision: 14, scale: 3, mode: "number" })
+
+const stockQty = (name: string) => numeric(name, { precision: 14, scale: 3, mode: "string" })
+
+const unitCost = (name: string) => numeric(name, { precision: 18, scale: 6, mode: "string" })
 
 const money = (name: string) => bigint(name, { mode: "bigint" })
 
@@ -324,6 +334,18 @@ export const priceLists = pgTable(
   ]
 )
 
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    address: text("address"),
+    notes: text("notes"),
+  },
+  (t) => [uniqueIndex("suppliers_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
 /*
  * Versioned soil recipes (spec §5.1, §6 integrity).
  * Line items + lifecycle (draft / approved / archived); partial unique indexes enforce
@@ -498,3 +520,288 @@ export const qResponses = pgTable(
   },
   (t) => [uniqueIndex("q_responses_tenant_template").on(t.tenantId, t.templateId)]
 )
+
+/*
+ * Stock engine tables (spec §3 2a, append-only movements, balances, valuation, counts).
+ * Quantities are numeric(14,3) mode "string"; unit costs are numeric(18,6) mode "string".
+ */
+
+export const materialLots = pgTable(
+  "material_lots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotCode: text("lot_code").notNull(),
+    isAuto: boolean("is_auto").notNull().default(false),
+    supplierId: uuid("supplier_id").references(() => suppliers.id),
+    expiryDate: date("expiry_date"),
+    germinationPct: numeric("germination_pct", { precision: 5, scale: 2, mode: "number" }),
+    unitCost: unitCost("unit_cost"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("material_lots_tenant_material_code_ci").on(
+      t.tenantId,
+      t.materialId,
+      sql`lower(${t.lotCode})`
+    ),
+    check(
+      "material_lots_germination_range",
+      sql`${t.germinationPct} is null or (${t.germinationPct} between 0 and 100)`
+    ),
+  ]
+)
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    groupId: uuid("group_id").notNull(),
+    lineIndex: smallint("line_index").notNull().default(0),
+    type: text("type").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    qty: stockQty("qty").notNull(),
+    unitCost: unitCost("unit_cost").notNull(),
+    value: bigint("value", { mode: "bigint" }).notNull(),
+    reason: text("reason"),
+    refType: text("ref_type"),
+    refId: uuid("ref_id"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => stockMovements.id),
+    idempotencyKey: text("idempotency_key"),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("stock_movements_group").on(t.groupId),
+    index("stock_movements_material_posted").on(t.tenantId, t.materialId, t.postedAt),
+    uniqueIndex("stock_movements_idempotency")
+      .on(t.tenantId, t.idempotencyKey)
+      .where(sql`idempotency_key is not null`),
+    uniqueIndex("stock_movements_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    check("stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
+    check(
+      "stock_movements_type_check",
+      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal')`
+    ),
+  ]
+)
+
+export const stockBalances = pgTable(
+  "stock_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    onHand: stockQty("on_hand").notNull().default("0"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("stock_balances_key").on(t.tenantId, t.materialId, t.lotId, t.locationId),
+  ]
+)
+
+export const materialValuation = pgTable(
+  "material_valuation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    totalQty: stockQty("total_qty").notNull().default("0"),
+    avgUnitCost: unitCost("avg_unit_cost").notNull().default("0"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [uniqueIndex("material_valuation_key").on(t.tenantId, t.materialId)]
+)
+
+export const stockCounts = pgTable(
+  "stock_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    label: text("label"),
+    locationId: uuid("location_id").references(() => stockLocations.id),
+    status: text("status").notNull().default("draft"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    postingGroupId: uuid("posting_group_id"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    check(
+      "stock_counts_status_check",
+      sql`${t.status} in ('draft', 'posted', 'cancelled')`
+    ),
+  ]
+)
+
+export const stockCountLines = pgTable(
+  "stock_count_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    countId: uuid("count_id")
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: "cascade" }),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    systemQty: stockQty("system_qty").notNull(),
+    countedQty: stockQty("counted_qty"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("stock_count_lines_key").on(t.countId, t.materialId, t.lotId, t.locationId),
+  ]
+)
+
+/*
+ * Purchasing engine tables (spec §3 2b, purchases, items, receipts, lines, and numbering).
+ */
+
+export const tenantCounters = pgTable(
+  "tenant_counters",
+  {
+    tenantId: tenantId(),
+    key: text("key").notNull(),
+    year: integer("year").notNull(),
+    nextValue: integer("next_value").notNull().default(1),
+  },
+  (t) => [uniqueIndex("tenant_counters_key").on(t.tenantId, t.key, t.year)]
+)
+
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    orderedAt: date("ordered_at").notNull(),
+    supplierInvoiceRef: text("supplier_invoice_ref"),
+    transportCost: money("transport_cost").notNull().default(sql`0`),
+    status: text("status").notNull().default("draft"),
+    closedShort: boolean("closed_short").notNull().default(false),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("purchases_tenant_number").on(t.tenantId, t.number),
+    check(
+      "purchases_status_check",
+      sql`${t.status} in ('draft', 'ordered', 'partially_received', 'received', 'cancelled')`
+    ),
+  ]
+)
+
+export const purchaseItems = pgTable(
+  "purchase_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    qty: stockQty("qty").notNull(),
+    entryUnit: text("entry_unit").notNull(),
+    unitPrice: money("unit_price").notNull(),
+    unitCost: unitCost("unit_cost").notNull(),
+    transportCostMicro: unitCost("transport_cost_micro").notNull().default("0"),
+    receivedQty: stockQty("received_qty").notNull().default("0"),
+  },
+  (t) => [
+    check("purchase_items_qty_positive", sql`${t.qty} > 0`),
+  ]
+)
+
+export const purchaseReceipts = pgTable(
+  "purchase_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    purchaseId: uuid("purchase_id")
+      .notNull()
+      .references(() => purchases.id),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    notes: text("notes"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    movementGroupId: uuid("movement_group_id").notNull(),
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reversalGroupId: uuid("reversal_group_id"),
+    reversalReason: text("reversal_reason"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("purchase_receipts_idempotency").on(t.tenantId, t.idempotencyKey),
+  ]
+)
+
+export const purchaseReceiptLines = pgTable(
+  "purchase_receipt_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    receiptId: uuid("receipt_id")
+      .notNull()
+      .references(() => purchaseReceipts.id, { onDelete: "cascade" }),
+    purchaseItemId: uuid("purchase_item_id")
+      .notNull()
+      .references(() => purchaseItems.id),
+    qty: stockQty("qty").notNull(),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    movementId: uuid("movement_id")
+      .notNull()
+      .references(() => stockMovements.id),
+  }
+)
+
+

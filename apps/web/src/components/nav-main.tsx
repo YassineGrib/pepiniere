@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 import type { LucideIcon } from "lucide-react"
@@ -26,17 +27,20 @@ import {
 type NavSubItem = {
   title: MessageKey
   url: string
+  anyPermission?: readonly string[]
 }
 
 type NavItem = {
   title: MessageKey
   url: string
   icon?: LucideIcon
+  anyPermission?: readonly string[]
   items?: readonly NavSubItem[]
 }
 
 type NavGroup = {
   label: MessageKey
+  anyPermission?: readonly string[]
   items: readonly NavItem[]
 }
 
@@ -84,8 +88,10 @@ const itemClasses = [
 
 export function NavMain({
   groups,
+  permissions,
 }: {
   groups: readonly NavGroup[]
+  permissions?: readonly string[]
 }) {
   const { t } = useI18n()
   const location = useLocation()
@@ -96,9 +102,27 @@ export function NavMain({
   const isSectionActive = (url: string) =>
     pathname === url || pathname.startsWith(`${url}/`)
 
+  const visibleGroups = useMemo(() => {
+    return groups
+      .filter((group) => {
+        if (!group.anyPermission || group.anyPermission.length === 0) return true
+        if (!permissions) return false
+        return group.anyPermission.some((p) => permissions.includes(p))
+      })
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          if (!item.anyPermission || item.anyPermission.length === 0) return true
+          if (!permissions) return false
+          return item.anyPermission.some((p) => permissions.includes(p))
+        }),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [groups, permissions])
+
   return (
     <>
-      {groups.map((group) => (
+      {visibleGroups.map((group) => (
         <SidebarGroup key={group.label}>
           <SidebarGroupLabel className="text-muted-foreground">
             {t(group.label)}
