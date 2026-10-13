@@ -13,6 +13,7 @@ export const CATALOG_NAMES = [
   "quality_criteria",
   "treatment_protocols",
   "price_lists",
+  "suppliers",
 ] as const
 export type CatalogName = (typeof CATALOG_NAMES)[number]
 
@@ -51,8 +52,10 @@ export type CatalogSpec = {
   uniqueField?: string
   /** Field shown when another catalog references a record. */
   labelField: string
-  /** Required to list the catalog at all (e.g. wage rules need wages.view). Writes always need settings.manage. */
+  /** Required to list the catalog at all (e.g. wage rules need wages.view). Writes always need settings.manage (or writePermission). */
   readPermission?: Permission
+  /** Required permission to create, update or deactivate records (defaults to settings.manage). */
+  writePermission?: Permission
 }
 
 export type CatalogValue = string | number | boolean | bigint | null

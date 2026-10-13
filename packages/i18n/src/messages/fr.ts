@@ -477,6 +477,16 @@ export const fr = {
         },
       },
     },
+    suppliers: {
+      title: "Fournisseurs",
+      description: "Fournisseurs de semences, terreaux, engrais et matières premières.",
+      fields: {
+        name: "Nom",
+        phone: "Téléphone",
+        address: "Adresse",
+        notes: "Notes",
+      },
+    },
   },
   recipes: {
     title: "Recettes de substrat",

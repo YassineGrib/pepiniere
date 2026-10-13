@@ -9,7 +9,7 @@ import { Card } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table"
-import { CATALOGS, type CatalogName } from "@workspace/domain"
+import { CATALOGS, can, type CatalogName } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -27,7 +27,8 @@ export function CatalogSettings({ catalog }: { catalog: CatalogName }) {
   const spec = CATALOGS[catalog]
   const { t, locale } = useI18n()
   const { viewer } = useRouteContext({ from: "/_admin" })
-  const canEdit = viewer.permissions.includes("settings.manage")
+  const writePermission = spec.writePermission ?? "settings.manage"
+  const canEdit = can(viewer.permissions, writePermission)
   const [rows, setRows] = useState<CatalogDto[] | null>(null)
   const [references, setReferences] = useState<Record<string, ReferenceOption[]>>({})
   const [includeInactive, setIncludeInactive] = useState(false)

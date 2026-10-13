@@ -21,6 +21,7 @@ import {
   qualityCriteria,
   seedProfiles,
   stockLocations,
+  suppliers,
   treatmentProtocols,
   treeSpecies,
   wageRules,
@@ -38,6 +39,7 @@ export const CATALOG_TABLES: Record<CatalogName, PgTable> = {
   quality_criteria: qualityCriteria,
   treatment_protocols: treatmentProtocols,
   price_lists: priceLists,
+  suppliers,
 }
 
 export type CatalogRow = Record<string, unknown> & { id: string; active: boolean }
@@ -110,7 +112,7 @@ export async function listCatalog(
 export async function createCatalogRecord(db: Db, ctx: TenantContext, name: CatalogName, input: unknown) {
   const { spec, table } = resolve(name)
   return mapConflicts(() =>
-    runAsTenant(db, ctx, "settings.manage", async (tx) => {
+    runAsTenant(db, ctx, spec.writePermission ?? "settings.manage", async (tx) => {
       const values = normalizeRecord(spec, input)
       await checkReferences(tx, spec, values)
       const [row] = await tx
@@ -127,7 +129,7 @@ export async function createCatalogRecord(db: Db, ctx: TenantContext, name: Cata
 export async function updateCatalogRecord(db: Db, ctx: TenantContext, name: CatalogName, id: string, input: unknown) {
   const { spec, table } = resolve(name)
   return mapConflicts(() =>
-    runAsTenant(db, ctx, "settings.manage", async (tx) => {
+    runAsTenant(db, ctx, spec.writePermission ?? "settings.manage", async (tx) => {
       const before = await findVisible(tx, table, id)
       const values = normalizeRecord(spec, input)
       await checkReferences(tx, spec, values, before)
@@ -145,8 +147,8 @@ export async function updateCatalogRecord(db: Db, ctx: TenantContext, name: Cata
 }
 
 export async function setCatalogRecordActive(db: Db, ctx: TenantContext, name: CatalogName, id: string, active: boolean) {
-  const { table } = resolve(name)
-  return runAsTenant(db, ctx, "settings.manage", async (tx) => {
+  const { spec, table } = resolve(name)
+  return runAsTenant(db, ctx, spec.writePermission ?? "settings.manage", async (tx) => {
     const before = await findVisible(tx, table, id)
     const [row] = await tx.update(table).set({ active }).where(eq(column(table, "id"), id)).returning()
     await writeAudit(tx, ctx, {

@@ -148,6 +148,20 @@
       "when": 1791891036857,
       "tag": "0020_stock_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1791902845034,
+      "tag": "0021_purchasing",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1791902846824,
+      "tag": "0022_purchasing_rls",
+      "breakpoints": true
     }
   ]
 }

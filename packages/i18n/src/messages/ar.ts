@@ -476,6 +476,16 @@ export const ar = {
         },
       },
     },
+    suppliers: {
+      title: "الموردون",
+      description: "موردو البذور والأتربة والأسمدة والمواد الأولية.",
+      fields: {
+        name: "الاسم",
+        phone: "الهاتف",
+        address: "العنوان",
+        notes: "ملاحظات",
+      },
+    },
   },
   recipes: {
     title: "خلطات التربة",
