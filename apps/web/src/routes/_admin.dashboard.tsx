@@ -1,8 +1,11 @@
 import { lazy, Suspense } from "react"
 import { createFileRoute } from "@tanstack/react-router"
+import { can } from "@workspace/domain"
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header"
 import { DashboardKpi } from "@/components/dashboard/dashboard-kpi"
+import { LowStockCard } from "@/components/dashboard/low-stock-card"
+import { ExpiringLotsCard } from "@/components/dashboard/expiring-lots-card"
 
 // -----------------------------------------------------------------------------
 // Lazy loaded components
@@ -84,9 +87,28 @@ export const Route = createFileRoute("/_admin/dashboard")({
 // -----------------------------------------------------------------------------
 
 function DashboardPage() {
+  const { viewer } = Route.useRouteContext()
+
+  const canViewStock =
+    can(viewer.permissions, "stock.issue") ||
+    can(viewer.permissions, "stock.receive") ||
+    can(viewer.permissions, "stock.adjust") ||
+    can(viewer.permissions, "reports.view.stock")
+
   return (
     <div className="flex flex-1 flex-col gap-4">
       <DashboardHeader />
+
+      {canViewStock && (
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12 xl:col-span-6">
+            <LowStockCard />
+          </div>
+          <div className="col-span-12 xl:col-span-6">
+            <ExpiringLotsCard />
+          </div>
+        </div>
+      )}
 
       <DashboardKpi />
 

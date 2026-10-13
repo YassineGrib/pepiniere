@@ -227,4 +227,35 @@ describe("stock labels, movement types, kinds, scrap reasons, errors and nav", (
     expect(tAr("stock.movements.loadMoreError")).toBe(ar.stock.movements.loadMoreError)
     expect(tFr("stock.movements.loadMoreError")).toBe(fr.stock.movements.loadMoreError)
   })
+
+  it("covers dashboard.stockAlerts.* keys in Arabic and French", () => {
+    const alertKeys = [
+      "dashboard.stockAlerts.lowStockTitle",
+      "dashboard.stockAlerts.expiringLotsTitle",
+      "dashboard.stockAlerts.viewBalances",
+      "dashboard.stockAlerts.emptyLowStock",
+      "dashboard.stockAlerts.emptyExpiring",
+      "dashboard.stockAlerts.inDays",
+      "dashboard.stockAlerts.expiredDays",
+      "dashboard.stockAlerts.today",
+      "dashboard.stockAlerts.retry",
+    ] as const
+
+    for (const key of alertKeys) {
+      const arVal = tAr(key as MessageKey)
+      expect(arVal).toBeDefined()
+      expect(typeof arVal).toBe("string")
+      expect(arVal.trim().length).toBeGreaterThan(0)
+
+      const frVal = tFr(key as MessageKey)
+      expect(frVal).toBeDefined()
+      expect(typeof frVal).toBe("string")
+      expect(frVal.trim().length).toBeGreaterThan(0)
+    }
+
+    expect(tFr("dashboard.stockAlerts.inDays", { days: 5 })).toContain("5")
+    expect(tFr("dashboard.stockAlerts.expiredDays", { days: 3 })).toContain("3")
+    expect(tAr("dashboard.stockAlerts.inDays", { days: 5 })).toContain("5")
+    expect(tAr("dashboard.stockAlerts.expiredDays", { days: 3 })).toContain("3")
+  })
 })

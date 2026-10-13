@@ -21,6 +21,7 @@ import {
   cancelCount,
   postStock,
   reverseStock,
+  listPolicies,
   type BalanceRow,
   type LotRow,
   type PostStockResult,
@@ -29,6 +30,7 @@ import {
 import {
   can,
   formatScaled,
+  parseScaled,
   QTY_SCALE,
   STOCK_MOVEMENT_KINDS,
   type StockMovementKind,
@@ -554,3 +556,140 @@ export const cancelCountFn = createServerFn({ method: "POST" })
         return { success: true }
       })
   )
+
+export type LowStockAlertDto = {
+  materialId: string
+  materialName: string
+  baseUnit: BaseUnit
+  onHand: string
+  minStock: string
+}
+
+export type ExpiringLotAlertDto = {
+  lotId: string
+  lotCode: string
+  isAuto: boolean
+  materialName: string
+  baseUnit: BaseUnit
+  locationName: string
+  onHand: string
+  expiryDate: string
+  daysLeft: number
+  expired: boolean
+}
+
+export type StockAlertsResultDto = {
+  lowStock: LowStockAlertDto[]
+  expiring: ExpiringLotAlertDto[]
+  weightUnit?: "ton" | "kg"
+}
+
+const getStockAlertsInput = z.object({}).optional()
+
+export const getStockAlerts = createServerFn({ method: "GET" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => getStockAlertsInput.parse(input))
+  .handler(async ({ context }): Promise<StockAlertsResultDto> => {
+    const hasPermission =
+      can(context.tenant.permissions, "stock.issue") ||
+      can(context.tenant.permissions, "stock.receive") ||
+      can(context.tenant.permissions, "stock.adjust") ||
+      can(context.tenant.permissions, "reports.view.stock")
+
+    if (!hasPermission) {
+      throw new Error("errors.permission")
+    }
+
+    try {
+      const [lowRows, allExpiringRows, policies] = await Promise.all([
+        listBalances(context.appDb, context.tenant, { lowOnly: true }),
+        listBalances(context.appDb, context.tenant, { expiringWithinDays: 30 }),
+        listPolicies(context.appDb, context.tenant),
+      ])
+
+      const lowMap = new Map<
+        string,
+        {
+          materialId: string
+          materialName: string
+          baseUnit: BaseUnit
+          totalMilli: bigint
+          minStock: string
+        }
+      >()
+
+      for (const r of lowRows) {
+        const onHandMilli = parseScaled(r.onHand, QTY_SCALE)
+        const existing = lowMap.get(r.materialId)
+        if (existing) {
+          existing.totalMilli += onHandMilli
+        } else {
+          lowMap.set(r.materialId, {
+            materialId: r.materialId,
+            materialName: r.materialName,
+            baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
+            totalMilli: onHandMilli,
+            minStock: r.minStock ?? "0.000",
+          })
+        }
+      }
+
+      const lowStock: LowStockAlertDto[] = Array.from(lowMap.values())
+        .map((item) => ({
+          materialId: item.materialId,
+          materialName: item.materialName,
+          baseUnit: item.baseUnit,
+          onHand: formatScaled(item.totalMilli, QTY_SCALE),
+          minStock: item.minStock,
+        }))
+        .sort((a, b) => a.materialName.localeCompare(b.materialName))
+
+      const today = new Date()
+      const todayUtc = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate())
+
+      const expiring: ExpiringLotAlertDto[] = allExpiringRows
+        .filter((r) => r.expiryDate !== null && (r.expired || r.expiringSoon))
+        .map((r) => {
+          const parts = (r.expiryDate ?? "").split("-").map(Number)
+          const y = parts[0] ?? 0
+          const m = (parts[1] ?? 1) - 1
+          const d = parts[2] ?? 1
+          const expUtc = Date.UTC(y, m, d)
+          const diffDays = Math.floor((expUtc - todayUtc) / 86400000)
+
+          return {
+            lotId: r.lotId,
+            lotCode: r.lotCode,
+            isAuto: r.isAuto,
+            materialName: r.materialName,
+            baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
+            locationName: r.locationName,
+            onHand: r.onHand,
+            expiryDate: r.expiryDate ?? "",
+            daysLeft: diffDays,
+            expired: r.expired,
+          }
+        })
+        .sort((a, b) => {
+          if (a.expired !== b.expired) {
+            return a.expired ? -1 : 1
+          }
+          return a.expiryDate.localeCompare(b.expiryDate)
+        })
+        .slice(0, 10)
+
+      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton") as "ton" | "kg"
+
+      return {
+        lowStock,
+        expiring,
+        weightUnit,
+      }
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
+      }
+      throw error
+    }
+  })
+

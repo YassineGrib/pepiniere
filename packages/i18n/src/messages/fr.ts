@@ -1111,4 +1111,17 @@ export const fr = {
       allLocationsBadge: "Tous emplacements",
     },
   },
+  dashboard: {
+    stockAlerts: {
+      lowStockTitle: "Matières sous le stock minimum",
+      expiringLotsTitle: "Lots proches de la péremption",
+      viewBalances: "Voir les soldes",
+      emptyLowStock: "Aucune matière sous le stock minimum",
+      emptyExpiring: "Aucun lot proche de la péremption",
+      inDays: "dans {days} jours",
+      expiredDays: "périmé depuis {days} jours",
+      today: "expire aujourd’hui",
+      retry: "Réessayer",
+    },
+  },
 } satisfies Messages

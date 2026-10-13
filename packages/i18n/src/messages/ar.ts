@@ -1110,4 +1110,17 @@ export const ar = {
       allLocationsBadge: "كل المواقع",
     },
   },
+  dashboard: {
+    stockAlerts: {
+      lowStockTitle: "المواد تحت الحد الأدنى للمخزون",
+      expiringLotsTitle: "الدفعات القريبة من انتهاء الصلاحية",
+      viewBalances: "عرض الأرصدة",
+      emptyLowStock: "لا توجد مواد تحت الحد الأدنى للمخزون",
+      emptyExpiring: "لا توجد دفعات قريبة من انتهاء الصلاحية",
+      inDays: "خلال {days} يوم",
+      expiredDays: "منتهي الصلاحية منذ {days} يوم",
+      today: "تنتهي الصلاحية اليوم",
+      retry: "إعادة المحاولة",
+    },
+  },
 }
