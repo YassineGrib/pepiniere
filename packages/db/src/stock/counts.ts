@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, eq, sql } from "drizzle-orm"
 
 import {
+  AmbiguousNumberError,
   ConflictError,
   countAdjustments,
   formatScaled,
   NotFoundError,
   parseScaled,
+  parseUserQuantity,
   QTY_SCALE,
   ValidationError,
   type CountLineInput,
@@ -106,13 +108,16 @@ function parseCountedQty(text: string): bigint {
     throw new ValidationError({ counted: "errors.field.decimals" })
   }
   try {
-    const milli = parseScaled(text, QTY_SCALE)
+    const milli = parseUserQuantity(text, QTY_SCALE)
     if (milli < 0n) {
       throw new ValidationError({ counted: "errors.field.range" })
     }
     return milli
   } catch (err) {
     if (err instanceof ValidationError) throw err
+    if (err instanceof AmbiguousNumberError) {
+      throw new ValidationError({ counted: "errors.field.ambiguousNumber" })
+    }
     throw new ValidationError({ counted: "errors.field.number" })
   }
 }
@@ -496,12 +501,6 @@ export async function postCount(
       return { groupId: null }
     }
 
-    const matIds = [...new Set(lines.map((l) => l.materialId))]
-    const matRows = await tx
-      .select({ id: materials.id, baseUnit: materials.baseUnit })
-      .from(materials)
-      .where(inArray(materials.id, matIds))
-    const matMap = new Map(matRows.map((m) => [m.id, m]))
     const lineMap = new Map(lines.map((l) => [l.id, l]))
 
     const reason =
@@ -512,14 +511,11 @@ export async function postCount(
       if (!line) {
         throw new Error("Missing line for adjustment delta")
       }
-      const mat = matMap.get(line.materialId)
-      const baseUnit = mat?.baseUnit ?? "g"
       return {
         materialId: line.materialId,
         locationId: line.locationId,
         lotId: line.lotId,
-        qty: formatScaled(d.deltaMilli, QTY_SCALE),
-        unit: baseUnit,
+        qtyMilli: d.deltaMilli,
         reason,
       }
     })

@@ -149,40 +149,56 @@ export function normalizeStockLine(
     }
   }
 
-  // 5. Quantity parsing and dimension check
+  // 5. Quantity parsing: accepts qty+unit (UI strings) or qtyMilli (internal callers)
   const rawUnit = (source.unit as Unit) ?? material.baseUnit
   const rawQty = source.qty ?? source.quantity
+  const hasQty = !isBlank(rawQty)
+  const hasQtyMilli = !isBlank(source.qtyMilli)
   let qtyMilli = 0n
 
-  if (isBlank(rawQty)) {
-    fieldErrors.qty = "errors.field.required"
-  } else {
-    try {
-      const parsedQtyMilli = entryQtyToMilli(String(rawQty), rawUnit, material.baseUnit)
-      if (kind === "issue" || kind === "transfer" || kind === "scrap") {
-        if (parsedQtyMilli <= 0n) {
-          fieldErrors.qty = "errors.field.range"
-        } else {
-          qtyMilli = -parsedQtyMilli
-        }
-      } else if (kind === "opening" || kind === "receipt") {
-        if (parsedQtyMilli <= 0n) {
-          fieldErrors.qty = "errors.field.range"
-        } else {
-          qtyMilli = parsedQtyMilli
-        }
-      } else if (kind === "adjustment") {
-        if (parsedQtyMilli === 0n) {
-          fieldErrors.qty = "errors.field.range"
-        } else {
-          qtyMilli = parsedQtyMilli
-          if (!lotId && !fieldErrors.lotId) {
-            if (material.tracksLots || qtyMilli > 0n) {
-              fieldErrors.lotId = "errors.stock.lotRequired"
-            }
+  const applyQtyRules = (milli: bigint): void => {
+    if (kind === "issue" || kind === "transfer" || kind === "scrap") {
+      if (milli <= 0n) {
+        fieldErrors.qty = "errors.field.range"
+      } else {
+        qtyMilli = -milli
+      }
+    } else if (kind === "opening" || kind === "receipt") {
+      if (milli <= 0n) {
+        fieldErrors.qty = "errors.field.range"
+      } else {
+        qtyMilli = milli
+      }
+    } else if (kind === "adjustment") {
+      if (milli === 0n) {
+        fieldErrors.qty = "errors.field.range"
+      } else {
+        qtyMilli = milli
+        if (!lotId && !fieldErrors.lotId) {
+          if (material.tracksLots || qtyMilli > 0n) {
+            fieldErrors.lotId = "errors.stock.lotRequired"
           }
         }
       }
+    }
+  }
+
+  if (!hasQty && !hasQtyMilli) {
+    fieldErrors.qty = "errors.field.required"
+  } else if (hasQtyMilli) {
+    try {
+      const v =
+        typeof source.qtyMilli === "bigint"
+          ? source.qtyMilli
+          : BigInt(String(source.qtyMilli).trim())
+      applyQtyRules(v)
+    } catch {
+      fieldErrors.qty = "errors.field.number"
+    }
+  } else {
+    try {
+      const parsedQtyMilli = entryQtyToMilli(String(rawQty), rawUnit, material.baseUnit)
+      applyQtyRules(parsedQtyMilli)
     } catch (error) {
       if (error instanceof ValidationError) {
         Object.assign(fieldErrors, error.fieldErrors)

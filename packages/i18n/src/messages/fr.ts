@@ -240,6 +240,10 @@ export const fr = {
           label: "Format du numéro de lot",
           help: "{YYYY} pour l’année et {#####} pour le compteur. Ex. NUR-2026-00125",
         },
+        purchase_format: {
+          label: "Format du numéro d’achat",
+          help: "{YYYY} pour l’année et {#####} pour le compteur. Ex. ACH-2026-00007",
+        },
       },
       locale: {
         default_language: {
@@ -615,11 +619,13 @@ export const fr = {
     field: {
       required: "Ce champ est obligatoire.",
       number: "Saisissez un nombre valide.",
+      ambiguousNumber: "Nombre ambigu : écrivez 1500 pour mille cinq cents ou 1,5 pour un et demi.",
       range: "Valeur hors de la plage autorisée.",
       money: "Saisissez un montant valide (ex. 3,50).",
       choice: "Choisissez une valeur dans la liste.",
       reference: "L’élément choisi est introuvable ou inactif.",
       decimals: "Trop de décimales.",
+      date: "Saisissez une date valide (AAAA-MM-JJ).",
       slug: "L'identifiant ne doit contenir que des lettres minuscules, chiffres et tirets bas (2 à 60 caractères).",
     },
     stock: {
@@ -635,6 +641,17 @@ export const fr = {
       countNotDraft: "Seul un inventaire en brouillon peut être modifié.",
       countNotFound: "Inventaire de stock introuvable.",
       lotCodeTaken: "Ce code de lot est déjà utilisé pour cette matière.",
+      lotCodeNotAllowed: "Le code de lot n'est pas autorisé pour une matière sans suivi par lot.",
+    },
+    purchase: {
+      notFound: "Achat introuvable.",
+      notDraft: "Seul un achat en brouillon peut être modifié.",
+      invalidStatus: "Cette action n'est pas autorisée pour le statut actuel de l'achat.",
+      overReceipt: "La quantité reçue dépasse la quantité restante ({remaining}).",
+      noItems: "L'achat doit contenir au moins une ligne.",
+      alreadyReceived: "Impossible d'annuler un achat ayant déjà fait l'objet d'une réception.",
+      receiptConsumed: "Impossible d'annuler cette réception car des matières ont déjà été consommées.",
+      receiptNotFound: "Réception introuvable.",
     },
     policy: {
       invalid: "Valeur invalide pour cette politique.",
@@ -914,6 +931,7 @@ export const fr = {
       filterLocation: "Emplacement",
       filterType: "Type de mouvement",
       loadMore: "Charger plus",
+      loadMoreError: "Erreur lors du chargement de mouvements supplémentaires.",
       empty: "Aucun mouvement de stock enregistré.",
       reverseAction: "Contrepasser",
       reversalBadge: "Contrepassé",
@@ -988,6 +1006,7 @@ export const fr = {
       removeLine: "Supprimer la ligne",
       submit: "Enregistrer",
       cancel: "Annuler",
+      retry: "Réessayer",
     },
     sheet: {
       title: {
@@ -1005,10 +1024,13 @@ export const fr = {
       selectLot: "Sélectionnez un lot...",
       fifoOption: "Automatique (FIFO)",
       unitPrice: "Prix unitaire (DZD)",
+      unitPriceWithUnit: "Prix unitaire (DA/{unit})",
     },
     reverseDialog: {
       title: "Confirmer la contrepassation",
+      titleGroup: "Contrepasser cette écriture ({count} mouvements)",
       description: "Un mouvement inverse sera créé pour annuler cette opération selon les politiques de gestion des stocks.",
+      movementsToReverse: "Mouvements inclus dans cette écriture :",
       reasonLabel: "Motif de contrepassation",
       reasonPlaceholder: "Indiquez la raison de l'annulation...",
       confirm: "Confirmer la contrepassation",

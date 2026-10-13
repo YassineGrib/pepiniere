@@ -7,6 +7,7 @@ import {
 } from "react"
 import { Link } from "@tanstack/react-router"
 import {
+  AlertCircle,
   ArrowLeft,
   Check,
   ExternalLink,
@@ -74,6 +75,7 @@ import {
   formatQuantity,
   getLineDisplayUnit,
   getUnitLabel,
+  interpolateStockError,
 } from "./quantity-format"
 
 export function CountEditor({
@@ -81,17 +83,21 @@ export function CountEditor({
   permissions = [],
   formOptions,
   weightUnit = "ton",
+  onSaved,
 }: {
   countId: string
   permissions?: readonly string[]
   formOptions?: StockFormOptions
   weightUnit?: "ton" | "kg"
+  onSaved?: () => void
 }) {
   const { t, locale } = useI18n()
   const canAdjust = permissions.includes("stock.adjust")
 
   const [detail, setDetail] = useState<CountDetailDto | null>(null)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
+  const [topError, setTopError] = useState<string | null>(null)
+  const [lineErrors, setLineErrors] = useState<Record<string, string>>({})
 
   // Add line dialog state
   const [addDialogOpen, setAddDialogOpen] = useState<boolean>(false)
@@ -202,6 +208,8 @@ export function CountEditor({
     if (!detail) return
     setPostSubmitting(true)
     setPostError(null)
+    setTopError(null)
+    setLineErrors({})
 
     const result = await callAction(() =>
       postCountFn({
@@ -214,8 +222,46 @@ export function CountEditor({
     if (result.ok) {
       setPostDialogOpen(false)
       void load()
+      onSaved?.()
     } else {
-      setPostError(result.error.key)
+      const fieldErrors = result.error.fieldErrors
+      if (fieldErrors) {
+        const entries = Object.entries(fieldErrors)
+        if (entries.length > 0 && entries[0]) {
+          const [fieldKey, errKey] = entries[0]
+          const diffLines = detail.lines.filter(
+            (l) => l.difference !== null && parseScaled(l.difference, QTY_SCALE) !== 0n
+          )
+          const match = /^lines\.(\d+)/.exec(fieldKey)
+          const lineIdx = match && match[1] !== undefined ? Number(match[1]) : -1
+          const targetLine = lineIdx >= 0 && lineIdx < diffLines.length ? diffLines[lineIdx] : undefined
+
+          const errorMsg = interpolateStockError(
+            errKey,
+            result.error.params,
+            targetLine?.baseUnit,
+            locale,
+            t,
+            weightUnit
+          )
+
+          const fullMsg = targetLine
+            ? `${targetLine.materialName}: ${errorMsg}`
+            : errorMsg
+
+          if (targetLine) {
+            setLineErrors({ [targetLine.id]: errorMsg })
+          }
+
+          setPostError(fullMsg)
+          setTopError(fullMsg)
+          return
+        }
+      }
+
+      const fallback = t(result.error.key as MessageKey)
+      setPostError(fallback)
+      setTopError(fallback)
     }
   }
 
@@ -308,6 +354,16 @@ export function CountEditor({
 
   return (
     <div className="space-y-4">
+      {topError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{topError}</span>
+        </div>
+      )}
+
       {/* Back and Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -472,6 +528,7 @@ export function CountEditor({
                     countId={detail.id}
                     locale={locale}
                     weightUnit={weightUnit}
+                    externalError={lineErrors[line.id]}
                     onLineSaved={handleLineSaved}
                   />
                 ))
@@ -645,7 +702,7 @@ export function CountEditor({
 
           {postError && (
             <p className="text-xs text-destructive font-medium">
-              {t(postError as MessageKey)}
+              {postError}
             </p>
           )}
 
@@ -728,6 +785,7 @@ function CountLineRow({
   countId,
   locale,
   weightUnit,
+  externalError,
   onLineSaved,
 }: {
   line: CountDetailLineDto
@@ -736,6 +794,7 @@ function CountLineRow({
   countId: string
   locale: Locale
   weightUnit: "ton" | "kg"
+  externalError?: string | null
   onLineSaved: (
     lineId: string,
     countedQty: string | null,
@@ -748,8 +807,8 @@ function CountLineRow({
   const unitLabel = getUnitLabel(displayUnit, locale)
 
   const initialDisplay = useMemo(
-    () => baseQtyToDisplayValue(line.countedQty, displayUnit, locale),
-    [line.countedQty, displayUnit, locale]
+    () => baseQtyToDisplayValue(line.countedQty, displayUnit),
+    [line.countedQty, displayUnit]
   )
 
   const [value, setValue] = useState<string>(initialDisplay)
@@ -757,13 +816,13 @@ function CountLineRow({
   const [rowError, setRowError] = useState<string | null>(null)
 
   useEffect(() => {
-    setValue(baseQtyToDisplayValue(line.countedQty, displayUnit, locale))
-  }, [line.countedQty, displayUnit, locale])
+    setValue(baseQtyToDisplayValue(line.countedQty, displayUnit))
+  }, [line.countedQty, displayUnit])
 
   const handleBlur = async () => {
     if (!canEdit) return
 
-    const currentBase = baseQtyToDisplayValue(line.countedQty, displayUnit, locale)
+    const currentBase = baseQtyToDisplayValue(line.countedQty, displayUnit)
     if (value.trim() === currentBase.trim()) {
       return
     }
@@ -848,6 +907,8 @@ function CountLineRow({
     return <span className="text-muted-foreground">{formatted}</span>
   }, [line.difference, displayUnit, locale])
 
+  const displayError = rowError || externalError
+
   return (
     <TableRow>
       <TableCell className="font-medium">{line.materialName}</TableCell>
@@ -886,7 +947,7 @@ function CountLineRow({
                 }}
                 placeholder="—"
                 className={`pe-10 text-end font-mono text-sm h-8 ${
-                  rowError ? "border-destructive focus-visible:ring-destructive" : ""
+                  displayError ? "border-destructive focus-visible:ring-destructive" : ""
                 }`}
               />
               <span className="absolute end-2 text-xs text-muted-foreground pointer-events-none select-none">
@@ -897,9 +958,9 @@ function CountLineRow({
                 )}
               </span>
             </div>
-            {rowError && (
+            {displayError && (
               <span className="text-[11px] text-destructive leading-tight">
-                {rowError}
+                {displayError}
               </span>
             )}
           </div>

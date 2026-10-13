@@ -46,6 +46,7 @@ function getStockErrorKeys(): string[] {
     "errors.stock.countNotDraft",
     "errors.stock.countNotFound",
     "errors.stock.lotCodeTaken",
+    "errors.stock.lotCodeNotAllowed",
   ])
 
   const dirUrls = [
@@ -198,5 +199,32 @@ describe("stock labels, movement types, kinds, scrap reasons, errors and nav", (
       expect(typeof frVal).toBe("string")
       expect(frVal.trim().length).toBeGreaterThan(0)
     }
+  })
+
+  it("covers new stock review strings in Arabic and French", () => {
+    expect(ar.errors.stock.lotCodeNotAllowed).toBeDefined()
+    expect(fr.errors.stock.lotCodeNotAllowed).toBeDefined()
+    expect(tAr("errors.stock.lotCodeNotAllowed")).toBe(ar.errors.stock.lotCodeNotAllowed)
+    expect(tFr("errors.stock.lotCodeNotAllowed")).toBe(fr.errors.stock.lotCodeNotAllowed)
+
+    expect(ar.stock.reverseDialog.titleGroup).toBeDefined()
+    expect(fr.stock.reverseDialog.titleGroup).toBeDefined()
+    expect(tAr("stock.reverseDialog.titleGroup", { count: 3 })).toContain("3")
+    expect(tFr("stock.reverseDialog.titleGroup", { count: 3 })).toContain("3")
+
+    expect(ar.stock.sheet.unitPriceWithUnit).toBeDefined()
+    expect(fr.stock.sheet.unitPriceWithUnit).toBeDefined()
+    expect(tAr("stock.sheet.unitPriceWithUnit", { unit: "كغ" })).toContain("كغ")
+    expect(tFr("stock.sheet.unitPriceWithUnit", { unit: "kg" })).toContain("kg")
+
+    expect(ar.stock.actions.retry).toBeDefined()
+    expect(fr.stock.actions.retry).toBeDefined()
+    expect(tAr("stock.actions.retry")).toBe(ar.stock.actions.retry)
+    expect(tFr("stock.actions.retry")).toBe(fr.stock.actions.retry)
+
+    expect(ar.stock.movements.loadMoreError).toBeDefined()
+    expect(fr.stock.movements.loadMoreError).toBeDefined()
+    expect(tAr("stock.movements.loadMoreError")).toBe(ar.stock.movements.loadMoreError)
+    expect(tFr("stock.movements.loadMoreError")).toBe(fr.stock.movements.loadMoreError)
   })
 })

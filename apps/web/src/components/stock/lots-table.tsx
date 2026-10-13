@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { Lock } from "lucide-react"
+import { Lock, RotateCcw } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import {
@@ -93,6 +94,21 @@ export function LotsTable({
     )
   }
 
+  if (loadError) {
+    return (
+      <Card className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+        <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <RotateCcw className="size-6" />
+        </div>
+        <h3 className="text-lg font-semibold">{t(loadError)}</h3>
+        <Button variant="outline" onClick={() => void load()}>
+          <RotateCcw className="me-2 size-4" />
+          {t("stock.actions.retry")}
+        </Button>
+      </Card>
+    )
+  }
+
   const colSpan = hasCostColumn ? 7 : 6
 
   return (
@@ -173,8 +189,7 @@ export function LotsTable({
                 </TableRow>
               ) : (
                 rows.map((row) => {
-                  const mat = formOptions?.materials.find((m) => m.id === row.materialId)
-                  const baseUnit = mat?.baseUnit ?? "g"
+                  const baseUnit = row.baseUnit
                   const receivedDateFormatted = row.receivedAt ? row.receivedAt.slice(0, 10) : "—"
 
                   return (

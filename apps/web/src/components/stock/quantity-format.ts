@@ -19,13 +19,25 @@ export type QuantityDisplay = {
 }
 
 /**
- * Formats a number with locale thousands grouping and locale decimal comma,
- * trimming trailing zeros up to 3 decimals.
+ * Formats a number with locale thousands grouping (space) and decimal comma,
+ * trimming trailing zeros up to 3 decimals using fr-DZ formatting.
  */
-export function formatStockNumber(val: number, locale: Locale): string {
+export function formatStockNumber(val: number, _locale?: Locale): string {
   const rounded = Number(val.toFixed(3))
-  return new Intl.NumberFormat(intlLocale(locale), {
+  return new Intl.NumberFormat("fr-DZ", {
     useGrouping: true,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 3,
+  }).format(rounded)
+}
+
+/**
+ * Formats a number for editable inputs: decimal comma, NO thousands grouping ("1500,5").
+ */
+export function formatStockInputNumber(val: number): string {
+  const rounded = Number(val.toFixed(3))
+  return new Intl.NumberFormat("fr-DZ", {
+    useGrouping: false,
     minimumFractionDigits: 0,
     maximumFractionDigits: 3,
   }).format(rounded)
@@ -289,8 +301,7 @@ export function formatLineDifference(
  */
 export function baseQtyToDisplayValue(
   rawBaseQty: string | number | bigint | null | undefined,
-  displayUnit: Unit,
-  locale: Locale
+  displayUnit: Unit
 ): string {
   if (rawBaseQty === null || rawBaseQty === undefined || rawBaseQty === "") {
     return ""
@@ -319,7 +330,7 @@ export function baseQtyToDisplayValue(
   }
 
   const rounded = Number(displayVal.toFixed(3))
-  return formatStockNumber(rounded, locale)
+  return formatStockInputNumber(rounded)
 }
 
 /**

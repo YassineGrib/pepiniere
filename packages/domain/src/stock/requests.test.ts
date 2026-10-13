@@ -398,4 +398,89 @@ describe("normalizeStockLine", () => {
     expect(res.newLot?.expiryDate).toBe("2027-01-01")
     expect(res.newLot?.lotCode).toBeNull()
   })
+
+  test("adjustment with qtyMilli -5_000_000n succeeds and bypasses text parsing", () => {
+    const res = normalizeStockLine(
+      "adjustment",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: -5_000_000n,
+        reason: "inventaire annuel",
+      },
+      untrackedMaterial
+    )
+    expect(res.qtyMilli).toBe(-5_000_000n)
+    expect(res.lotId).toBeNull()
+  })
+
+  test("opening with qtyMilli succeeds and bypasses text parsing", () => {
+    const res = normalizeStockLine(
+      "opening",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 10_000_000n,
+        costMicro: 5_000_000n,
+      },
+      untrackedMaterial
+    )
+    expect(res.qtyMilli).toBe(10_000_000n)
+    expect(res.costMicro).toBe(5_000_000n)
+  })
+
+  test("qtyMilli 0 rejected with errors.field.range", () => {
+    const adjErrors = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "adjustment",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 0n,
+          reason: "zero delta",
+        },
+        untrackedMaterial
+      )
+    )
+    expect(adjErrors.qty).toBe("errors.field.range")
+
+    const openErrors = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "opening",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qtyMilli: 0n,
+          costMicro: 1_000_000n,
+        },
+        untrackedMaterial
+      )
+    )
+    expect(openErrors.qty).toBe("errors.field.range")
+  })
+
+  test("qtyMilli as integer string and positive issue stored negative", () => {
+    const resIssue = normalizeStockLine(
+      "issue",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: "5000000",
+      },
+      untrackedMaterial
+    )
+    expect(resIssue.qtyMilli).toBe(-5_000_000n)
+
+    const resAdjStr = normalizeStockLine(
+      "adjustment",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: "-5000000",
+        reason: "string delta",
+      },
+      untrackedMaterial
+    )
+    expect(resAdjStr.qtyMilli).toBe(-5_000_000n)
+  })
 })

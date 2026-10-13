@@ -49,10 +49,12 @@ export function MovementsTable({
   formOptions,
   permissions = [],
   weightUnit = "ton",
+  onRefreshOptions,
 }: {
   formOptions?: StockFormOptions
   permissions?: readonly string[]
   weightUnit?: "ton" | "kg"
+  onRefreshOptions?: () => void
 }) {
   const { t, locale } = useI18n()
 
@@ -63,6 +65,7 @@ export function MovementsTable({
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null)
 
   const [materialFilter, setMaterialFilter] = useState<string>("")
   const [locationFilter, setLocationFilter] = useState<string>("")
@@ -103,6 +106,7 @@ export function MovementsTable({
   const handleLoadMore = async () => {
     if (!nextCursor || loadingMore) return
     setLoadingMore(true)
+    setLoadMoreError(null)
     try {
       const res = await getMovements({
         data: {
@@ -115,6 +119,9 @@ export function MovementsTable({
       })
       setRows((prev) => (prev ? [...prev, ...res.rows] : res.rows))
       setNextCursor(res.nextCursor)
+    } catch (failure) {
+      const key = rejectionKey(failure) as MessageKey
+      setLoadMoreError(t(key))
     } finally {
       setLoadingMore(false)
     }
@@ -171,6 +178,21 @@ export function MovementsTable({
         <p className="text-sm text-muted-foreground max-w-md">
           {t("stock.noAccessDescription")}
         </p>
+      </Card>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <Card className="flex flex-col items-center justify-center p-8 text-center space-y-3">
+        <div className="flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <RotateCcw className="size-6" />
+        </div>
+        <h3 className="text-lg font-semibold">{t(loadError)}</h3>
+        <Button variant="outline" onClick={() => void load()}>
+          <RotateCcw className="me-2 size-4" />
+          {t("stock.actions.retry")}
+        </Button>
       </Card>
     )
   }
@@ -365,8 +387,7 @@ export function MovementsTable({
                 </TableRow>
               ) : (
                 rows.map((row) => {
-                  const mat = formOptions?.materials.find((m) => m.id === row.materialId)
-                  const baseUnit = mat?.baseUnit ?? "g"
+                  const baseUnit = row.baseUnit
                   const dateFormatted = row.postedAt ? row.postedAt.slice(0, 16).replace("T", " ") : "—"
 
                   const isReversal = Boolean(row.reversesId)
@@ -445,7 +466,10 @@ export function MovementsTable({
         </div>
 
         {nextCursor && (
-          <div className="flex justify-center p-4 border-t">
+          <div className="flex flex-col items-center gap-2 p-4 border-t">
+            {loadMoreError && (
+              <p className="text-xs text-destructive">{loadMoreError}</p>
+            )}
             <Button
               type="button"
               variant="outline"
@@ -467,7 +491,10 @@ export function MovementsTable({
           options={formOptions}
           weightUnit={weightUnit}
           onOpenChange={setSheetOpen}
-          onSaved={() => void load()}
+          onSaved={() => {
+            void load()
+            onRefreshOptions?.()
+          }}
         />
       )}
 
@@ -475,8 +502,12 @@ export function MovementsTable({
       <ReverseDialog
         open={reverseDialogOpen}
         movement={reverseTarget}
+        weightUnit={weightUnit}
         onOpenChange={setReverseDialogOpen}
-        onSuccess={() => void load()}
+        onSuccess={() => {
+          void load()
+          onRefreshOptions?.()
+        }}
       />
     </div>
   )

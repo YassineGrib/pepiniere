@@ -30,6 +30,17 @@ export function roundHalfAwayFromZero(num: bigint, den: bigint): bigint {
 }
 
 /**
+ * Thrown when a user-entered quantity is ambiguous between thousands separator and decimal
+ * (e.g. "1.500" where users in Algeria often write thousands with a dot).
+ */
+export class AmbiguousNumberError extends RangeError {
+  constructor(message = "Ambiguous number format") {
+    super(message)
+    this.name = "AmbiguousNumberError"
+  }
+}
+
+/**
  * Parses numeric text (e.g. "123.456", "123,456", "-50.000") into a bigint with the given scale.
  * Throws RangeError if format is invalid or if there are more decimal places than scale.
  */
@@ -57,6 +68,25 @@ export function parseScaled(text: string, scale: number): bigint {
 }
 
 /**
+ * Parses user-typed numeric quantity with safety check for ambiguous separator usage.
+ * A value whose only separator is a single "." followed by exactly 3 digits
+ * (regex /^-?\d+\.\d{3}$/ after removing spaces) is ambiguous (1000x silent error
+ * risk in Algeria) and throws AmbiguousNumberError.
+ */
+export function parseUserQuantity(text: string, scale: number): bigint {
+  const trimmed = text.trim()
+  if (trimmed.includes(".") && trimmed.includes(",")) {
+    throw new RangeError(`Invalid scaled number: "${text}"`)
+  }
+  const clean = trimmed.replace(/[\s\u00A0\u202F]/g, "")
+  if (/^[+-]?\d+\.\d{3}$/.test(clean)) {
+    throw new AmbiguousNumberError(`Ambiguous quantity: "${text}"`)
+  }
+  const normalized = clean.startsWith("+") ? clean.slice(1) : clean
+  return parseScaled(normalized, scale)
+}
+
+/**
  * Formats a bigint scaled integer into a decimal string with fixed decimal places.
  */
 export function formatScaled(value: bigint, scale: number): string {
@@ -81,6 +111,7 @@ export function movementValue(qtyMilli: bigint, costMicro: bigint): bigint {
  * Converts user input quantity to milli base units (qtyMilli).
  * Validates unit dimension against material baseUnit (cross-dimension -> errors.stock.unitMismatch).
  * Accepts French comma or dot. At most 3 decimals in entry value (else errors.field.decimals).
+ * Rejects ambiguous input where only separator is a single dot followed by 3 digits (errors.field.ambiguousNumber).
  */
 export function entryQtyToMilli(value: string, unit: Unit, baseUnit: BaseUnit): bigint {
   if (UNIT_DIMENSION[unit] !== UNIT_DIMENSION[baseUnit]) {
@@ -90,27 +121,23 @@ export function entryQtyToMilli(value: string, unit: Unit, baseUnit: BaseUnit): 
   if (!trimmed) {
     throw new ValidationError({ qty: "errors.field.required" })
   }
-  if (trimmed.includes(".") && trimmed.includes(",")) {
-    throw new ValidationError({ qty: "errors.field.number" })
+  let entryMilli: bigint
+  try {
+    entryMilli = parseUserQuantity(trimmed, QTY_SCALE)
+  } catch (err) {
+    if (err instanceof AmbiguousNumberError) {
+      throw new ValidationError({ qty: "errors.field.ambiguousNumber" })
+    }
+    if (err instanceof RangeError) {
+      if (err.message.startsWith("Too many decimal places")) {
+        throw new ValidationError({ qty: "errors.field.decimals" })
+      }
+      throw new ValidationError({ qty: "errors.field.number" })
+    }
+    throw err
   }
-  const clean = trimmed.replace(/[\s\u00A0\u202F]/g, "").replace(",", ".")
-  const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(clean)
-  if (!match) {
-    throw new ValidationError({ qty: "errors.field.number" })
-  }
-  const sign = match[1]
-  const wholeStr = match[2]
-  const fracStr = match[3] ?? ""
-  if (!wholeStr) {
-    throw new ValidationError({ qty: "errors.field.number" })
-  }
-  if (fracStr.length > 3) {
-    throw new ValidationError({ qty: "errors.field.decimals" })
-  }
-  const entryMilli = BigInt(wholeStr) * 1000n + BigInt(fracStr.padEnd(3, "0"))
   const factor = BigInt(BASE_FACTOR[unit])
-  const absMilli = entryMilli * factor
-  return sign === "-" ? -absMilli : absMilli
+  return entryMilli * factor
 }
 
 /**

@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 
 import {
   materialLots,
@@ -28,14 +28,10 @@ import {
 } from "@workspace/db"
 import {
   can,
-  suggestLots,
-  parseScaled,
   formatScaled,
   QTY_SCALE,
-  COST_SCALE,
   STOCK_MOVEMENT_KINDS,
   type StockMovementKind,
-  type LotBalance,
   type BaseUnit,
 } from "@workspace/domain"
 
@@ -43,7 +39,13 @@ import { action, type ActionResult } from "./action"
 import { tenantFn } from "./tenant"
 
 export type BalanceRowDto = BalanceRow
-export type LotRowDto = LotRow
+export type LotRowDto = Omit<LotRow, "baseUnit"> & {
+  baseUnit: BaseUnit
+}
+
+function isBaseUnit(value: unknown): value is BaseUnit {
+  return value === "g" || value === "ml" || value === "unit"
+}
 
 export type CountSummaryRowDto = {
   id: string
@@ -81,6 +83,7 @@ export type MovementRowDto = {
   type: string
   materialId: string
   materialName: string
+  baseUnit: BaseUnit
   lotCode: string
   isAuto: boolean
   locationId: string
@@ -165,7 +168,11 @@ export const getLots = createServerFn({ method: "GET" })
   .validator((input: unknown) => getLotsInput.parse(input))
   .handler(async ({ context, data }): Promise<{ rows: LotRowDto[] }> => {
     try {
-      const rows = await listLots(context.appDb, context.tenant, data ?? undefined)
+      const result = await listLots(context.appDb, context.tenant, data ?? undefined)
+      const rows: LotRowDto[] = result.map((r) => ({
+        ...r,
+        baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
+      }))
       return { rows }
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
@@ -177,6 +184,7 @@ export const getLots = createServerFn({ method: "GET" })
 
 const getMovementsInput = z
   .object({
+    groupId: z.string().optional(),
     materialId: z.string().optional(),
     locationId: z.string().optional(),
     type: z.string().optional(),
@@ -195,6 +203,7 @@ export const getMovements = createServerFn({ method: "GET" })
       const result = await listMovements(context.appDb, context.tenant, data ?? undefined)
       const rows: MovementRowDto[] = result.rows.map((r) => ({
         ...r,
+        baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
         postedAt: r.postedAt instanceof Date ? r.postedAt.toISOString() : String(r.postedAt),
       }))
       return { rows, nextCursor: result.nextCursor }
@@ -246,72 +255,105 @@ export const getStockFormOptions = createServerFn({ method: "GET" })
         .where(eq(stockLocations.active, true))
         .orderBy(asc(stockLocations.name))
 
+      const lotRows = await tx
+        .select({
+          id: materialLots.id,
+          materialId: materialLots.materialId,
+          lotCode: materialLots.lotCode,
+          isAuto: materialLots.isAuto,
+          expiryDate: materialLots.expiryDate,
+          receivedAt: materialLots.receivedAt,
+        })
+        .from(materialLots)
+        .innerJoin(materials, eq(materialLots.materialId, materials.id))
+        .where(eq(materials.active, true))
+        .orderBy(asc(materialLots.lotCode))
+
       const balanceRows = await tx
         .select({
           lotId: stockBalances.lotId,
           materialId: stockBalances.materialId,
           locationId: stockBalances.locationId,
           onHand: stockBalances.onHand,
-          lotCode: materialLots.lotCode,
-          isAuto: materialLots.isAuto,
-          expiryDate: materialLots.expiryDate,
-          receivedAt: materialLots.receivedAt,
-          unitCost: materialLots.unitCost,
         })
         .from(stockBalances)
-        .innerJoin(materialLots, eq(stockBalances.lotId, materialLots.id))
         .innerJoin(materials, eq(stockBalances.materialId, materials.id))
         .innerJoin(stockLocations, eq(stockBalances.locationId, stockLocations.id))
         .where(
           and(
             eq(materials.active, true),
-            eq(stockLocations.active, true),
-            sql`coalesce(${stockBalances.onHand}::numeric, 0) > 0`
+            eq(stockLocations.active, true)
           )
         )
 
+      const balanceMap = new Map<string, string>()
+      for (const b of balanceRows) {
+        balanceMap.set(`${b.lotId}:${b.locationId}`, b.onHand)
+      }
+
       const groups = new Map<
         string,
-        Array<{ row: (typeof balanceRows)[number]; balance: LotBalance }>
+        Array<{
+          lotId: string
+          materialId: string
+          locationId: string
+          lotCode: string
+          isAuto: boolean
+          expiryDate: string | null
+          receivedAt: Date
+          onHand: string
+        }>
       >()
 
-      for (const b of balanceRows) {
-        const key = `${b.materialId}:${b.locationId}`
-        let group = groups.get(key)
-        if (!group) {
-          group = []
-          groups.set(key, group)
+      for (const loc of locationRows) {
+        for (const lot of lotRows) {
+          const key = `${lot.materialId}:${loc.id}`
+          let group = groups.get(key)
+          if (!group) {
+            group = []
+            groups.set(key, group)
+          }
+          const onHand = balanceMap.get(`${lot.id}:${loc.id}`) ?? formatScaled(0n, QTY_SCALE)
+          group.push({
+            lotId: lot.id,
+            materialId: lot.materialId,
+            locationId: loc.id,
+            lotCode: lot.lotCode,
+            isAuto: lot.isAuto,
+            expiryDate: lot.expiryDate,
+            receivedAt: lot.receivedAt,
+            onHand,
+          })
         }
-        group.push({
-          row: b,
-          balance: {
-            lotId: b.lotId,
-            receivedAt: b.receivedAt,
-            expiryDate: b.expiryDate,
-            onHandMilli: parseScaled(b.onHand, QTY_SCALE),
-            unitCostMicro: parseScaled(b.unitCost ?? "0", COST_SCALE),
-          },
-        })
       }
 
       const sortedLots: StockLotOption[] = []
       for (const group of groups.values()) {
-        const suggested = suggestLots(group.map((g) => g.balance))
-        const rowMap = new Map(group.map((g) => [g.row.lotId, g.row]))
-        for (const item of suggested) {
-          const row = rowMap.get(item.lotId)
-          if (row) {
-            sortedLots.push({
-              id: row.lotId,
-              materialId: row.materialId,
-              locationId: row.locationId,
-              lotCode: row.lotCode,
-              isAuto: row.isAuto,
-              expiryDate: row.expiryDate,
-              onHand: formatScaled(item.onHandMilli, QTY_SCALE),
-              receivedAt: row.receivedAt.toISOString(),
-            })
+        const sorted = group.slice().sort((a, b) => {
+          if (a.expiryDate !== null && b.expiryDate !== null) {
+            const cmp = a.expiryDate.localeCompare(b.expiryDate)
+            if (cmp !== 0) return cmp
+          } else if (a.expiryDate !== null && b.expiryDate === null) {
+            return -1
+          } else if (a.expiryDate === null && b.expiryDate !== null) {
+            return 1
           }
+          const timeDiff = a.receivedAt.getTime() - b.receivedAt.getTime()
+          if (timeDiff !== 0) return timeDiff
+          return a.lotId.localeCompare(b.lotId)
+        })
+
+        for (const item of sorted) {
+          sortedLots.push({
+            id: item.lotId,
+            materialId: item.materialId,
+            locationId: item.locationId,
+            lotCode: item.lotCode,
+            isAuto: item.isAuto,
+            expiryDate: item.expiryDate,
+            onHand: item.onHand,
+            receivedAt: item.receivedAt.toISOString(),
+          })
         }
       }
 
@@ -356,7 +398,7 @@ export const postStockFn = createServerFn({ method: "POST" })
 
 const reverseStockInput = z.object({
   movementId: z.string().uuid(),
-  reason: z.string().min(1).max(500),
+  reason: z.string().min(1).max(200),
 })
 
 export const reverseStockFn = createServerFn({ method: "POST" })

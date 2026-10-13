@@ -21,6 +21,8 @@ import {
 } from "@workspace/ui/components/sheet"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
+  parseScaled,
+  QTY_SCALE,
   SCRAP_REASONS,
   type ScrapReason,
   type StockMovementKind,
@@ -35,7 +37,11 @@ import {
   type StockFormOptions,
   type StockMaterialOption,
 } from "@/server/stock"
-import { formatQuantity, interpolateStockError } from "./quantity-format"
+import {
+  formatQuantity,
+  getUnitLabel,
+  interpolateStockError,
+} from "./quantity-format"
 
 export type LineDraft = {
   id: string
@@ -245,9 +251,12 @@ export function MovementSheet({
 
       if (kind === "opening") {
         lineObj.unitPrice = line.unitPrice || undefined
+        const selectedMat = materialMap.get(line.materialId)
+        const tracksLots = selectedMat?.tracksLots ?? false
+        const tracksExpiry = selectedMat?.tracksExpiry ?? false
         lineObj.newLot = {
-          lotCode: line.lotCode ? line.lotCode.trim() : null,
-          expiryDate: line.expiryDate ? line.expiryDate.trim() : null,
+          lotCode: tracksLots && line.lotCode ? line.lotCode.trim() : null,
+          expiryDate: tracksExpiry && line.expiryDate ? line.expiryDate.trim() : null,
           germinationPct: line.germinationPct ? Number(line.germinationPct) : null,
         }
       }
@@ -314,9 +323,18 @@ export function MovementSheet({
                 label: t(`stock.units.${u}` as MessageKey),
               }))
 
-              const availableLots = options.lots.filter(
-                (l) => l.materialId === line.materialId && l.locationId === line.locationId
-              )
+              const availableLots = options.lots
+                .filter(
+                  (l) => l.materialId === line.materialId && l.locationId === line.locationId
+                )
+                .filter((l) => {
+                  if (kind === "adjustment") return true
+                  try {
+                    return parseScaled(l.onHand, QTY_SCALE) > 0n
+                  } catch {
+                    return Number(l.onHand) > 0
+                  }
+                })
 
               const canFifo =
                 selectedMat &&
@@ -526,60 +544,59 @@ export function MovementSheet({
 
                   {/* New Lot fields (for opening) */}
                   {kind === "opening" && (
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <Label htmlFor={`line-${idx}-lot-code`}>
-                          {t("stock.columns.lotCode")}
-                          {selectedMat?.tracksLots && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {selectedMat?.tracksLots && (
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`line-${idx}-lot-code`}>
+                            {t("stock.columns.lotCode")}
                             <span className="text-destructive"> *</span>
-                          )}
-                        </Label>
-                        <Input
-                          id={`line-${idx}-lot-code`}
-                          value={line.lotCode}
-                          placeholder={selectedMat?.tracksLots ? "" : t("stock.badges.auto")}
-                          aria-invalid={Boolean(lotCodeError)}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, lotCode: e.target.value } : l
+                          </Label>
+                          <Input
+                            id={`line-${idx}-lot-code`}
+                            value={line.lotCode}
+                            aria-invalid={Boolean(lotCodeError)}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((l, i) =>
+                                  i === idx ? { ...l, lotCode: e.target.value } : l
+                                )
                               )
-                            )
-                          }
-                        />
-                        {lotCodeError && (
-                          <p className="text-xs text-destructive">
-                            {t(lotCodeError as MessageKey)}
-                          </p>
-                        )}
-                      </div>
+                            }
+                          />
+                          {lotCodeError && (
+                            <p className="text-xs text-destructive">
+                              {t(lotCodeError as MessageKey)}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
-                      <div className="space-y-1.5">
-                        <Label htmlFor={`line-${idx}-expiry`}>
-                          {t("stock.columns.expiryDate")}
-                          {selectedMat?.tracksExpiry && (
+                      {selectedMat?.tracksExpiry && (
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`line-${idx}-expiry`}>
+                            {t("stock.columns.expiryDate")}
                             <span className="text-destructive"> *</span>
-                          )}
-                        </Label>
-                        <Input
-                          id={`line-${idx}-expiry`}
-                          type="date"
-                          value={line.expiryDate}
-                          aria-invalid={Boolean(expiryError)}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, expiryDate: e.target.value } : l
+                          </Label>
+                          <Input
+                            id={`line-${idx}-expiry`}
+                            type="date"
+                            value={line.expiryDate}
+                            aria-invalid={Boolean(expiryError)}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((l, i) =>
+                                  i === idx ? { ...l, expiryDate: e.target.value } : l
+                                )
                               )
-                            )
-                          }
-                        />
-                        {expiryError && (
-                          <p className="text-xs text-destructive">
-                            {t(expiryError as MessageKey)}
-                          </p>
-                        )}
-                      </div>
+                            }
+                          />
+                          {expiryError && (
+                            <p className="text-xs text-destructive">
+                              {t(expiryError as MessageKey)}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       <div className="space-y-1.5">
                         <Label htmlFor={`line-${idx}-germination`}>
@@ -684,7 +701,11 @@ export function MovementSheet({
                     {kind === "opening" && (
                       <div className="space-y-1.5">
                         <Label htmlFor={`line-${idx}-unit-price`}>
-                          {t("stock.sheet.unitPrice")}
+                          {line.unit
+                            ? t("stock.sheet.unitPriceWithUnit", {
+                                unit: getUnitLabel(line.unit as Unit, locale),
+                              })
+                            : t("stock.sheet.unitPrice")}
                           <span className="text-destructive"> *</span>
                         </Label>
                         <Input

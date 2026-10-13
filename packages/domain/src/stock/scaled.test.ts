@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest"
 
 import {
+  AmbiguousNumberError,
   COST_SCALE,
   costMicroToEntryPrice,
   entryPriceToCostMicro,
@@ -8,6 +9,7 @@ import {
   formatScaled,
   movementValue,
   parseScaled,
+  parseUserQuantity,
   QTY_SCALE,
   roundHalfAwayFromZero,
 } from "./scaled.ts"
@@ -39,6 +41,7 @@ describe("scaled math and constants", () => {
     expect(parseScaled("-1,500", 3)).toBe(-1500n)
     expect(parseScaled("0", 3)).toBe(0n)
     expect(parseScaled("0,500000", 6)).toBe(500000n)
+    expect(parseScaled("40000.000", 3)).toBe(40_000_000n)
     expect(() => parseScaled("1.2345", 3)).toThrow(RangeError)
     expect(() => parseScaled("abc", 3)).toThrow(RangeError)
   })
@@ -64,6 +67,36 @@ describe("scaled math and constants", () => {
     expect(formatScaled(500000n, 6)).toBe("0.500000")
     expect(formatScaled(42n, 0)).toBe("42")
     expect(formatScaled(-42n, 0)).toBe("-42")
+  })
+})
+
+describe("parseUserQuantity", () => {
+  test("rejects ambiguous quantities where only separator is a single dot followed by 3 digits", () => {
+    expect(() => parseUserQuantity("1.500", 3)).toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity("-1.500", 3)).toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity("+1.500", 3)).toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity(" 1.500 ", 3)).toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity("40000.000", 3)).toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity("0.500", 3)).toThrow(AmbiguousNumberError)
+  })
+
+  test("AmbiguousNumberError inherits from RangeError", () => {
+    expect(new AmbiguousNumberError()).toBeInstanceOf(RangeError)
+  })
+
+  test("accepts unambiguous quantities (comma, spaces, other decimals count, integers)", () => {
+    expect(parseUserQuantity("1,500", 3)).toBe(1500n)
+    expect(parseUserQuantity("1.5", 3)).toBe(1500n)
+    expect(parseUserQuantity("1.50", 3)).toBe(1500n)
+    expect(parseUserQuantity("1500", 3)).toBe(1500000n)
+    expect(parseUserQuantity("1 500", 3)).toBe(1500000n)
+  })
+
+  test("rejects decimals > scale and invalid format with RangeError", () => {
+    expect(() => parseUserQuantity("1.5000", 3)).toThrow(RangeError)
+    expect(() => parseUserQuantity("1.5000", 3)).not.toThrow(AmbiguousNumberError)
+    expect(() => parseUserQuantity("1.500,5", 3)).toThrow(RangeError)
+    expect(() => parseUserQuantity("abc", 3)).toThrow(RangeError)
   })
 })
 
@@ -133,6 +166,23 @@ describe("entryQtyToMilli", () => {
     expect(entryQtyToMilli("1\u202F500,5", "unit", "unit")).toBe(1_500_500n)
     expect(entryQtyToMilli("1,5", "unit", "unit")).toBe(1_500n)
     expect(entryQtyToMilli("1.5", "unit", "unit")).toBe(1_500n)
+  })
+
+  test("entryQtyToMilli rejects ambiguous number format with single dot and 3 decimals", () => {
+    expect(fieldErrorsOf(() => entryQtyToMilli("1.500", "kg", "g"))).toEqual({
+      qty: "errors.field.ambiguousNumber",
+    })
+    expect(fieldErrorsOf(() => entryQtyToMilli("-1.500", "kg", "g"))).toEqual({
+      qty: "errors.field.ambiguousNumber",
+    })
+  })
+
+  test('entryQtyToMilli("1,500", "kg", "g") → 1 500 000 milli', () => {
+    expect(entryQtyToMilli("1,500", "kg", "g")).toBe(1_500_000n)
+  })
+
+  test('entryQtyToMilli("1.5", "kg", "g") → 1 500 000 milli', () => {
+    expect(entryQtyToMilli("1.5", "kg", "g")).toBe(1_500_000n)
   })
 })
 

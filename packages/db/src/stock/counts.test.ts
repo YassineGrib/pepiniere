@@ -605,6 +605,51 @@ describe("stock counts", () => {
     expect((numErr as ValidationError).fieldErrors.counted).toBe("errors.field.number")
   })
 
+  test('setCountedQty rejects ambiguous quantity "1.500" and accepts "1,500"', async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId, {
+      tracksLots: false,
+    })
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "100000",
+          unit: "g",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+
+    const { id: countId } = await startCount(testDb.db, A, {
+      label: null,
+      locationId: null,
+    })
+
+    const count = await getCount(testDb.db, A, countId)
+    const line = count.lines[0]
+    if (!line) throw new Error("Missing line")
+
+    let ambigErr: unknown
+    try {
+      await setCountedQty(testDb.db, A, countId, line.id, "1.500")
+    } catch (e) {
+      ambigErr = e
+    }
+    expect(ambigErr).toBeInstanceOf(ValidationError)
+    expect((ambigErr as ValidationError).fieldErrors.counted).toBe("errors.field.ambiguousNumber")
+
+    // "1,500" (comma) is accepted as 1.5
+    await setCountedQty(testDb.db, A, countId, line.id, "1,500")
+    const afterSet = await getCount(testDb.db, A, countId)
+    const updatedLine = afterSet.lines[0]
+    if (!updatedLine) throw new Error("Missing updated line")
+    expect(updatedLine.countedQty).toBe("1.500")
+  })
+
   test("cancelCount cancels a draft count and locks from editing", async () => {
     const { materialId, locationId1 } = await seedPrerequisites(A.tenantId, {
       tracksLots: false,
