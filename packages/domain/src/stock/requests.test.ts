@@ -119,6 +119,7 @@ describe("normalizeStockLine", () => {
       lotCode: "LOT-2026-01",
       expiryDate: "2026-12-31",
       germinationPct: 95,
+      supplierId: null,
     })
     expect(res.costMicro).toBe(50_000_000n) // 500 DZD/kg = 50 000 centimes / 1000 g = 50 centimes/g = 50_000_000 costMicro
   })
@@ -483,4 +484,51 @@ describe("normalizeStockLine", () => {
     )
     expect(resAdjStr.qtyMilli).toBe(-5_000_000n)
   })
+
+  test("receipt accepts supplierId on newLot, ignores on opening, rejects invalid UUID", () => {
+    const SUPPLIER_UUID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+
+    // 1. Valid supplierId on receipt
+    const resReceipt = normalizeStockLine(
+      "receipt",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qty: "10",
+        supplierId: SUPPLIER_UUID,
+      },
+      untrackedMaterial
+    )
+    expect(resReceipt.newLot?.supplierId).toBe(SUPPLIER_UUID)
+
+    // 2. supplierId ignored on opening
+    const resOpening = normalizeStockLine(
+      "opening",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qty: "10",
+        costMicro: 1_000_000n,
+        supplierId: SUPPLIER_UUID,
+      },
+      untrackedMaterial
+    )
+    expect(resOpening.newLot?.supplierId).toBeNull()
+
+    // 3. Invalid supplierId UUID rejected on receipt
+    const err = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "receipt",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "10",
+          supplierId: "not-a-uuid",
+        },
+        untrackedMaterial
+      )
+    )
+    expect(err.supplierId).toBe("errors.field.reference")
+  })
 })
+

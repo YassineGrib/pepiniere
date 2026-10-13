@@ -39,6 +39,7 @@ export type NewLotValues = {
   lotCode: string | null
   expiryDate: string | null
   germinationPct: number | null
+  supplierId?: string | null
 }
 
 export type StockLineValues = {
@@ -297,7 +298,19 @@ export function normalizeStockLine(
       }
     }
 
-    newLot = { lotCode, expiryDate, germinationPct }
+    let supplierId: string | null = null
+    if (kind === "receipt") {
+      const rawSupplierId = newLotObj.supplierId ?? source.supplierId
+      if (!isBlank(rawSupplierId)) {
+        if (typeof rawSupplierId === "string" && UUID.test(rawSupplierId.trim())) {
+          supplierId = rawSupplierId.trim().toLowerCase()
+        } else {
+          fieldErrors.supplierId = "errors.field.reference"
+        }
+      }
+    }
+
+    newLot = { lotCode, expiryDate, germinationPct, supplierId }
   }
 
   // 8. Reason

@@ -457,7 +457,7 @@ async function executePosting(
             materialId: norm.materialId,
             lotCode,
             isAuto,
-            supplierId: null,
+            supplierId: norm.newLot?.supplierId ?? null,
             expiryDate: norm.newLot?.expiryDate ?? null,
             germinationPct: norm.newLot?.germinationPct ?? null,
             unitCost: formatScaled(costMicro, COST_SCALE),
@@ -1039,22 +1039,14 @@ export async function postStock(
   }
 }
 
-export async function reverseStock(
-  db: Db,
+async function executeReverse(
+  tx: Tx,
+  _db: Db,
   ctx: TenantContext,
   movementId: string,
-  reason: string
+  cleanReason: string
 ): Promise<{ groupId: string }> {
-  if (reason === undefined || reason === null || (typeof reason === "string" && reason.trim() === "")) {
-    throw new ValidationError({ reason: "errors.field.required" })
-  }
-  if (typeof reason !== "string" || reason.trim().length > 200) {
-    throw new ValidationError({ reason: "errors.field.range" })
-  }
-  const cleanReason = reason.trim()
-
-  return runAsTenant(db, ctx, "stock.adjust", async (tx) => {
-    if (!UUID_REGEX.test(movementId.trim())) {
+  if (!UUID_REGEX.test(movementId.trim())) {
       throw new NotFoundError("errors.stock.notFound")
     }
 
@@ -1239,5 +1231,34 @@ export async function reverseStock(
     })
 
     return { groupId: reversalGroupId }
+}
+
+export async function reverseStock(
+  db: Db,
+  ctx: TenantContext,
+  movementId: string,
+  reason: string,
+  outerTx?: Tx
+): Promise<{ groupId: string }> {
+  if (reason === undefined || reason === null || (typeof reason === "string" && reason.trim() === "")) {
+    throw new ValidationError({ reason: "errors.field.required" })
+  }
+  if (typeof reason !== "string" || reason.trim().length > 200) {
+    throw new ValidationError({ reason: "errors.field.range" })
+  }
+  const cleanReason = reason.trim()
+
+  const perm: Permission = "stock.adjust"
+
+  if (outerTx) {
+    if (!can(ctx.permissions, perm) && !can(ctx.permissions, "stock.receive")) {
+      throw new PermissionDeniedError(perm)
+    }
+    return executeReverse(outerTx, db, ctx, movementId, cleanReason)
+  }
+
+  return runAsTenant(db, ctx, perm, async (tx) => {
+    return executeReverse(tx, db, ctx, movementId, cleanReason)
   })
 }
+
