@@ -12,11 +12,19 @@ import {
   listBalances,
   listLots,
   listMovements,
+  listCounts,
+  getCount,
+  startCount,
+  addCountLine,
+  setCountedQty,
+  postCount,
+  cancelCount,
   postStock,
   reverseStock,
   type BalanceRow,
   type LotRow,
   type PostStockResult,
+  type CountDetailLine,
 } from "@workspace/db"
 import {
   can,
@@ -36,6 +44,36 @@ import { tenantFn } from "./tenant"
 
 export type BalanceRowDto = BalanceRow
 export type LotRowDto = LotRow
+
+export type CountSummaryRowDto = {
+  id: string
+  label: string | null
+  locationId: string | null
+  locationName: string | null
+  status: string
+  startedAt: string
+  postedAt: string | null
+  lineCount: number
+  differenceCount: number
+}
+
+export type CountDetailLineDto = CountDetailLine
+
+export type CountDetailDto = {
+  id: string
+  label: string | null
+  locationId: string | null
+  locationName: string | null
+  status: string
+  startedAt: string
+  postedAt: string | null
+  postingGroupId: string | null
+  createdAt: string
+  createdBy: string | null
+  lineCount: number
+  differenceCount: number
+  lines: CountDetailLineDto[]
+}
 
 export type MovementRowDto = {
   id: string
@@ -328,5 +366,149 @@ export const reverseStockFn = createServerFn({ method: "POST" })
     ({ context, data }): Promise<ActionResult<{ groupId: string }>> =>
       action(async () => {
         return await reverseStock(context.appDb, context.tenant, data.movementId, data.reason)
+      })
+  )
+
+const getCountsInput = z.object({}).optional()
+
+export const getCounts = createServerFn({ method: "GET" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => getCountsInput.parse(input))
+  .handler(async ({ context }): Promise<{ rows: CountSummaryRowDto[] }> => {
+    try {
+      const rows = await listCounts(context.appDb, context.tenant)
+      return {
+        rows: rows.map((r) => ({
+          ...r,
+          startedAt: r.startedAt.toISOString(),
+          postedAt: r.postedAt ? r.postedAt.toISOString() : null,
+        })),
+      }
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
+      }
+      throw error
+    }
+  })
+
+const getCountDetailInput = z.object({
+  id: z.string().uuid(),
+})
+
+export const getCountDetail = createServerFn({ method: "GET" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => getCountDetailInput.parse(input))
+  .handler(async ({ context, data }): Promise<{ detail: CountDetailDto }> => {
+    try {
+      const detail = await getCount(context.appDb, context.tenant, data.id)
+      return {
+        detail: {
+          ...detail,
+          startedAt: detail.startedAt.toISOString(),
+          postedAt: detail.postedAt ? detail.postedAt.toISOString() : null,
+          createdAt: detail.createdAt.toISOString(),
+        },
+      }
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
+      }
+      throw error
+    }
+  })
+
+const startCountInput = z.object({
+  locationId: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.trim().length > 0 ? val.trim() : null)),
+  label: z.string().max(80).nullable().optional(),
+})
+
+export const startCountFn = createServerFn({ method: "POST" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => startCountInput.parse(input))
+  .handler(
+    ({ context, data }): Promise<ActionResult<{ id: string }>> =>
+      action(async () => {
+        return await startCount(context.appDb, context.tenant, {
+          locationId: data.locationId ?? null,
+          label: data.label ?? null,
+        })
+      })
+  )
+
+const addCountLineInput = z.object({
+  countId: z.string().uuid(),
+  materialId: z.string().uuid(),
+  lotId: z.string().uuid(),
+  locationId: z.string().uuid(),
+})
+
+export const addCountLineFn = createServerFn({ method: "POST" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => addCountLineInput.parse(input))
+  .handler(
+    ({ context, data }): Promise<ActionResult<{ lineId: string }>> =>
+      action(async () => {
+        return await addCountLine(context.appDb, context.tenant, data.countId, {
+          materialId: data.materialId,
+          lotId: data.lotId,
+          locationId: data.locationId,
+        })
+      })
+  )
+
+const setCountedQtyInput = z.object({
+  countId: z.string().uuid(),
+  lineId: z.string().uuid(),
+  counted: z.string().nullable(),
+})
+
+export const setCountedQtyFn = createServerFn({ method: "POST" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => setCountedQtyInput.parse(input))
+  .handler(
+    ({ context, data }): Promise<ActionResult<{ success: true }>> =>
+      action(async () => {
+        await setCountedQty(
+          context.appDb,
+          context.tenant,
+          data.countId,
+          data.lineId,
+          data.counted
+        )
+        return { success: true }
+      })
+  )
+
+const postCountInput = z.object({
+  countId: z.string().uuid(),
+})
+
+export const postCountFn = createServerFn({ method: "POST" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => postCountInput.parse(input))
+  .handler(
+    ({ context, data }): Promise<ActionResult<{ groupId: string | null }>> =>
+      action(async () => {
+        return await postCount(context.appDb, context.tenant, data.countId)
+      })
+  )
+
+const cancelCountInput = z.object({
+  countId: z.string().uuid(),
+})
+
+export const cancelCountFn = createServerFn({ method: "POST" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => cancelCountInput.parse(input))
+  .handler(
+    ({ context, data }): Promise<ActionResult<{ success: true }>> =>
+      action(async () => {
+        await cancelCount(context.appDb, context.tenant, data.countId)
+        return { success: true }
       })
   )

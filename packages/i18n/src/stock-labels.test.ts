@@ -29,6 +29,7 @@ const NAV_KEYS = [
   "nav.stockBalances",
   "nav.stockLots",
   "nav.stockMovements",
+  "nav.stockCounts",
 ] as const
 
 function getStockErrorKeys(): string[] {
@@ -145,6 +146,48 @@ describe("stock labels, movement types, kinds, scrap reasons, errors and nav", (
 
   it("covers stock navigation keys in Arabic and French", () => {
     for (const key of NAV_KEYS) {
+      const arVal = tAr(key as MessageKey)
+      expect(arVal).toBeDefined()
+      expect(typeof arVal).toBe("string")
+      expect(arVal.trim().length).toBeGreaterThan(0)
+
+      const frVal = tFr(key as MessageKey)
+      expect(frVal).toBeDefined()
+      expect(typeof frVal).toBe("string")
+      expect(frVal.trim().length).toBeGreaterThan(0)
+    }
+  })
+
+  it("covers every stock count status in Arabic and French", () => {
+    const statuses = ["draft", "posted", "cancelled"] as const
+    for (const status of statuses) {
+      expect(ar.stock.counts.status[status]).toBeDefined()
+      expect(typeof ar.stock.counts.status[status]).toBe("string")
+      expect(ar.stock.counts.status[status].trim().length).toBeGreaterThan(0)
+
+      expect(fr.stock.counts.status[status]).toBeDefined()
+      expect(typeof fr.stock.counts.status[status]).toBe("string")
+      expect(fr.stock.counts.status[status].trim().length).toBeGreaterThan(0)
+
+      const key = `stock.counts.status.${status}` as MessageKey
+      expect(tAr(key)).toBe(ar.stock.counts.status[status])
+      expect(tFr(key)).toBe(fr.stock.counts.status[status])
+    }
+  })
+
+  it("covers stock.counts keys in Arabic and French", () => {
+    const keys = [
+      "stock.counts.title",
+      "stock.counts.subtitle",
+      "stock.counts.editorTitle",
+      "stock.counts.startCount",
+      "stock.counts.allLocations",
+      "stock.counts.post",
+      "stock.counts.cancel",
+      "stock.counts.addLine",
+    ] as const
+
+    for (const key of keys) {
       const arVal = tAr(key as MessageKey)
       expect(arVal).toBeDefined()
       expect(typeof arVal).toBe("string")

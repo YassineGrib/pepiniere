@@ -204,7 +204,7 @@ export function LotsTable({
                       </TableCell>
                       {hasCostColumn && (
                         <TableCell className="text-end font-medium">
-                          {formatUnitCost(row.unitCost, baseUnit, locale, weightUnit)}
+                          {formatUnitCost(row.unitCost, baseUnit, locale, weightUnit, row.onHand)}
                         </TableCell>
                       )}
                     </TableRow>

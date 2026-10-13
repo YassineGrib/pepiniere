@@ -35,6 +35,8 @@ import { Route as AdminStockMovementsRouteImport } from './routes/_admin.stock.m
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
 import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
+import { Route as AdminStockCountsIndexRouteImport } from './routes/_admin.stock.counts.index'
+import { Route as AdminStockCountsIdRouteImport } from './routes/_admin.stock.counts.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -166,6 +168,16 @@ const PlatformQuestionnaireIdRoute = PlatformQuestionnaireIdRouteImport.update({
   path: '/questionnaire/$id',
   getParentRoute: () => PlatformRoute,
 } as any)
+const AdminStockCountsIndexRoute = AdminStockCountsIndexRouteImport.update({
+  id: '/stock/counts/',
+  path: '/stock/counts/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStockCountsIdRoute = AdminStockCountsIdRouteImport.update({
+  id: '/stock/counts/$id',
+  path: '/stock/counts/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -193,6 +205,8 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
+  '/stock/counts/$id': typeof AdminStockCountsIdRoute
+  '/stock/counts/': typeof AdminStockCountsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -220,6 +234,8 @@ export interface FileRoutesByTo {
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
   '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
+  '/stock/counts/$id': typeof AdminStockCountsIdRoute
+  '/stock/counts': typeof AdminStockCountsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -249,6 +265,8 @@ export interface FileRoutesById {
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
+  '/_admin/stock/counts/$id': typeof AdminStockCountsIdRoute
+  '/_admin/stock/counts/': typeof AdminStockCountsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -278,6 +296,8 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/stock/'
     | '/platform/questionnaire/'
+    | '/stock/counts/$id'
+    | '/stock/counts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -305,6 +325,8 @@ export interface FileRouteTypes {
     | '/settings'
     | '/stock'
     | '/platform/questionnaire'
+    | '/stock/counts/$id'
+    | '/stock/counts'
   id:
     | '__root__'
     | '/'
@@ -333,6 +355,8 @@ export interface FileRouteTypes {
     | '/_admin/settings/'
     | '/_admin/stock/'
     | '/platform/questionnaire/'
+    | '/_admin/stock/counts/$id'
+    | '/_admin/stock/counts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -536,6 +560,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformQuestionnaireIdRouteImport
       parentRoute: typeof PlatformRoute
     }
+    '/_admin/stock/counts/': {
+      id: '/_admin/stock/counts/'
+      path: '/stock/counts'
+      fullPath: '/stock/counts/'
+      preLoaderRoute: typeof AdminStockCountsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/counts/$id': {
+      id: '/_admin/stock/counts/$id'
+      path: '/stock/counts/$id'
+      fullPath: '/stock/counts/$id'
+      preLoaderRoute: typeof AdminStockCountsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -550,6 +588,8 @@ interface AdminRouteChildren {
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
+  AdminStockCountsIdRoute: typeof AdminStockCountsIdRoute
+  AdminStockCountsIndexRoute: typeof AdminStockCountsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -563,6 +603,8 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
+  AdminStockCountsIdRoute: AdminStockCountsIdRoute,
+  AdminStockCountsIndexRoute: AdminStockCountsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

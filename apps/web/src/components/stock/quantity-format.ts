@@ -1,8 +1,13 @@
 import {
   costMicroToEntryPrice,
+  entryQtyToMilli,
   formatDZD,
+  formatScaled,
   parseScaled,
   COST_SCALE,
+  QTY_SCALE,
+  ValidationError,
+  type BaseUnit,
   type Unit,
 } from "@workspace/domain"
 import { intlLocale, type Locale, type MessageKey } from "@workspace/i18n"
@@ -109,14 +114,15 @@ export function formatStockPrice(
 
 /**
  * Formats raw unit cost (stored in costMicro millionths of a centime per base unit)
- * as DZD per display unit: mass → per kg (or per t when weight_unit = ton),
+ * as DZD per display unit: mass → per kg (or per t when weight_unit = ton and quantity is in t),
  * volume → per l, count → per unit, e.g. "4 000,00 DA/kg".
  */
 export function formatUnitCost(
   rawUnitCost: string | number | bigint | null | undefined,
   baseUnit: string,
   locale: Locale,
-  weightUnit: "ton" | "kg" = "ton"
+  weightUnit: "ton" | "kg" = "ton",
+  rawQty?: string | number | bigint | null
 ): string {
   if (rawUnitCost === null || rawUnitCost === undefined || rawUnitCost === "") {
     return "—"
@@ -136,7 +142,16 @@ export function formatUnitCost(
 
   switch (baseUnit) {
     case "g": {
-      if (weightUnit === "ton") {
+      let isTon = weightUnit === "ton"
+      if (rawQty !== undefined && rawQty !== null) {
+        const str = String(rawQty).trim().replace(/\s/g, "").replace(",", ".")
+        const num = Number(str)
+        if (!Number.isNaN(num)) {
+          const kg = num / 1_000
+          isTon = weightUnit === "ton" && Math.abs(kg) >= 1_000
+        }
+      }
+      if (isTon) {
         entryUnit = "t"
         unitSuffix = isAr ? "/طن" : "/t"
       } else {
@@ -181,4 +196,144 @@ export function interpolateStockError(
     return t("errors.stock.insufficient", { available: formatted })
   }
   return t(errorKey as MessageKey)
+}
+
+/**
+ * Returns the display unit for a stock line based on material base unit,
+ * system quantity, and display weight policy.
+ */
+export function getLineDisplayUnit(
+  baseUnit: string,
+  systemQty: string | number | bigint,
+  weightUnit: "ton" | "kg" = "ton"
+): Unit {
+  if (baseUnit === "g") {
+    if (weightUnit === "ton") {
+      const str = String(systemQty).trim().replace(/\s/g, "").replace(",", ".")
+      const num = Number(str)
+      if (!Number.isNaN(num) && Math.abs(num / 1_000) >= 1_000) {
+        return "t"
+      }
+    }
+    return "kg"
+  }
+  if (baseUnit === "ml") {
+    return "l"
+  }
+  return "unit"
+}
+
+/**
+ * Returns the localized unit label for display.
+ */
+export function getUnitLabel(unit: Unit, locale: Locale): string {
+  const isAr = locale === "ar"
+  switch (unit) {
+    case "g":
+      return isAr ? "غ" : "g"
+    case "kg":
+      return isAr ? "كغ" : "kg"
+    case "t":
+      return isAr ? "طن" : "t"
+    case "ml":
+      return isAr ? "مل" : "ml"
+    case "l":
+      return isAr ? "ل" : "L"
+    case "unit":
+      return isAr ? "وحدة" : "unités"
+  }
+}
+
+/**
+ * Formats difference in base units into display unit string with sign and locale formatting.
+ */
+export function formatLineDifference(
+  rawDiffBase: string | number | bigint | null | undefined,
+  displayUnit: Unit,
+  locale: Locale
+): string {
+  if (rawDiffBase === null || rawDiffBase === undefined || rawDiffBase === "") {
+    return "—"
+  }
+  const str = String(rawDiffBase).trim().replace(/\s/g, "").replace(",", ".")
+  const num = Number(str)
+  if (Number.isNaN(num)) {
+    return String(rawDiffBase)
+  }
+
+  let displayVal: number
+  switch (displayUnit) {
+    case "t":
+      displayVal = num / 1_000_000
+      break
+    case "kg":
+    case "l":
+      displayVal = num / 1_000
+      break
+    case "g":
+    case "ml":
+    case "unit":
+    default:
+      displayVal = num
+      break
+  }
+
+  const rounded = Number(displayVal.toFixed(3))
+  const sign = rounded > 0 ? "+" : ""
+  const formattedNumber = `${sign}${formatStockNumber(rounded, locale)}`
+  return `${formattedNumber} ${getUnitLabel(displayUnit, locale)}`
+}
+
+/**
+ * Converts a base unit quantity into a numeric string suitable for input default value.
+ */
+export function baseQtyToDisplayValue(
+  rawBaseQty: string | number | bigint | null | undefined,
+  displayUnit: Unit,
+  locale: Locale
+): string {
+  if (rawBaseQty === null || rawBaseQty === undefined || rawBaseQty === "") {
+    return ""
+  }
+  const str = String(rawBaseQty).trim().replace(/\s/g, "").replace(",", ".")
+  const num = Number(str)
+  if (Number.isNaN(num)) {
+    return ""
+  }
+
+  let displayVal: number
+  switch (displayUnit) {
+    case "t":
+      displayVal = num / 1_000_000
+      break
+    case "kg":
+    case "l":
+      displayVal = num / 1_000
+      break
+    case "g":
+    case "ml":
+    case "unit":
+    default:
+      displayVal = num
+      break
+  }
+
+  const rounded = Number(displayVal.toFixed(3))
+  return formatStockNumber(rounded, locale)
+}
+
+/**
+ * Validates and converts user input string (in displayUnit) to a base unit scaled string
+ * for storage (e.g. "1500.000").
+ */
+export function entryDisplayQtyToBaseString(
+  inputValue: string,
+  displayUnit: Unit,
+  baseUnit: BaseUnit
+): string {
+  const milli = entryQtyToMilli(inputValue, displayUnit, baseUnit)
+  if (milli < 0n) {
+    throw new ValidationError({ counted: "errors.field.range" })
+  }
+  return formatScaled(milli, QTY_SCALE)
 }
