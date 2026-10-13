@@ -1,7 +1,10 @@
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
+  date,
+  index,
   integer,
   jsonb,
   numeric,
@@ -23,12 +26,18 @@ import type { QuestionBinding, QuestionOption, RepeaterColumn } from "@workspace
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 
+const createdBy = () => text("created_by")
+
 const tenantId = () =>
   uuid("tenant_id")
     .notNull()
     .references(() => tenants.id)
 
 const quantity = (name: string) => numeric(name, { precision: 14, scale: 3, mode: "number" })
+
+const stockQty = (name: string) => numeric(name, { precision: 14, scale: 3, mode: "string" })
+
+const unitCost = (name: string) => numeric(name, { precision: 18, scale: 6, mode: "string" })
 
 const money = (name: string) => bigint(name, { mode: "bigint" })
 
@@ -498,3 +507,173 @@ export const qResponses = pgTable(
   },
   (t) => [uniqueIndex("q_responses_tenant_template").on(t.tenantId, t.templateId)]
 )
+
+/*
+ * Stock engine tables (spec §3 2a, append-only movements, balances, valuation, counts).
+ * Quantities are numeric(14,3) mode "string"; unit costs are numeric(18,6) mode "string".
+ */
+
+export const materialLots = pgTable(
+  "material_lots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotCode: text("lot_code").notNull(),
+    isAuto: boolean("is_auto").notNull().default(false),
+    supplierId: uuid("supplier_id"),
+    expiryDate: date("expiry_date"),
+    germinationPct: numeric("germination_pct", { precision: 5, scale: 2, mode: "number" }),
+    unitCost: unitCost("unit_cost"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("material_lots_tenant_material_code_ci").on(
+      t.tenantId,
+      t.materialId,
+      sql`lower(${t.lotCode})`
+    ),
+    check(
+      "material_lots_germination_range",
+      sql`${t.germinationPct} is null or (${t.germinationPct} between 0 and 100)`
+    ),
+  ]
+)
+
+export const stockMovements = pgTable(
+  "stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    groupId: uuid("group_id").notNull(),
+    type: text("type").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    qty: stockQty("qty").notNull(),
+    unitCost: unitCost("unit_cost").notNull(),
+    value: bigint("value", { mode: "bigint" }).notNull(),
+    reason: text("reason"),
+    refType: text("ref_type"),
+    refId: uuid("ref_id"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => stockMovements.id),
+    idempotencyKey: text("idempotency_key"),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("stock_movements_group").on(t.groupId),
+    index("stock_movements_material_posted").on(t.tenantId, t.materialId, t.postedAt),
+    uniqueIndex("stock_movements_idempotency")
+      .on(t.tenantId, t.idempotencyKey)
+      .where(sql`idempotency_key is not null`),
+    uniqueIndex("stock_movements_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    check("stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
+    check(
+      "stock_movements_type_check",
+      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal')`
+    ),
+  ]
+)
+
+export const stockBalances = pgTable(
+  "stock_balances",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    onHand: stockQty("on_hand").notNull().default("0"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("stock_balances_key").on(t.tenantId, t.materialId, t.lotId, t.locationId),
+  ]
+)
+
+export const materialValuation = pgTable(
+  "material_valuation",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    totalQty: stockQty("total_qty").notNull().default("0"),
+    avgUnitCost: unitCost("avg_unit_cost").notNull().default("0"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [uniqueIndex("material_valuation_key").on(t.tenantId, t.materialId)]
+)
+
+export const stockCounts = pgTable(
+  "stock_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    label: text("label"),
+    locationId: uuid("location_id").references(() => stockLocations.id),
+    status: text("status").notNull().default("draft"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    postingGroupId: uuid("posting_group_id"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    check(
+      "stock_counts_status_check",
+      sql`${t.status} in ('draft', 'posted', 'cancelled')`
+    ),
+  ]
+)
+
+export const stockCountLines = pgTable(
+  "stock_count_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    countId: uuid("count_id")
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: "cascade" }),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    lotId: uuid("lot_id")
+      .notNull()
+      .references(() => materialLots.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    systemQty: stockQty("system_qty").notNull(),
+    countedQty: stockQty("counted_qty"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("stock_count_lines_key").on(t.countId, t.materialId, t.lotId, t.locationId),
+  ]
+)
+
