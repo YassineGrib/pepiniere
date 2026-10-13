@@ -32,11 +32,11 @@ const countMethod: Definition<CountMethod> = {
   },
 }
 
-const counterPattern: Definition<string> = {
-  default: "NUR-{YYYY}-{#####}",
+const counterPattern = (fallback: string): Definition<string> => ({
+  default: fallback,
   validate: (value): value is string =>
     typeof value === "string" && value.length <= 40 && /\{#+\}/.test(value),
-}
+})
 
 export const POLICY_DEFINITIONS = {
   "costing.valuation": oneOf("weighted_average", "fifo"),
@@ -50,7 +50,8 @@ export const POLICY_DEFINITIONS = {
   "quality.count_method": countMethod,
   "sales.reserve_on": oneOf("confirmation", "manual"),
   "sales.returns_go_to": oneOf("quality_review", "stock"),
-  "numbering.batch_format": counterPattern,
+  "numbering.batch_format": counterPattern("NUR-{YYYY}-{#####}"),
+  "numbering.purchase_format": counterPattern("ACH-{YYYY}-{#####}"),
   "locale.default_language": oneOf("ar", "fr"),
   "display.weight_unit": oneOf("ton", "kg"),
 }

@@ -38,6 +38,7 @@ const DERIVED_POLICIES: Record<PolicyKey, PolicyTarget> = {
   "sales.reserve_on": { kind: "enum", values: ["confirmation", "manual"] },
   "sales.returns_go_to": { kind: "enum", values: ["quality_review", "stock"] },
   "numbering.batch_format": { kind: "text" },
+  "numbering.purchase_format": { kind: "text" },
   "locale.default_language": { kind: "enum", values: ["ar", "fr"] },
   "display.weight_unit": { kind: "enum", values: ["ton", "kg"] },
 }

@@ -17,10 +17,11 @@ describe("policies", () => {
       "sales.reserve_on": "confirmation",
       "sales.returns_go_to": "quality_review",
       "numbering.batch_format": "NUR-{YYYY}-{#####}",
+      "numbering.purchase_format": "ACH-{YYYY}-{#####}",
       "locale.default_language": "ar",
       "display.weight_unit": "ton",
     })
-    expect(Object.keys(POLICY_DEFINITIONS)).toHaveLength(14)
+    expect(Object.keys(POLICY_DEFINITIONS)).toHaveLength(15)
   })
 
   test("stored valid value overrides the default", () => {
@@ -49,6 +50,11 @@ describe("policies", () => {
     expect(validatePolicyValue("numbering.batch_format", "LOT-2026")).toBe(false)
   })
 
+  test("purchase format needs a counter placeholder", () => {
+    expect(validatePolicyValue("numbering.purchase_format", "ACH-{YYYY}-{####}")).toBe(true)
+    expect(validatePolicyValue("numbering.purchase_format", "ACH-2026")).toBe(false)
+  })
+
   test("boolean policies reject non-booleans", () => {
     expect(validatePolicyValue("wages.require_supervisor_approval", "yes")).toBe(false)
     expect(validatePolicyValue("wages.require_supervisor_approval", false)).toBe(true)
@@ -69,9 +75,11 @@ describe("normalizePolicyValue (review fixes)", () => {
     expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 12.5 })).toBe(false)
   })
 
-  test("batch format is at most 40 characters", () => {
+  test("batch and purchase formats are at most 40 characters", () => {
     expect(validatePolicyValue("numbering.batch_format", `${"X".repeat(40)}{#}`)).toBe(false)
     expect(validatePolicyValue("numbering.batch_format", "NUR-{YYYY}-{#####}")).toBe(true)
+    expect(validatePolicyValue("numbering.purchase_format", `${"X".repeat(40)}{#}`)).toBe(false)
+    expect(validatePolicyValue("numbering.purchase_format", "ACH-{YYYY}-{#####}")).toBe(true)
   })
 
   test("invalid values normalise to undefined", () => {
