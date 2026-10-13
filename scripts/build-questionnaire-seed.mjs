@@ -2,6 +2,7 @@ import { readFile, writeFile, mkdir } from "node:fs/promises"
 import { resolve, dirname } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
+import { CATALOGS } from "../packages/domain/src/catalogs/registry.ts"
 import { POLICY_DEFINITIONS } from "../packages/domain/src/policies.ts"
 import { ar as arMessages } from "../packages/i18n/src/messages/ar.ts"
 import { fr as frMessages } from "../packages/i18n/src/messages/fr.ts"
@@ -199,6 +200,13 @@ function buildWageGridQuestion(secPos, itemFr, itemAr, messages, qPos) {
     labelFr: messages?.fr?.catalogs?.wage_rules?.options?.basis?.[b] ?? b,
   }))
 
+  const payOnValues = ["produced", "accepted"]
+  const payOnOptions = payOnValues.map((val) => ({
+    value: val,
+    labelAr: messages?.ar?.catalogs?.wage_rules?.options?.payOn?.[val] ?? val,
+    labelFr: messages?.fr?.catalogs?.wage_rules?.options?.payOn?.[val] ?? val,
+  }))
+
   const columns = [
     {
       key: "task",
@@ -219,6 +227,13 @@ function buildWageGridQuestion(secPos, itemFr, itemAr, messages, qPos) {
       type: "number",
       labelAr: messages?.ar?.catalogs?.wage_rules?.fields?.rate ?? "السعر (دج)",
       labelFr: messages?.fr?.catalogs?.wage_rules?.fields?.rate ?? "Tarif (DA)",
+    },
+    {
+      key: "pay_on",
+      type: "choice",
+      labelAr: messages?.ar?.catalogs?.wage_rules?.fields?.payOn ?? "الدفع عند",
+      labelFr: messages?.fr?.catalogs?.wage_rules?.fields?.payOn ?? "Payer sur",
+      options: payOnOptions,
     },
     {
       key: "daily_target",
@@ -247,6 +262,7 @@ function buildWageGridQuestion(secPos, itemFr, itemAr, messages, qPos) {
         task: "task",
         basis: "basis",
         rate: "rate",
+        pay_on: "payOn",
         daily_target: "dailyTarget",
       },
     },
@@ -553,22 +569,38 @@ export function buildSeed({
 
             let colKey
             let colType = "text"
+            let options = null
             if (cFr.tag.startsWith(`catalog:${t}.`)) {
               const field = cFr.tag.slice(`catalog:${t}.`.length)
               colKey = fieldToSnakeCase(field)
-              colType = resolveCatalogColumnType(field)
               fieldMap[colKey] = field
+
+              const fieldSpec = CATALOGS[t]?.fields?.find((f) => f.name === field)
+              if (fieldSpec?.kind === "enum" && Array.isArray(fieldSpec.options)) {
+                colType = "choice"
+                options = fieldSpec.options.map((optVal) => ({
+                  value: optVal,
+                  labelAr: messages?.ar?.catalogs?.[t]?.options?.[field]?.[optVal] ?? optVal,
+                  labelFr: messages?.fr?.catalogs?.[t]?.options?.[field]?.[optVal] ?? optVal,
+                }))
+              } else {
+                colType = resolveCatalogColumnType(field)
+              }
             } else {
               colKey = `q${cFr.n}`
               colType = "text"
             }
 
-            columns.push({
+            const colDef = {
               key: colKey,
               type: colType,
               labelAr: cAr.label,
               labelFr: cFr.label,
-            })
+            }
+            if (options) {
+              colDef.options = options
+            }
+            columns.push(colDef)
           }
 
           if (t === "sachet_types") {

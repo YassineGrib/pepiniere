@@ -90,6 +90,7 @@ export type TemplateDraft = {
 }
 
 const SLUG_REGEX = /^[a-z0-9_]{2,60}$/
+const OPTION_VALUE_REGEX = /^[a-z0-9_]{1,60}$/
 
 export function normalizeQuestion(input: unknown): QuestionValues {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
@@ -227,7 +228,7 @@ export function normalizeQuestion(input: unknown): QuestionValues {
           fieldErrors[`options.${i}.value`] = "errors.field.required"
         } else {
           const trimmedVal = String(opt.value).trim()
-          if (!SLUG_REGEX.test(trimmedVal)) {
+          if (!OPTION_VALUE_REGEX.test(trimmedVal)) {
             fieldErrors[`options.${i}.value`] = "errors.field.slug"
           } else if (seenSlugs.has(trimmedVal)) {
             fieldErrors[`options.${i}.value`] = "errors.questionnaire.duplicateOption"
@@ -370,7 +371,7 @@ export function normalizeQuestion(input: unknown): QuestionValues {
                 fieldErrors[`columns.${i}.options.${k}.value`] = "errors.field.required"
               } else {
                 const tv = String(co.value).trim()
-                if (!SLUG_REGEX.test(tv)) {
+                if (!OPTION_VALUE_REGEX.test(tv)) {
                   fieldErrors[`columns.${i}.options.${k}.value`] = "errors.field.slug"
                 } else if (seenColSlugs.has(tv)) {
                   fieldErrors[`columns.${i}.options.${k}.value`] =

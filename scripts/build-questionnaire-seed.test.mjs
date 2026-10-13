@@ -259,10 +259,11 @@ lang: ar
       task: "task",
       basis: "basis",
       rate: "rate",
+      pay_on: "payOn",
       daily_target: "dailyTarget",
     },
   })
-  assert.equal(wageRep.columns.length, 4)
+  assert.equal(wageRep.columns.length, 5)
 
   assert.equal(wageRep.columns[0].key, "task")
   assert.equal(wageRep.columns[0].type, "choice")
@@ -283,8 +284,16 @@ lang: ar
   assert.equal(wageRep.columns[2].key, "rate")
   assert.equal(wageRep.columns[2].type, "number")
 
-  assert.equal(wageRep.columns[3].key, "daily_target")
-  assert.equal(wageRep.columns[3].type, "number")
+  assert.equal(wageRep.columns[3].key, "pay_on")
+  assert.equal(wageRep.columns[3].type, "choice")
+  assert.equal(wageRep.columns[3].options.length, 2)
+  assert.deepEqual(
+    wageRep.columns[3].options.map((o) => o.value),
+    ["produced", "accepted"]
+  )
+
+  assert.equal(wageRep.columns[4].key, "daily_target")
+  assert.equal(wageRep.columns[4].type, "number")
 
   assert.equal(sec.questions[1].key, "s1_q7")
 })
@@ -711,11 +720,12 @@ test("real docs produce 14 sections and every question has non-empty labelAr and
   assert.ok(rep6, "s6_wage_rules repeater should exist")
   assert.equal(rep6.key, "s6_wage_rules")
   assert.equal(rep6.type, "repeater")
-  assert.equal(rep6.columns.length, 4)
+  assert.equal(rep6.columns.length, 5)
   assert.deepEqual(rep6.binding.fieldMap, {
     task: "task",
     basis: "basis",
     rate: "rate",
+    pay_on: "payOn",
     daily_target: "dailyTarget",
   })
 })

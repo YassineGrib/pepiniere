@@ -11,6 +11,7 @@ export type PlannedWrite =
   | {
       kind: "catalogCreate"
       catalog: string
+      input: Record<string, unknown>
       values: Record<string, unknown>
       questionKey: string
       row?: number
@@ -18,13 +19,24 @@ export type PlannedWrite =
 
 export type CurrentSettings = {
   policies: Record<string, unknown>
-  tenant: { name: string; area?: number | null }
+  tenant: { name: string; area?: number | null; isMetadataObject?: boolean }
   catalogs: Record<string, { key: string }[]>
 }
 
 export type ApplyPlan = {
   writes: PlannedWrite[]
   rejected: { questionKey: string; row?: number; errors: Record<string, string> }[]
+  needsCompletion: {
+    questionKey: string
+    catalog: string
+    value: unknown
+    errors: Record<string, string>
+  }[]
+  conflicts: {
+    key: string
+    questionKeys: string[]
+    values: unknown[]
+  }[]
   manual: { questionKey: string; catalog: string }[]
   notes: { questionKey: string; value: unknown }[]
   unchanged: { questionKey: string; detail: string }[]
@@ -37,7 +49,7 @@ function isAnswerEmpty(val: unknown): boolean {
   return false
 }
 
-function valuesEqual(a: unknown, b: unknown): boolean {
+export function valuesEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
     if (Array.isArray(a) !== Array.isArray(b)) return false
@@ -72,6 +84,28 @@ function toOptionalFieldInput(val: unknown): string | number {
   return String(val)
 }
 
+function toJsonSafeValues(record: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(record)) {
+    if (typeof v === "bigint") {
+      result[k] = v.toString()
+    } else {
+      result[k] = v
+    }
+  }
+  return result
+}
+
+function getIdentifyingField(catalog: string): string | undefined {
+  if (catalog === "sachet_types") return "code"
+  if (catalog === "tree_species") return "nameAr"
+  if (catalog === "price_lists") return undefined
+  if (isCatalogName(catalog)) {
+    return CATALOGS[catalog].uniqueField ?? CATALOGS[catalog].labelField
+  }
+  return undefined
+}
+
 /**
  * Pure function planning how questionnaire answers apply to nursery settings.
  * Deterministic order (template sections/questions, then rows).
@@ -81,11 +115,29 @@ export function planApply(
   answers: Record<string, unknown>,
   current: CurrentSettings
 ): ApplyPlan {
-  const writes: PlannedWrite[] = []
+  let writes: PlannedWrite[] = []
   const rejected: { questionKey: string; row?: number; errors: Record<string, string> }[] = []
+  const needsCompletion: {
+    questionKey: string
+    catalog: string
+    value: unknown
+    errors: Record<string, string>
+  }[] = []
+  const conflicts: {
+    key: string
+    questionKeys: string[]
+    values: unknown[]
+  }[] = []
   const manual: { questionKey: string; catalog: string }[] = []
   const notes: { questionKey: string; value: unknown }[] = []
-  const unchanged: { questionKey: string; detail: string }[] = []
+  let unchanged: { questionKey: string; detail: string }[] = []
+
+  type PolicyState = {
+    questionKeys: string[]
+    values: unknown[]
+    status: "agreed" | "conflict"
+  }
+  const policyStates = new Map<string, PolicyState>()
 
   const catalogKeySets = new Map<string, Set<string>>()
   function getCatalogKeySet(catalog: string): Set<string> {
@@ -148,17 +200,52 @@ export function planApply(
             }
           }
 
-          if (validatePolicyValue(policyKey, mappedValue)) {
+          if (!validatePolicyValue(policyKey, mappedValue)) {
+            rejected.push({
+              questionKey: question.key,
+              errors: { [question.key]: "errors.questionnaire.answer.invalid" },
+            })
+            break
+          }
+
+          const existingState = policyStates.get(policyKey)
+          if (!existingState) {
+            policyStates.set(policyKey, {
+              questionKeys: [question.key],
+              values: [mappedValue],
+              status: "agreed",
+            })
             if (valuesEqual(mappedValue, current.policies[policyKey])) {
               unchanged.push({ questionKey: question.key, detail: policyKey })
             } else {
               writes.push({ kind: "policy", key: policyKey, value: mappedValue })
             }
+          } else if (existingState.status === "agreed") {
+            if (valuesEqual(mappedValue, existingState.values[0])) {
+              existingState.questionKeys.push(question.key)
+              if (valuesEqual(mappedValue, current.policies[policyKey])) {
+                unchanged.push({ questionKey: question.key, detail: policyKey })
+              }
+            } else {
+              existingState.status = "conflict"
+              existingState.questionKeys.push(question.key)
+              existingState.values.push(mappedValue)
+              writes = writes.filter((w) => !(w.kind === "policy" && w.key === policyKey))
+              unchanged = unchanged.filter((u) => !(u.detail === policyKey))
+              conflicts.push({
+                key: policyKey,
+                questionKeys: existingState.questionKeys,
+                values: existingState.values,
+              })
+            }
           } else {
-            rejected.push({
-              questionKey: question.key,
-              errors: { [question.key]: "errors.questionnaire.answer.invalid" },
-            })
+            existingState.questionKeys.push(question.key)
+            existingState.values.push(mappedValue)
+            const cEntry = conflicts.find((c) => c.key === policyKey)
+            if (cEntry) {
+              cEntry.questionKeys = existingState.questionKeys
+              cEntry.values = existingState.values
+            }
           }
           break
         }
@@ -167,17 +254,29 @@ export function planApply(
           const field = binding.field as "name" | "area"
           if (field === "name") {
             const nameVal = String(val).trim()
-            if (nameVal === current.tenant.name) {
+            if (nameVal.length > 120) {
+              rejected.push({
+                questionKey: question.key,
+                errors: { name: "errors.field.range" },
+              })
+            } else if (nameVal === current.tenant.name) {
               unchanged.push({ questionKey: question.key, detail: "name" })
             } else {
               writes.push({ kind: "tenant", field: "name", value: nameVal })
             }
           } else if (field === "area") {
-            const areaVal = typeof val === "number" ? val : Number(val)
-            if (areaVal === current.tenant.area) {
-              unchanged.push({ questionKey: question.key, detail: "area" })
+            if (current.tenant.isMetadataObject === false) {
+              rejected.push({
+                questionKey: question.key,
+                errors: { area: "errors.validation" },
+              })
             } else {
-              writes.push({ kind: "tenant", field: "area", value: areaVal })
+              const areaVal = typeof val === "number" ? val : Number(val)
+              if (areaVal === current.tenant.area) {
+                unchanged.push({ questionKey: question.key, detail: "area" })
+              } else {
+                writes.push({ kind: "tenant", field: "area", value: areaVal })
+              }
             }
           }
           break
@@ -192,6 +291,12 @@ export function planApply(
           const catKeys = getCatalogKeySet(binding.catalog)
 
           if (binding.mode === "values") {
+            const identifyingField = getIdentifyingField(binding.catalog)
+            if (!identifyingField || binding.field !== identifyingField) {
+              notes.push({ questionKey: question.key, value: val })
+              break
+            }
+
             let items: string[] = []
             if (Array.isArray(val)) {
               items = (val as unknown[]).map((x) => String(x).trim()).filter((x) => x.length > 0)
@@ -210,19 +315,73 @@ export function planApply(
               if (catKeys.has(lower)) {
                 unchanged.push({ questionKey: question.key, detail: itemText })
               } else {
-                let createValues: Record<string, unknown>
+                let candidateInput: Record<string, unknown>
+                let norm: Record<string, unknown> | null = null
+                let normaliseError: Record<string, string> | null = null
+
                 if (binding.catalog === "tree_species") {
-                  createValues = { nameAr: itemText, nameFr: itemText, category: "other" }
+                  candidateInput = { nameAr: itemText, nameFr: itemText, category: "other" }
+                  try {
+                    norm = normalizeRecord(CATALOGS.tree_species, candidateInput)
+                  } catch (err) {
+                    normaliseError =
+                      err instanceof ValidationError
+                        ? err.fieldErrors
+                        : { form: "errors.validation" }
+                  }
+                } else if (binding.catalog === "sachet_types") {
+                  candidateInput = {
+                    code: itemText,
+                    name: itemText,
+                    lengthCm: "",
+                    widthCm: "",
+                    thicknessMicron: "",
+                    fillWeightKg: "",
+                    emptyWeightG: "",
+                    drainHoles: "",
+                    reusable: false,
+                    unitPriceDzd: "",
+                  }
+                  try {
+                    norm = normalizeSachetType(candidateInput) as unknown as Record<string, unknown>
+                  } catch (err) {
+                    normaliseError =
+                      err instanceof ValidationError
+                        ? err.fieldErrors
+                        : { form: "errors.validation" }
+                  }
+                } else if (isCatalogName(binding.catalog)) {
+                  candidateInput = { [binding.field]: itemText }
+                  try {
+                    norm = normalizeRecord(CATALOGS[binding.catalog], candidateInput)
+                  } catch (err) {
+                    normaliseError =
+                      err instanceof ValidationError
+                        ? err.fieldErrors
+                        : { form: "errors.validation" }
+                  }
                 } else {
-                  createValues = { [binding.field]: itemText }
+                  candidateInput = { [binding.field]: itemText }
+                  normaliseError = { form: "errors.validation" }
                 }
-                writes.push({
-                  kind: "catalogCreate",
-                  catalog: binding.catalog,
-                  values: createValues,
-                  questionKey: question.key,
-                })
-                catKeys.add(lower)
+
+                if (normaliseError || !norm) {
+                  needsCompletion.push({
+                    questionKey: question.key,
+                    catalog: binding.catalog,
+                    value: itemText,
+                    errors: normaliseError ?? { form: "errors.validation" },
+                  })
+                } else {
+                  writes.push({
+                    kind: "catalogCreate",
+                    catalog: binding.catalog,
+                    input: candidateInput,
+                    values: toJsonSafeValues(norm),
+                    questionKey: question.key,
+                  })
+                  catKeys.add(lower)
+                }
               }
             }
             break
@@ -309,7 +468,8 @@ export function planApply(
                   writes.push({
                     kind: "catalogCreate",
                     catalog: "sachet_types",
-                    values: norm as unknown as Record<string, unknown>,
+                    input: sachetInput as unknown as Record<string, unknown>,
+                    values: toJsonSafeValues(norm as unknown as Record<string, unknown>),
                     questionKey: question.key,
                     row: rowIndex,
                   })
@@ -366,7 +526,8 @@ export function planApply(
                   writes.push({
                     kind: "catalogCreate",
                     catalog: binding.catalog,
-                    values: norm as unknown as Record<string, unknown>,
+                    input: { ...catalogInput },
+                    values: toJsonSafeValues(norm),
                     questionKey: question.key,
                     row: rowIndex,
                   })
@@ -382,5 +543,5 @@ export function planApply(
     }
   }
 
-  return { writes, rejected, manual, notes, unchanged }
+  return { writes, rejected, needsCompletion, conflicts, manual, notes, unchanged }
 }

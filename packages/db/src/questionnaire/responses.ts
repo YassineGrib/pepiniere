@@ -8,6 +8,7 @@ import {
   missingRequired,
   normalizeAnswers,
   planApply,
+  valuesEqual,
   type ApplyPlan,
   type CurrentSettings,
 } from "@workspace/domain"
@@ -51,28 +52,34 @@ async function loadCurrentSettings(
     .where(eq(tenants.id, ctx.tenantId))
 
   let area: number | null = null
-  if (tenantRow?.metadata) {
+  let isMetadataObject = true
+  if (tenantRow?.metadata !== null && tenantRow?.metadata !== undefined) {
     try {
       const parsed =
         typeof tenantRow.metadata === "string"
           ? JSON.parse(tenantRow.metadata)
           : tenantRow.metadata
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && "area" in parsed) {
-        const rawArea = (parsed as { area: unknown }).area
-        if (typeof rawArea === "number") {
-          area = rawArea
-        } else if (typeof rawArea === "string" && !Number.isNaN(Number(rawArea))) {
-          area = Number(rawArea)
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        if ("area" in parsed) {
+          const rawArea = (parsed as { area: unknown }).area
+          if (typeof rawArea === "number") {
+            area = rawArea
+          } else if (typeof rawArea === "string" && !Number.isNaN(Number(rawArea))) {
+            area = Number(rawArea)
+          }
         }
+      } else {
+        isMetadataObject = false
       }
     } catch {
-      // ignore malformed JSON
+      isMetadataObject = false
     }
   }
 
   const tenantSettings = {
     name: tenantRow?.name ?? "",
     area,
+    isMetadataObject,
   }
 
   const boundCatalogs = new Set<string>()
@@ -121,7 +128,10 @@ export async function getResponse(
     }
     targetTemplateId = latest.id
   } else {
-    await getTemplate(db, targetTemplateId)
+    const tpl = await getTemplate(db, targetTemplateId)
+    if (tpl.status === "draft") {
+      throw new NotFoundError("errors.questionnaire.noPublished")
+    }
   }
 
   return runAsTenant(db as Db, ctx, null, async (tx) => {
@@ -163,6 +173,9 @@ export async function saveAnswers(
 ): Promise<QuestionnaireResponseResult> {
   return runAsTenant(db as Db, ctx, "settings.manage", async (tx) => {
     const template = await getTemplate(tx, templateId)
+    if (template.status === "draft") {
+      throw new NotFoundError("errors.questionnaire.noPublished")
+    }
 
     const [existing] = await tx
       .select()
@@ -187,6 +200,12 @@ export async function saveAnswers(
       }
     }
 
+    const answersDiffer = !existing || !valuesEqual(existing.answers ?? {}, cleaned)
+    const nextStatus: ResponseStatus = answersDiffer
+      ? "in_progress"
+      : ((existing.status as ResponseStatus) ?? "in_progress")
+    const nextAppliedAt: Date | null = answersDiffer ? null : (existing.appliedAt ?? null)
+
     const now = new Date()
     const [saved] = await tx
       .insert(qResponses)
@@ -194,14 +213,16 @@ export async function saveAnswers(
         tenantId: ctx.tenantId,
         templateId,
         answers: cleaned,
-        status: "in_progress",
+        status: nextStatus,
+        appliedAt: nextAppliedAt,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: [qResponses.tenantId, qResponses.templateId],
         set: {
           answers: cleaned,
-          status: "in_progress",
+          status: nextStatus,
+          appliedAt: nextAppliedAt,
           updatedAt: now,
         },
       })
@@ -303,9 +324,9 @@ export async function applyResponse(
         }
         case "catalogCreate": {
           if (write.catalog === "sachet_types") {
-            await createSachetType(tx as unknown as Db, ctx, write.values)
+            await createSachetType(tx as unknown as Db, ctx, write.input)
           } else if (isCatalogName(write.catalog)) {
-            await createCatalogRecord(tx as unknown as Db, ctx, write.catalog, write.values)
+            await createCatalogRecord(tx as unknown as Db, ctx, write.catalog, write.input)
           }
           break
         }
@@ -323,7 +344,8 @@ export async function applyResponse(
               .for("update")
 
             let meta: Record<string, unknown> = {}
-            if (tRow?.metadata) {
+            let canUpdateMeta = true
+            if (tRow?.metadata !== null && tRow?.metadata !== undefined) {
               try {
                 const parsed =
                   typeof tRow.metadata === "string"
@@ -331,16 +353,20 @@ export async function applyResponse(
                     : tRow.metadata
                 if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
                   meta = { ...(parsed as Record<string, unknown>) }
+                } else {
+                  canUpdateMeta = false
                 }
               } catch {
-                meta = {}
+                canUpdateMeta = false
               }
             }
-            meta.area = write.value
-            await tx
-              .update(tenants)
-              .set({ metadata: JSON.stringify(meta) })
-              .where(eq(tenants.id, ctx.tenantId))
+            if (canUpdateMeta) {
+              meta.area = write.value
+              await tx
+                .update(tenants)
+                .set({ metadata: JSON.stringify(meta) })
+                .where(eq(tenants.id, ctx.tenantId))
+            }
           }
           break
         }
@@ -365,6 +391,8 @@ export async function applyResponse(
       after: {
         writes: plan.writes.length,
         rejected: plan.rejected.length,
+        needsCompletion: plan.needsCompletion.length,
+        conflicts: plan.conflicts.length,
         manual: plan.manual.length,
       },
     })

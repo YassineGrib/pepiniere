@@ -257,6 +257,116 @@ describe("planApply", () => {
         errors: { val_method: "errors.questionnaire.answer.invalid" },
       })
     })
+
+    test("two questions bound to same policy key: agreeing values produce one write, stable on re-apply", () => {
+      const template: TemplateDraft = {
+        titleAr: "استبيان",
+        titleFr: "Questionnaire",
+        sections: [
+          {
+            titleAr: "السياسات",
+            titleFr: "Politiques",
+            descriptionAr: null,
+            descriptionFr: null,
+            questions: [
+              {
+                ...baseQuestion,
+                key: "val_method_1",
+                type: "choice",
+                binding: { target: "policy", key: "costing.valuation" },
+              },
+              {
+                ...baseQuestion,
+                key: "val_method_2",
+                type: "choice",
+                binding: { target: "policy", key: "costing.valuation" },
+              },
+            ],
+          },
+        ],
+      }
+
+      const plan1 = planApply(
+        template,
+        { val_method_1: "fifo", val_method_2: "fifo" },
+        defaultCurrent
+      )
+      expect(plan1.writes).toEqual([
+        { kind: "policy", key: "costing.valuation", value: "fifo" },
+      ])
+      expect(plan1.conflicts).toEqual([])
+
+      // Re-apply against updated current
+      const plan2 = planApply(
+        template,
+        { val_method_1: "fifo", val_method_2: "fifo" },
+        {
+          ...defaultCurrent,
+          policies: { ...defaultCurrent.policies, "costing.valuation": "fifo" },
+        }
+      )
+      expect(plan2.writes).toEqual([])
+      expect(plan2.conflicts).toEqual([])
+      expect(plan2.unchanged).toHaveLength(2)
+    })
+
+    test("two questions bound to same policy key: disagreeing values produce conflict and no write, stable on re-apply", () => {
+      const template: TemplateDraft = {
+        titleAr: "استبيان",
+        titleFr: "Questionnaire",
+        sections: [
+          {
+            titleAr: "السياسات",
+            titleFr: "Politiques",
+            descriptionAr: null,
+            descriptionFr: null,
+            questions: [
+              {
+                ...baseQuestion,
+                key: "val_method_1",
+                type: "choice",
+                binding: { target: "policy", key: "costing.valuation" },
+              },
+              {
+                ...baseQuestion,
+                key: "val_method_2",
+                type: "choice",
+                binding: { target: "policy", key: "costing.valuation" },
+              },
+            ],
+          },
+        ],
+      }
+
+      const plan1 = planApply(
+        template,
+        { val_method_1: "fifo", val_method_2: "weighted_average" },
+        defaultCurrent
+      )
+      expect(plan1.writes).toEqual([])
+      expect(plan1.conflicts).toEqual([
+        {
+          key: "costing.valuation",
+          questionKeys: ["val_method_1", "val_method_2"],
+          values: ["fifo", "weighted_average"],
+        },
+      ])
+
+      // Re-apply is stable: still conflict, zero writes
+      const plan2 = planApply(
+        template,
+        { val_method_1: "fifo", val_method_2: "weighted_average" },
+        defaultCurrent
+      )
+      expect(plan2.writes).toEqual([])
+      expect(plan2.conflicts).toEqual([
+        {
+          key: "costing.valuation",
+          questionKeys: ["val_method_1", "val_method_2"],
+          values: ["fifo", "weighted_average"],
+        },
+      ])
+    })
   })
 
   describe("tenant name and area", () => {
@@ -303,6 +413,16 @@ describe("planApply", () => {
       })
     })
 
+    test("tenant name longer than 120 chars goes to rejected (errors.field.range)", () => {
+      const longName = "A".repeat(121)
+      const plan = planApply(template, { nursery_name: longName }, defaultCurrent)
+      expect(plan.writes).toEqual([])
+      expect(plan.rejected).toContainEqual({
+        questionKey: "nursery_name",
+        errors: { name: "errors.field.range" },
+      })
+    })
+
     test("tenant area: writes when changed, unchanged when equal", () => {
       const plan1 = planApply(template, { nursery_area: 2500 }, defaultCurrent)
       expect(plan1.writes).toContainEqual({
@@ -316,6 +436,18 @@ describe("planApply", () => {
       expect(plan2.unchanged).toContainEqual({
         questionKey: "nursery_area",
         detail: "area",
+      })
+    })
+
+    test("non-object tenant metadata skips area write and reports rejected (errors.validation)", () => {
+      const plan = planApply(template, { nursery_area: 500 }, {
+        ...defaultCurrent,
+        tenant: { ...defaultCurrent.tenant, isMetadataObject: false },
+      })
+      expect(plan.writes).toEqual([])
+      expect(plan.rejected).toContainEqual({
+        questionKey: "nursery_area",
+        errors: { area: "errors.validation" },
       })
     })
   })
@@ -350,7 +482,8 @@ describe("planApply", () => {
         {
           kind: "catalogCreate",
           catalog: "tree_species",
-          values: { nameAr: "Olivier", nameFr: "Olivier", category: "other" },
+          input: { nameAr: "Olivier", nameFr: "Olivier", category: "other" },
+          values: { nameAr: "Olivier", nameFr: "Olivier", scientificName: null, category: "other" },
           questionKey: "species",
         },
       ])
@@ -392,7 +525,8 @@ describe("planApply", () => {
         {
           kind: "catalogCreate",
           catalog: "tree_species",
-          values: { nameAr: "Olivier", nameFr: "Olivier", category: "other" },
+          input: { nameAr: "Olivier", nameFr: "Olivier", category: "other" },
+          values: { nameAr: "Olivier", nameFr: "Olivier", scientificName: null, category: "other" },
           questionKey: "species_mc",
         },
       ])
@@ -406,7 +540,46 @@ describe("planApply", () => {
       })
     })
 
-    test("non-tree_species catalog creates { [field]: v }", () => {
+    test("materials.name 'Tourbe\\nSable' goes to needsCompletion (zero writes)", () => {
+      const template: TemplateDraft = {
+        titleAr: "استبيان",
+        titleFr: "Questionnaire",
+        sections: [
+          {
+            titleAr: "المواد",
+            titleFr: "Matières",
+            descriptionAr: null,
+            descriptionFr: null,
+            questions: [
+              {
+                ...baseQuestion,
+                key: "mat_names",
+                type: "long_text",
+                binding: { target: "catalog", catalog: "materials", mode: "values", field: "name" },
+              },
+            ],
+          },
+        ],
+      }
+
+      const plan = planApply(template, { mat_names: "Tourbe\nSable" }, defaultCurrent)
+      expect(plan.writes).toEqual([])
+      expect(plan.needsCompletion).toHaveLength(2)
+      expect(plan.needsCompletion[0]).toMatchObject({
+        questionKey: "mat_names",
+        catalog: "materials",
+        value: "Tourbe",
+        errors: { category: "errors.field.required", baseUnit: "errors.field.required" },
+      })
+      expect(plan.needsCompletion[1]).toMatchObject({
+        questionKey: "mat_names",
+        catalog: "materials",
+        value: "Sable",
+        errors: { category: "errors.field.required", baseUnit: "errors.field.required" },
+      })
+    })
+
+    test("stock_locations.name goes to needsCompletion because type is required (zero writes)", () => {
       const template: TemplateDraft = {
         titleAr: "استبيان",
         titleFr: "Questionnaire",
@@ -429,13 +602,61 @@ describe("planApply", () => {
       }
 
       const plan = planApply(template, { locations: "Serre B" }, defaultCurrent)
-      expect(plan.writes).toEqual([
+      expect(plan.writes).toEqual([])
+      expect(plan.needsCompletion).toEqual([
         {
-          kind: "catalogCreate",
-          catalog: "stock_locations",
-          values: { name: "Serre B" },
           questionKey: "locations",
+          catalog: "stock_locations",
+          value: "Serre B",
+          errors: { type: "errors.field.required" },
         },
+      ])
+    })
+
+    test("non-identifying fields (materials.minStock, sachet_types.unitPriceDzd, price_lists.segment) go to notes", () => {
+      const template: TemplateDraft = {
+        titleAr: "استبيان",
+        titleFr: "Questionnaire",
+        sections: [
+          {
+            titleAr: "المواد",
+            titleFr: "Matières",
+            descriptionAr: null,
+            descriptionFr: null,
+            questions: [
+              {
+                ...baseQuestion,
+                key: "mat_min",
+                type: "number",
+                binding: { target: "catalog", catalog: "materials", mode: "values", field: "minStock" },
+              },
+              {
+                ...baseQuestion,
+                key: "sachet_price",
+                type: "number",
+                binding: { target: "catalog", catalog: "sachet_types", mode: "values", field: "unitPriceDzd" },
+              },
+              {
+                ...baseQuestion,
+                key: "price_segment",
+                type: "text",
+                binding: { target: "catalog", catalog: "price_lists", mode: "values", field: "segment" },
+              },
+            ],
+          },
+        ],
+      }
+
+      const plan = planApply(
+        template,
+        { mat_min: 50, sachet_price: 15, price_segment: "individual" },
+        defaultCurrent
+      )
+      expect(plan.writes).toEqual([])
+      expect(plan.notes).toEqual([
+        { questionKey: "mat_min", value: 50 },
+        { questionKey: "sachet_price", value: 15 },
+        { questionKey: "price_segment", value: "individual" },
       ])
     })
   })

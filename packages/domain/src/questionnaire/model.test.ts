@@ -272,6 +272,40 @@ describe("normalizeQuestion", () => {
       "options.1.labelFr": "errors.field.required",
     })
 
+    // option value "g" accepted; option value "" and "G" rejected
+    const validWithG = normalizeQuestion({
+      ...validChoiceQuestion,
+      options: [
+        { value: "g", labelAr: "غرام", labelFr: "Gramme" },
+        { value: "kg", labelAr: "كيلوغرام", labelFr: "Kilogramme" },
+      ],
+    })
+    expect(validWithG.options?.[0]?.value).toBe("g")
+
+    expect(
+      questionErrorsOf({
+        ...validChoiceQuestion,
+        options: [
+          { value: "", labelAr: "أ", labelFr: "A" },
+          { value: "kg", labelAr: "ب", labelFr: "B" },
+        ],
+      })
+    ).toMatchObject({
+      "options.0.value": "errors.field.required",
+    })
+
+    expect(
+      questionErrorsOf({
+        ...validChoiceQuestion,
+        options: [
+          { value: "G", labelAr: "أ", labelFr: "A" },
+          { value: "kg", labelAr: "ب", labelFr: "B" },
+        ],
+      })
+    ).toMatchObject({
+      "options.0.value": "errors.field.slug",
+    })
+
     // options forbidden on other question types
     expect(
       questionErrorsOf({
@@ -369,6 +403,64 @@ describe("normalizeQuestion", () => {
       })
     ).toMatchObject({
       columns: "errors.questionnaire.columnsNotAllowed",
+    })
+
+    // column choice options: option value "g" accepted; option value "" and "G" rejected
+    const validColWithG = normalizeQuestion({
+      ...validRepeater,
+      columns: [
+        {
+          key: "base_unit",
+          type: "choice",
+          labelAr: "الوحدة",
+          labelFr: "Unité",
+          options: [
+            { value: "g", labelAr: "غرام", labelFr: "Gramme" },
+            { value: "kg", labelAr: "كيلوغرام", labelFr: "Kilogramme" },
+          ],
+        },
+      ],
+    })
+    expect(validColWithG.columns?.[0]?.options?.[0]?.value).toBe("g")
+
+    expect(
+      questionErrorsOf({
+        ...validRepeater,
+        columns: [
+          {
+            key: "base_unit",
+            type: "choice",
+            labelAr: "الوحدة",
+            labelFr: "Unité",
+            options: [
+              { value: "", labelAr: "أ", labelFr: "A" },
+              { value: "kg", labelAr: "ب", labelFr: "B" },
+            ],
+          },
+        ],
+      })
+    ).toMatchObject({
+      "columns.0.options.0.value": "errors.field.required",
+    })
+
+    expect(
+      questionErrorsOf({
+        ...validRepeater,
+        columns: [
+          {
+            key: "base_unit",
+            type: "choice",
+            labelAr: "الوحدة",
+            labelFr: "Unité",
+            options: [
+              { value: "G", labelAr: "أ", labelFr: "A" },
+              { value: "kg", labelAr: "ب", labelFr: "B" },
+            ],
+          },
+        ],
+      })
+    ).toMatchObject({
+      "columns.0.options.0.value": "errors.field.slug",
     })
   })
 

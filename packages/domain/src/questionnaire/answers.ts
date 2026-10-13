@@ -149,9 +149,14 @@ export function normalizeAnswer(
         }
         const rowObj = rawRow as Record<string, unknown>
 
-        // Rows whose cells are all blank are dropped
-        const allBlank = columns.every((col) => isBlank(rowObj[col.key]))
-        if (allBlank) {
+        // Rows whose cells are all blank OR false are dropped
+        const isBlankOrFalseCell = (cell: unknown): boolean => {
+          if (isBlank(cell)) return true
+          if (cell === false || cell === "false" || cell === "off") return true
+          return false
+        }
+        const allBlankOrFalse = columns.every((col) => isBlankOrFalseCell(rowObj[col.key]))
+        if (allBlankOrFalse) {
           continue
         }
 

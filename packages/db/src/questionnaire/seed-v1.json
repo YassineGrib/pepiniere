@@ -839,9 +839,31 @@
             },
             {
               "key": "pretreatment",
-              "type": "text",
+              "type": "choice",
               "labelAr": "طريقة البذر: مباشر أم بعد معالجة مسبقة؟",
-              "labelFr": "Mode de semis : direct ou après prétraitement ?"
+              "labelFr": "Mode de semis : direct ou après prétraitement ?",
+              "options": [
+                {
+                  "value": "none",
+                  "labelAr": "بدون",
+                  "labelFr": "Aucun"
+                },
+                {
+                  "value": "soak",
+                  "labelAr": "نقع",
+                  "labelFr": "Trempage"
+                },
+                {
+                  "value": "scarify",
+                  "labelAr": "خدش",
+                  "labelFr": "Scarification"
+                },
+                {
+                  "value": "stratify",
+                  "labelAr": "تنضيد",
+                  "labelFr": "Stratification"
+                }
+              ]
             },
             {
               "key": "seeds_per_sachet",
@@ -1146,15 +1168,84 @@
             },
             {
               "key": "category",
-              "type": "text",
+              "type": "choice",
               "labelAr": "التصنيف: سماد، محسن تربة، مبيد حشري، مبيد فطري، مبيد أعشاب أو غير ذلك.",
-              "labelFr": "Catégorie : engrais, amendement, insecticide, fongicide, herbicide ou autre."
+              "labelFr": "Catégorie : engrais, amendement, insecticide, fongicide, herbicide ou autre.",
+              "options": [
+                {
+                  "value": "soil",
+                  "labelAr": "تراب",
+                  "labelFr": "Terre"
+                },
+                {
+                  "value": "sand",
+                  "labelAr": "رمل",
+                  "labelFr": "Sable"
+                },
+                {
+                  "value": "fertilizer",
+                  "labelAr": "سماد",
+                  "labelFr": "Engrais"
+                },
+                {
+                  "value": "amendment",
+                  "labelAr": "محسن تربة",
+                  "labelFr": "Amendement"
+                },
+                {
+                  "value": "insecticide",
+                  "labelAr": "مبيد حشري",
+                  "labelFr": "Insecticide"
+                },
+                {
+                  "value": "fungicide",
+                  "labelAr": "مبيد فطري",
+                  "labelFr": "Fongicide"
+                },
+                {
+                  "value": "herbicide",
+                  "labelAr": "مبيد أعشاب",
+                  "labelFr": "Herbicide"
+                },
+                {
+                  "value": "bag",
+                  "labelAr": "أكياس",
+                  "labelFr": "Sachets"
+                },
+                {
+                  "value": "consumable",
+                  "labelAr": "لوازم",
+                  "labelFr": "Fournitures"
+                },
+                {
+                  "value": "other",
+                  "labelAr": "أخرى",
+                  "labelFr": "Autre"
+                }
+              ]
             },
             {
               "key": "base_unit",
-              "type": "text",
+              "type": "choice",
               "labelAr": "وحدة الشراء والصرف: كغ، غرام، لتر أو مل.",
-              "labelFr": "Unité d’achat et de sortie : kg, g, litre ou ml."
+              "labelFr": "Unité d’achat et de sortie : kg, g, litre ou ml.",
+              "options": [
+                {
+                  "value": "g",
+                  "labelAr": "غرام",
+                  "labelFr": "Gramme"
+                },
+                {
+                  "value": "ml",
+                  "labelAr": "مليلتر",
+                  "labelFr": "Millilitre"
+                },
+                {
+                  "value": "unit",
+                  "labelAr": "قطعة",
+                  "labelFr": "Pièce"
+                }
+              ]
             },
             {
               "key": "q4",
@@ -1500,6 +1591,24 @@
               "labelFr": "Tarif (DA)"
             },
             {
+              "key": "pay_on",
+              "type": "choice",
+              "labelAr": "يُحسب على",
+              "labelFr": "Calculé sur",
+              "options": [
+                {
+                  "value": "produced",
+                  "labelAr": "الكمية المنتجة",
+                  "labelFr": "Quantité produite"
+                },
+                {
+                  "value": "accepted",
+                  "labelAr": "الكمية المقبولة",
+                  "labelFr": "Quantité acceptée"
+                }
+              ]
+            },
+            {
               "key": "daily_target",
               "type": "number",
               "labelAr": "الهدف اليومي",
@@ -1514,6 +1623,7 @@
               "task": "task",
               "basis": "basis",
               "rate": "rate",
+              "pay_on": "payOn",
               "daily_target": "dailyTarget"
             }
           },
