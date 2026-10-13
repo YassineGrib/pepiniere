@@ -78,7 +78,7 @@ Quantities `numeric(14,3)` base units; money `bigint` centimes; unit costs `nume
 Production menu: Batches (list, batch page with fillings, sowings, consumed materials, labour), Runs (sieving / mixing list and forms, approval queue). Workers menu: Workers, Labour entries (filters, approve), Statements (per period, per worker; advances and payments). Labour section inside run and operation forms (3b).
 
 ## 7. Testing
-Domain worked numbers (wage examples above; sieving 1 000 kg @ 5 centimes/g with 850 kg usable → 5,882353 centimes/g; mixing cost; seeds conversion), DB (RLS, run/operation posting and reversal, over-consumption policies, sowing limit, batch transitions, statement balance), browser journeys ar/fr.
+Domain worked numbers (wage examples above; sieving 1 000 kg @ 0,5 centime/g with 850 kg usable → 0,588235 centime/g; mixing cost; seeds conversion), DB (RLS, run/operation posting and reversal, over-consumption policies, sowing limit, batch transitions, statement balance), browser journeys ar/fr.
 
 ## 8. Docs
 Update `docs/{fr,ar}/01-production-process.md` (bulk runs), `04-data-model.md`, `05-states-transitions.md`, `06-screens.md`, `07-validation-rules.md`, `08-costing-wages.md`, `09-permissions.md`.
