@@ -85,6 +85,20 @@
       "when": 1791846465457,
       "tag": "0011_soil_recipes_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1791849405970,
+      "tag": "0012_care_programs",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1791849407822,
+      "tag": "0013_care_programs_rls",
+      "breakpoints": true
     }
   ]
 }

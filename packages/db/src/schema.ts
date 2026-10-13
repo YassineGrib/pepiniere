@@ -371,4 +371,41 @@ export const soilRecipeItems = pgTable(
   (t) => [uniqueIndex("soil_recipe_items_recipe_material").on(t.recipeId, t.materialId)]
 )
 
+/*
+ * Care programs and steps (spec §5.1, §6 integrity).
+ * Defines agronomic care programs per species and growth stage, with step line items.
+ */
+
+export const carePrograms = pgTable(
+  "care_programs",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    growthStage: text("growth_stage").notNull(),
+    weatherDependent: boolean("weather_dependent").notNull().default(false),
+    notes: text("notes"),
+  },
+  (t) => [uniqueIndex("care_programs_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const careProgramSteps = pgTable("care_program_steps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  programId: uuid("program_id")
+    .notNull()
+    .references(() => carePrograms.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  type: text("type").notNull(),
+  startDay: integer("start_day").notNull(),
+  endDay: integer("end_day"),
+  everyDays: integer("every_days"),
+  method: text("method"),
+  materialId: uuid("material_id").references(() => materials.id),
+  treatmentProtocolId: uuid("treatment_protocol_id").references(() => treatmentProtocols.id),
+  quantity: quantity("quantity"),
+  quantityUnit: text("quantity_unit"),
+  notes: text("notes"),
+})
+
 
