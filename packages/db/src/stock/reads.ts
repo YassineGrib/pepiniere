@@ -103,7 +103,7 @@ export type ListMovementsResult = {
   nextCursor: string | null
 }
 
-function checkStockReadPermission(ctx: TenantContext): void {
+export function checkStockReadPermission(ctx: TenantContext): void {
   const hasPermission =
     can(ctx.permissions, "stock.issue") ||
     can(ctx.permissions, "stock.receive") ||
