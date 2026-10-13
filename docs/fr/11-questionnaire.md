@@ -32,7 +32,7 @@ Ce questionnaire est le **contenu initial (version 1)** du modèle de questionna
 3. Combien d’ouvriers permanents ? Combien d’ouvriers saisonniers ? `→ note`
    > Pas encore répondu (la réponse enregistrée est incomplète).
 4. Combien de superviseurs et de responsables prennent les décisions ? `→ note`
-5. Quelles essences la pépinière produit-elle actuellement ? Indiquer le nom local et scientifique si possible. `→ catalog:tree_species.name`
+5. Quelles essences la pépinière produit-elle actuellement ? Indiquer le nom local et scientifique si possible. `→ catalog:tree_species.nameAr`
 6. La pépinière produit-elle autre chose que des arbres forestiers et de reboisement ? `→ note`
 7. Qui sont les principaux clients : particuliers, entrepreneurs, sociétés de reboisement, administrations ou autres ? `→ catalog:price_lists.segment`
 8. La production est-elle à la commande, pour constituer un stock à vendre, ou les deux ? `→ note`
@@ -52,15 +52,15 @@ C’est l’une des sections les plus importantes : la taille du sachet détermi
 
 ### Fiche sachet
 
-1. Essence associée (ex. pin). `→ catalog:sachet_types.default_species`
+1. Essence associée (ex. pin). `→ note`
 2. Nom ou code du sachet (ex. S-01). `→ catalog:sachet_types.code`
-3. Longueur en centimètres (ex. 20). `→ catalog:sachet_types.length_cm`
-4. Largeur en centimètres (ex. 10). `→ catalog:sachet_types.width_cm`
-5. Épaisseur ou type de plastique (ex. 80 microns). `→ catalog:sachet_types.thickness_micron`
-6. Quantité de terre dans le sachet en grammes ou en kilogrammes (ex. 1,2 kg). `→ catalog:sachet_types.fill_weight_g`
-7. Poids du sachet vide en grammes (si connu). `→ catalog:sachet_types.empty_weight_g`
-8. Prix unitaire du sachet en dinars (ex. 3,50). `→ catalog:sachet_types.unit_price`
-9. Nombre ou type de trous de drainage (ex. 6 trous). `→ catalog:sachet_types.drain_holes`
+3. Longueur en centimètres (ex. 20). `→ catalog:sachet_types.lengthCm`
+4. Largeur en centimètres (ex. 10). `→ catalog:sachet_types.widthCm`
+5. Épaisseur ou type de plastique (ex. 80 microns). `→ catalog:sachet_types.thicknessMicron`
+6. Quantité de terre dans le sachet en grammes ou en kilogrammes (ex. 1,2 kg). `→ catalog:sachet_types.fillWeightKg`
+7. Poids du sachet vide en grammes (si connu). `→ catalog:sachet_types.emptyWeightG`
+8. Prix unitaire du sachet en dinars (ex. 3,50). `→ catalog:sachet_types.unitPriceDzd`
+9. Nombre ou type de trous de drainage (ex. 6 trous). `→ catalog:sachet_types.drainHoles`
 10. Le sachet est-il neuf ou réutilisé ? `→ catalog:sachet_types.reusable`
 
 ### Questions complémentaires sur le sachet
@@ -98,23 +98,23 @@ C’est l’une des sections les plus importantes : la taille du sachet détermi
 
 15. Quel type de sable est utilisé et quelle est sa provenance ? `→ catalog:materials.name`
 16. Est-il acheté lavé ou nécessite-t-il un traitement ? `→ note`
-17. Comment sa quantité et son prix sont-ils mesurés ? `→ catalog:materials.base_unit`
-18. Est-il mélangé à la terre dans une proportion fixe ? `→ catalog:soil_recipes.items`
-19. La proportion varie-t-elle selon l’essence ? `→ catalog:soil_recipes.species`
-20. Y a-t-il des pertes au transport ou au mélange ? `→ catalog:soil_recipes.expected_loss_pct`
+17. Comment sa quantité et son prix sont-ils mesurés ? `→ catalog:materials.baseUnit`
+18. Est-il mélangé à la terre dans une proportion fixe ? `→ note`
+19. La proportion varie-t-elle selon l’essence ? `→ catalog:soil_recipes.speciesId`
+20. Y a-t-il des pertes au transport ou au mélange ? `→ catalog:soil_recipes.expectedLossPct`
 21. Faut-il suivre le stock de sable séparément de la terre ? `→ note`
 
 ### c. Recette du mélange
 
 Pour chaque recette : nom et numéro, essences concernées, quantités de terre, sable, engrais et autres matières en kilogrammes, quantité visée, perte attendue, production réelle et nombre de sachets remplissables.
 
-22. Quelle est la quantité standard du mélange (ex. 500 kg) ? `→ catalog:soil_recipes.batch_size_kg`
-23. Quelle est la proportion de terre (kg ou %) ? `→ catalog:soil_recipes.items`
-24. Quelle est la proportion de sable (kg ou %) ? `→ catalog:soil_recipes.items`
-25. Quelles autres matières entrent dans le mélange (engrais, amendement…) et en quelles quantités ? `→ catalog:soil_recipes.items`
-26. Les engrais sont-ils ajoutés pendant ou après le mélange ? `→ catalog:soil_recipes.fertilizer_stage`
-27. Existe-t-il des recettes différentes par essence ou groupe d’essences ? `→ catalog:soil_recipes.species`
-28. Quelle est la perte attendue du mélange ? `→ catalog:soil_recipes.expected_loss_pct`
+22. Quelle est la quantité standard du mélange (ex. 500 kg) ? `→ note`
+23. Quelle est la proportion de terre (kg ou %) ? `→ note`
+24. Quelle est la proportion de sable (kg ou %) ? `→ note`
+25. Quelles autres matières entrent dans le mélange (engrais, amendement…) et en quelles quantités ? `→ note`
+26. Les engrais sont-ils ajoutés pendant ou après le mélange ? `→ catalog:soil_recipes.fertilizerStage`
+27. Existe-t-il des recettes différentes par essence ou groupe d’essences ? `→ catalog:soil_recipes.speciesId`
+28. Quelle est la perte attendue du mélange ? `→ catalog:soil_recipes.expectedLossPct`
 29. Qui valide la recette ? `→ note`
 30. La recette peut-elle changer en cours de saison ? Avec quel processus de validation ? `→ note`
 
@@ -124,31 +124,31 @@ Un kilogramme de semences ne donne pas le même nombre de plants pour toutes les
 
 ### Fiche semences
 
-1. Nom de l’arbre (local et scientifique). `→ catalog:tree_species`
+1. Nom de l’arbre (local et scientifique). `→ note`
 2. Origine ou fournisseur (nom du fournisseur ou lieu de récolte). `→ note`
 3. Quantité achetée en kilogrammes (ex. 10 kg). `→ note`
 4. Prix du kilogramme en dinars algériens. `→ note`
-5. Nombre approximatif de graines par kilogramme (si connu). `→ catalog:seed_profiles.seeds_per_kg`
-6. Taux de germination attendu en % (ex. 75). `→ catalog:seed_profiles.expected_germination_pct`
+5. Nombre approximatif de graines par kilogramme (si connu). `→ catalog:seed_profiles.seedsPerKg`
+6. Taux de germination attendu en % (ex. 75). `→ catalog:seed_profiles.expectedGerminationPct`
 7. Mode de semis : direct ou après prétraitement ? `→ catalog:seed_profiles.pretreatment`
-8. Nombre de graines par sachet (ex. 2). `→ catalog:seed_profiles.seeds_per_sachet`
-9. Durée de germination en jours (selon l’expérience ou les registres). `→ catalog:seed_profiles.germination_days`
+8. Nombre de graines par sachet (ex. 2). `→ catalog:seed_profiles.seedsPerSachet`
+9. Durée de germination en jours (selon l’expérience ou les registres). `→ catalog:seed_profiles.germinationDays`
 
 ### Questions sur les semences
 
 10. La pépinière achète-t-elle les semences au kilo ou les récolte-t-elle elle-même ? `→ note`
 11. Les prix varient-ils selon le fournisseur ou la saison d’achat ? `→ note`
-12. Connaît-elle le nombre approximatif de graines par kilo pour chaque essence ? `→ catalog:seed_profiles.seeds_per_kg`
+12. Connaît-elle le nombre approximatif de graines par kilo pour chaque essence ? `→ catalog:seed_profiles.seedsPerKg`
 13. Les graines sont-elles semées directement ou nécessitent-elles trempage, traitement ou levée de dormance ? `→ catalog:seed_profiles.pretreatment`
-14. Met-on une, deux graines ou plus par sachet ? `→ catalog:seed_profiles.seeds_per_sachet`
-15. Si plusieurs graines germent dans le même sachet, les garde-t-on toutes ou un seul plant ? `→ catalog:seed_profiles.thinning_rule`
+14. Met-on une, deux graines ou plus par sachet ? `→ catalog:seed_profiles.seedsPerSachet`
+15. Si plusieurs graines germent dans le même sachet, les garde-t-on toutes ou un seul plant ? `→ catalog:seed_profiles.thinningRule`
 16. Y a-t-il des graines qui ne germent pas malgré le semis ? `→ note`
 17. Comment la pépinière mesure-t-elle le taux de germination : comptage de tous les sachets ou échantillon ? `→ policy:quality.count_method`
-18. Le taux de germination varie-t-il entre les lots d’achat ? `→ catalog:materials.tracks_lots`
-19. Les semences ont-elles des dates de péremption ou des conditions de stockage particulières ? `→ catalog:materials.tracks_expiry`
-20. La pépinière veut-elle suivre chaque lot de semences avec un numéro distinct ? `→ catalog:materials.tracks_lots`
+18. Le taux de germination varie-t-il entre les lots d’achat ? `→ catalog:materials.tracksLots`
+19. Les semences ont-elles des dates de péremption ou des conditions de stockage particulières ? `→ catalog:materials.tracksExpiry`
+20. La pépinière veut-elle suivre chaque lot de semences avec un numéro distinct ? `→ catalog:materials.tracksLots`
 21. Comment le système doit-il traiter les semences abîmées ou rejetées ? `→ note`
-22. Le prétraitement des semences a-t-il un coût supplémentaire ? `→ catalog:seed_profiles.pretreatment_cost`
+22. Le prétraitement des semences a-t-il un coût supplémentaire ? `→ catalog:seed_profiles.pretreatmentCost`
 23. Le système doit-il prévoir le nombre de plants à partir de la quantité de semences avant la production ? `→ note`
 
 ## 5. Engrais, amendements et produits phytosanitaires
@@ -159,29 +159,29 @@ Les matières sont séparées selon leur fonction : un amendement n’est pas to
 
 1. Nom commercial et matière active le cas échéant. `→ catalog:materials.name`
 2. Catégorie : engrais, amendement, insecticide, fongicide, herbicide ou autre. `→ catalog:materials.category`
-3. Unité d’achat et de sortie : kg, g, litre ou ml. `→ catalog:materials.base_unit`
+3. Unité d’achat et de sortie : kg, g, litre ou ml. `→ catalog:materials.baseUnit`
 4. Prix unitaire et fournisseur. `→ note`
 5. Quantité actuellement en stock. `→ note`
 6. Dose ou concentration validée. `→ catalog:treatment_protocols.dose`
 7. Quantité d’eau ou de mélange utilisée pour appliquer la dose. `→ catalog:treatment_protocols.dilution`
-8. Essences sur lesquelles le produit est autorisé. `→ catalog:treatment_protocols.allowed_species`
-9. Stade de croissance approprié. `→ catalog:treatment_protocols.growth_stage`
-10. Conditions de stockage et date de péremption. `→ catalog:materials.tracks_expiry`
+8. Essences sur lesquelles le produit est autorisé. `→ catalog:treatment_protocols.speciesId`
+9. Stade de croissance approprié. `→ catalog:treatment_protocols.growthStage`
+10. Conditions de stockage et date de péremption. `→ catalog:materials.tracksExpiry`
 11. Ouvrier responsable de l’application. `→ note`
 12. Coût par lot de production. `→ note`
 
 ### Questions opérationnelles
 
-13. Quelles matières sont ajoutées au mélange avant le remplissage ? `→ catalog:soil_recipes.items`
-14. Quelles matières sont ajoutées après le semis ? `→ catalog:care_programs.type`
-15. Quelles matières sont utilisées lors de l’arrosage ou de la pulvérisation ? `→ catalog:care_programs.type`
-16. Existe-t-il un programme de fertilisation fixe par essence ? `→ catalog:care_programs.species`
-17. Les doses changent-elles selon l’âge ou la saison ? `→ catalog:treatment_protocols.growth_stage`
-18. Qui détermine et valide la dose ? `→ catalog:treatment_protocols.approved_by`
+13. Quelles matières sont ajoutées au mélange avant le remplissage ? `→ note`
+14. Quelles matières sont ajoutées après le semis ? `→ catalog:care_programs.steps.type`
+15. Quelles matières sont utilisées lors de l’arrosage ou de la pulvérisation ? `→ catalog:care_programs.steps.type`
+16. Existe-t-il un programme de fertilisation fixe par essence ? `→ catalog:care_programs.speciesId`
+17. Les doses changent-elles selon l’âge ou la saison ? `→ catalog:treatment_protocols.growthStage`
+18. Qui détermine et valide la dose ? `→ catalog:treatment_protocols.approvedBy`
 19. La quantité réellement utilisée est-elle enregistrée à chaque opération ? `→ note`
 20. Existe-t-il des registres d’incidents de traitement ou de dégâts sur les plants ? `→ note`
-21. Comment le désherbage est-il enregistré ? `→ catalog:care_programs.type`
-22. Faut-il une alerte pour les produits périmés ou proches de la rupture ? `→ catalog:materials.min_stock`
+21. Comment le désherbage est-il enregistré ? `→ catalog:care_programs.steps.type`
+22. Faut-il une alerte pour les produits périmés ou proches de la rupture ? `→ catalog:materials.minStock`
 
 Le système enregistre uniquement les doses validées par l’agronome et ne propose jamais automatiquement de doses chimiques non documentées.
 
@@ -191,22 +191,22 @@ Le système enregistre uniquement les doses validées par l’agronome et ne pro
 
 Pour chaque tâche : base de paiement, tarif unitaire en dinars et production journalière visée (le cas échéant).
 
-1. Criblage de la terre : base, tarif, objectif journalier. `→ catalog:wage_rules`
-2. Mélange du substrat : base, tarif, objectif journalier. `→ catalog:wage_rules`
-3. Remplissage des sachets : base, tarif, objectif journalier. `→ catalog:wage_rules`
-4. Semis : base, tarif, objectif journalier. `→ catalog:wage_rules`
-5. Arrosage : base, tarif, objectif journalier. `→ catalog:wage_rules`
-6. Tri : base, tarif, objectif journalier. `→ catalog:wage_rules`
+1. Criblage de la terre : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
+2. Mélange du substrat : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
+3. Remplissage des sachets : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
+4. Semis : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
+5. Arrosage : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
+6. Tri : base, tarif, objectif journalier. `→ catalog:wage_rules.task`
 
 ### Questions détaillées
 
 7. L’ouvrier est-il spécialisé dans une tâche ou peut-il travailler à plusieurs étapes ? `→ note`
-8. L’ouvrier est-il payé sur la quantité réalisée ou sur la quantité acceptée après contrôle qualité ? `→ catalog:wage_rules.pay_on`
-9. Si un sachet est mal rempli, le remplissage est-il quand même payé ? `→ catalog:wage_rules.pay_on`
+8. L’ouvrier est-il payé sur la quantité réalisée ou sur la quantité acceptée après contrôle qualité ? `→ catalog:wage_rules.payOn`
+9. Si un sachet est mal rempli, le remplissage est-il quand même payé ? `→ catalog:wage_rules.payOn`
 10. Paie-t-on une équipe entière ou chaque ouvrier séparément ? `→ note`
 11. Comment le salaire d’équipe est-il réparti entre les membres ? `→ note`
-12. Existe-t-il des primes en cas de dépassement de l’objectif journalier ? `→ catalog:wage_rules.bonus_rule`
-13. Existe-t-il un salaire journalier minimum ? `→ catalog:wage_rules.min_daily`
+12. Existe-t-il des primes en cas de dépassement de l’objectif journalier ? `→ catalog:wage_rules.bonusRule`
+13. Existe-t-il un salaire journalier minimum ? `→ catalog:wage_rules.minDaily`
 14. Le superviseur enregistre-t-il les présences ? `→ note`
 15. Le système doit-il gérer les avances et acomptes des ouvriers ? `→ note`
 16. Les salaires sont-ils payés chaque jour, chaque semaine ou chaque mois ? `→ policy:wages.pay_period`
@@ -215,16 +215,16 @@ Pour chaque tâche : base de paiement, tarif unitaire en dinars et production jo
 
 ## 7. Arrosage et entretien agronomique
 
-1. Quel mode d’arrosage : manuel, aspersion, goutte-à-goutte ou autre ? `→ catalog:care_programs.method`
-2. Le programme est-il fixe ou varie-t-il selon la météo ? `→ catalog:care_programs.recurrence`
+1. Quel mode d’arrosage : manuel, aspersion, goutte-à-goutte ou autre ? `→ catalog:care_programs.steps.method`
+2. Le programme est-il fixe ou varie-t-il selon la météo ? `→ catalog:care_programs.steps.everyDays`
 3. L’arrosage concerne-t-il toute la pépinière ou chaque zone ou lot ? `→ note`
 4. Qui fixe l’heure d’arrosage ? `→ note`
 5. Comment l’ouvrier enregistre-t-il que l’arrosage a été fait ? `→ note`
 6. Enregistre-t-on la quantité d’eau ou seulement l’exécution ? `→ note`
 7. Y a-t-il un coût de l’eau, du pompage ou de l’énergie ? `→ note`
-8. Existe-t-il un programme de fertilisation périodique ? `→ catalog:care_programs.type`
+8. Existe-t-il un programme de fertilisation périodique ? `→ catalog:care_programs.steps.type`
 9. Chaque traitement est-il enregistré séparément ? `→ note`
-10. Existe-t-il des tâches récurrentes planifiables ? `→ catalog:care_programs.recurrence`
+10. Existe-t-il des tâches récurrentes planifiables ? `→ catalog:care_programs.steps.everyDays`
 11. Que se passe-t-il si un arrosage est manqué ? `→ note`
 12. Le système doit-il alerter le superviseur des tâches en retard ? `→ note`
 13. Faut-il un registre journalier de la météo ou de la température ? `→ note`
@@ -240,10 +240,10 @@ Pour chaque tâche : base de paiement, tarif unitaire en dinars et production jo
 6. Comment les plants perdus ou malades sont-ils enregistrés ? `→ note`
 7. Les sachets qui n’ont pas germé sont-ils ressemés ? `→ note`
 8. En cas de ressemis, le sachet garde-t-il le même numéro de lot ou est-il enregistré comme sous-opération ? `→ note`
-9. Quel est le critère d’un plant prêt pour le reboisement : âge, hauteur, diamètre de tige, racines ou autres ? `→ catalog:quality_criteria`
+9. Quel est le critère d’un plant prêt pour le reboisement : âge, hauteur, diamètre de tige, racines ou autres ? `→ note`
 10. Qui valide la décision qualité ? `→ note`
 11. Faut-il conserver des photos ou des rapports de contrôle ? `→ note`
-12. Le lot nécessite-t-il une période d’endurcissement avant le transfert vers les sites de reboisement ? `→ catalog:quality_criteria.hardening_days`
+12. Le lot nécessite-t-il une période d’endurcissement avant le transfert vers les sites de reboisement ? `→ catalog:quality_criteria.hardeningDays`
 
 Le système conserve des compteurs séparés : sachets remplis, semés, germés, plants sains et prêts à la vente.
 
@@ -256,7 +256,7 @@ Nous demandons des données réelles sur la production passée afin de tester le
 3. Les résultats varient-ils beaucoup d’un lot à l’autre ? `→ note`
 4. Quel taux de germination est considéré comme acceptable ? `→ note`
 5. Quel taux de perte est considéré comme normal selon l’expérience ? `→ note`
-6. Quelle est la qualité minimale d’un plant vendable ? `→ catalog:quality_criteria`
+6. Quelle est la qualité minimale d’un plant vendable ? `→ note`
 7. Voulez-vous comparer les résultats réels aux prévisions ? `→ note`
 8. Voulez-vous que le système apprenne des lots passés pour améliorer les prévisions (estimations statistiques simples) ? `→ note`
 
@@ -266,7 +266,7 @@ Nous demandons des données réelles sur la production passée afin de tester le
 
 1. Terre : prix à la tonne, transport, criblage, perte. `→ note`
 2. Sable : prix à la tonne, transport, traitement éventuel. `→ note`
-3. Sachets : prix unitaire selon la taille et l’épaisseur. `→ catalog:sachet_types.unit_price`
+3. Sachets : prix unitaire selon la taille et l’épaisseur. `→ catalog:sachet_types.unitPriceDzd`
 4. Semences : prix au kilo selon l’essence, le fournisseur et le lot. `→ note`
 5. Engrais : prix au kilo ou au litre. `→ note`
 6. Produits phytosanitaires : prix unitaire et quantité consommée. `→ note`
@@ -297,13 +297,13 @@ Nous demandons des données réelles sur la production passée afin de tester le
 7. Qui a le droit de corriger le stock ? `→ note`
 8. Faut-il enregistrer le motif de chaque ajustement ? `→ note`
 9. Certaines matières doivent-elles être isolées en cas de dégradation ou de péremption ? `→ catalog:stock_locations.type`
-10. Voulez-vous une alerte automatique quand le stock passe sous un seuil ? `→ catalog:materials.min_stock`
+10. Voulez-vous une alerte automatique quand le stock passe sous un seuil ? `→ catalog:materials.minStock`
 11. Faut-il imprimer une étiquette par lot portant le numéro, l’essence, la date et la quantité ? `→ note`
 
 ## 12. Ventes et livraisons
 
 1. La vente se fait-elle au plant, au sachet ou au lot ? `→ note`
-2. Le prix varie-t-il selon l’essence, la taille et l’âge ? `→ catalog:price_lists.unit_price`
+2. Le prix varie-t-il selon l’essence, la taille et l’âge ? `→ catalog:price_lists.unitPrice`
 3. Existe-t-il des prix spéciaux pour les entrepreneurs ou les administrations ? `→ catalog:price_lists.segment`
 4. La vente est-elle au comptant, à crédit ou par échéances ? `→ note`
 5. Le client a-t-il besoin d’un devis avant confirmation ? `→ note`
