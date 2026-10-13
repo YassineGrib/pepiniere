@@ -55,6 +55,14 @@ export const Route = createFileRoute("/platform/questionnaire/$id")({
 
 type ToastState = { type: "success" | "error"; message: string } | null
 
+type BannerItem = {
+  id: string
+  sectionId?: string
+  questionId?: string
+  field?: string
+  messageKey: string
+}
+
 function QuestionnaireBuilderPage() {
   const { template: initialTemplate } = Route.useLoaderData()
   const { t, locale } = useI18n()
@@ -66,7 +74,9 @@ function QuestionnaireBuilderPage() {
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
     template.sections[0]?.id ?? ""
   )
-  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({})
+  const [sectionErrors, setSectionErrors] = useState<Record<string, Record<string, string>>>({})
+  const [questionErrors, setQuestionErrors] = useState<Record<string, Record<string, string>>>({})
+  const [bannerItems, setBannerItems] = useState<BannerItem[]>([])
   const [toast, setToast] = useState<ToastState>(null)
   const [publishing, setPublishing] = useState(false)
 
@@ -80,6 +90,12 @@ function QuestionnaireBuilderPage() {
   const [editingQuestion, setEditingQuestion] = useState<QuestionDetail | null>(null)
   const [deletingQuestion, setDeletingQuestion] = useState<QuestionDetail | null>(null)
 
+  const clearAllPublishErrors = useCallback(() => {
+    setSectionErrors({})
+    setQuestionErrors({})
+    setBannerItems([])
+  }, [])
+
   const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message })
     const timer = setTimeout(() => {
@@ -92,6 +108,28 @@ function QuestionnaireBuilderPage() {
     const updated = await getTemplateFn({ data: { id: template.id } })
     setTemplate(updated)
   }, [template.id])
+
+  const handleSectionSaved = useCallback(async () => {
+    if (!editingSection) {
+      clearAllPublishErrors()
+    }
+    await reload()
+  }, [editingSection, clearAllPublishErrors, reload])
+
+  const handleQuestionSaved = useCallback(async () => {
+    if (!editingQuestion) {
+      clearAllPublishErrors()
+    } else {
+      const qId = editingQuestion.id
+      setQuestionErrors((prev) => {
+        const next = { ...prev }
+        delete next[qId]
+        return next
+      })
+      setBannerItems((prev) => prev.filter((item) => item.questionId !== qId))
+    }
+    await reload()
+  }, [editingQuestion, clearAllPublishErrors, reload])
 
   const selectedSectionIndex = useMemo(() => {
     const idx = template.sections.findIndex((s) => s.id === selectedSectionId)
@@ -108,12 +146,68 @@ function QuestionnaireBuilderPage() {
     setPublishing(false)
 
     if (result.ok) {
-      setValidationErrors({})
+      clearAllPublishErrors()
       showToast("success", t("platform.toasts.published"))
       await reload()
     } else {
       if (result.error.fieldErrors) {
-        setValidationErrors(result.error.fieldErrors)
+        const newSecErrors: Record<string, Record<string, string>> = {}
+        const newQErrors: Record<string, Record<string, string>> = {}
+        const newBanner: BannerItem[] = []
+
+        for (const [rawKey, errVal] of Object.entries(result.error.fieldErrors)) {
+          const matchQuestion = rawKey.match(/^sections\.(\d+)\.questions\.(\d+)\.(.+)$/)
+          const matchSection = rawKey.match(/^sections\.(\d+)\.(.+)$/)
+
+          if (matchQuestion) {
+            const secIdx = Number(matchQuestion[1])
+            const qIdx = Number(matchQuestion[2])
+            const field = matchQuestion[3] ?? ""
+            const sec = template.sections[secIdx]
+            const q = sec?.questions[qIdx]
+
+            if (sec && q) {
+              if (!newQErrors[q.id]) newQErrors[q.id] = {}
+              newQErrors[q.id][field] = errVal
+              newBanner.push({
+                id: rawKey,
+                sectionId: sec.id,
+                questionId: q.id,
+                field,
+                messageKey: errVal,
+              })
+              continue
+            }
+          }
+
+          if (matchSection) {
+            const secIdx = Number(matchSection[1])
+            const field = matchSection[2] ?? ""
+            const sec = template.sections[secIdx]
+
+            if (sec) {
+              if (!newSecErrors[sec.id]) newSecErrors[sec.id] = {}
+              newSecErrors[sec.id][field] = errVal
+              newBanner.push({
+                id: rawKey,
+                sectionId: sec.id,
+                field,
+                messageKey: errVal,
+              })
+              continue
+            }
+          }
+
+          newBanner.push({
+            id: rawKey,
+            field: rawKey,
+            messageKey: errVal,
+          })
+        }
+
+        setSectionErrors(newSecErrors)
+        setQuestionErrors(newQErrors)
+        setBannerItems(newBanner)
         showToast("error", t("platform.questionnaire.publishErrors"))
       } else {
         showToast("error", t(result.error.key as MessageKey))
@@ -122,6 +216,7 @@ function QuestionnaireBuilderPage() {
   }
 
   const handleMoveSection = async (id: string, direction: "up" | "down") => {
+    clearAllPublishErrors()
     const result = await callAction(() =>
       moveSectionFn({ data: { id, direction } })
     )
@@ -134,6 +229,7 @@ function QuestionnaireBuilderPage() {
 
   const handleDeleteSectionConfirm = async () => {
     if (!deletingSection) return
+    clearAllPublishErrors()
     const targetId = deletingSection.id
     setDeletingSection(null)
 
@@ -153,6 +249,7 @@ function QuestionnaireBuilderPage() {
   }
 
   const handleMoveQuestion = async (id: string, direction: "up" | "down") => {
+    clearAllPublishErrors()
     const result = await callAction(() =>
       moveQuestionFn({ data: { id, direction } })
     )
@@ -165,6 +262,7 @@ function QuestionnaireBuilderPage() {
 
   const handleDeleteQuestionConfirm = async () => {
     if (!deletingQuestion) return
+    clearAllPublishErrors()
     const targetId = deletingQuestion.id
     setDeletingQuestion(null)
 
@@ -270,18 +368,44 @@ function QuestionnaireBuilderPage() {
       </div>
 
       {/* Top Template Validation Error Banner */}
-      {Object.keys(validationErrors).length > 0 && (
+      {bannerItems.length > 0 && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           <div className="flex items-center gap-2 font-semibold">
             <AlertTriangleIcon className="size-4" />
             <span>{t("platform.questionnaire.publishErrors")}</span>
           </div>
           <ul className="mt-2 list-disc list-inside space-y-1 text-xs">
-            {Object.entries(validationErrors).map(([errKey, errVal]) => (
-              <li key={errKey}>
-                <span className="font-mono">{errKey}:</span> {t(errVal as MessageKey)}
-              </li>
-            ))}
+            {bannerItems.map((item) => {
+              const sec = item.sectionId
+                ? template.sections.find((s) => s.id === item.sectionId)
+                : undefined
+              const q = sec && item.questionId
+                ? sec.questions.find((qu) => qu.id === item.questionId)
+                : undefined
+
+              const msg = t(item.messageKey as MessageKey)
+
+              let text = msg
+              if (sec && q) {
+                const secTitle =
+                  locale === "ar"
+                    ? sec.titleAr || sec.titleFr
+                    : sec.titleFr || sec.titleAr
+                const qLabel =
+                  locale === "ar"
+                    ? q.labelAr || q.labelFr || q.key
+                    : q.labelFr || q.labelAr || q.key
+                text = `${secTitle} → ${qLabel}: ${msg}`
+              } else if (sec) {
+                const secTitle =
+                  locale === "ar"
+                    ? sec.titleAr || sec.titleFr
+                    : sec.titleFr || sec.titleAr
+                text = `${secTitle}: ${msg}`
+              }
+
+              return <li key={item.id}>{text}</li>
+            })}
           </ul>
         </div>
       )}
@@ -324,8 +448,9 @@ function QuestionnaireBuilderPage() {
             ) : (
               template.sections.map((sec, secIdx) => {
                 const isSelected = sec.id === selectedSection?.id
-                const hasSecError = Object.keys(validationErrors).some((k) =>
-                  k.startsWith(`sections.${secIdx}.`)
+                const hasSecError = Boolean(
+                  (sectionErrors[sec.id] && Object.keys(sectionErrors[sec.id]).length > 0) ||
+                  sec.questions.some((q) => questionErrors[q.id] && Object.keys(questionErrors[q.id]).length > 0)
                 )
 
                 return (
@@ -447,6 +572,22 @@ function QuestionnaireBuilderPage() {
                     </Button>
                   )}
                 </div>
+
+                {/* Section-level errors (e.g. no questions, invalid titles) */}
+                {sectionErrors[selectedSection.id] &&
+                  Object.keys(sectionErrors[selectedSection.id]).length > 0 && (
+                    <div className="rounded border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive space-y-1">
+                      {Object.entries(sectionErrors[selectedSection.id]).map(
+                        ([fieldName, errVal]) => (
+                          <div key={fieldName} className="flex items-center gap-1.5">
+                            <AlertTriangleIcon className="size-3.5 shrink-0" />
+                            <span className="font-mono font-semibold">[{fieldName}]</span>
+                            <span>{t(errVal as MessageKey)}</span>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  )}
               </div>
 
               {/* Questions list */}
@@ -459,16 +600,14 @@ function QuestionnaireBuilderPage() {
                   </div>
                 ) : (
                   selectedSection.questions.map((q, qIdx) => {
-                    const qErrorPrefix = `sections.${selectedSectionIndex}.questions.${qIdx}.`
-                    const qErrors = Object.entries(validationErrors).filter(([k]) =>
-                      k.startsWith(qErrorPrefix)
-                    )
+                    const qErrors = questionErrors[q.id] ?? {}
+                    const qErrorEntries = Object.entries(qErrors)
 
                     return (
                       <div
                         key={q.id}
                         className={`rounded-lg border bg-card p-4 space-y-3 transition-all ${
-                          qErrors.length > 0
+                          qErrorEntries.length > 0
                             ? "border-destructive bg-destructive/5 shadow-xs"
                             : "border-border"
                         }`}
@@ -612,12 +751,11 @@ function QuestionnaireBuilderPage() {
                         )}
 
                         {/* Validation Errors for this specific question */}
-                        {qErrors.length > 0 && (
+                        {qErrorEntries.length > 0 && (
                           <div className="rounded border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive space-y-1">
-                            {qErrors.map(([errKey, errVal]) => {
-                              const fieldName = errKey.replace(qErrorPrefix, "")
+                            {qErrorEntries.map(([fieldName, errVal]) => {
                               return (
-                                <div key={errKey} className="flex items-center gap-1.5">
+                                <div key={fieldName} className="flex items-center gap-1.5">
                                   <AlertTriangleIcon className="size-3.5 shrink-0" />
                                   <span className="font-mono font-semibold">[{fieldName}]</span>
                                   <span>{t(errVal as MessageKey)}</span>
@@ -656,7 +794,7 @@ function QuestionnaireBuilderPage() {
         templateId={template.id}
         editing={editingSection}
         onOpenChange={setSectionDialogOpen}
-        onSaved={reload}
+        onSaved={handleSectionSaved}
       />
 
       {/* Question Sheet */}
@@ -666,7 +804,7 @@ function QuestionnaireBuilderPage() {
           sectionId={selectedSection.id}
           editing={editingQuestion}
           onOpenChange={setQuestionSheetOpen}
-          onSaved={reload}
+          onSaved={handleQuestionSaved}
         />
       )}
 

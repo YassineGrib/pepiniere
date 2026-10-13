@@ -1,3 +1,4 @@
+import fs from "node:fs"
 import { describe, expect, it } from "vitest"
 
 import { QUESTION_TYPES } from "@workspace/domain"
@@ -6,6 +7,29 @@ import { createTranslator } from "./index.ts"
 import { ar } from "./messages/ar.ts"
 import { fr } from "./messages/fr.ts"
 import type { MessageKey } from "./messages/types.ts"
+
+const DOMAIN_QUESTIONNAIRE_FILES = [
+  "model.ts",
+  "bindings.ts",
+  "validate.ts",
+  "answers.ts",
+  "apply.ts",
+]
+
+function getDomainErrorKeys(): string[] {
+  const keys = new Set<string>()
+  for (const file of DOMAIN_QUESTIONNAIRE_FILES) {
+    const fileUrl = new URL(`../../domain/src/questionnaire/${file}`, import.meta.url)
+    const content = fs.readFileSync(fileUrl, "utf-8")
+    const matches = content.matchAll(/["'](errors\.[a-zA-Z0-9_.]+)["']/g)
+    for (const match of matches) {
+      if (match[1]) {
+        keys.add(match[1])
+      }
+    }
+  }
+  return Array.from(keys).sort()
+}
 
 describe("platform labels and questionnaire error messages", () => {
   const tAr = createTranslator("ar")
@@ -27,49 +51,41 @@ describe("platform labels and questionnaire error messages", () => {
     }
   })
 
-  it("covers every errors.questionnaire.* key in Arabic and French", () => {
-    const errorKeys = [
-      "notEditable",
-      "draftExists",
-      "notRetirable",
-      "notFound",
-      "duplicateKey",
-    ] as const
+  it("covers every error key produced by domain questionnaire files in Arabic and French", () => {
+    const domainErrorKeys = getDomainErrorKeys()
+    expect(domainErrorKeys.length).toBeGreaterThan(0)
 
-    for (const key of errorKeys) {
-      expect(ar.errors.questionnaire[key]).toBeDefined()
-      expect(typeof ar.errors.questionnaire[key]).toBe("string")
-      expect(ar.errors.questionnaire[key].trim().length).toBeGreaterThan(0)
+    for (const key of domainErrorKeys) {
+      const arVal = tAr(key as MessageKey)
+      expect(arVal).toBeDefined()
+      expect(typeof arVal).toBe("string")
+      expect(arVal.trim().length).toBeGreaterThan(0)
 
-      expect(fr.errors.questionnaire[key]).toBeDefined()
-      expect(typeof fr.errors.questionnaire[key]).toBe("string")
-      expect(fr.errors.questionnaire[key].trim().length).toBeGreaterThan(0)
-
-      const fullKey = `errors.questionnaire.${key}` as MessageKey
-      expect(tAr(fullKey)).toBe(ar.errors.questionnaire[key])
-      expect(tFr(fullKey)).toBe(fr.errors.questionnaire[key])
+      const frVal = tFr(key as MessageKey)
+      expect(frVal).toBeDefined()
+      expect(typeof frVal).toBe("string")
+      expect(frVal.trim().length).toBeGreaterThan(0)
     }
+  })
 
-    const bindingErrorKeys = [
-      "unknownTarget",
-      "unknownKey",
-      "typeMismatch",
-      "unknownField",
-      "optionNotAllowed",
+  it("covers repository questionnaire error keys in Arabic and French", () => {
+    const repoErrorKeys = [
+      "errors.questionnaire.notEditable",
+      "errors.questionnaire.draftExists",
+      "errors.questionnaire.notRetirable",
+      "errors.questionnaire.notFound",
     ] as const
 
-    for (const key of bindingErrorKeys) {
-      expect(ar.errors.questionnaire.binding[key]).toBeDefined()
-      expect(typeof ar.errors.questionnaire.binding[key]).toBe("string")
-      expect(ar.errors.questionnaire.binding[key].trim().length).toBeGreaterThan(0)
+    for (const key of repoErrorKeys) {
+      const arVal = tAr(key as MessageKey)
+      expect(arVal).toBeDefined()
+      expect(typeof arVal).toBe("string")
+      expect(arVal.trim().length).toBeGreaterThan(0)
 
-      expect(fr.errors.questionnaire.binding[key]).toBeDefined()
-      expect(typeof fr.errors.questionnaire.binding[key]).toBe("string")
-      expect(fr.errors.questionnaire.binding[key].trim().length).toBeGreaterThan(0)
-
-      const fullKey = `errors.questionnaire.binding.${key}` as MessageKey
-      expect(tAr(fullKey)).toBe(ar.errors.questionnaire.binding[key])
-      expect(tFr(fullKey)).toBe(fr.errors.questionnaire.binding[key])
+      const frVal = tFr(key as MessageKey)
+      expect(frVal).toBeDefined()
+      expect(typeof frVal).toBe("string")
+      expect(frVal.trim().length).toBeGreaterThan(0)
     }
   })
 })

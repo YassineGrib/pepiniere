@@ -258,6 +258,29 @@ export function QuestionSheet({
     )
   }
 
+  useEffect(() => {
+    const validKeys = new Set(
+      columns.map((c) => c.key).filter((k) => k.length > 0)
+    )
+    setColumnMap((prev) => {
+      let hasDangling = false
+      for (const k of Object.keys(prev)) {
+        if (!validKeys.has(k)) {
+          hasDangling = true
+          break
+        }
+      }
+      if (!hasDangling) return prev
+      const next: Record<string, string> = {}
+      for (const [k, v] of Object.entries(prev)) {
+        if (validKeys.has(k)) {
+          next[k] = v
+        }
+      }
+      return next
+    })
+  }, [columns])
+
   const addColumn = () => {
     setColumns((prev) => [
       ...prev,
@@ -268,7 +291,7 @@ export function QuestionSheet({
   const removeColumn = (index: number) => {
     const colToRemove = columns[index]
     setColumns((prev) => prev.filter((_, i) => i !== index))
-    if (colToRemove) {
+    if (colToRemove && colToRemove.key) {
       setColumnMap((prev) => {
         const next = { ...prev }
         delete next[colToRemove.key]
@@ -294,9 +317,25 @@ export function QuestionSheet({
   }
 
   const updateColumn = (index: number, patch: Partial<RepeaterColumn>) => {
+    const oldCol = columns[index]
     setColumns((prev) =>
       prev.map((col, i) => (i === index ? { ...col, ...patch } : col))
     )
+    if (patch.key !== undefined && oldCol && oldCol.key !== patch.key) {
+      const oldKey = oldCol.key
+      const newKey = patch.key
+      setColumnMap((prev) => {
+        const next = { ...prev }
+        const mapped = oldKey ? next[oldKey] : undefined
+        if (oldKey) {
+          delete next[oldKey]
+        }
+        if (newKey && mapped !== undefined) {
+          next[newKey] = mapped
+        }
+        return next
+      })
+    }
   }
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
