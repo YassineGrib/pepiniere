@@ -29,6 +29,9 @@ import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
+import { Route as AdminStockIndexRouteImport } from './routes/_admin.stock.index'
+import { Route as AdminStockLotsRouteImport } from './routes/_admin.stock.lots'
+import { Route as AdminStockMovementsRouteImport } from './routes/_admin.stock.movements'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
 import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
@@ -132,6 +135,21 @@ const AdminSettingsSectionRoute = AdminSettingsSectionRouteImport.update({
   path: '/settings/$section',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminStockIndexRoute = AdminStockIndexRouteImport.update({
+  id: '/stock/',
+  path: '/stock/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStockLotsRoute = AdminStockLotsRouteImport.update({
+  id: '/stock/lots',
+  path: '/stock/lots',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStockMovementsRoute = AdminStockMovementsRouteImport.update({
+  id: '/stock/movements',
+  path: '/stock/movements',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -167,10 +185,13 @@ export interface FileRoutesByFullPath {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
+  '/stock/lots': typeof AdminStockLotsRoute
+  '/stock/movements': typeof AdminStockMovementsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities/': typeof AdminActivitiesIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
+  '/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRoutesByTo {
@@ -191,10 +212,13 @@ export interface FileRoutesByTo {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
+  '/stock/lots': typeof AdminStockLotsRoute
+  '/stock/movements': typeof AdminStockMovementsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities': typeof AdminActivitiesIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
+  '/stock': typeof AdminStockIndexRoute
   '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRoutesById {
@@ -217,10 +241,13 @@ export interface FileRoutesById {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
+  '/_admin/stock/lots': typeof AdminStockLotsRoute
+  '/_admin/stock/movements': typeof AdminStockMovementsRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
+  '/_admin/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRouteTypes {
@@ -243,10 +270,13 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/settings/$section'
+    | '/stock/lots'
+    | '/stock/movements'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities/'
     | '/settings/'
+    | '/stock/'
     | '/platform/questionnaire/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -267,10 +297,13 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/settings/$section'
+    | '/stock/lots'
+    | '/stock/movements'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities'
     | '/settings'
+    | '/stock'
     | '/platform/questionnaire'
   id:
     | '__root__'
@@ -292,10 +325,13 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/_admin/settings/$section'
+    | '/_admin/stock/lots'
+    | '/_admin/stock/movements'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/_admin/activities/'
     | '/_admin/settings/'
+    | '/_admin/stock/'
     | '/platform/questionnaire/'
   fileRoutesById: FileRoutesById
 }
@@ -458,6 +494,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsSectionRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/stock/': {
+      id: '/_admin/stock/'
+      path: '/stock'
+      fullPath: '/stock/'
+      preLoaderRoute: typeof AdminStockIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/lots': {
+      id: '/_admin/stock/lots'
+      path: '/stock/lots'
+      fullPath: '/stock/lots'
+      preLoaderRoute: typeof AdminStockLotsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/stock/movements': {
+      id: '/_admin/stock/movements'
+      path: '/stock/movements'
+      fullPath: '/stock/movements'
+      preLoaderRoute: typeof AdminStockMovementsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -488,8 +545,11 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminTeamRoute: typeof AdminTeamRoute
   AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
+  AdminStockLotsRoute: typeof AdminStockLotsRoute
+  AdminStockMovementsRoute: typeof AdminStockMovementsRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
+  AdminStockIndexRoute: typeof AdminStockIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -498,8 +558,11 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminTeamRoute: AdminTeamRoute,
   AdminSettingsSectionRoute: AdminSettingsSectionRoute,
+  AdminStockLotsRoute: AdminStockLotsRoute,
+  AdminStockMovementsRoute: AdminStockMovementsRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
+  AdminStockIndexRoute: AdminStockIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

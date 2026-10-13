@@ -7,7 +7,7 @@ import { DomainError, ValidationError } from "@workspace/domain"
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: { key: string; fieldErrors?: Record<string, string> } }
+  | { ok: false; error: { key: string; fieldErrors?: Record<string, string>; params?: Record<string, string | number> } }
 
 /** Runs a mutation and turns domain errors into a serialisable result. */
 export async function action<T>(run: () => Promise<T>): Promise<ActionResult<T>> {
@@ -15,7 +15,14 @@ export async function action<T>(run: () => Promise<T>): Promise<ActionResult<T>>
     return { ok: true, data: await run() }
   } catch (error) {
     if (error instanceof ValidationError) {
-      return { ok: false, error: { key: error.key, fieldErrors: error.fieldErrors } }
+      return {
+        ok: false,
+        error: {
+          key: error.key,
+          fieldErrors: error.fieldErrors,
+          ...(error.params ? { params: error.params } : {}),
+        },
+      }
     }
     if (error instanceof DomainError) return { ok: false, error: { key: error.key } }
     if (error instanceof PermissionDeniedError) return { ok: false, error: { key: "errors.permission" } }

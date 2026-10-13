@@ -1,19 +1,40 @@
 import {
   Activity,
+  ArrowLeftRight,
   BarChart3,
+  Boxes,
   CalendarDays,
   LayoutDashboard,
+  type LucideIcon,
   Settings,
+  Tags,
   Users,
 } from "lucide-react"
 
 import type { MessageKey } from "@workspace/i18n"
 
-/** Labels and titles are message keys, translated in NavMain. */
-export const navigation: ReadonlyArray<{
+export type NavSubItem = {
+  title: MessageKey
+  url: string
+  anyPermission?: readonly string[]
+}
+
+export type NavItem = {
+  title: MessageKey
+  url: string
+  icon?: LucideIcon
+  anyPermission?: readonly string[]
+  items?: readonly NavSubItem[]
+}
+
+export type NavGroup = {
   label: MessageKey
-  items: ReadonlyArray<{ title: MessageKey; url: string; icon: typeof Settings }>
-}> = [
+  anyPermission?: readonly string[]
+  items: readonly NavItem[]
+}
+
+/** Labels and titles are message keys, translated in NavMain. */
+export const navigation: readonly NavGroup[] = [
   {
     label: "nav.groups.overview",
     items: [
@@ -21,6 +42,28 @@ export const navigation: ReadonlyArray<{
         title: "nav.dashboard",
         url: "/dashboard",
         icon: LayoutDashboard,
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.stock",
+    anyPermission: ["stock.issue", "stock.receive", "stock.adjust", "reports.view.stock"],
+    items: [
+      {
+        title: "nav.stockBalances",
+        url: "/stock",
+        icon: Boxes,
+      },
+      {
+        title: "nav.stockLots",
+        url: "/stock/lots",
+        icon: Tags,
+      },
+      {
+        title: "nav.stockMovements",
+        url: "/stock/movements",
+        icon: ArrowLeftRight,
       },
     ],
   },
