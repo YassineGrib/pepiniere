@@ -5,10 +5,12 @@ import {
   Boxes,
   CalendarDays,
   ClipboardCheck,
+  Layers,
   LayoutDashboard,
   type LucideIcon,
   Settings,
   ShoppingCart,
+  Sprout,
   Tags,
   Truck,
   Users,
@@ -84,6 +86,25 @@ export const navigation: readonly NavGroup[] = [
         url: "/stock/suppliers",
         icon: Truck,
         anyPermission: ["stock.receive", "stock.issue", "stock.adjust", "reports.view.stock"],
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.production",
+    anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+    items: [
+      {
+        title: "nav.productionBatches",
+        url: "/production/batches",
+        icon: Sprout,
+        anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+      },
+      {
+        title: "nav.productionRuns",
+        url: "/production/runs",
+        icon: Layers,
+        anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
       },
     ],
   },

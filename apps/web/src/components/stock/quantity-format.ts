@@ -142,7 +142,16 @@ export function formatUnitCost(
 
   let costMicro: bigint
   try {
-    costMicro = parseScaled(String(rawUnitCost).trim(), COST_SCALE)
+    if (typeof rawUnitCost === "bigint") {
+      costMicro = rawUnitCost
+    } else {
+      const trimmed = String(rawUnitCost).trim()
+      if (!trimmed.includes(".") && !trimmed.includes(",")) {
+        costMicro = BigInt(trimmed)
+      } else {
+        costMicro = parseScaled(trimmed, COST_SCALE)
+      }
+    }
   } catch {
     return String(rawUnitCost)
   }

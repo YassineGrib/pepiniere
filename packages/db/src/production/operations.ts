@@ -101,7 +101,7 @@ export async function addFilling(
 
     // 3. Batched reference checks for materials and locations
     const matRows = await tx
-      .select({ id: materials.id })
+      .select({ id: materials.id, category: materials.category })
       .from(materials)
       .where(
         and(
@@ -109,12 +109,13 @@ export async function addFilling(
           inArray(materials.id, [values.bagMaterialId, values.substrateMaterialId])
         )
       )
-    const foundMatIds = new Set(matRows.map((m) => m.id))
+    const matMap = new Map(matRows.map((m) => [m.id, m]))
     const refErrors: Record<string, string> = {}
-    if (!foundMatIds.has(values.bagMaterialId)) {
+    const bagMat = matMap.get(values.bagMaterialId)
+    if (!bagMat || bagMat.category !== "bag") {
       refErrors.bagMaterialId = "errors.field.reference"
     }
-    if (!foundMatIds.has(values.substrateMaterialId)) {
+    if (!matMap.has(values.substrateMaterialId)) {
       refErrors.substrateMaterialId = "errors.field.reference"
     }
 
@@ -327,11 +328,11 @@ export async function addSowing(
     }
 
     const [mat] = await tx
-      .select({ id: materials.id })
+      .select({ id: materials.id, category: materials.category })
       .from(materials)
       .where(and(eq(materials.tenantId, ctx.tenantId), eq(materials.id, lot.materialId)))
 
-    if (!mat) {
+    if (!mat || mat.category !== "seed") {
       throw new ValidationError({ seedLotId: "errors.field.reference" })
     }
 

@@ -270,7 +270,8 @@ describe("normalizeMixingRun", () => {
 
   test("normalizes valid mixing run: scales expected items, applies default loss, checks over-consumption", () => {
     // recipe items 60 kg soil + 40 kg sand scaled to 250 kg → 150 000 000 and 100 000 000 milli
-    // expectedLossPct 5 → default output 237 500 000 milli
+    // actual inputs: 150 kg soil + 110 kg sand = 260 kg
+    // expectedLossPct 5 → default output 260 kg × (1 - 0.05) = 247 kg (247 000 000 milli)
     const input = {
       runDate: "2026-10-15",
       recipeId: RECIPE_ID,
@@ -286,7 +287,7 @@ describe("normalizeMixingRun", () => {
         {
           materialId: MAT_SAND,
           locationId: LOC_DEPOT,
-          qty: "100",
+          qty: "110",
           unit: "kg",
         },
       ],
@@ -308,14 +309,14 @@ describe("normalizeMixingRun", () => {
         materialId: MAT_SAND,
         locationId: LOC_DEPOT,
         lotId: null,
-        qtyMilli: 100_000_000n,
+        qtyMilli: 110_000_000n,
         expectedMilli: 100_000_000n,
       },
     ])
-    // Default output = 250 kg * 0.95 = 237 500 000 milli
-    expect(res.outputQtyMilli).toBe(237_500_000n)
-    expect(res.wasteQtyMilli).toBe(12_500_000n)
-    expect(res.isOverConsumption).toBe(false)
+    // Default output = 260 kg * 0.95 = 247 000 000 milli (not 237,5 kg from batch size)
+    expect(res.outputQtyMilli).toBe(247_000_000n)
+    expect(res.wasteQtyMilli).toBe(13_000_000n)
+    expect(res.isOverConsumption).toBe(true)
   })
 
   test("detects over-consumption when actual ingredient > expected", () => {

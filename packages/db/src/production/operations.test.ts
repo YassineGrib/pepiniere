@@ -141,7 +141,7 @@ async function seedPrerequisites(tenantId: string, ctxOwner: TenantContext) {
       .values({
         tenantId,
         name: `Graines de Pin d'Alep-${crypto.randomUUID().slice(0, 8)}`,
-        category: "consumable",
+        category: "seed",
         baseUnit: "g",
         tracksLots: true,
         active: true,
@@ -529,5 +529,115 @@ describe("batch operations", () => {
     await expect(
       cancelOperation(testDb.db, B, fillingA.id, "Unauthorized cancel")
     ).rejects.toThrow(NotFoundError)
+  })
+
+  test("filling rejects bag material that is not category bag", async () => {
+    const preA = await seedPrerequisites(A.tenantId, A)
+
+    // Material with category other than bag (e.g. consumable)
+    const [nonBagMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Film plastique non-bag-${crypto.randomUUID().slice(0, 8)}`,
+          category: "consumable",
+          baseUnit: "unit",
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!nonBagMat) throw new Error("Failed to insert nonBagMat")
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: preA.speciesId,
+      sachetTypeId: preA.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    let fillErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        opDate: "2026-10-15",
+        goodSachets: 100,
+        bagMaterialId: nonBagMat.id,
+        bagLocationId: preA.locationId,
+        substrateMaterialId: preA.substrateMaterialId,
+        substrateLocationId: preA.locationId,
+      })
+    } catch (err) {
+      fillErr = err
+    }
+    expect(fillErr).toBeInstanceOf(ValidationError)
+    expect((fillErr as ValidationError).fieldErrors.bagMaterialId).toBe("errors.field.reference")
+  })
+
+  test("sowing rejects seed lot whose material is not category seed", async () => {
+    const preA = await seedPrerequisites(A.tenantId, A)
+
+    // Non-seed material (e.g. consumable) with a lot
+    const [nonSeedMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Consommable non-seed-${crypto.randomUUID().slice(0, 8)}`,
+          category: "consumable",
+          baseUnit: "g",
+          tracksLots: true,
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!nonSeedMat) throw new Error("Failed to insert nonSeedMat")
+
+    const postRes = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `init-nonseed-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: nonSeedMat.id,
+          locationId: preA.locationId,
+          lotCode: `LOT-NONSEED-${crypto.randomUUID().slice(0, 8)}`,
+          qtyMilli: 5_000_000n,
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+    const moveId = postRes.lines[0]?.movementIds[0]
+    const [mv] = await testDb.asAdmin((admin) =>
+      admin.select({ lotId: stockMovements.lotId }).from(stockMovements).where(eq(stockMovements.id, moveId!))
+    )
+    if (!mv) throw new Error("Missing non-seed lot")
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: preA.speciesId,
+      sachetTypeId: preA.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    // Advance to in_production with a valid filling
+    await addFilling(testDb.db, creatorA, batch.id, {
+      opDate: "2026-10-15",
+      goodSachets: 500,
+      bagMaterialId: preA.bagMaterialId,
+      bagLocationId: preA.locationId,
+      substrateMaterialId: preA.substrateMaterialId,
+      substrateLocationId: preA.locationId,
+    })
+
+    let sowErr: unknown = null
+    try {
+      await addSowing(testDb.db, creatorA, batch.id, {
+        opDate: "2026-10-16",
+        seedLotId: mv.lotId,
+        seedLocationId: preA.locationId,
+        sachetsSown: 100,
+      })
+    } catch (err) {
+      sowErr = err
+    }
+    expect(sowErr).toBeInstanceOf(ValidationError)
+    expect((sowErr as ValidationError).fieldErrors.seedLotId).toBe("errors.field.reference")
   })
 })

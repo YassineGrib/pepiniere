@@ -11,8 +11,10 @@ import {
 import { createTestDb } from "../client.ts"
 import {
   materials,
+  productionRuns,
   sachetTypes,
   seedProfiles,
+  soilRecipes,
   stockBalances,
   stockLocations,
   stockMovements,
@@ -163,7 +165,7 @@ async function seedPrerequisites(tenantId: string, ctxOwner: TenantContext) {
       .values({
         tenantId,
         name: `Graines de Pin d'Alep-${crypto.randomUUID().slice(0, 8)}`,
-        category: "consumable",
+        category: "seed",
         baseUnit: "g",
         tracksLots: true,
         active: true,
@@ -198,6 +200,31 @@ async function seedPrerequisites(tenantId: string, ctxOwner: TenantContext) {
           costMicro: 500_000n,
         },
       ],
+    })
+
+    // Register a posted mixing run with substrateMat as output material
+    const [mixingRecipe] = await admin
+      .insert(soilRecipes)
+      .values({
+        tenantId,
+        name: `Recette standard-${crypto.randomUUID().slice(0, 8)}`,
+        version: 1,
+        status: "approved",
+        fertilizerStage: "none",
+      })
+      .returning({ id: soilRecipes.id })
+    if (!mixingRecipe) throw new Error("Failed to insert mixingRecipe")
+
+    await admin.insert(productionRuns).values({
+      tenantId,
+      number: `RUN-MIX-${crypto.randomUUID().slice(0, 8)}`,
+      type: "mixing",
+      runDate: "2026-10-10",
+      status: "posted",
+      recipeId: mixingRecipe.id,
+      outputMaterialId: substrateMat.id,
+      outputLocationId: depot.id,
+      outputQty: "50000000.000",
     })
 
     // seeds 100 DZD/kg -> 10 centimes/g -> 10_000_000n; pass lotCode and germinationPct
@@ -539,5 +566,123 @@ describe("production batches", () => {
     await expect(cancelBatch(testDb.db, B, batchA.id, "Cross-tenant cancel")).rejects.toThrow(
       NotFoundError
     )
+  })
+
+  test("availability counts mixing outputs as substrate and seed-category lots as seeds", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Sieved soil material (category "soil") with 700 kg on-hand, from a posted SIEVING run
+    const [sievedSoilMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Terre tamisée 700kg-${crypto.randomUUID().slice(0, 8)}`,
+          category: "soil",
+          baseUnit: "g",
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!sievedSoilMat) throw new Error("Failed to insert sievedSoilMat")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(productionRuns).values({
+        tenantId: A.tenantId,
+        number: `RUN-SIEV-${crypto.randomUUID().slice(0, 8)}`,
+        type: "sieving",
+        runDate: "2026-10-11",
+        status: "posted",
+        outputMaterialId: sievedSoilMat.id,
+        outputLocationId: pre.locationId,
+        outputQty: "700000.000",
+      })
+    )
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `init-sieved-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: sievedSoilMat.id,
+          locationId: pre.locationId,
+          qtyMilli: 700_000_000n, // 700 kg = 700 000 g
+          costMicro: 400_000n,
+        },
+      ],
+    })
+
+    // Consumable material (not seed category) with on-hand
+    const [otherMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Autre consommable-${crypto.randomUUID().slice(0, 8)}`,
+          category: "consumable",
+          baseUnit: "g",
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!otherMat) throw new Error("Failed to insert otherMat")
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `init-other-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: otherMat.id,
+          locationId: pre.locationId,
+          qtyMilli: 5_000_000n, // 5 kg
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+
+    const created = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    const res = await planBatch(testDb.db, creatorA, created.id)
+    expect(res.status).toBe("planned")
+
+    // Full availability object matches exact numbers for needed, available, and short
+    expect(res.availability).toEqual({
+      substrate: {
+        needed: "1500000.000",
+        available: "50000000.000",
+        short: "0.000",
+      },
+      sachets: {
+        needed: "1000.000",
+        available: "20000.000",
+        short: "0.000",
+      },
+      seeds: {
+        needed: "166.667",
+        available: "10000.000",
+        short: "0.000",
+      },
+    })
+
+    // Substrate available must count ONLY the posted mixing run output (50 000 kg = 50 000 000 g),
+    // and NOT the 700 kg of sieved soil!
+    expect(res.availability.substrate.needed).toBe("1500000.000")
+    expect(res.availability.substrate.available).toBe("50000000.000")
+    expect(res.availability.substrate.short).toBe("0.000")
+
+    // Sachets available counts category "bag" (20 000 units)
+    expect(res.availability.sachets.needed).toBe("1000.000")
+    expect(res.availability.sachets.available).toBe("20000.000")
+    expect(res.availability.sachets.short).toBe("0.000")
+
+    // Seeds available must count ONLY category "seed" materials (pre.seedMaterialId = 10 kg = 10 000 g),
+    // and NOT the consumable material
+    expect(res.availability.seeds.needed).toBe("166.667")
+    expect(res.availability.seeds.available).toBe("10000.000")
+    expect(res.availability.seeds.short).toBe("0.000")
   })
 })

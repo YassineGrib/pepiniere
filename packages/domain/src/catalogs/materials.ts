@@ -12,7 +12,7 @@ export const materials = {
       name: "category",
       kind: "enum",
       required: true,
-      options: ["soil", "sand", "fertilizer", "amendment", "insecticide", "fungicide", "herbicide", "bag", "consumable", "other"],
+      options: ["soil", "sand", "seed", "fertilizer", "amendment", "insecticide", "fungicide", "herbicide", "bag", "consumable", "other"],
     },
     { name: "baseUnit", kind: "enum", required: true, options: ["g", "ml", "unit"] },
     { name: "minStock", kind: "number", min: 0, max: 1_000_000_000, decimals: 3 },

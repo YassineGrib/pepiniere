@@ -1183,6 +1183,11 @@
                   "labelFr": "Sable"
                 },
                 {
+                  "value": "seed",
+                  "labelAr": "بذور",
+                  "labelFr": "Semences"
+                },
+                {
                   "value": "fertilizer",
                   "labelAr": "سماد",
                   "labelFr": "Engrais"

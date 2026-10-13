@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 
 import {
   can,
@@ -22,6 +22,7 @@ import {
   materials,
   materialValuation,
   productionBatches,
+  productionRuns,
   sachetTypes,
   seedProfiles,
   soilRecipes,
@@ -418,21 +419,27 @@ export async function planBatch(
       seedsPerKg: sp?.seedsPerKg,
     })
 
-    // Available substrate (materials in category 'soil')
-    const soilValuations = await tx
+    // Available substrate (materials that are the OUTPUT material of at least one posted MIXING run)
+    const substrateValuations = await tx
       .select({ totalQty: materialValuation.totalQty })
       .from(materials)
       .innerJoin(materialValuation, eq(materials.id, materialValuation.materialId))
       .where(
         and(
           eq(materials.tenantId, ctx.tenantId),
-          eq(materials.category, "soil"),
-          eq(materials.active, true)
+          eq(materials.active, true),
+          sql`exists (
+            select 1 from ${productionRuns}
+            where ${productionRuns.tenantId} = ${ctx.tenantId}
+              and ${productionRuns.type} = 'mixing'
+              and ${productionRuns.status} = 'posted'
+              and ${productionRuns.outputMaterialId} = ${materials.id}
+          )`
         )
       )
 
     let availSubstrateMilli = 0n
-    for (const v of soilValuations) {
+    for (const v of substrateValuations) {
       const parsed = parseScaled(v.totalQty, QTY_SCALE)
       if (parsed > 0n) availSubstrateMilli += parsed
     }
@@ -456,30 +463,21 @@ export async function planBatch(
       if (parsed > 0n) availBagsMilli += parsed
     }
 
-    // Available seeds (materials for species or lots with germinationPct)
-    const [species] = await tx
-      .select({ nameFr: treeSpecies.nameFr, nameAr: treeSpecies.nameAr })
-      .from(treeSpecies)
-      .where(eq(treeSpecies.id, batch.speciesId))
-
-    const seedMaterials = await tx
-      .select({ id: materials.id, totalQty: materialValuation.totalQty })
+    // Available seeds (materials in category 'seed')
+    const seedValuations = await tx
+      .select({ totalQty: materialValuation.totalQty })
       .from(materials)
       .innerJoin(materialValuation, eq(materials.id, materialValuation.materialId))
       .where(
         and(
           eq(materials.tenantId, ctx.tenantId),
-          eq(materials.active, true),
-          or(
-            species ? sql`lower(${materials.name}) like '%' || lower(${species.nameFr}) || '%'` : sql`false`,
-            species ? sql`lower(${materials.name}) like '%' || lower(${species.nameAr}) || '%'` : sql`false`,
-            sql`exists (select 1 from ${materialLots} where ${materialLots.materialId} = ${materials.id} and ${materialLots.germinationPct} is not null)`
-          )
+          eq(materials.category, "seed"),
+          eq(materials.active, true)
         )
       )
 
     let availSeedsMilli = 0n
-    for (const sm of seedMaterials) {
+    for (const sm of seedValuations) {
       const parsed = parseScaled(sm.totalQty, QTY_SCALE)
       if (parsed > 0n) availSeedsMilli += parsed
     }
