@@ -615,8 +615,7 @@ export async function listPurchases(
 
     return purchaseRows.map((p) => {
       const items = itemsByPurchase.get(p.id) ?? []
-      let sumQtyMilli = 0n
-      let sumReceivedMilli = 0n
+      let sumRatios = 0
       let sumLinesValueCentimes = 0n
 
       for (const it of items) {
@@ -624,15 +623,15 @@ export async function listPurchases(
         const recMilli = parseScaled(it.receivedQty, QTY_SCALE)
         const cMicro = parseScaled(it.unitCost, COST_SCALE)
 
-        sumQtyMilli += qMilli
-        sumReceivedMilli += recMilli
+        const ratio = qMilli > 0n ? Math.min(1, Number(recMilli) / Number(qMilli)) : 0
+        sumRatios += ratio
         sumLinesValueCentimes += movementValue(qMilli, cMicro)
       }
 
       const receivedPct =
-        sumQtyMilli === 0n
+        items.length === 0
           ? 0
-          : Math.min(100, Math.max(0, Math.round(Number((sumReceivedMilli * 100n) / sumQtyMilli))))
+          : Math.max(0, Math.min(100, Math.floor((sumRatios / items.length) * 100)))
 
       const total = moneyVisible ? String(sumLinesValueCentimes + p.transportCost) : null
 

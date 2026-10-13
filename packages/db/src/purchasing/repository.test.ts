@@ -407,4 +407,63 @@ describe("purchasing repository", () => {
     expect(s1List.some((p) => p.id === p1.id)).toBe(true)
     expect(s1List.some((p) => p.id === p2.id)).toBe(false)
   })
+
+  test("received percent averages items", async () => {
+    const { supplierId, locationId } = await seedPrerequisites(A.tenantId)
+    const [mat2] = await testDb.asAdmin(async (admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Seeds-${crypto.randomUUID()}`,
+          category: "other",
+          baseUnit: "g",
+          tracksLots: false,
+          tracksExpiry: false,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!mat2) throw new Error("Failed to seed mat2")
+
+    const { materialId: soilId } = await seedPrerequisites(A.tenantId)
+    const p = await createPurchase(testDb.db, A, {
+      supplierId,
+      orderedAt: "2026-05-10",
+      items: [
+        {
+          materialId: soilId,
+          qty: "2",
+          unit: "t",
+          unitPrice: "5000",
+        },
+        {
+          materialId: mat2.id,
+          qty: "1",
+          unit: "kg",
+          unitPrice: "1000",
+        },
+      ],
+    })
+
+    await orderPurchase(testDb.db, A, p.id)
+    const detail = await getPurchase(testDb.db, A, p.id)
+    const soilItemId = detail.items[0]?.id
+    if (!soilItemId) throw new Error("Missing item id")
+
+    await receivePurchase(testDb.db, A, p.id, {
+      idempotencyKey: `ratio-test-${crypto.randomUUID()}`,
+      lines: [
+        {
+          purchaseItemId: soilItemId,
+          qty: "1.2",
+          unit: "t",
+          locationId,
+        },
+      ],
+    })
+
+    const list = await listPurchases(testDb.db, A)
+    const row = list.find((r) => r.id === p.id)
+    expect(row?.receivedPct).toBe(30)
+  })
 })

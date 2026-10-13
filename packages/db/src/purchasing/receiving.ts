@@ -319,8 +319,14 @@ export async function receivePurchase(
       createdBy: ctx.userId,
     })
 
-    const receiptLinesToInsert = validLines.map((vl, idx) => {
-      const mvId = postResult.movementIds[idx]
+    const receiptLinesToInsert = validLines.map((vl, i) => {
+      const lineResult = postResult.lines[i]
+      if (!lineResult || lineResult.movementIds.length !== 1) {
+        throw new Error(
+          `Expected exactly one movement for receipt line ${i}, got ${lineResult?.movementIds.length ?? 0}`
+        )
+      }
+      const mvId = lineResult.movementIds[0]
       if (!mvId) throw new Error("Missing movement id from postStock")
       const lotId = mvMap.get(mvId)
       if (!lotId) throw new Error("Missing lot id for posted movement")

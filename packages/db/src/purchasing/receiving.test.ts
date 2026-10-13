@@ -10,6 +10,7 @@ import { createTestDb } from "../client.ts"
 import {
   materialLots,
   materials,
+  purchaseReceiptLines,
   purchaseReceipts,
   stockLocations,
   stockMovements,
@@ -658,6 +659,129 @@ describe("purchasing receiving", () => {
         .where(eq(stockMovements.materialId, materialId))
     )
     expect(movements.length).toBe(0)
+  })
+
+  test("receipt lines keep their own lot and movement", async () => {
+    const [supplier] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(suppliers)
+        .values({
+          tenantId: A.tenantId,
+          name: `Supplier-${crypto.randomUUID()}`,
+          active: true,
+        })
+        .returning({ id: suppliers.id })
+    )
+    if (!supplier) throw new Error("Failed to seed supplier")
+
+    const [mat1] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Terre-${crypto.randomUUID()}`,
+          category: "soil",
+          baseUnit: "g",
+          tracksLots: false,
+        })
+        .returning({ id: materials.id })
+    )
+    const [mat2] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Seeds-${crypto.randomUUID()}`,
+          category: "seeds",
+          baseUnit: "g",
+          tracksLots: true,
+        })
+        .returning({ id: materials.id })
+    )
+    const [loc] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(stockLocations)
+        .values({
+          tenantId: A.tenantId,
+          name: `Hangar-${crypto.randomUUID()}`,
+          type: "warehouse",
+        })
+        .returning({ id: stockLocations.id })
+    )
+    if (!mat1 || !mat2 || !loc) throw new Error("Failed to seed prerequisites")
+
+    // Repeat 5 times in a loop to defeat lucky ordering
+    for (let iter = 1; iter <= 5; iter++) {
+      const p = await createPurchase(testDb.db, A, {
+        supplierId: supplier.id,
+        orderedAt: "2026-05-10",
+        items: [
+          {
+            materialId: mat1.id,
+            qty: "100",
+            unit: "kg",
+            unitPrice: "10",
+          },
+          {
+            materialId: mat2.id,
+            qty: "50",
+            unit: "kg",
+            unitPrice: "20",
+          },
+        ],
+      })
+
+      await orderPurchase(testDb.db, A, p.id)
+      const detail = await getPurchase(testDb.db, A, p.id)
+      const item1 = detail.items.find((it) => it.materialId === mat1.id)
+      const item2 = detail.items.find((it) => it.materialId === mat2.id)
+      if (!item1 || !item2) throw new Error("Missing seeded purchase items")
+
+      const receipt = await receivePurchase(testDb.db, A, p.id, {
+        idempotencyKey: `receipt-multi-item-${iter}-${crypto.randomUUID()}`,
+        lines: [
+          {
+            purchaseItemId: item1.id,
+            qty: "100",
+            unit: "kg",
+            locationId: loc.id,
+          },
+          {
+            purchaseItemId: item2.id,
+            qty: "50",
+            unit: "kg",
+            locationId: loc.id,
+            lotCode: `PIN-${iter}`,
+          },
+        ],
+      })
+
+      const rLines = await runAsTenant(testDb.db, A, null, (tx) =>
+        tx
+          .select()
+          .from(purchaseReceiptLines)
+          .where(eq(purchaseReceiptLines.receiptId, receipt.id))
+      )
+      expect(rLines).toHaveLength(2)
+
+      for (const rl of rLines) {
+        const expectedMaterialId = rl.purchaseItemId === item1.id ? mat1.id : mat2.id
+
+        // Each purchase_receipt_line's lot belongs to its own item's material
+        const [lot] = await runAsTenant(testDb.db, A, null, (tx) =>
+          tx.select().from(materialLots).where(eq(materialLots.id, rl.lotId))
+        )
+        expect(lot).toBeDefined()
+        expect(lot?.materialId).toBe(expectedMaterialId)
+
+        // And its movement's material equals the item's material
+        const [mv] = await runAsTenant(testDb.db, A, null, (tx) =>
+          tx.select().from(stockMovements).where(eq(stockMovements.id, rl.movementId))
+        )
+        expect(mv).toBeDefined()
+        expect(mv?.materialId).toBe(expectedMaterialId)
+      }
+    }
   })
 })
 

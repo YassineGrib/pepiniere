@@ -60,7 +60,38 @@ export type PostStockRequest = {
 export type PostStockResult = {
   groupId: string
   movementIds: string[]
+  lines: { index: number; movementIds: string[] }[]
   replayed: boolean
+}
+
+function buildLinesResult(rows: { id: string; lineIndex: number; postedAt: Date }[]): {
+  movementIds: string[]
+  lines: { index: number; movementIds: string[] }[]
+} {
+  const sorted = [...rows].sort((a, b) => {
+    const timeA = a.postedAt instanceof Date ? a.postedAt.getTime() : new Date(a.postedAt).getTime()
+    const timeB = b.postedAt instanceof Date ? b.postedAt.getTime() : new Date(b.postedAt).getTime()
+    if (timeA !== timeB) return timeA - timeB
+    return a.id.localeCompare(b.id)
+  })
+
+  const movementIds = sorted.map((r) => r.id)
+
+  const linesByIndex = new Map<number, string[]>()
+  for (const row of sorted) {
+    let list = linesByIndex.get(row.lineIndex)
+    if (!list) {
+      list = []
+      linesByIndex.set(row.lineIndex, list)
+    }
+    list.push(row.id)
+  }
+
+  const lines = Array.from(linesByIndex.entries())
+    .map(([index, mIds]) => ({ index, movementIds: mIds }))
+    .sort((a, b) => a.index - b.index)
+
+  return { movementIds, lines }
 }
 
 type NormalizedLineWithIndex = StockLineValues & {
@@ -123,13 +154,19 @@ async function executePosting(
     const existingGroupId = existingMovement[0]?.groupId
     if (existingGroupId) {
       const groupRows = await tx
-        .select({ id: stockMovements.id })
+        .select({
+          id: stockMovements.id,
+          lineIndex: stockMovements.lineIndex,
+          postedAt: stockMovements.postedAt,
+        })
         .from(stockMovements)
         .where(eq(stockMovements.groupId, existingGroupId))
         .orderBy(asc(stockMovements.postedAt), asc(stockMovements.id))
+      const built = buildLinesResult(groupRows)
       return {
         groupId: existingGroupId,
-        movementIds: groupRows.map((r) => r.id),
+        movementIds: built.movementIds,
+        lines: built.lines,
         replayed: true,
       }
     }
@@ -894,6 +931,7 @@ async function executePosting(
   const movementValues: MovementInsert[] = plannedMovements.map((m, idx) => ({
     tenantId: ctx.tenantId,
     groupId,
+    lineIndex: m.lineIndex,
     type: m.type,
     materialId: m.materialId,
     lotId: m.lotId,
@@ -909,24 +947,23 @@ async function executePosting(
     postedAt: now,
   }))
 
-  const movementRows: { id: string; postedAt: Date }[] = []
+  const movementRows: { id: string; lineIndex: number; postedAt: Date }[] = []
   for (const mv of movementValues) {
     const [insertedRow] = await tx
       .insert(stockMovements)
       .values(mv)
-      .returning({ id: stockMovements.id, postedAt: stockMovements.postedAt })
+      .returning({
+        id: stockMovements.id,
+        lineIndex: stockMovements.lineIndex,
+        postedAt: stockMovements.postedAt,
+      })
     if (!insertedRow) {
       throw new Error("Failed to insert movement")
     }
     movementRows.push(insertedRow)
   }
 
-  // Sort by (posted_at asc, id asc) in BOTH the original return and the replay so they always match
-  movementRows.sort((a, b) => {
-    const timeDiff = a.postedAt.getTime() - b.postedAt.getTime()
-    if (timeDiff !== 0) return timeDiff
-    return a.id.localeCompare(b.id)
-  })
+  const built = buildLinesResult(movementRows)
 
   for (const [k, onHandMilli] of activeBalanceMap.entries()) {
     const [matId, lotId, locId] = k.split(":")
@@ -981,7 +1018,8 @@ async function executePosting(
 
   return {
     groupId,
-    movementIds: movementRows.map((r) => r.id),
+    movementIds: built.movementIds,
+    lines: built.lines,
     replayed: false,
   }
 }
@@ -1022,14 +1060,20 @@ export async function postStock(
         if (existing?.groupId) {
           const groupMovements = await runAsTenant(db, ctx, perm, async (tx) =>
             tx
-              .select({ id: stockMovements.id })
+              .select({
+                id: stockMovements.id,
+                lineIndex: stockMovements.lineIndex,
+                postedAt: stockMovements.postedAt,
+              })
               .from(stockMovements)
               .where(eq(stockMovements.groupId, existing.groupId))
               .orderBy(asc(stockMovements.postedAt), asc(stockMovements.id))
           )
+          const built = buildLinesResult(groupMovements)
           return {
             groupId: existing.groupId,
-            movementIds: groupMovements.map((m) => m.id),
+            movementIds: built.movementIds,
+            lines: built.lines,
             replayed: true,
           }
         }
@@ -1151,6 +1195,7 @@ async function executeReverse(
       reversalRows.push({
         tenantId: ctx.tenantId,
         groupId: reversalGroupId,
+        lineIndex: orig.lineIndex,
         type: "reversal",
         materialId: orig.materialId,
         lotId: orig.lotId,

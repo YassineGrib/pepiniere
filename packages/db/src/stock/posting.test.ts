@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
-import { and, eq, sql } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 
 import {
   DEFAULT_ROLES,
@@ -1534,5 +1534,204 @@ describe("stock posting service", () => {
     expect(error).toBeInstanceOf(ValidationError)
     const valErr = error as ValidationError
     expect(valErr.fieldErrors["lines.1.lotCode"]).toBe("errors.stock.lotCodeTaken")
+  })
+
+  test("result lines map movements to their request line", async () => {
+    await testDb.asAdmin((admin) =>
+      admin.insert(tenantPolicies).values({
+        tenantId: A.tenantId,
+        key: "costing.valuation",
+        value: "fifo",
+      })
+    )
+
+    const { materialId: mat1Id, locationId1: locId } = await seedPrerequisites(A.tenantId, {
+      tracksLots: false,
+    })
+
+    const [mat2Row] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Material-Seeds-${crypto.randomUUID()}`,
+          category: "seeds",
+          baseUnit: "g",
+          tracksLots: false,
+        })
+        .returning({ id: materials.id })
+    )
+    const mat2Id = mat2Row!.id
+
+    // 1. Opening with 2 lines of different materials
+    const openIdemKey = `open-2mat-${crypto.randomUUID()}`
+    const openResult = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: openIdemKey,
+      lines: [
+        {
+          materialId: mat1Id,
+          locationId: locId,
+          qty: "50000",
+          unit: "g",
+          costMicro: 4_000_000n,
+        },
+        {
+          materialId: mat2Id,
+          locationId: locId,
+          qty: "30000",
+          unit: "g",
+          costMicro: 5_000_000n,
+        },
+      ],
+    })
+
+    expect(openResult.lines).toHaveLength(2)
+    expect(openResult.lines[0]?.index).toBe(0)
+    expect(openResult.lines[0]?.movementIds).toHaveLength(1)
+    expect(openResult.lines[1]?.index).toBe(1)
+    expect(openResult.lines[1]?.movementIds).toHaveLength(1)
+
+    const openMv0Id = openResult.lines[0]!.movementIds[0]!
+    const openMv1Id = openResult.lines[1]!.movementIds[0]!
+
+    const [openMv0] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, openMv0Id))
+    )
+    const [openMv1] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, openMv1Id))
+    )
+
+    expect(openMv0?.materialId).toBe(mat1Id)
+    expect(openMv0?.lineIndex).toBe(0)
+    expect(openMv1?.materialId).toBe(mat2Id)
+    expect(openMv1?.lineIndex).toBe(1)
+
+    // Replay opening check
+    const openReplay = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: openIdemKey,
+      lines: [
+        {
+          materialId: mat1Id,
+          locationId: locId,
+          qty: "50000",
+          unit: "g",
+          costMicro: 4_000_000n,
+        },
+        {
+          materialId: mat2Id,
+          locationId: locId,
+          qty: "30000",
+          unit: "g",
+          costMicro: 5_000_000n,
+        },
+      ],
+    })
+    expect(openReplay.replayed).toBe(true)
+    expect(openReplay.lines).toEqual(openResult.lines)
+    expect(openReplay.movementIds).toEqual(openResult.movementIds)
+
+    const mat1Lot1Id = openMv0!.lotId
+    const mat2LotId = openMv1!.lotId
+
+    // 2. Open a second lot for mat1 so it can split on issue
+    const open2Result = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-mat1-lot2-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: mat1Id,
+          locationId: locId,
+          qty: "50000",
+          unit: "g",
+          costMicro: 6_000_000n,
+        },
+      ],
+    })
+    const mat1Lot2MvId = open2Result.lines[0]!.movementIds[0]!
+    const [openMv2] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, mat1Lot2MvId))
+    )
+    const mat1Lot2Id = openMv2!.lotId
+
+    // 3. Untracked FIFO issue with 2 lines:
+    // line 0: mat1 qty 70 000 g -> splits into 2 movements: 50 000 from lot1, 20 000 from lot2
+    // line 1: mat2 qty 10 000 g -> 1 movement: 10 000 from mat2's lot
+    const issueIdemKey = `issue-split-${crypto.randomUUID()}`
+    const issueResult = await postStock(testDb.db, A, {
+      kind: "issue",
+      idempotencyKey: issueIdemKey,
+      lines: [
+        {
+          materialId: mat1Id,
+          locationId: locId,
+          qty: "70000",
+          unit: "g",
+        },
+        {
+          materialId: mat2Id,
+          locationId: locId,
+          qty: "10000",
+          unit: "g",
+        },
+      ],
+    })
+
+    expect(issueResult.lines).toHaveLength(2)
+    expect(issueResult.lines[0]?.index).toBe(0)
+    expect(issueResult.lines[0]?.movementIds).toHaveLength(2)
+    expect(issueResult.lines[1]?.index).toBe(1)
+    expect(issueResult.lines[1]?.movementIds).toHaveLength(1)
+
+    // Check movements for line 0 (mat1)
+    const issueLine0Mvs = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockMovements)
+        .where(inArray(stockMovements.id, issueResult.lines[0]!.movementIds))
+    )
+    expect(issueLine0Mvs).toHaveLength(2)
+    for (const mv of issueLine0Mvs) {
+      expect(mv.materialId).toBe(mat1Id)
+      expect(mv.lineIndex).toBe(0)
+    }
+    const line0Lots = new Set(issueLine0Mvs.map((m) => m.lotId))
+    expect(line0Lots.has(mat1Lot1Id)).toBe(true)
+    expect(line0Lots.has(mat1Lot2Id)).toBe(true)
+
+    // Check movement for line 1 (mat2)
+    const [issueLine1Mv] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockMovements)
+        .where(eq(stockMovements.id, issueResult.lines[1]!.movementIds[0]!))
+    )
+    expect(issueLine1Mv?.materialId).toBe(mat2Id)
+    expect(issueLine1Mv?.lotId).toBe(mat2LotId)
+    expect(issueLine1Mv?.lineIndex).toBe(1)
+
+    // Replay issue check
+    const issueReplay = await postStock(testDb.db, A, {
+      kind: "issue",
+      idempotencyKey: issueIdemKey,
+      lines: [
+        {
+          materialId: mat1Id,
+          locationId: locId,
+          qty: "70000",
+          unit: "g",
+        },
+        {
+          materialId: mat2Id,
+          locationId: locId,
+          qty: "10000",
+          unit: "g",
+        },
+      ],
+    })
+    expect(issueReplay.replayed).toBe(true)
+    expect(issueReplay.lines).toEqual(issueResult.lines)
+    expect(issueReplay.movementIds).toEqual(issueResult.movementIds)
   })
 })

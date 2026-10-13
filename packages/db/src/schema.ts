@@ -10,6 +10,7 @@ import {
   numeric,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -562,6 +563,7 @@ export const stockMovements = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     tenantId: tenantId(),
     groupId: uuid("group_id").notNull(),
+    lineIndex: smallint("line_index").notNull().default(0),
     type: text("type").notNull(),
     materialId: uuid("material_id")
       .notNull()
