@@ -44,6 +44,7 @@ import {
   type ProductionFormOptions,
   type RunSummaryRowDto,
 } from "@/server/production"
+import { processActionResultError } from "./form-errors"
 
 export function RunsTable({
   formOptions,
@@ -72,6 +73,9 @@ export function RunsTable({
   // Reject dialog
   const [rejectTargetId, setRejectTargetId] = useState<string | null>(null)
   const [rejectReason, setRejectReason] = useState("")
+  const [rejectError, setRejectError] = useState<string | null>(null)
+  const [rejectFieldErrors, setRejectFieldErrors] = useState<Record<string, string>>({})
+  const [rejectErrorParams, setRejectErrorParams] = useState<Record<string, string | number> | undefined>()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -116,7 +120,8 @@ export function RunsTable({
     if (res.ok) {
       void load()
     } else {
-      setActionError(t(res.error.key as MessageKey))
+      const state = processActionResultError(res.error, () => false, t)
+      setActionError(state.bannerError)
     }
   }
 
@@ -124,7 +129,9 @@ export function RunsTable({
     e.preventDefault()
     if (!rejectTargetId) return
     setPendingActionRunId(rejectTargetId)
-    setActionError(null)
+    setRejectError(null)
+    setRejectFieldErrors({})
+    setRejectErrorParams(undefined)
 
     const res = await callAction(() =>
       rejectRunFn({
@@ -138,7 +145,14 @@ export function RunsTable({
       setRejectReason("")
       void load()
     } else {
-      setActionError(t(res.error.key as MessageKey))
+      const state = processActionResultError(
+        res.error,
+        (field) => field === "reason",
+        t
+      )
+      setRejectFieldErrors(state.fieldErrors)
+      setRejectError(state.bannerError)
+      setRejectErrorParams(state.errorParams)
     }
   }
 
@@ -385,6 +399,9 @@ export function RunsTable({
                             className="h-7 text-xs px-2.5"
                             disabled={pendingActionRunId === row.id}
                             onClick={() => {
+                              setRejectError(null)
+                              setRejectFieldErrors({})
+                              setRejectErrorParams(undefined)
                               setRejectTargetId(row.id)
                               setRejectReason("")
                             }}
@@ -433,6 +450,16 @@ export function RunsTable({
               </DialogDescription>
             </DialogHeader>
 
+            {rejectError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{rejectError}</span>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="reject-run-reason">
                 {t("production.runs.rejectDialog.reason")}
@@ -446,7 +473,13 @@ export function RunsTable({
                 placeholder={t("production.runs.rejectDialog.reasonPlaceholder")}
                 value={rejectReason}
                 onChange={(e) => setRejectReason(e.target.value)}
+                aria-invalid={Boolean(rejectFieldErrors.reason)}
               />
+              {rejectFieldErrors.reason && (
+                <p className="text-xs text-destructive">
+                  {t(rejectFieldErrors.reason as MessageKey, rejectErrorParams)}
+                </p>
+              )}
             </div>
 
             <DialogFooter>

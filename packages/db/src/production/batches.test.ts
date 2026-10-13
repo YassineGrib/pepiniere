@@ -341,6 +341,7 @@ describe("production batches", () => {
 
     // Add filling moves it to in_production
     await addFilling(testDb.db, creatorA, created.id, {
+      idempotencyKey: "fill-finish-test-1",
       opDate: "2026-10-15",
       goodSachets: 1000,
       damagedSachets: 0,
@@ -362,6 +363,7 @@ describe("production batches", () => {
 
     // Add sowing
     await addSowing(testDb.db, creatorA, created.id, {
+      idempotencyKey: "sow-finish-test-1",
       opDate: "2026-10-16",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -415,6 +417,7 @@ describe("production batches", () => {
 
     // Add filling (1000 good, 20 damaged)
     await addFilling(testDb.db, creatorA, created.id, {
+      idempotencyKey: "fill-cancel-test-1",
       opDate: "2026-10-15",
       goodSachets: 1000,
       damagedSachets: 20,
@@ -426,6 +429,7 @@ describe("production batches", () => {
 
     // Add sowing (500 sachets)
     await addSowing(testDb.db, creatorA, created.id, {
+      idempotencyKey: "sow-cancel-test-1",
       opDate: "2026-10-16",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -499,6 +503,7 @@ describe("production batches", () => {
     })
 
     await addFilling(testDb.db, creatorA, created.id, {
+      idempotencyKey: crypto.randomUUID(),
       opDate: "2026-10-15",
       goodSachets: 1200,
       damagedSachets: 30,
@@ -509,6 +514,7 @@ describe("production batches", () => {
     })
 
     await addSowing(testDb.db, creatorA, created.id, {
+      idempotencyKey: crypto.randomUUID(),
       opDate: "2026-10-16",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -684,5 +690,205 @@ describe("production batches", () => {
     expect(res.availability.seeds.needed).toBe("166.667")
     expect(res.availability.seeds.available).toBe("10000.000")
     expect(res.availability.seeds.short).toBe("0.000")
+  })
+
+  describe("R10 validations", () => {
+    test("finishProduction validates expectedReadyDate as ISO date", async () => {
+      const pre = await seedPrerequisites(A.tenantId, A)
+      const created = await createBatch(testDb.db, creatorA, {
+        speciesId: pre.speciesId,
+        sachetTypeId: pre.sachetTypeId,
+        plannedSachets: 500,
+      })
+
+      await addFilling(testDb.db, creatorA, created.id, {
+        idempotencyKey: "fill-r10-date-1",
+        opDate: "2026-10-15",
+        goodSachets: 500,
+        damagedSachets: 0,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+
+      await addSowing(testDb.db, creatorA, created.id, {
+        idempotencyKey: "sow-r10-date-1",
+        opDate: "2026-10-16",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 500,
+      })
+
+      // Invalid date string
+      await expect(
+        finishProduction(testDb.db, creatorA, created.id, { expectedReadyDate: "not-a-date" })
+      ).rejects.toMatchObject({
+        fieldErrors: { expectedReadyDate: "errors.field.date" },
+      })
+
+      // Impossible date
+      await expect(
+        finishProduction(testDb.db, creatorA, created.id, { expectedReadyDate: "2026-02-31" })
+      ).rejects.toMatchObject({
+        fieldErrors: { expectedReadyDate: "errors.field.date" },
+      })
+
+      // Valid ISO date succeeds
+      const finished = await finishProduction(testDb.db, creatorA, created.id, {
+        expectedReadyDate: "2026-11-20",
+      })
+      expect(finished.status).toBe("growing")
+      expect(finished.expectedReadyDate).toBe("2026-11-20")
+    })
+
+    test("createBatch and updateBatch require active species, active sachet type, and approved recipe", async () => {
+      const pre = await seedPrerequisites(A.tenantId, A)
+
+      // Seed inactive species
+      const [inactiveSpecies] = await testDb.asAdmin((admin) =>
+        admin
+          .insert(treeSpecies)
+          .values({
+            tenantId: A.tenantId,
+            nameAr: "شجرة خاملة",
+            nameFr: "Arbre inactif",
+            category: "forestiere",
+            active: false,
+          })
+          .returning({ id: treeSpecies.id })
+      )
+      if (!inactiveSpecies) throw new Error("failed to insert inactive species")
+
+      // Seed inactive sachet type
+      const [inactiveSachet] = await testDb.asAdmin((admin) =>
+        admin
+          .insert(sachetTypes)
+          .values({
+            tenantId: A.tenantId,
+            code: "INACT-01",
+            name: "Sachet inactif",
+            active: false,
+          })
+          .returning({ id: sachetTypes.id })
+      )
+      if (!inactiveSachet) throw new Error("failed to insert inactive sachet")
+
+      // Seed draft recipe
+      const [draftRecipe] = await testDb.asAdmin((admin) =>
+        admin
+          .insert(soilRecipes)
+          .values({
+            tenantId: A.tenantId,
+            name: "Mélange brouillon",
+            version: 1,
+            status: "draft",
+            fertilizerStage: "initial",
+          })
+          .returning({ id: soilRecipes.id })
+      )
+      if (!draftRecipe) throw new Error("failed to insert draft recipe")
+
+      // Seed approved recipe
+      const [approvedRecipe] = await testDb.asAdmin((admin) =>
+        admin
+          .insert(soilRecipes)
+          .values({
+            tenantId: A.tenantId,
+            name: "Mélange approuvé",
+            version: 1,
+            status: "approved",
+            fertilizerStage: "initial",
+          })
+          .returning({ id: soilRecipes.id })
+      )
+      if (!approvedRecipe) throw new Error("failed to insert approved recipe")
+
+      // createBatch: inactive species -> errors.field.reference on speciesId
+      await expect(
+        createBatch(testDb.db, creatorA, {
+          speciesId: inactiveSpecies.id,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { speciesId: "errors.field.reference" },
+      })
+
+      // createBatch: inactive sachet type -> errors.field.reference on sachetTypeId
+      await expect(
+        createBatch(testDb.db, creatorA, {
+          speciesId: pre.speciesId,
+          sachetTypeId: inactiveSachet.id,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { sachetTypeId: "errors.field.reference" },
+      })
+
+      // createBatch: draft recipe -> errors.field.reference on recipeId
+      await expect(
+        createBatch(testDb.db, creatorA, {
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          recipeId: draftRecipe.id,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { recipeId: "errors.field.reference" },
+      })
+
+      // createBatch: approved recipe -> succeeds
+      const validBatch = await createBatch(testDb.db, creatorA, {
+        speciesId: pre.speciesId,
+        sachetTypeId: pre.sachetTypeId,
+        recipeId: approvedRecipe.id,
+        plannedSachets: 500,
+      })
+      expect(validBatch.id).toBeDefined()
+
+      // updateBatch: inactive species -> errors.field.reference on speciesId
+      await expect(
+        updateBatch(testDb.db, creatorA, validBatch.id, {
+          speciesId: inactiveSpecies.id,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { speciesId: "errors.field.reference" },
+      })
+
+      // updateBatch: inactive sachet type -> errors.field.reference on sachetTypeId
+      await expect(
+        updateBatch(testDb.db, creatorA, validBatch.id, {
+          speciesId: pre.speciesId,
+          sachetTypeId: inactiveSachet.id,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { sachetTypeId: "errors.field.reference" },
+      })
+
+      // updateBatch: draft recipe -> errors.field.reference on recipeId
+      await expect(
+        updateBatch(testDb.db, creatorA, validBatch.id, {
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          recipeId: draftRecipe.id,
+          plannedSachets: 500,
+        })
+      ).rejects.toMatchObject({
+        fieldErrors: { recipeId: "errors.field.reference" },
+      })
+
+      // updateBatch: approved recipe -> succeeds
+      const updated = await updateBatch(testDb.db, creatorA, validBatch.id, {
+        speciesId: pre.speciesId,
+        sachetTypeId: pre.sachetTypeId,
+        recipeId: approvedRecipe.id,
+        plannedSachets: 600,
+      })
+      expect(updated.id).toBe(validBatch.id)
+    })
   })
 })

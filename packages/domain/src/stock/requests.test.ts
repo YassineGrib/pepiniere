@@ -677,8 +677,39 @@ describe("normalizeStockLine", () => {
     )
     expect(errUntrackedLotCode.lotCode).toBe("errors.stock.lotCodeNotAllowed")
 
-    // Tracked requires lotCode and expiryDate
-    const errTrackedMissing = fieldErrorsOf(() =>
+    // R3: For production_in, lotCode and expiryDate are never required even when material tracks lots & expiry
+    const resTrackedAuto = normalizeStockLine(
+      "production_in",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 100_000n,
+        costMicro: 588_235n,
+      },
+      trackedMaterial
+    )
+    expect(resTrackedAuto.qtyMilli).toBe(100_000n)
+    expect(resTrackedAuto.costMicro).toBe(588_235n)
+    expect(resTrackedAuto.newLot?.lotCode).toBeNull()
+    expect(resTrackedAuto.newLot?.expiryDate).toBeNull()
+
+    // expiryDate is optional, but if provided, must be a valid ISO date
+    const resTrackedWithExpiry = normalizeStockLine(
+      "production_in",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qtyMilli: 100_000n,
+        costMicro: 588_235n,
+        expiryDate: "2027-12-31",
+      },
+      trackedMaterial
+    )
+    expect(resTrackedWithExpiry.qtyMilli).toBe(100_000n)
+    expect(resTrackedWithExpiry.costMicro).toBe(588_235n)
+    expect(resTrackedWithExpiry.newLot?.expiryDate).toBe("2027-12-31")
+
+    const errBadExpiry = fieldErrorsOf(() =>
       normalizeStockLine(
         "production_in",
         {
@@ -686,30 +717,12 @@ describe("normalizeStockLine", () => {
           locationId: LOC_UUID,
           qtyMilli: 100_000n,
           costMicro: 588_235n,
+          expiryDate: "not-a-date",
         },
         trackedMaterial
       )
     )
-    expect(errTrackedMissing.lotCode).toBe("errors.field.required")
-    expect(errTrackedMissing.expiryDate).toBe("errors.stock.expiryRequired")
-
-    // Tracked with valid lotCode and expiryDate succeeds
-    const resTracked = normalizeStockLine(
-      "production_in",
-      {
-        materialId: MAT_UUID,
-        locationId: LOC_UUID,
-        qtyMilli: 100_000n,
-        costMicro: 588_235n,
-        lotCode: "LOT-OUTPUT-1",
-        expiryDate: "2027-12-31",
-      },
-      trackedMaterial
-    )
-    expect(resTracked.qtyMilli).toBe(100_000n)
-    expect(resTracked.costMicro).toBe(588_235n)
-    expect(resTracked.newLot?.lotCode).toBe("LOT-OUTPUT-1")
-    expect(resTracked.newLot?.expiryDate).toBe("2027-12-31")
+    expect(errBadExpiry.expiryDate).toBe("errors.field.date")
 
     // Supplier ID is rejected on production_in
     const errSupplier = fieldErrorsOf(() =>

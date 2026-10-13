@@ -156,22 +156,44 @@ export function expectedIngredients(
 }
 
 export type OverConsumptionInputLine = {
+  materialId?: string
   qtyMilli?: bigint
   actualMilli?: bigint
   expectedMilli?: bigint | null
 }
 
 /**
- * Returns true if any actual quantity exceeds the expected quantity.
+ * Returns true if the sum of actual quantities for any material in the recipe
+ * exceeds that material's expected quantity.
+ * Extra materials not in the recipe (expectedMilli null/undefined) are allowed
+ * and do not count as over-consumption.
  */
 export function isOverConsumption(
   inputs: readonly OverConsumptionInputLine[]
 ): boolean {
-  return inputs.some((line) => {
+  const actualByMaterial = new Map<string, bigint>()
+  const expectedByMaterial = new Map<string, bigint>()
+
+  for (let i = 0; i < inputs.length; i++) {
+    const line = inputs[i]!
     const actual = line.actualMilli ?? line.qtyMilli ?? 0n
-    const expected = line.expectedMilli ?? 0n
-    return actual > expected
-  })
+    const key = line.materialId ? line.materialId.toLowerCase() : `__line_${i}`
+
+    actualByMaterial.set(key, (actualByMaterial.get(key) ?? 0n) + actual)
+
+    if (line.expectedMilli !== undefined && line.expectedMilli !== null) {
+      expectedByMaterial.set(key, line.expectedMilli)
+    }
+  }
+
+  for (const [key, expected] of expectedByMaterial) {
+    const actual = actualByMaterial.get(key) ?? 0n
+    if (actual > expected) {
+      return true
+    }
+  }
+
+  return false
 }
 
 export type SievingRunInputLine = {
@@ -549,7 +571,7 @@ export type MixingRunValues = {
     locationId: string
     lotId: string | null
     qtyMilli: bigint
-    expectedMilli: bigint
+    expectedMilli: bigint | null
   }[]
   outputMaterialId: string
   outputLocationId: string
@@ -653,7 +675,7 @@ export function normalizeMixingRun(
       fieldErrors.batchSize = "errors.field.number"
     }
   } else {
-    const unit = (source.batchSizeUnit as Unit) ?? "kg"
+    const unit = (source.batchSizeUnit as Unit) ?? (source.unit as Unit) ?? "kg"
     try {
       batchSizeMilli = entryQtyToMilli(String(rawBatchSize), unit, "g")
       if (batchSizeMilli <= 0n) {
@@ -714,7 +736,7 @@ export function normalizeMixingRun(
     locationId: string
     lotId: string | null
     qtyMilli: bigint
-    expectedMilli: bigint
+    expectedMilli: bigint | null
   }[] = []
   let totalInputMilli = 0n
 
@@ -824,7 +846,10 @@ export function normalizeMixingRun(
         }
       }
 
-      const expectedMilli = lineMatId ? (expectedMap.get(lineMatId) ?? 0n) : 0n
+      const expectedMilli =
+        lineMatId && expectedMap.has(lineMatId)
+          ? (expectedMap.get(lineMatId) ?? null)
+          : null
 
       if (lineMatId && lineLocId && lineQtyMilli > 0n) {
         parsedInputs.push({

@@ -36,6 +36,10 @@ import { Route as AdminStockSuppliersRouteImport } from './routes/_admin.stock.s
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
 import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
+import { Route as AdminProductionBatchesIndexRouteImport } from './routes/_admin.production.batches.index'
+import { Route as AdminProductionBatchesIdRouteImport } from './routes/_admin.production.batches.$id'
+import { Route as AdminProductionRunsIndexRouteImport } from './routes/_admin.production.runs.index'
+import { Route as AdminProductionRunsIdRouteImport } from './routes/_admin.production.runs.$id'
 import { Route as AdminStockCountsIndexRouteImport } from './routes/_admin.stock.counts.index'
 import { Route as AdminStockCountsIdRouteImport } from './routes/_admin.stock.counts.$id'
 import { Route as AdminStockPurchasesIndexRouteImport } from './routes/_admin.stock.purchases.index'
@@ -176,6 +180,29 @@ const PlatformQuestionnaireIdRoute = PlatformQuestionnaireIdRouteImport.update({
   path: '/questionnaire/$id',
   getParentRoute: () => PlatformRoute,
 } as any)
+const AdminProductionBatchesIndexRoute =
+  AdminProductionBatchesIndexRouteImport.update({
+    id: '/production/batches/',
+    path: '/production/batches/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductionBatchesIdRoute =
+  AdminProductionBatchesIdRouteImport.update({
+    id: '/production/batches/$id',
+    path: '/production/batches/$id',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductionRunsIndexRoute =
+  AdminProductionRunsIndexRouteImport.update({
+    id: '/production/runs/',
+    path: '/production/runs/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductionRunsIdRoute = AdminProductionRunsIdRouteImport.update({
+  id: '/production/runs/$id',
+  path: '/production/runs/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminStockCountsIndexRoute = AdminStockCountsIndexRouteImport.update({
   id: '/stock/counts/',
   path: '/stock/counts/',
@@ -225,8 +252,12 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
+  '/production/batches/$id': typeof AdminProductionBatchesIdRoute
+  '/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/production/batches/': typeof AdminProductionBatchesIndexRoute
+  '/production/runs/': typeof AdminProductionRunsIndexRoute
   '/stock/counts/': typeof AdminStockCountsIndexRoute
   '/stock/purchases/': typeof AdminStockPurchasesIndexRoute
 }
@@ -257,8 +288,12 @@ export interface FileRoutesByTo {
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
   '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
+  '/production/batches/$id': typeof AdminProductionBatchesIdRoute
+  '/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/production/batches': typeof AdminProductionBatchesIndexRoute
+  '/production/runs': typeof AdminProductionRunsIndexRoute
   '/stock/counts': typeof AdminStockCountsIndexRoute
   '/stock/purchases': typeof AdminStockPurchasesIndexRoute
 }
@@ -291,8 +326,12 @@ export interface FileRoutesById {
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
+  '/_admin/production/batches/$id': typeof AdminProductionBatchesIdRoute
+  '/_admin/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/_admin/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/_admin/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/_admin/production/batches/': typeof AdminProductionBatchesIndexRoute
+  '/_admin/production/runs/': typeof AdminProductionRunsIndexRoute
   '/_admin/stock/counts/': typeof AdminStockCountsIndexRoute
   '/_admin/stock/purchases/': typeof AdminStockPurchasesIndexRoute
 }
@@ -325,8 +364,12 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/stock/'
     | '/platform/questionnaire/'
+    | '/production/batches/$id'
+    | '/production/runs/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
+    | '/production/batches/'
+    | '/production/runs/'
     | '/stock/counts/'
     | '/stock/purchases/'
   fileRoutesByTo: FileRoutesByTo
@@ -357,8 +400,12 @@ export interface FileRouteTypes {
     | '/settings'
     | '/stock'
     | '/platform/questionnaire'
+    | '/production/batches/$id'
+    | '/production/runs/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
+    | '/production/batches'
+    | '/production/runs'
     | '/stock/counts'
     | '/stock/purchases'
   id:
@@ -390,8 +437,12 @@ export interface FileRouteTypes {
     | '/_admin/settings/'
     | '/_admin/stock/'
     | '/platform/questionnaire/'
+    | '/_admin/production/batches/$id'
+    | '/_admin/production/runs/$id'
     | '/_admin/stock/counts/$id'
     | '/_admin/stock/purchases/$id'
+    | '/_admin/production/batches/'
+    | '/_admin/production/runs/'
     | '/_admin/stock/counts/'
     | '/_admin/stock/purchases/'
   fileRoutesById: FileRoutesById
@@ -604,6 +655,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformQuestionnaireIdRouteImport
       parentRoute: typeof PlatformRoute
     }
+    '/_admin/production/batches/': {
+      id: '/_admin/production/batches/'
+      path: '/production/batches'
+      fullPath: '/production/batches/'
+      preLoaderRoute: typeof AdminProductionBatchesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/production/batches/$id': {
+      id: '/_admin/production/batches/$id'
+      path: '/production/batches/$id'
+      fullPath: '/production/batches/$id'
+      preLoaderRoute: typeof AdminProductionBatchesIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/production/runs/': {
+      id: '/_admin/production/runs/'
+      path: '/production/runs'
+      fullPath: '/production/runs/'
+      preLoaderRoute: typeof AdminProductionRunsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/production/runs/$id': {
+      id: '/_admin/production/runs/$id'
+      path: '/production/runs/$id'
+      fullPath: '/production/runs/$id'
+      preLoaderRoute: typeof AdminProductionRunsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/stock/counts/': {
       id: '/_admin/stock/counts/'
       path: '/stock/counts'
@@ -647,8 +726,12 @@ interface AdminRouteChildren {
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
+  AdminProductionBatchesIdRoute: typeof AdminProductionBatchesIdRoute
+  AdminProductionRunsIdRoute: typeof AdminProductionRunsIdRoute
   AdminStockCountsIdRoute: typeof AdminStockCountsIdRoute
   AdminStockPurchasesIdRoute: typeof AdminStockPurchasesIdRoute
+  AdminProductionBatchesIndexRoute: typeof AdminProductionBatchesIndexRoute
+  AdminProductionRunsIndexRoute: typeof AdminProductionRunsIndexRoute
   AdminStockCountsIndexRoute: typeof AdminStockCountsIndexRoute
   AdminStockPurchasesIndexRoute: typeof AdminStockPurchasesIndexRoute
 }
@@ -665,8 +748,12 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
+  AdminProductionBatchesIdRoute: AdminProductionBatchesIdRoute,
+  AdminProductionRunsIdRoute: AdminProductionRunsIdRoute,
   AdminStockCountsIdRoute: AdminStockCountsIdRoute,
   AdminStockPurchasesIdRoute: AdminStockPurchasesIdRoute,
+  AdminProductionBatchesIndexRoute: AdminProductionBatchesIndexRoute,
+  AdminProductionRunsIndexRoute: AdminProductionRunsIndexRoute,
   AdminStockCountsIndexRoute: AdminStockCountsIndexRoute,
   AdminStockPurchasesIndexRoute: AdminStockPurchasesIndexRoute,
 }

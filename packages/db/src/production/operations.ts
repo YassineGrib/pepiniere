@@ -1,6 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm"
 
 import {
+  can,
   checkSowingLimit,
   formatScaled,
   normalizeFilling,
@@ -25,12 +26,31 @@ import {
   stockLocations,
   stockMovements,
 } from "../schema.ts"
-import { auditSnapshot } from "../settings/audit-snapshot.ts"
+import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { postStock, reverseStock } from "../stock/posting.ts"
-import { runAsTenant, type TenantContext } from "../tenant.ts"
+import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { BatchInvalidStatusError } from "./batches.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isConstraintViolation(error: unknown, name: string): boolean {
+  if (!isUniqueViolation(error)) return false
+  const err = error as { constraint?: string; cause?: { constraint?: string; message?: string }; message?: string }
+  const constraint = err.constraint ?? err.cause?.constraint
+  if (constraint === name) return true
+  const msg = err.cause?.message ?? err.message
+  return typeof msg === "string" && msg.includes(name)
+}
+
+function validateIdempotencyKey(key: unknown): string {
+  if (key === undefined || key === null || (typeof key === "string" && key.trim() === "")) {
+    throw new ValidationError({ idempotencyKey: "errors.field.required" })
+  }
+  if (typeof key !== "string" || key.trim().length > 100) {
+    throw new ValidationError({ idempotencyKey: "errors.field.range" })
+  }
+  return key.trim()
+}
 
 export type AddFillingResult = {
   id: string
@@ -71,168 +91,252 @@ export async function addFilling(
     throw new NotFoundError("errors.production.notFound")
   }
 
-  return runAsTenant(db, ctx, "batch.create", async (tx) => {
-    // 1. Lock batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, batchId.trim())))
-      .for("update")
+  const rawInput = (typeof input === "object" && input !== null && !Array.isArray(input))
+    ? (input as Record<string, unknown>)
+    : {}
+  const idempotencyKey = validateIdempotencyKey(rawInput.idempotencyKey)
 
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
-    }
-
-    if (batch.status === "growing" || batch.status === "cancelled") {
-      throw new BatchInvalidStatusError()
-    }
-
-    // 2. Lookup sachet type for normalization
-    const [sachetType] = await tx
-      .select({ fillWeightG: sachetTypes.fillWeightG })
-      .from(sachetTypes)
-      .where(and(eq(sachetTypes.tenantId, ctx.tenantId), eq(sachetTypes.id, batch.sachetTypeId)))
-
-    if (!sachetType) {
-      throw new ValidationError({ sachetTypeId: "errors.field.reference" })
-    }
-
-    const values = normalizeFilling(input, sachetType)
-
-    // 3. Batched reference checks for materials and locations
-    const matRows = await tx
-      .select({ id: materials.id, category: materials.category })
-      .from(materials)
-      .where(
-        and(
-          eq(materials.tenantId, ctx.tenantId),
-          inArray(materials.id, [values.bagMaterialId, values.substrateMaterialId])
+  try {
+    return await runAsTenant(db, ctx, "batch.create", async (tx) => {
+      // 0. Replay check
+      const [existing] = await tx
+        .select({
+          id: batchOperations.id,
+          batchId: batchOperations.batchId,
+          status: batchOperations.status,
+          movementGroupId: batchOperations.movementGroupId,
+        })
+        .from(batchOperations)
+        .where(
+          and(
+            eq(batchOperations.tenantId, ctx.tenantId),
+            eq(batchOperations.idempotencyKey, idempotencyKey)
+          )
         )
-      )
-    const matMap = new Map(matRows.map((m) => [m.id, m]))
-    const refErrors: Record<string, string> = {}
-    const bagMat = matMap.get(values.bagMaterialId)
-    if (!bagMat || bagMat.category !== "bag") {
-      refErrors.bagMaterialId = "errors.field.reference"
-    }
-    if (!matMap.has(values.substrateMaterialId)) {
-      refErrors.substrateMaterialId = "errors.field.reference"
-    }
+      if (existing) {
+        return {
+          id: existing.id,
+          batchId: existing.batchId,
+          status: existing.status as "posted",
+          movementGroupId: existing.movementGroupId,
+        }
+      }
 
-    const locRows = await tx
-      .select({ id: stockLocations.id })
-      .from(stockLocations)
-      .where(
-        and(
-          eq(stockLocations.tenantId, ctx.tenantId),
-          inArray(stockLocations.id, [values.bagLocationId, values.substrateLocationId])
+      // 1. Lock batch row FOR UPDATE
+      const [batch] = await tx
+        .select()
+        .from(productionBatches)
+        .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, batchId.trim())))
+        .for("update")
+
+      if (!batch) {
+        throw new NotFoundError("errors.production.notFound")
+      }
+
+      if (batch.status === "growing" || batch.status === "cancelled") {
+        throw new BatchInvalidStatusError()
+      }
+
+      // 2. Lookup sachet type for normalization
+      const [sachetType] = await tx
+        .select({ fillWeightG: sachetTypes.fillWeightG })
+        .from(sachetTypes)
+        .where(and(eq(sachetTypes.tenantId, ctx.tenantId), eq(sachetTypes.id, batch.sachetTypeId)))
+
+      if (!sachetType) {
+        throw new ValidationError({ sachetTypeId: "errors.field.reference" })
+      }
+
+      const values = normalizeFilling(input, sachetType)
+
+      // 3. Batched reference checks for materials and locations
+      const matRows = await tx
+        .select({ id: materials.id, category: materials.category, baseUnit: materials.baseUnit })
+        .from(materials)
+        .where(
+          and(
+            eq(materials.tenantId, ctx.tenantId),
+            inArray(materials.id, [values.bagMaterialId, values.substrateMaterialId])
+          )
         )
-      )
-    const foundLocIds = new Set(locRows.map((l) => l.id))
-    if (!foundLocIds.has(values.bagLocationId)) {
-      refErrors.bagLocationId = "errors.field.reference"
-    }
-    if (!foundLocIds.has(values.substrateLocationId)) {
-      refErrors.substrateLocationId = "errors.field.reference"
-    }
+      const matMap = new Map(matRows.map((m) => [m.id, m]))
+      const refErrors: Record<string, string> = {}
+      const bagMat = matMap.get(values.bagMaterialId)
+      if (!bagMat || bagMat.category !== "bag") {
+        refErrors.bagMaterialId = "errors.field.reference"
+      } else if (bagMat.baseUnit !== "unit") {
+        refErrors.bagMaterialId = "errors.stock.unitMismatch"
+      }
 
-    if (Object.keys(refErrors).length > 0) {
-      throw new ValidationError(refErrors)
-    }
+      const subMat = matMap.get(values.substrateMaterialId)
+      if (!subMat) {
+        refErrors.substrateMaterialId = "errors.field.reference"
+      } else if (subMat.baseUnit !== "g") {
+        refErrors.substrateMaterialId = "errors.stock.unitMismatch"
+      }
 
-    // 4. Post stock: production_out lines
-    const opId = crypto.randomUUID()
-    const totalBags = BigInt(values.goodSachets + values.damagedSachets)
-    const bagsQtyMilli = totalBags * 1000n
+      const locRows = await tx
+        .select({ id: stockLocations.id })
+        .from(stockLocations)
+        .where(
+          and(
+            eq(stockLocations.tenantId, ctx.tenantId),
+            inArray(stockLocations.id, [values.bagLocationId, values.substrateLocationId])
+          )
+        )
+      const foundLocIds = new Set(locRows.map((l) => l.id))
+      if (!foundLocIds.has(values.bagLocationId)) {
+        refErrors.bagLocationId = "errors.field.reference"
+      }
+      if (!foundLocIds.has(values.substrateLocationId)) {
+        refErrors.substrateLocationId = "errors.field.reference"
+      }
 
-    const stockLines: unknown[] = [
-      {
-        materialId: values.bagMaterialId,
-        locationId: values.bagLocationId,
-        qtyMilli: bagsQtyMilli,
-      },
-    ]
+      if (Object.keys(refErrors).length > 0) {
+        throw new ValidationError(refErrors)
+      }
 
-    if (values.substrateQtyMilli > 0n) {
-      stockLines.push({
-        materialId: values.substrateMaterialId,
-        locationId: values.substrateLocationId,
-        qtyMilli: values.substrateQtyMilli,
+      // 4. Post stock: production_out lines
+      const opId = crypto.randomUUID()
+      const totalBags = BigInt(values.goodSachets + values.damagedSachets)
+      const bagsQtyMilli = totalBags * 1000n
+
+      const stockLines: unknown[] = [
+        {
+          materialId: values.bagMaterialId,
+          locationId: values.bagLocationId,
+          qtyMilli: bagsQtyMilli,
+        },
+      ]
+
+      if (values.substrateQtyMilli > 0n) {
+        stockLines.push({
+          materialId: values.substrateMaterialId,
+          locationId: values.substrateLocationId,
+          qtyMilli: values.substrateQtyMilli,
+        })
+      }
+
+      let postRes: Awaited<ReturnType<typeof postStock>>
+      try {
+        postRes = await postStock(
+          db,
+          ctx,
+          {
+            kind: "production_out",
+            idempotencyKey: `op:${idempotencyKey}`,
+            refType: "batch_operation",
+            refId: opId,
+            lines: stockLines,
+          },
+          tx
+        )
+      } catch (err) {
+        if (err instanceof ValidationError) {
+          const rekeyed: Record<string, string> = {}
+          for (const [k, v] of Object.entries(err.fieldErrors)) {
+            if (k.startsWith("lines.0.")) {
+              rekeyed["bagMaterialId"] = v
+            } else if (k.startsWith("lines.1.")) {
+              rekeyed["substrateMaterialId"] = v
+            } else {
+              rekeyed[k] = v
+            }
+          }
+          throw new ValidationError(rekeyed, err.params)
+        }
+        throw err
+      }
+
+      // 5. Insert batch_operation
+      const notes = typeof rawInput.notes === "string"
+        ? rawInput.notes.trim() || null
+        : null
+
+      const [inserted] = await tx
+        .insert(batchOperations)
+        .values({
+          id: opId,
+          tenantId: ctx.tenantId,
+          batchId: batch.id,
+          type: "filling",
+          opDate: values.opDate,
+          status: "posted",
+          movementGroupId: postRes.groupId,
+          goodSachets: values.goodSachets,
+          damagedSachets: values.damagedSachets,
+          bagMaterialId: values.bagMaterialId,
+          substrateMaterialId: values.substrateMaterialId,
+          substrateQty: formatScaled(values.substrateQtyMilli, QTY_SCALE),
+          notes,
+          idempotencyKey,
+          createdBy: ctx.userId,
+        })
+        .returning({ id: batchOperations.id })
+
+      if (!inserted) {
+        throw new Error("Failed to insert filling operation")
+      }
+
+      // 6. Automatically move draft or planned batch to in_production
+      if (batch.status !== "in_production") {
+        await tx
+          .update(productionBatches)
+          .set({ status: "in_production" })
+          .where(eq(productionBatches.id, batch.id))
+      }
+
+      // 7. Audit
+      await writeAudit(tx, ctx, {
+        action: "batch_operation.create",
+        entityType: "batch_operations",
+        entityId: opId,
+        after: auditSnapshot({
+          id: opId,
+          batchId: batch.id,
+          type: "filling",
+          goodSachets: values.goodSachets,
+          damagedSachets: values.damagedSachets,
+          substrateQtyMilli: values.substrateQtyMilli.toString(),
+        }),
       })
-    }
 
-    const postRes = await postStock(
-      db,
-      ctx,
-      {
-        kind: "production_out",
-        idempotencyKey: `op:${opId}`,
-        refType: "batch_operation",
-        refId: opId,
-        lines: stockLines,
-      },
-      tx
-    )
-
-    // 5. Insert batch_operation
-    const notes = typeof (input as Record<string, unknown>)?.notes === "string"
-      ? ((input as Record<string, unknown>).notes as string).trim() || null
-      : null
-
-    const [inserted] = await tx
-      .insert(batchOperations)
-      .values({
+      return {
         id: opId,
-        tenantId: ctx.tenantId,
         batchId: batch.id,
-        type: "filling",
-        opDate: values.opDate,
         status: "posted",
         movementGroupId: postRes.groupId,
-        goodSachets: values.goodSachets,
-        damagedSachets: values.damagedSachets,
-        bagMaterialId: values.bagMaterialId,
-        substrateMaterialId: values.substrateMaterialId,
-        substrateQty: formatScaled(values.substrateQtyMilli, QTY_SCALE),
-        notes,
-        createdBy: ctx.userId,
-      })
-      .returning({ id: batchOperations.id })
-
-    if (!inserted) {
-      throw new Error("Failed to insert filling operation")
-    }
-
-    // 6. Automatically move draft or planned batch to in_production
-    if (batch.status !== "in_production") {
-      await tx
-        .update(productionBatches)
-        .set({ status: "in_production" })
-        .where(eq(productionBatches.id, batch.id))
-    }
-
-    // 7. Audit
-    await writeAudit(tx, ctx, {
-      action: "batch_operation.create",
-      entityType: "batch_operations",
-      entityId: opId,
-      after: auditSnapshot({
-        id: opId,
-        batchId: batch.id,
-        type: "filling",
-        goodSachets: values.goodSachets,
-        damagedSachets: values.damagedSachets,
-        substrateQtyMilli: values.substrateQtyMilli.toString(),
-      }),
+      }
     })
-
-    return {
-      id: opId,
-      batchId: batch.id,
-      status: "posted",
-      movementGroupId: postRes.groupId,
+  } catch (err) {
+    if (isConstraintViolation(err, "batch_operations_idempotency")) {
+      const [existing] = await runAsTenant(db, ctx, "batch.create", async (tx) => {
+        return tx
+          .select({
+            id: batchOperations.id,
+            batchId: batchOperations.batchId,
+            status: batchOperations.status,
+            movementGroupId: batchOperations.movementGroupId,
+          })
+          .from(batchOperations)
+          .where(
+            and(
+              eq(batchOperations.tenantId, ctx.tenantId),
+              eq(batchOperations.idempotencyKey, idempotencyKey)
+            )
+          )
+      })
+      if (existing) {
+        return {
+          id: existing.id,
+          batchId: existing.batchId,
+          status: existing.status as "posted",
+          movementGroupId: existing.movementGroupId,
+        }
+      }
     }
-  })
+    throw err
+  }
 }
 
 /**
@@ -252,182 +356,278 @@ export async function addSowing(
     throw new NotFoundError("errors.production.notFound")
   }
 
-  return runAsTenant(db, ctx, "batch.create", async (tx) => {
-    // 1. Lock batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, batchId.trim())))
-      .for("update")
+  const rawInput = (typeof input === "object" && input !== null && !Array.isArray(input))
+    ? (input as Record<string, unknown>)
+    : {}
+  const idempotencyKey = validateIdempotencyKey(rawInput.idempotencyKey)
 
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
-    }
-
-    if (batch.status === "growing" || batch.status === "cancelled") {
-      throw new BatchInvalidStatusError()
-    }
-
-    // 2. Read seedProfile for species
-    const [profile] = await tx
-      .select({
-        seedsPerKg: seedProfiles.seedsPerKg,
-        seedsPerSachet: seedProfiles.seedsPerSachet,
-        germinationDays: seedProfiles.germinationDays,
-      })
-      .from(seedProfiles)
-      .where(and(eq(seedProfiles.tenantId, ctx.tenantId), eq(seedProfiles.speciesId, batch.speciesId)))
-
-    const values = normalizeSowing(input, profile ?? null)
-
-    // 3. Check sowing limit from posted operations under the locked batch row
-    const postedOps = await tx
-      .select({
-        type: batchOperations.type,
-        goodSachets: batchOperations.goodSachets,
-        sachetsSown: batchOperations.sachetsSown,
-        resowing: batchOperations.resowing,
-      })
-      .from(batchOperations)
-      .where(
-        and(
-          eq(batchOperations.tenantId, ctx.tenantId),
-          eq(batchOperations.batchId, batch.id),
-          eq(batchOperations.status, "posted")
+  try {
+    return await runAsTenant(db, ctx, "batch.create", async (tx) => {
+      // 0. Replay check
+      const [existing] = await tx
+        .select({
+          id: batchOperations.id,
+          batchId: batchOperations.batchId,
+          status: batchOperations.status,
+          movementGroupId: batchOperations.movementGroupId,
+        })
+        .from(batchOperations)
+        .where(
+          and(
+            eq(batchOperations.tenantId, ctx.tenantId),
+            eq(batchOperations.idempotencyKey, idempotencyKey)
+          )
         )
-      )
-
-    let filledGood = 0
-    let sown = 0
-    for (const op of postedOps) {
-      if (op.type === "filling") {
-        filledGood += op.goodSachets ?? 0
-      } else if (op.type === "sowing" && !op.resowing) {
-        sown += op.sachetsSown ?? 0
+      if (existing) {
+        return {
+          id: existing.id,
+          batchId: existing.batchId,
+          status: existing.status as "posted",
+          movementGroupId: existing.movementGroupId,
+        }
       }
-    }
 
-    checkSowingLimit({
-      filledGood,
-      sown,
-      sachetsSown: values.sachetsSown,
-      resowing: values.resowing,
-    })
+      // 1. Lock batch row FOR UPDATE
+      const [batch] = await tx
+        .select()
+        .from(productionBatches)
+        .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, batchId.trim())))
+        .for("update")
 
-    // 4. Seed lot validation: must belong to a material and be visible for this tenant
-    const [lot] = await tx
-      .select({
-        id: materialLots.id,
-        materialId: materialLots.materialId,
+      if (!batch) {
+        throw new NotFoundError("errors.production.notFound")
+      }
+
+      if (batch.status === "cancelled") {
+        throw new BatchInvalidStatusError()
+      }
+
+      const rawResowing =
+        typeof input === "object" && input !== null
+          ? (input as Record<string, unknown>).resowing
+          : undefined
+      const isResowing =
+        rawResowing === true ||
+        (typeof rawResowing === "string" && rawResowing.trim().toLowerCase() === "true")
+
+      if (batch.status === "growing" && !isResowing) {
+        throw new BatchInvalidStatusError()
+      }
+
+      // 2. Read seedProfile for species
+      const [profile] = await tx
+        .select({
+          seedsPerKg: seedProfiles.seedsPerKg,
+          seedsPerSachet: seedProfiles.seedsPerSachet,
+          germinationDays: seedProfiles.germinationDays,
+        })
+        .from(seedProfiles)
+        .where(and(eq(seedProfiles.tenantId, ctx.tenantId), eq(seedProfiles.speciesId, batch.speciesId)))
+
+      const values = normalizeSowing(input, profile ?? null)
+
+      if (batch.status === "growing" && !values.resowing) {
+        throw new BatchInvalidStatusError()
+      }
+
+      // 3. Check sowing limit from posted operations under the locked batch row
+      const postedOps = await tx
+        .select({
+          type: batchOperations.type,
+          goodSachets: batchOperations.goodSachets,
+          sachetsSown: batchOperations.sachetsSown,
+          resowing: batchOperations.resowing,
+        })
+        .from(batchOperations)
+        .where(
+          and(
+            eq(batchOperations.tenantId, ctx.tenantId),
+            eq(batchOperations.batchId, batch.id),
+            eq(batchOperations.status, "posted")
+          )
+        )
+
+      let filledGood = 0
+      let sown = 0
+      for (const op of postedOps) {
+        if (op.type === "filling") {
+          filledGood += op.goodSachets ?? 0
+        } else if (op.type === "sowing" && !op.resowing) {
+          sown += op.sachetsSown ?? 0
+        }
+      }
+
+      checkSowingLimit({
+        filledGood,
+        sown,
+        sachetsSown: values.sachetsSown,
+        resowing: values.resowing,
       })
-      .from(materialLots)
-      .where(and(eq(materialLots.tenantId, ctx.tenantId), eq(materialLots.id, values.seedLotId)))
 
-    if (!lot) {
-      throw new ValidationError({ seedLotId: "errors.field.reference" })
-    }
+      // 4. Seed lot validation: must belong to a material and be visible for this tenant
+      const [lot] = await tx
+        .select({
+          id: materialLots.id,
+          materialId: materialLots.materialId,
+        })
+        .from(materialLots)
+        .where(and(eq(materialLots.tenantId, ctx.tenantId), eq(materialLots.id, values.seedLotId)))
 
-    const [mat] = await tx
-      .select({ id: materials.id, category: materials.category })
-      .from(materials)
-      .where(and(eq(materials.tenantId, ctx.tenantId), eq(materials.id, lot.materialId)))
+      if (!lot) {
+        throw new ValidationError({ seedLotId: "errors.field.reference" })
+      }
 
-    if (!mat || mat.category !== "seed") {
-      throw new ValidationError({ seedLotId: "errors.field.reference" })
-    }
+      const [mat] = await tx
+        .select({ id: materials.id, category: materials.category, baseUnit: materials.baseUnit })
+        .from(materials)
+        .where(and(eq(materials.tenantId, ctx.tenantId), eq(materials.id, lot.materialId)))
 
-    const [loc] = await tx
-      .select({ id: stockLocations.id })
-      .from(stockLocations)
-      .where(and(eq(stockLocations.tenantId, ctx.tenantId), eq(stockLocations.id, values.seedLocationId)))
+      if (!mat || mat.category !== "seed") {
+        throw new ValidationError({ seedLotId: "errors.field.reference" })
+      }
 
-    if (!loc) {
-      throw new ValidationError({ seedLocationId: "errors.field.reference" })
-    }
+      if (mat.baseUnit !== "g") {
+        throw new ValidationError({ seedLotId: "errors.stock.unitMismatch" })
+      }
 
-    // 5. Post stock production_out of the seed lot
-    const opId = crypto.randomUUID()
-    const postRes = await postStock(
-      db,
-      ctx,
-      {
-        kind: "production_out",
-        idempotencyKey: `op:${opId}`,
-        refType: "batch_operation",
-        refId: opId,
-        lines: [
+      const [loc] = await tx
+        .select({ id: stockLocations.id })
+        .from(stockLocations)
+        .where(and(eq(stockLocations.tenantId, ctx.tenantId), eq(stockLocations.id, values.seedLocationId)))
+
+      if (!loc) {
+        throw new ValidationError({ seedLocationId: "errors.field.reference" })
+      }
+
+      // 5. Post stock production_out of the seed lot
+      const opId = crypto.randomUUID()
+      let postRes: Awaited<ReturnType<typeof postStock>>
+      try {
+        postRes = await postStock(
+          db,
+          ctx,
           {
-            materialId: lot.materialId,
-            locationId: values.seedLocationId,
-            lotId: lot.id,
-            qtyMilli: values.seedQtyMilli,
+            kind: "production_out",
+            idempotencyKey: `op:${idempotencyKey}`,
+            refType: "batch_operation",
+            refId: opId,
+            lines: [
+              {
+                materialId: lot.materialId,
+                locationId: values.seedLocationId,
+                lotId: lot.id,
+                qtyMilli: values.seedQtyMilli,
+              },
+            ],
           },
-        ],
-      },
-      tx
-    )
+          tx
+        )
+      } catch (err) {
+        if (err instanceof ValidationError) {
+          const rekeyed: Record<string, string> = {}
+          for (const [k, v] of Object.entries(err.fieldErrors)) {
+            if (k.startsWith("lines.0.")) {
+              rekeyed["seedLotId"] = v
+            } else {
+              rekeyed[k] = v
+            }
+          }
+          throw new ValidationError(rekeyed, err.params)
+        }
+        throw err
+      }
 
-    // 6. Insert batch_operation
-    const notes = typeof (input as Record<string, unknown>)?.notes === "string"
-      ? ((input as Record<string, unknown>).notes as string).trim() || null
-      : null
+      // 6. Insert batch_operation
+      const notes = typeof rawInput.notes === "string"
+        ? rawInput.notes.trim() || null
+        : null
 
-    const [inserted] = await tx
-      .insert(batchOperations)
-      .values({
+      const [inserted] = await tx
+        .insert(batchOperations)
+        .values({
+          id: opId,
+          tenantId: ctx.tenantId,
+          batchId: batch.id,
+          type: "sowing",
+          opDate: values.opDate,
+          status: "posted",
+          movementGroupId: postRes.groupId,
+          seedLotId: lot.id,
+          sachetsSown: values.sachetsSown,
+          seedsPerSachet: values.seedsPerSachet,
+          seedsUsed: values.seedsUsed,
+          seedQty: formatScaled(values.seedQtyMilli, QTY_SCALE),
+          resowing: values.resowing,
+          notes,
+          idempotencyKey,
+          createdBy: ctx.userId,
+        })
+        .returning({ id: batchOperations.id })
+
+      if (!inserted) {
+        throw new Error("Failed to insert sowing operation")
+      }
+
+      // 7. Update batch status to in_production if draft or planned
+      if (batch.status === "draft" || batch.status === "planned") {
+        await tx
+          .update(productionBatches)
+          .set({ status: "in_production" })
+          .where(eq(productionBatches.id, batch.id))
+      }
+
+      // 8. Audit
+      await writeAudit(tx, ctx, {
+        action: "batch_operation.create",
+        entityType: "batch_operations",
+        entityId: opId,
+        after: auditSnapshot({
+          id: opId,
+          batchId: batch.id,
+          type: "sowing",
+          sachetsSown: values.sachetsSown,
+          seedsUsed: values.seedsUsed,
+          seedQtyMilli: values.seedQtyMilli.toString(),
+          resowing: values.resowing,
+        }),
+      })
+
+      return {
         id: opId,
-        tenantId: ctx.tenantId,
         batchId: batch.id,
-        type: "sowing",
-        opDate: values.opDate,
         status: "posted",
         movementGroupId: postRes.groupId,
-        seedLotId: lot.id,
-        sachetsSown: values.sachetsSown,
-        seedsPerSachet: values.seedsPerSachet,
-        seedsUsed: values.seedsUsed,
-        seedQty: formatScaled(values.seedQtyMilli, QTY_SCALE),
-        resowing: values.resowing,
-        notes,
-        createdBy: ctx.userId,
-      })
-      .returning({ id: batchOperations.id })
-
-    if (!inserted) {
-      throw new Error("Failed to insert sowing operation")
-    }
-
-    // 7. Update batch status to in_production if draft or planned
-    if (batch.status !== "in_production") {
-      await tx
-        .update(productionBatches)
-        .set({ status: "in_production" })
-        .where(eq(productionBatches.id, batch.id))
-    }
-
-    // 8. Audit
-    await writeAudit(tx, ctx, {
-      action: "batch_operation.create",
-      entityType: "batch_operations",
-      entityId: opId,
-      after: auditSnapshot({
-        id: opId,
-        batchId: batch.id,
-        type: "sowing",
-        sachetsSown: values.sachetsSown,
-        seedsUsed: values.seedsUsed,
-        seedQtyMilli: values.seedQtyMilli.toString(),
-        resowing: values.resowing,
-      }),
+      }
     })
-
-    return {
-      id: opId,
-      batchId: batch.id,
-      status: "posted",
-      movementGroupId: postRes.groupId,
+  } catch (err) {
+    if (isConstraintViolation(err, "batch_operations_idempotency")) {
+      const [existing] = await runAsTenant(db, ctx, "batch.create", async (tx) => {
+        return tx
+          .select({
+            id: batchOperations.id,
+            batchId: batchOperations.batchId,
+            status: batchOperations.status,
+            movementGroupId: batchOperations.movementGroupId,
+          })
+          .from(batchOperations)
+          .where(
+            and(
+              eq(batchOperations.tenantId, ctx.tenantId),
+              eq(batchOperations.idempotencyKey, idempotencyKey)
+            )
+          )
+      })
+      if (existing) {
+        return {
+          id: existing.id,
+          batchId: existing.batchId,
+          status: existing.status as "posted",
+          movementGroupId: existing.movementGroupId,
+        }
+      }
     }
-  })
+    throw err
+  }
 }
 
 /**
@@ -455,8 +655,49 @@ export async function cancelOperation(
     throw new NotFoundError("errors.production.notFound")
   }
 
-  return runAsTenant(db, ctx, "batch.create", async (tx) => {
-    // 1. Lock operation row FOR UPDATE
+  if (!can(ctx.permissions, "batch.create") && !can(ctx.permissions, "batch.approve")) {
+    throw new PermissionDeniedError("batch.create")
+  }
+
+  return runAsTenant(db, ctx, null, async (tx) => {
+    // 1. Read operation's batchId WITHOUT lock (R6)
+    const [opHeader] = await tx
+      .select({ batchId: batchOperations.batchId })
+      .from(batchOperations)
+      .where(and(eq(batchOperations.tenantId, ctx.tenantId), eq(batchOperations.id, operationId.trim())))
+
+    if (!opHeader) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    // 2. Lock parent batch row FOR UPDATE (R6)
+    const [batch] = await tx
+      .select()
+      .from(productionBatches)
+      .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, opHeader.batchId)))
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    if (batch.status === "cancelled") {
+      throw new BatchInvalidStatusError()
+    }
+
+    // On a GROWING batch, cancelling ANY operation requires batch.approve (R5)
+    if (batch.status === "growing") {
+      if (!can(ctx.permissions, "batch.approve")) {
+        throw new PermissionDeniedError("batch.approve")
+      }
+    } else {
+      // in_production batch: batch.create or batch.approve
+      if (!can(ctx.permissions, "batch.create") && !can(ctx.permissions, "batch.approve")) {
+        throw new PermissionDeniedError("batch.create")
+      }
+    }
+
+    // 3. Lock operation row FOR UPDATE and re-check its status (R6)
     const [op] = await tx
       .select()
       .from(batchOperations)
@@ -471,22 +712,50 @@ export async function cancelOperation(
       throw new ConflictError("errors.stock.alreadyReversed")
     }
 
-    // 2. Lock parent batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(and(eq(productionBatches.tenantId, ctx.tenantId), eq(productionBatches.id, op.batchId)))
-      .for("update")
+    // Invariants check from posted operations (R5)
+    const postedOps = await tx
+      .select({
+        id: batchOperations.id,
+        type: batchOperations.type,
+        goodSachets: batchOperations.goodSachets,
+        sachetsSown: batchOperations.sachetsSown,
+        resowing: batchOperations.resowing,
+      })
+      .from(batchOperations)
+      .where(
+        and(
+          eq(batchOperations.tenantId, ctx.tenantId),
+          eq(batchOperations.batchId, batch.id),
+          eq(batchOperations.status, "posted")
+        )
+      )
 
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
+    // Invariant 1: refuse cancelling a FILLING when (Σ good of posted fillings − this filling's good) < Σ sown (non-resowing posted sowings)
+    if (op.type === "filling") {
+      let totalGood = 0
+      let totalSown = 0
+      for (const o of postedOps) {
+        if (o.type === "filling") {
+          totalGood += o.goodSachets ?? 0
+        } else if (o.type === "sowing" && !o.resowing) {
+          totalSown += o.sachetsSown ?? 0
+        }
+      }
+      const remainingGood = totalGood - (op.goodSachets ?? 0)
+      if (remainingGood < totalSown) {
+        throw new ConflictError("errors.production.fillingInUse")
+      }
     }
 
-    if (batch.status === "cancelled") {
-      throw new BatchInvalidStatusError()
+    // Invariant 2: on a growing batch, cancelling the LAST posted non-resowing sowing is refused
+    if (batch.status === "growing" && op.type === "sowing" && !op.resowing) {
+      const nonResowingSowings = postedOps.filter((o) => o.type === "sowing" && !o.resowing)
+      if (nonResowingSowings.length <= 1) {
+        throw new ConflictError("errors.production.lastSowing")
+      }
     }
 
-    // 3. Find first movement of operation's movement group
+    // 4. Find first movement of operation's movement group
     const [firstMovement] = await tx
       .select({ id: stockMovements.id })
       .from(stockMovements)
@@ -497,7 +766,7 @@ export async function cancelOperation(
       throw new Error(`Corrupted operation ${op.id}: no movements found for group`)
     }
 
-    // 4. Reverse stock via reverseStock outerTx
+    // 5. Reverse stock via reverseStock outerTx
     const { groupId: reversalGroupId } = await reverseStock(
       db,
       ctx,
@@ -506,7 +775,7 @@ export async function cancelOperation(
       tx
     )
 
-    // 5. Update operation to cancelled
+    // 6. Update operation to cancelled
     const now = new Date()
     await tx
       .update(batchOperations)
@@ -518,7 +787,7 @@ export async function cancelOperation(
       })
       .where(eq(batchOperations.id, op.id))
 
-    // 6. Audit
+    // 7. Audit
     await writeAudit(tx, ctx, {
       action: "batch_operation.cancel",
       entityType: "batch_operations",

@@ -65,15 +65,28 @@ import {
 } from "@/server/production"
 import { FillingDialog } from "./filling-dialog"
 import { SowingDialog } from "./sowing-dialog"
+import { processActionResultError } from "./form-errors"
+
+const BATCH_RENDERED_FIELDS = new Set([
+  "speciesId",
+  "sachetTypeId",
+  "recipeId",
+  "locationId",
+  "plannedSachets",
+  "expectedReadyDate",
+  "notes",
+])
 
 export function BatchEditor({
   batchId,
   permissions = [],
   formOptions,
+  refetchOptions,
 }: {
   batchId: string
   permissions?: readonly string[]
   formOptions?: ProductionFormOptions
+  refetchOptions?: () => void
 }) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
@@ -99,6 +112,7 @@ export function BatchEditor({
   const [pendingAction, setPendingAction] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
 
   // Availability table (from planBatch or state)
   const [availability, setAvailability] = useState<BatchAvailability | null>(null)
@@ -110,14 +124,23 @@ export function BatchEditor({
   // Finish production dialog
   const [finishDialogOpen, setFinishDialogOpen] = useState(false)
   const [finishDate, setFinishDate] = useState("")
+  const [finishError, setFinishError] = useState<string | null>(null)
+  const [finishFieldErrors, setFinishFieldErrors] = useState<Record<string, string>>({})
+  const [finishErrorParams, setFinishErrorParams] = useState<Record<string, string | number> | undefined>()
 
   // Cancel batch dialog
   const [cancelBatchDialogOpen, setCancelBatchDialogOpen] = useState(false)
   const [cancelBatchReason, setCancelBatchReason] = useState("")
+  const [cancelBatchError, setCancelBatchError] = useState<string | null>(null)
+  const [cancelBatchFieldErrors, setCancelBatchFieldErrors] = useState<Record<string, string>>({})
+  const [cancelBatchErrorParams, setCancelBatchErrorParams] = useState<Record<string, string | number> | undefined>()
 
   // Cancel operation dialog
   const [cancelOpTarget, setCancelOpTarget] = useState<BatchOperationDetailDto | null>(null)
   const [cancelOpReason, setCancelOpReason] = useState("")
+  const [cancelOpError, setCancelOpError] = useState<string | null>(null)
+  const [cancelOpFieldErrors, setCancelOpFieldErrors] = useState<Record<string, string>>({})
+  const [cancelOpErrorParams, setCancelOpErrorParams] = useState<Record<string, string | number> | undefined>()
 
   const loadBatch = useCallback(async () => {
     if (isNew) return
@@ -177,6 +200,7 @@ export function BatchEditor({
     setPendingAction("create")
     setFieldErrors({})
     setFormError(null)
+    setErrorParams(undefined)
 
     const payload = {
       speciesId: speciesId || undefined,
@@ -201,10 +225,14 @@ export function BatchEditor({
         params: { id: res.data.id },
       })
     } else {
-      if (res.error.fieldErrors) setFieldErrors(res.error.fieldErrors)
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey))
-      }
+      const state = processActionResultError(
+        res.error,
+        (field) => BATCH_RENDERED_FIELDS.has(field),
+        t
+      )
+      setFieldErrors(state.fieldErrors)
+      setFormError(state.bannerError)
+      setErrorParams(state.errorParams)
     }
   }
 
@@ -214,6 +242,7 @@ export function BatchEditor({
     setPendingAction("update")
     setFieldErrors({})
     setFormError(null)
+    setErrorParams(undefined)
 
     const payload = {
       speciesId: speciesId || undefined,
@@ -236,10 +265,14 @@ export function BatchEditor({
       setIsEditing(false)
       void loadBatch()
     } else {
-      if (res.error.fieldErrors) setFieldErrors(res.error.fieldErrors)
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey))
-      }
+      const state = processActionResultError(
+        res.error,
+        (field) => BATCH_RENDERED_FIELDS.has(field),
+        t
+      )
+      setFieldErrors(state.fieldErrors)
+      setFormError(state.bannerError)
+      setErrorParams(state.errorParams)
     }
   }
 
@@ -247,6 +280,7 @@ export function BatchEditor({
     if (!batch) return
     setPendingAction("plan")
     setFormError(null)
+    setErrorParams(undefined)
 
     const res = await callAction(() =>
       planBatchFn({
@@ -259,11 +293,17 @@ export function BatchEditor({
       setAvailability(res.data.availability)
       void loadBatch()
     } else {
-      setFormError(t(res.error.key as MessageKey))
+      const state = processActionResultError(res.error, () => false, t)
+      setFormError(state.bannerError)
+      setErrorParams(state.errorParams)
     }
   }
 
   const handleOpenFinishDialog = () => {
+    setFinishError(null)
+    setFinishFieldErrors({})
+    setFinishErrorParams(undefined)
+
     // Prefill ready date
     const lastSowing = sowings.find((s) => s.status === "posted")
     const profile = formOptions?.seedProfiles?.find((p) => p.speciesId === batch?.speciesId)
@@ -287,7 +327,9 @@ export function BatchEditor({
     e.preventDefault()
     if (!batch) return
     setPendingAction("finish")
-    setFormError(null)
+    setFinishError(null)
+    setFinishFieldErrors({})
+    setFinishErrorParams(undefined)
 
     const res = await callAction(() =>
       finishProductionFn({
@@ -303,7 +345,14 @@ export function BatchEditor({
       setFinishDialogOpen(false)
       void loadBatch()
     } else {
-      setFormError(t(res.error.key as MessageKey))
+      const state = processActionResultError(
+        res.error,
+        (field) => field === "expectedReadyDate",
+        t
+      )
+      setFinishFieldErrors(state.fieldErrors)
+      setFinishError(state.bannerError)
+      setFinishErrorParams(state.errorParams)
     }
   }
 
@@ -311,7 +360,9 @@ export function BatchEditor({
     e.preventDefault()
     if (!batch) return
     setPendingAction("cancelBatch")
-    setFormError(null)
+    setCancelBatchError(null)
+    setCancelBatchFieldErrors({})
+    setCancelBatchErrorParams(undefined)
 
     const res = await callAction(() =>
       cancelBatchFn({
@@ -326,9 +377,17 @@ export function BatchEditor({
     if (res.ok) {
       setCancelBatchDialogOpen(false)
       setCancelBatchReason("")
+      refetchOptions?.()
       void loadBatch()
     } else {
-      setFormError(t(res.error.key as MessageKey))
+      const state = processActionResultError(
+        res.error,
+        (field) => field === "reason",
+        t
+      )
+      setCancelBatchFieldErrors(state.fieldErrors)
+      setCancelBatchError(state.bannerError)
+      setCancelBatchErrorParams(state.errorParams)
     }
   }
 
@@ -336,7 +395,9 @@ export function BatchEditor({
     e.preventDefault()
     if (!cancelOpTarget) return
     setPendingAction("cancelOp")
-    setFormError(null)
+    setCancelOpError(null)
+    setCancelOpFieldErrors({})
+    setCancelOpErrorParams(undefined)
 
     const res = await callAction(() =>
       cancelOperationFn({
@@ -351,9 +412,17 @@ export function BatchEditor({
     if (res.ok) {
       setCancelOpTarget(null)
       setCancelOpReason("")
+      refetchOptions?.()
       void loadBatch()
     } else {
-      setFormError(t(res.error.key as MessageKey))
+      const state = processActionResultError(
+        res.error,
+        (field) => field === "reason",
+        t
+      )
+      setCancelOpFieldErrors(state.fieldErrors)
+      setCancelOpError(state.bannerError)
+      setCancelOpErrorParams(state.errorParams)
     }
   }
 
@@ -459,11 +528,11 @@ export function BatchEditor({
                 <Select value={speciesId} onValueChange={(val) => setSpeciesId(val ? String(val) : "")}>
                   <SelectTrigger id="create-species" aria-invalid={Boolean(fieldErrors.speciesId)}>
                     <SelectValue placeholder={t("production.batches.fields.selectSpecies")}>
-                      {speciesList.find((s) => s.id === speciesId)
-                        ? (locale === "ar"
-                            ? speciesList.find((s) => s.id === speciesId)!.nameAr
-                            : speciesList.find((s) => s.id === speciesId)!.nameFr)
-                        : t("production.batches.fields.selectSpecies")}
+                      {(() => {
+                        const s = speciesList.find((sp) => sp.id === speciesId)
+                        if (!s) return t("production.batches.fields.selectSpecies")
+                        return locale === "ar" ? s.nameAr : s.nameFr
+                      })()}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -475,7 +544,7 @@ export function BatchEditor({
                   </SelectContent>
                 </Select>
                 {fieldErrors.speciesId && (
-                  <p className="text-xs text-destructive">{t(fieldErrors.speciesId as MessageKey)}</p>
+                  <p className="text-xs text-destructive">{t(fieldErrors.speciesId as MessageKey, errorParams)}</p>
                 )}
               </div>
 
@@ -504,7 +573,7 @@ export function BatchEditor({
                   </SelectContent>
                 </Select>
                 {fieldErrors.sachetTypeId && (
-                  <p className="text-xs text-destructive">{t(fieldErrors.sachetTypeId as MessageKey)}</p>
+                  <p className="text-xs text-destructive">{t(fieldErrors.sachetTypeId as MessageKey, errorParams)}</p>
                 )}
               </div>
 
@@ -527,7 +596,7 @@ export function BatchEditor({
                   </SelectContent>
                 </Select>
                 {fieldErrors.recipeId && (
-                  <p className="text-xs text-destructive">{t(fieldErrors.recipeId as MessageKey)}</p>
+                  <p className="text-xs text-destructive">{t(fieldErrors.recipeId as MessageKey, errorParams)}</p>
                 )}
               </div>
 
@@ -550,7 +619,7 @@ export function BatchEditor({
                   </SelectContent>
                 </Select>
                 {fieldErrors.locationId && (
-                  <p className="text-xs text-destructive">{t(fieldErrors.locationId as MessageKey)}</p>
+                  <p className="text-xs text-destructive">{t(fieldErrors.locationId as MessageKey, errorParams)}</p>
                 )}
               </div>
 
@@ -571,7 +640,7 @@ export function BatchEditor({
                 />
                 {fieldErrors.plannedSachets && (
                   <p className="text-xs text-destructive">
-                    {t(fieldErrors.plannedSachets as MessageKey)}
+                    {t(fieldErrors.plannedSachets as MessageKey, errorParams)}
                   </p>
                 )}
               </div>
@@ -590,7 +659,7 @@ export function BatchEditor({
                 />
                 {fieldErrors.expectedReadyDate && (
                   <p className="text-xs text-destructive">
-                    {t(fieldErrors.expectedReadyDate as MessageKey)}
+                    {t(fieldErrors.expectedReadyDate as MessageKey, errorParams)}
                   </p>
                 )}
               </div>
@@ -695,7 +764,13 @@ export function BatchEditor({
             <Button
               size="sm"
               variant="destructive"
-              onClick={() => setCancelBatchDialogOpen(true)}
+              onClick={() => {
+                setCancelBatchError(null)
+                setCancelBatchFieldErrors({})
+                setCancelBatchErrorParams(undefined)
+                setCancelBatchReason("")
+                setCancelBatchDialogOpen(true)
+              }}
             >
               <XCircle className="me-1.5 size-4" />
               {t("production.batches.actions.cancel")}
@@ -725,13 +800,13 @@ export function BatchEditor({
                   <span className="text-destructive"> *</span>
                 </Label>
                 <Select value={speciesId} onValueChange={(val) => setSpeciesId(val ? String(val) : "")}>
-                  <SelectTrigger id="edit-species">
+                  <SelectTrigger id="edit-species" aria-invalid={Boolean(fieldErrors.speciesId)}>
                     <SelectValue>
-                      {speciesList.find((s) => s.id === speciesId)
-                        ? (locale === "ar"
-                            ? speciesList.find((s) => s.id === speciesId)!.nameAr
-                            : speciesList.find((s) => s.id === speciesId)!.nameFr)
-                        : batch.speciesName}
+                      {(() => {
+                        const s = speciesList.find((sp) => sp.id === speciesId)
+                        if (!s) return batch.speciesName
+                        return locale === "ar" ? s.nameAr : s.nameFr
+                      })()}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -742,6 +817,9 @@ export function BatchEditor({
                     ))}
                   </SelectContent>
                 </Select>
+                {fieldErrors.speciesId && (
+                  <p className="text-xs text-destructive">{t(fieldErrors.speciesId as MessageKey, errorParams)}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -753,7 +831,7 @@ export function BatchEditor({
                   value={sachetTypeId}
                   onValueChange={(val) => setSachetTypeId(val ? String(val) : "")}
                 >
-                  <SelectTrigger id="edit-sachet-type">
+                  <SelectTrigger id="edit-sachet-type" aria-invalid={Boolean(fieldErrors.sachetTypeId)}>
                     <SelectValue>
                       {sachetTypesList.find((st) => st.id === sachetTypeId)?.name ??
                         batch.sachetTypeName}
@@ -767,6 +845,9 @@ export function BatchEditor({
                     ))}
                   </SelectContent>
                 </Select>
+                {fieldErrors.sachetTypeId && (
+                  <p className="text-xs text-destructive">{t(fieldErrors.sachetTypeId as MessageKey, errorParams)}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -781,7 +862,13 @@ export function BatchEditor({
                   step="1"
                   value={plannedSachets}
                   onChange={(e) => setPlannedSachets(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.plannedSachets)}
                 />
+                {fieldErrors.plannedSachets && (
+                  <p className="text-xs text-destructive">
+                    {t(fieldErrors.plannedSachets as MessageKey, errorParams)}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -793,7 +880,13 @@ export function BatchEditor({
                   type="date"
                   value={expectedReadyDate}
                   onChange={(e) => setExpectedReadyDate(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.expectedReadyDate)}
                 />
+                {fieldErrors.expectedReadyDate && (
+                  <p className="text-xs text-destructive">
+                    {t(fieldErrors.expectedReadyDate as MessageKey, errorParams)}
+                  </p>
+                )}
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
@@ -803,7 +896,13 @@ export function BatchEditor({
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.notes)}
                 />
+                {fieldErrors.notes && (
+                  <p className="text-xs text-destructive">
+                    {t(fieldErrors.notes as MessageKey, errorParams)}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -852,7 +951,7 @@ export function BatchEditor({
                 {t("production.batches.fields.plannedSachets")}
               </span>
               <span className="font-mono font-medium">
-                {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(batch.plannedSachets)}
+                {formatStockNumber(batch.plannedSachets, locale)}
               </span>
             </div>
             <div>
@@ -1002,11 +1101,11 @@ export function BatchEditor({
             {t("production.batches.counts.filledGood")}
           </span>
           <span className="text-xl font-bold font-mono">
-            {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(filledGood)}
+            {formatStockNumber(filledGood, locale)}
           </span>
           <span className="text-xs text-muted-foreground block pt-1">
             {t("production.batches.counts.ofPlanned", {
-              count: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(batch.plannedSachets),
+              count: formatStockNumber(batch.plannedSachets, locale),
             })}
           </span>
         </Card>
@@ -1016,7 +1115,7 @@ export function BatchEditor({
             {t("production.batches.counts.filledDamaged")}
           </span>
           <span className="text-xl font-bold font-mono text-muted-foreground">
-            {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(batch.counts.filledDamaged)}
+            {formatStockNumber(batch.counts.filledDamaged, locale)}
           </span>
         </Card>
 
@@ -1025,11 +1124,11 @@ export function BatchEditor({
             {t("production.batches.counts.sown")}
           </span>
           <span className="text-xl font-bold font-mono text-emerald-600">
-            {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(sown)}
+            {formatStockNumber(sown, locale)}
           </span>
           <span className="text-xs text-muted-foreground block pt-1">
             {t("production.batches.counts.remainingToSow", {
-              count: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(remainingToSow),
+              count: formatStockNumber(remainingToSow, locale),
             })}
           </span>
         </Card>
@@ -1039,7 +1138,7 @@ export function BatchEditor({
             {t("production.batches.counts.resown")}
           </span>
           <span className="text-xl font-bold font-mono text-amber-600">
-            {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(batch.counts.resown)}
+            {formatStockNumber(batch.counts.resown, locale)}
           </span>
         </Card>
       </div>
@@ -1080,10 +1179,10 @@ export function BatchEditor({
                 <TableRow key={op.id} className={op.status === "cancelled" ? "opacity-60" : ""}>
                   <TableCell className="font-mono text-xs">{op.opDate}</TableCell>
                   <TableCell className="text-end font-mono">
-                    {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(op.goodSachets ?? 0)}
+                    {formatStockNumber(op.goodSachets ?? 0, locale)}
                   </TableCell>
                   <TableCell className="text-end font-mono text-muted-foreground">
-                    {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(op.damagedSachets ?? 0)}
+                    {formatStockNumber(op.damagedSachets ?? 0, locale)}
                   </TableCell>
                   <TableCell className="font-mono text-xs">
                     {op.substrateQty
@@ -1134,6 +1233,9 @@ export function BatchEditor({
                         variant="ghost"
                         className="text-destructive hover:bg-destructive/10 size-7"
                         onClick={() => {
+                          setCancelOpError(null)
+                          setCancelOpFieldErrors({})
+                          setCancelOpErrorParams(undefined)
                           setCancelOpTarget(op)
                           setCancelOpReason("")
                         }}
@@ -1203,7 +1305,7 @@ export function BatchEditor({
                     )}
                   </TableCell>
                   <TableCell className="text-end font-mono">
-                    {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(op.sachetsSown ?? 0)}
+                    {formatStockNumber(op.sachetsSown ?? 0, locale)}
                   </TableCell>
                   <TableCell className="text-end font-mono text-muted-foreground">
                     {op.seedsPerSachet ?? 1}
@@ -1255,6 +1357,9 @@ export function BatchEditor({
                         variant="ghost"
                         className="text-destructive hover:bg-destructive/10 size-7"
                         onClick={() => {
+                          setCancelOpError(null)
+                          setCancelOpFieldErrors({})
+                          setCancelOpErrorParams(undefined)
                           setCancelOpTarget(op)
                           setCancelOpReason("")
                         }}
@@ -1277,7 +1382,10 @@ export function BatchEditor({
         batchId={batch.id}
         fillWeightG={currentSachetType?.fillWeightG ?? null}
         formOptions={formOptions}
-        onSuccess={() => void loadBatch()}
+        onSuccess={() => {
+          refetchOptions?.()
+          void loadBatch()
+        }}
       />
 
       {/* Sowing Dialog */}
@@ -1289,7 +1397,10 @@ export function BatchEditor({
         filledGood={filledGood}
         sown={sown}
         formOptions={formOptions}
-        onSuccess={() => void loadBatch()}
+        onSuccess={() => {
+          refetchOptions?.()
+          void loadBatch()
+        }}
       />
 
       {/* Finish Production Dialog */}
@@ -1303,6 +1414,16 @@ export function BatchEditor({
               </DialogDescription>
             </DialogHeader>
 
+            {finishError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{finishError}</span>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="finish-ready-date">
                 {t("production.batches.finishDialog.expectedReadyDate")}
@@ -1312,7 +1433,13 @@ export function BatchEditor({
                 type="date"
                 value={finishDate}
                 onChange={(e) => setFinishDate(e.target.value)}
+                aria-invalid={Boolean(finishFieldErrors.expectedReadyDate)}
               />
+              {finishFieldErrors.expectedReadyDate && (
+                <p className="text-xs text-destructive">
+                  {t(finishFieldErrors.expectedReadyDate as MessageKey, finishErrorParams)}
+                </p>
+              )}
             </div>
 
             <DialogFooter>
@@ -1343,6 +1470,16 @@ export function BatchEditor({
               </DialogDescription>
             </DialogHeader>
 
+            {cancelBatchError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{cancelBatchError}</span>
+              </div>
+            )}
+
             {(isInProduction || isGrowing) && (
               <div className="rounded-lg border bg-muted/40 p-3 text-xs space-y-2">
                 <span className="font-semibold text-foreground">
@@ -1356,11 +1493,11 @@ export function BatchEditor({
                         {o.type === "filling"
                           ? t("production.batches.cancelDialog.fillingItem", {
                               date: o.opDate,
-                              count: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(o.goodSachets ?? 0),
+                              count: formatStockNumber(o.goodSachets ?? 0, locale),
                             })
                           : t("production.batches.cancelDialog.sowingItem", {
                               date: o.opDate,
-                              count: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(o.sachetsSown ?? 0),
+                              count: formatStockNumber(o.sachetsSown ?? 0, locale),
                             })}
                       </li>
                     ))}
@@ -1381,7 +1518,13 @@ export function BatchEditor({
                 placeholder={t("production.batches.cancelDialog.reasonPlaceholder")}
                 value={cancelBatchReason}
                 onChange={(e) => setCancelBatchReason(e.target.value)}
+                aria-invalid={Boolean(cancelBatchFieldErrors.reason)}
               />
+              {cancelBatchFieldErrors.reason && (
+                <p className="text-xs text-destructive">
+                  {t(cancelBatchFieldErrors.reason as MessageKey, cancelBatchErrorParams)}
+                </p>
+              )}
             </div>
 
             <DialogFooter>
@@ -1419,6 +1562,16 @@ export function BatchEditor({
               </DialogDescription>
             </DialogHeader>
 
+            {cancelOpError && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>{cancelOpError}</span>
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="cancel-op-reason">
                 {t("production.batches.cancelOpDialog.reason")}
@@ -1432,7 +1585,13 @@ export function BatchEditor({
                 placeholder={t("production.batches.cancelOpDialog.reasonPlaceholder")}
                 value={cancelOpReason}
                 onChange={(e) => setCancelOpReason(e.target.value)}
+                aria-invalid={Boolean(cancelOpFieldErrors.reason)}
               />
+              {cancelOpFieldErrors.reason && (
+                <p className="text-xs text-destructive">
+                  {t(cancelOpFieldErrors.reason as MessageKey, cancelOpErrorParams)}
+                </p>
+              )}
             </div>
 
             <DialogFooter>

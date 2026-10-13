@@ -685,6 +685,8 @@ export const fr = {
       seedProfileMissing: "Aucun profil grainier renseigné pour cette espèce ; vous devez saisir la quantité de graines en grammes.",
       nothingFilled: "Vous devez indiquer au moins un sachet sain ou endommagé.",
       numberTaken: "Ce numéro de lot ou de cycle est déjà utilisé.",
+      fillingInUse: "Ce remplissage est déjà utilisé par des semis — annulez d’abord les semis",
+      lastSowing: "Impossible d’annuler le dernier semis d’un lot en élevage",
     },
     policy: {
       invalid: "Valeur invalide pour cette politique.",

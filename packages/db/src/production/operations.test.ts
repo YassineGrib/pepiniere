@@ -5,6 +5,7 @@ import {
   DEFAULT_ROLES,
   ValidationError,
   NotFoundError,
+  ConflictError,
 } from "@workspace/domain"
 
 import { createTestDb } from "../client.ts"
@@ -19,8 +20,14 @@ import {
   treeSpecies,
 } from "../schema.ts"
 import { postStock } from "../stock/posting.ts"
-import { type TenantContext } from "../tenant.ts"
-import { createBatch, getBatch } from "./batches.ts"
+import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
+import {
+  BatchInvalidStatusError,
+  cancelBatch,
+  createBatch,
+  finishProduction,
+  getBatch,
+} from "./batches.ts"
 import { addFilling, addSowing, cancelOperation } from "./operations.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
@@ -237,6 +244,7 @@ describe("batch operations", () => {
     expect(initial.status).toBe("draft")
 
     await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 500,
       damagedSachets: 10,
@@ -265,6 +273,7 @@ describe("batch operations", () => {
     // -> bags: (1 000 + 20) = 1 020 units
     // -> substrate: 1 000 * 1 500 g = 1 500 000 g = 1 500 kg
     const res = await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 1000,
       damagedSachets: 20,
@@ -326,6 +335,7 @@ describe("batch operations", () => {
 
     // Fill 1 000 good sachets
     await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 1000,
       damagedSachets: 0,
@@ -337,6 +347,7 @@ describe("batch operations", () => {
 
     // Sow 800 sachets -> succeeds
     await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-${crypto.randomUUID()}`,
       opDate: "2026-10-16",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -347,6 +358,7 @@ describe("batch operations", () => {
     let thrownError: unknown = null
     try {
       await addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-${crypto.randomUUID()}`,
         opDate: "2026-10-17",
         seedLotId: pre.seedLotId,
         seedLocationId: pre.locationId,
@@ -364,6 +376,7 @@ describe("batch operations", () => {
 
     // Resowing 50 allowed beyond the limit
     const resowingRes = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-${crypto.randomUUID()}`,
       opDate: "2026-10-18",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -389,6 +402,7 @@ describe("batch operations", () => {
     })
 
     await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 1000,
       bagMaterialId: pre.bagMaterialId,
@@ -401,6 +415,7 @@ describe("batch operations", () => {
     // Total seeds = 2 000
     // Weight = 2 000 * 1 000 000 / 12 000 = 166 666.666... -> 166 667 milli = 166,667 g
     const sowingRes = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-${crypto.randomUUID()}`,
       opDate: "2026-10-16",
       seedLotId: pre.seedLotId,
       seedLocationId: pre.locationId,
@@ -442,6 +457,7 @@ describe("batch operations", () => {
     })
 
     const fillingRes = await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 500,
       damagedSachets: 10,
@@ -495,6 +511,7 @@ describe("batch operations", () => {
     })
 
     const fillingA = await addFilling(testDb.db, creatorA, batchA.id, {
+      idempotencyKey: `fill-a-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 500,
       bagMaterialId: preA.bagMaterialId,
@@ -506,6 +523,7 @@ describe("batch operations", () => {
     // Tenant B cannot add filling to tenant A's batch
     await expect(
       addFilling(testDb.db, B, batchA.id, {
+        idempotencyKey: `fill-b-${crypto.randomUUID()}`,
         opDate: "2026-10-15",
         goodSachets: 100,
         bagMaterialId: preA.bagMaterialId,
@@ -518,6 +536,7 @@ describe("batch operations", () => {
     // Tenant B cannot add sowing to tenant A's batch
     await expect(
       addSowing(testDb.db, B, batchA.id, {
+        idempotencyKey: `sow-b-${crypto.randomUUID()}`,
         opDate: "2026-10-16",
         seedLotId: preA.seedLotId,
         seedLocationId: preA.locationId,
@@ -558,6 +577,7 @@ describe("batch operations", () => {
     let fillErr: unknown = null
     try {
       await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-nonbag-${crypto.randomUUID()}`,
         opDate: "2026-10-15",
         goodSachets: 100,
         bagMaterialId: nonBagMat.id,
@@ -618,6 +638,7 @@ describe("batch operations", () => {
 
     // Advance to in_production with a valid filling
     await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-valid-${crypto.randomUUID()}`,
       opDate: "2026-10-15",
       goodSachets: 500,
       bagMaterialId: preA.bagMaterialId,
@@ -629,6 +650,7 @@ describe("batch operations", () => {
     let sowErr: unknown = null
     try {
       await addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-invalid-${crypto.randomUUID()}`,
         opDate: "2026-10-16",
         seedLotId: mv.lotId,
         seedLocationId: preA.locationId,
@@ -639,5 +661,510 @@ describe("batch operations", () => {
     }
     expect(sowErr).toBeInstanceOf(ValidationError)
     expect((sowErr as ValidationError).fieldErrors.seedLotId).toBe("errors.field.reference")
+  })
+
+  test("R4: maps stock-engine errors to bagMaterialId, substrateMaterialId, and seedLotId", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 50000,
+    })
+
+    // 1. Filling with more bags than in stock (stock has 20 000, request 30 000 bags)
+    let fillBagErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-err-bag-${crypto.randomUUID()}`,
+        opDate: "2026-10-15",
+        goodSachets: 30000,
+        damagedSachets: 0,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    } catch (e) {
+      fillBagErr = e
+    }
+    expect(fillBagErr).toBeInstanceOf(ValidationError)
+    expect((fillBagErr as ValidationError).fieldErrors.bagMaterialId).toBe("errors.stock.insufficient")
+    expect((fillBagErr as ValidationError).params?.available).toBeDefined()
+
+    // 2. Filling with more substrate than in stock
+    // Stock has 50 000 kg substrate. Request 10 000 sachets with manual substrate 60 000 kg
+    let fillSubErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-err-sub-${crypto.randomUUID()}`,
+        opDate: "2026-10-15",
+        goodSachets: 1000,
+        substrateKg: "60000",
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    } catch (e) {
+      fillSubErr = e
+    }
+    expect(fillSubErr).toBeInstanceOf(ValidationError)
+    expect((fillSubErr as ValidationError).fieldErrors.substrateMaterialId).toBe("errors.stock.insufficient")
+    expect((fillSubErr as ValidationError).params?.available).toBeDefined()
+
+    // Add a valid filling to allow sowing
+    await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-ok-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 1000,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    // 3. Sowing with more seeds than in stock
+    // Stock has 10 kg (10 000 g). Request 1000 sachets with manual seedGrams 20 000 g
+    let sowErr: unknown = null
+    try {
+      await addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-err-${crypto.randomUUID()}`,
+        opDate: "2026-10-16",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 100,
+        seedGrams: "20000",
+      })
+    } catch (e) {
+      sowErr = e
+    }
+    expect(sowErr).toBeInstanceOf(ValidationError)
+    expect((sowErr as ValidationError).fieldErrors.seedLotId).toBe("errors.stock.insufficient")
+    expect((sowErr as ValidationError).params?.available).toBeDefined()
+  })
+
+  test("R5: cancelOperation invariants: fillingInUse, growing permissions, and lastSowing", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    // Add 2 fillings: F1 = 400 good, F2 = 600 good. Total = 1000 good.
+    const f1 = await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `f1-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 400,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+    const f2 = await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `f2-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 600,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    // Sow 500 sachets (non-resowing)
+    const s1 = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `s1-${crypto.randomUUID()}`,
+      opDate: "2026-10-16",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 500,
+    })
+
+    // Invariant 1: Cancelling F2 would leave 400 good sachets, but 500 are already sown (400 < 500)
+    // -> ConflictError("errors.production.fillingInUse")
+    await expect(
+      cancelOperation(testDb.db, creatorA, f2.id, "Attempt cancel f2")
+    ).rejects.toThrow(ConflictError)
+
+    try {
+      await cancelOperation(testDb.db, creatorA, f2.id, "Attempt cancel f2")
+    } catch (e) {
+      expect((e as ConflictError).message).toBe("errors.production.fillingInUse")
+    }
+
+    // Cancelling F1 leaves 600 good sachets, 500 sown (600 >= 500) -> allowed!
+    const cancelF1 = await cancelOperation(testDb.db, creatorA, f1.id, "Cancel f1")
+    expect(cancelF1.status).toBe("cancelled")
+
+    // Finish production to move batch to GROWING
+    await finishProduction(testDb.db, creatorA, batch.id)
+    const growingBatch = await getBatch(testDb.db, creatorA, batch.id)
+    expect(growingBatch.status).toBe("growing")
+
+    // Invariant 2: on a GROWING batch, cancelling ANY operation requires batch.approve
+    await expect(
+      cancelOperation(testDb.db, creatorA, s1.id, "Attempt cancel without approve")
+    ).rejects.toThrow(PermissionDeniedError)
+
+    // Approver context with batch.approve
+    const approverA: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "approver-a",
+      permissions: ["batch.approve", "reports.view.production"],
+    }
+
+    // Invariant 3: on a GROWING batch, cancelling the LAST posted non-resowing sowing is refused
+    try {
+      await cancelOperation(testDb.db, approverA, s1.id, "Attempt cancel last sowing")
+    } catch (e) {
+      expect(e).toBeInstanceOf(ConflictError)
+      expect((e as ConflictError).message).toBe("errors.production.lastSowing")
+    }
+
+    // Add a resowing S2 on the growing batch
+    const s2 = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `s2-${crypto.randomUUID()}`,
+      opDate: "2026-10-17",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 50,
+      resowing: true,
+    })
+
+    // Now cancelling S2 with batch.approve succeeds
+    const cancelS2 = await cancelOperation(testDb.db, approverA, s2.id, "Cancel second sowing")
+    expect(cancelS2.status).toBe("cancelled")
+  })
+
+  test("R7: client idempotency: same key twice returns existing operation and consumes stock once", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    const fillKey = `fill-idem-${crypto.randomUUID()}`
+    const fillPayload = {
+      idempotencyKey: fillKey,
+      opDate: "2026-10-15",
+      goodSachets: 500,
+      damagedSachets: 10,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    }
+
+    const f1 = await addFilling(testDb.db, creatorA, batch.id, fillPayload)
+    const f2 = await addFilling(testDb.db, creatorA, batch.id, fillPayload)
+
+    expect(f1.id).toBe(f2.id)
+    expect(f1.movementGroupId).toBe(f2.movementGroupId)
+
+    // Stock for bags consumed only once: 20 000 - 510 = 19 490
+    const [bagBal] = await testDb.asAdmin((admin) =>
+      admin.select().from(stockBalances).where(eq(stockBalances.materialId, pre.bagMaterialId))
+    )
+    expect(bagBal?.onHand).toBe("19490.000")
+
+    // Sowing idempotency
+    const sowKey = `sow-idem-${crypto.randomUUID()}`
+    const sowPayload = {
+      idempotencyKey: sowKey,
+      opDate: "2026-10-16",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 200,
+    }
+
+    const sow1 = await addSowing(testDb.db, creatorA, batch.id, sowPayload)
+    const sow2 = await addSowing(testDb.db, creatorA, batch.id, sowPayload)
+
+    expect(sow1.id).toBe(sow2.id)
+    expect(sow1.movementGroupId).toBe(sow2.movementGroupId)
+  })
+
+  test("R8: unit validation on bag, substrate, and seed materials", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Create a bag material with baseUnit 'g' instead of 'unit'
+    const [badBagMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Bag with wrong unit-${crypto.randomUUID().slice(0, 8)}`,
+          category: "bag",
+          baseUnit: "g", // wrong! must be "unit"
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!badBagMat) throw new Error("Failed to insert badBagMat")
+
+    // Create a substrate material with baseUnit 'unit' instead of 'g'
+    const [badSubMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Substrate with wrong unit-${crypto.randomUUID().slice(0, 8)}`,
+          category: "soil",
+          baseUnit: "unit", // wrong! must be "g"
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!badSubMat) throw new Error("Failed to insert badSubMat")
+
+    // Create a seed material with baseUnit 'unit' instead of 'g'
+    const [badSeedMat] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(materials)
+        .values({
+          tenantId: A.tenantId,
+          name: `Seed with wrong unit-${crypto.randomUUID().slice(0, 8)}`,
+          category: "seed",
+          baseUnit: "unit", // wrong! must be "g"
+          tracksLots: true,
+          active: true,
+        })
+        .returning({ id: materials.id })
+    )
+    if (!badSeedMat) throw new Error("Failed to insert badSeedMat")
+
+    const postSeed = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `init-badseed-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: badSeedMat.id,
+          locationId: pre.locationId,
+          lotCode: `LOT-BADSEED-${crypto.randomUUID().slice(0, 8)}`,
+          qtyMilli: 10_000n,
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+    const badSeedLotId = (await testDb.asAdmin((admin) =>
+      admin.select({ lotId: stockMovements.lotId }).from(stockMovements).where(eq(stockMovements.id, postSeed.lines[0]!.movementIds[0]!))
+    ))[0]!.lotId
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    // 1. Bag material with baseUnit 'g' rejected with errors.stock.unitMismatch
+    let bagErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-bad-bag-${crypto.randomUUID()}`,
+        opDate: "2026-10-15",
+        goodSachets: 100,
+        bagMaterialId: badBagMat.id,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    } catch (e) {
+      bagErr = e
+    }
+    expect(bagErr).toBeInstanceOf(ValidationError)
+    expect((bagErr as ValidationError).fieldErrors.bagMaterialId).toBe("errors.stock.unitMismatch")
+
+    // 2. Substrate material with baseUnit 'unit' rejected with errors.stock.unitMismatch
+    let subErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-bad-sub-${crypto.randomUUID()}`,
+        opDate: "2026-10-15",
+        goodSachets: 100,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: badSubMat.id,
+        substrateLocationId: pre.locationId,
+      })
+    } catch (e) {
+      subErr = e
+    }
+    expect(subErr).toBeInstanceOf(ValidationError)
+    expect((subErr as ValidationError).fieldErrors.substrateMaterialId).toBe("errors.stock.unitMismatch")
+
+    // Advance batch with valid filling
+    await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-valid-r8-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 500,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    // 3. Seed material with baseUnit 'unit' rejected with errors.stock.unitMismatch
+    let seedErr: unknown = null
+    try {
+      await addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-bad-seed-${crypto.randomUUID()}`,
+        opDate: "2026-10-16",
+        seedLotId: badSeedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 100,
+      })
+    } catch (e) {
+      seedErr = e
+    }
+    expect(seedErr).toBeInstanceOf(ValidationError)
+    expect((seedErr as ValidationError).fieldErrors.seedLotId).toBe("errors.stock.unitMismatch")
+  })
+
+  test("resowing is allowed on a growing batch, normal sowing is not", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-grow-test-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 1000,
+      damagedSachets: 0,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-grow-test-1-${crypto.randomUUID()}`,
+      opDate: "2026-10-16",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 800,
+    })
+
+    // Advance to growing
+    const finished = await finishProduction(testDb.db, creatorA, batch.id)
+    expect(finished.status).toBe("growing")
+
+    // 1. Normal sowing (resowing omitted or false) on growing batch is refused
+    let normalSowErr: unknown = null
+    try {
+      await addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-grow-test-normal-${crypto.randomUUID()}`,
+        opDate: "2026-10-17",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 50,
+      })
+    } catch (e) {
+      normalSowErr = e
+    }
+    expect(normalSowErr).toBeInstanceOf(BatchInvalidStatusError)
+    expect((normalSowErr as BatchInvalidStatusError).message).toBe("errors.production.invalidStatus")
+
+    // Normal sowing with resowing: false explicitly is also refused
+    await expect(
+      addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-grow-test-false-${crypto.randomUUID()}`,
+        opDate: "2026-10-17",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 50,
+        resowing: false,
+      })
+    ).rejects.toThrow(BatchInvalidStatusError)
+
+    // 2. Filling on growing batch is refused
+    let fillingErr: unknown = null
+    try {
+      await addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-grow-test-refused-${crypto.randomUUID()}`,
+        opDate: "2026-10-17",
+        goodSachets: 100,
+        damagedSachets: 0,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    } catch (e) {
+      fillingErr = e
+    }
+    expect(fillingErr).toBeInstanceOf(BatchInvalidStatusError)
+    expect((fillingErr as BatchInvalidStatusError).message).toBe("errors.production.invalidStatus")
+
+    // 3. Resowing (resowing = true) on growing batch is allowed
+    const resowOp = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-grow-test-resow-${crypto.randomUUID()}`,
+      opDate: "2026-10-17",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 50,
+      resowing: true,
+    })
+    expect(resowOp.id).toBeDefined()
+    expect(resowOp.status).toBe("posted")
+
+    // Verify batch remains growing and counts reflect resowing
+    const batchDetails = await getBatch(testDb.db, creatorA, batch.id)
+    expect(batchDetails.status).toBe("growing")
+    expect(batchDetails.counts.sown).toBe(800)
+    expect(batchDetails.counts.resown).toBe(50)
+
+    // 4. Cancelled batches refuse everything (normal sowing, resowing, and filling)
+    const approverA: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "approver-a",
+      permissions: ["batch.approve", "reports.view.production"],
+    }
+    await cancelBatch(testDb.db, approverA, batch.id, "Cancel batch test")
+    const cancelledBatch = await getBatch(testDb.db, creatorA, batch.id)
+    expect(cancelledBatch.status).toBe("cancelled")
+
+    // Resowing on cancelled batch is refused
+    await expect(
+      addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-cancelled-resow-${crypto.randomUUID()}`,
+        opDate: "2026-10-18",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 10,
+        resowing: true,
+      })
+    ).rejects.toThrow(BatchInvalidStatusError)
+
+    // Normal sowing on cancelled batch is refused
+    await expect(
+      addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-cancelled-normal-${crypto.randomUUID()}`,
+        opDate: "2026-10-18",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 10,
+      })
+    ).rejects.toThrow(BatchInvalidStatusError)
+
+    // Filling on cancelled batch is refused
+    await expect(
+      addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-cancelled-${crypto.randomUUID()}`,
+        opDate: "2026-10-18",
+        goodSachets: 10,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    ).rejects.toThrow(BatchInvalidStatusError)
   })
 })

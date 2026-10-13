@@ -35,6 +35,8 @@ function getProductionErrorKeys(): string[] {
     "errors.production.seedProfileMissing",
     "errors.production.nothingFilled",
     "errors.production.numberTaken",
+    "errors.production.fillingInUse",
+    "errors.production.lastSowing",
   ])
 
   const dirUrls = [
@@ -207,5 +209,19 @@ describe("production labels, statuses, types, errors and navigation", () => {
 
     expect(tFr("production.runs.sieving.lotRequired")).toBe("Lot requis")
     expect(tAr("production.runs.sieving.lotRequired")).toBe("الدفعة مطلوبة")
+
+    expect(tFr("errors.production.fillingInUse")).toBe(
+      "Ce remplissage est déjà utilisé par des semis — annulez d’abord les semis"
+    )
+    expect(tAr("errors.production.fillingInUse")).toBe(
+      "عملية التعبئة هذه مستخدمة بالفعل في عمليات البذر — قم بإلغاء البذر أولاً"
+    )
+
+    expect(tFr("errors.production.lastSowing")).toBe(
+      "Impossible d’annuler le dernier semis d’un lot en élevage"
+    )
+    expect(tAr("errors.production.lastSowing")).toBe(
+      "لا يمكن إلغاء آخر عملية بذر لدفعة قيد التربية"
+    )
   })
 })

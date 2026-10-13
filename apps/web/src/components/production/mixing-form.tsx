@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { entryQtyToMilli, roundHalfAwayFromZero, type Unit } from "@workspace/domain"
+import { entryQtyToMilli, expectedIngredients, roundHalfAwayFromZero, type Unit } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -25,6 +25,7 @@ import {
   type ProductionFormOptions,
   type ProductionFormRecipeOption,
 } from "@/server/production"
+import { processActionResultError } from "./form-errors"
 
 type MixingInputLine = {
   id: string
@@ -108,6 +109,7 @@ export function MixingForm({
   const navigate = useNavigate()
   const today = new Date().toISOString().slice(0, 10)
 
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [runDate, setRunDate] = useState(today)
   const [recipeId, setRecipeId] = useState("")
   const [batchSize, setBatchSize] = useState("")
@@ -122,6 +124,7 @@ export function MixingForm({
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
 
   const recipes = useMemo(() => formOptions?.recipes ?? [], [formOptions?.recipes])
@@ -150,21 +153,33 @@ export function MixingForm({
       return
     }
 
-    const bSizeNum = Number(newBatchSize) || 0
-    let batchSizeKg = bSizeNum
-    if (newBatchUnit === "t") batchSizeKg = bSizeNum * 1000
-    if (newBatchUnit === "g") batchSizeKg = bSizeNum / 1000
+    let bMilli = 0n
+    if (newBatchSize.trim()) {
+      try {
+        bMilli = entryQtyToMilli(newBatchSize.trim(), newBatchUnit, "g")
+      } catch {
+        bMilli = 0n
+      }
+    }
 
-    const totalRecipeItemsG = rec.items.reduce((sum, it) => sum + it.quantityG, 0)
+    const expectedMap = new Map<string, bigint>()
+    if (bMilli > 0n && rec.items.length > 0) {
+      const scaled = expectedIngredients(rec.items, bMilli)
+      for (const item of scaled) {
+        expectedMap.set(item.materialId.toLowerCase(), item.expectedMilli)
+      }
+    }
 
     const newLines: MixingInputLine[] = rec.items.map((it) => {
-      let expKg: number | null = null
+      const expMilli = expectedMap.get(it.materialId.toLowerCase()) ?? null
       let actualVal = ""
+      let expKg: number | null = null
 
-      if (batchSizeKg > 0 && totalRecipeItemsG > 0) {
-        // scale proportional to batchSizeKg
-        expKg = Number(((it.quantityG * batchSizeKg) / totalRecipeItemsG).toFixed(3))
-        actualVal = String(expKg)
+      if (expMilli !== null && expMilli > 0n) {
+        // unit is "kg" (factor 1000n from baseUnit "g")
+        const entryMilli = roundHalfAwayFromZero(expMilli, 1000n)
+        actualVal = formatScaledForInput(entryMilli)
+        expKg = Number(entryMilli) / 1000
       }
 
       return {
@@ -229,24 +244,53 @@ export function MixingForm({
     return Math.max(0, totalInputKg - outKg)
   }, [totalInputKg, outKg])
 
-  // Live check for over-consumption
-  const isOverConsumption = useMemo(() => {
+  // Live sum actual per material across lines
+  const actualByMaterial = useMemo(() => {
+    const map = new Map<string, bigint>()
     for (const l of lines) {
-      if (l.expectedQtyKg == null) continue
-      if (!l.actualQty || !l.unit) continue
+      if (!l.materialId || !l.actualQty || !l.unit) continue
       try {
         const milli = entryQtyToMilli(l.actualQty, l.unit, "g")
-        const actualKg = Number(milli) / 1_000_000
-        // tolerance comparison > expected
-        if (actualKg > l.expectedQtyKg + 0.0001) {
-          return true
-        }
+        const matKey = l.materialId.toLowerCase()
+        map.set(matKey, (map.get(matKey) ?? 0n) + milli)
       } catch {
-        // ignore
+        // ignore invalid number during live typing
       }
     }
-    return false
+    return map
   }, [lines])
+
+  // Exact expected by material from selectedRecipe and batchSize
+  const expectedByMaterial = useMemo(() => {
+    const map = new Map<string, bigint>()
+    if (!selectedRecipe || !batchSize.trim()) return map
+    try {
+      const bMilli = entryQtyToMilli(batchSize.trim(), batchUnit, "g")
+      if (bMilli > 0n && selectedRecipe.items.length > 0) {
+        const scaled = expectedIngredients(selectedRecipe.items, bMilli)
+        for (const it of scaled) {
+          map.set(it.materialId.toLowerCase(), it.expectedMilli)
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return map
+  }, [selectedRecipe, batchSize, batchUnit])
+
+  // Over-consumed materials (sum actual across lines > expected)
+  const overConsumedMaterialIds = useMemo(() => {
+    const set = new Set<string>()
+    for (const [matId, actualMilli] of actualByMaterial.entries()) {
+      const expectedMilli = expectedByMaterial.get(matId)
+      if (expectedMilli !== undefined && actualMilli > expectedMilli) {
+        set.add(matId)
+      }
+    }
+    return set
+  }, [actualByMaterial, expectedByMaterial])
+
+  const isOverConsumption = overConsumedMaterialIds.size > 0
 
   const addLine = () => {
     setLines((prev) => [...prev, createEmptyLine()])
@@ -299,12 +343,37 @@ export function MixingForm({
     e.preventDefault()
     setSubmitting(true)
     setFieldErrors({})
+    setErrorParams(undefined)
     setFormError(null)
+
+    const isFieldRendered = (k: string) => {
+      if (
+        [
+          "runDate",
+          "recipeId",
+          "batchSize",
+          "notes",
+          "outputMaterialId",
+          "outputLocationId",
+          "outputQty",
+          "inputs",
+        ].includes(k)
+      ) {
+        return true
+      }
+      const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)
+      if (m && m[1]) {
+        const idx = Number(m[1])
+        return idx >= 0 && idx < lines.length
+      }
+      return false
+    }
 
     const payload = {
       runDate: runDate.trim() || undefined,
       recipeId: recipeId || undefined,
       batchSize: batchSize.trim() || undefined,
+      batchSizeUnit: batchUnit || undefined,
       batchUnit: batchUnit || undefined,
       inputs: lines.map((l) => ({
         materialId: l.materialId || undefined,
@@ -318,11 +387,12 @@ export function MixingForm({
       outputQty: outputQty.trim() || undefined,
       outputUnit: outputUnit || undefined,
       notes: notes.trim() || undefined,
+      idempotencyKey,
     }
 
     const res = await callAction(() =>
       createMixingRunFn({
-        data: { input: payload },
+        data: { input: payload, idempotencyKey },
       })
     )
 
@@ -333,10 +403,10 @@ export function MixingForm({
         params: { id: res.data.id },
       })
     } else {
-      if (res.error.fieldErrors) setFieldErrors(res.error.fieldErrors)
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey))
-      }
+      const state = processActionResultError(res.error, isFieldRendered, t)
+      setFieldErrors(state.fieldErrors)
+      setErrorParams(state.errorParams)
+      setFormError(state.bannerError)
     }
   }
 
@@ -412,7 +482,7 @@ export function MixingForm({
                 aria-invalid={Boolean(fieldErrors.runDate)}
               />
               {fieldErrors.runDate && (
-                <p className="text-xs text-destructive">{t(fieldErrors.runDate as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.runDate as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -444,7 +514,7 @@ export function MixingForm({
                 </SelectContent>
               </Select>
               {fieldErrors.recipeId && (
-                <p className="text-xs text-destructive">{t(fieldErrors.recipeId as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.recipeId as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -484,7 +554,7 @@ export function MixingForm({
                 </Select>
               </div>
               {fieldErrors.batchSize && (
-                <p className="text-xs text-destructive">{t(fieldErrors.batchSize as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.batchSize as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -512,7 +582,7 @@ export function MixingForm({
           </div>
 
           {fieldErrors.inputs && (
-            <p className="text-xs text-destructive">{t(fieldErrors.inputs as MessageKey)}</p>
+            <p className="text-xs text-destructive">{t(fieldErrors.inputs as MessageKey, errorParams)}</p>
           )}
 
           <div className="space-y-3">
@@ -520,17 +590,10 @@ export function MixingForm({
               const mat = materialMap.get(line.materialId)
               const tracksLots = mat?.tracksLots ?? false
 
-              // Check if this line is in over-consumption
-              let isLineOver = false
-              if (line.expectedQtyKg != null && line.actualQty && line.unit) {
-                try {
-                  const milli = entryQtyToMilli(line.actualQty, line.unit, "g")
-                  const actKg = Number(milli) / 1_000_000
-                  isLineOver = actKg > line.expectedQtyKg + 0.0001
-                } catch {
-                  // ignore
-                }
-              }
+              // Check if this material is in over-consumption
+              const isLineOver = line.materialId
+                ? overConsumedMaterialIds.has(line.materialId.toLowerCase())
+                : false
 
               return (
                 <div
@@ -568,7 +631,7 @@ export function MixingForm({
                     </Select>
                     {fieldErrors[`inputs.${idx}.materialId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.materialId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.materialId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -602,7 +665,7 @@ export function MixingForm({
                     </Select>
                     {fieldErrors[`inputs.${idx}.locationId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.locationId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.locationId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -621,7 +684,7 @@ export function MixingForm({
                     />
                     {fieldErrors[`inputs.${idx}.lotId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.lotId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.lotId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -664,7 +727,7 @@ export function MixingForm({
                     )}
                     {fieldErrors[`inputs.${idx}.qty`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.qty`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.qty`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -745,7 +808,7 @@ export function MixingForm({
               </Select>
               {fieldErrors.outputMaterialId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.outputMaterialId as MessageKey)}
+                  {t(fieldErrors.outputMaterialId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -783,7 +846,7 @@ export function MixingForm({
               </Select>
               {fieldErrors.outputLocationId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.outputLocationId as MessageKey)}
+                  {t(fieldErrors.outputLocationId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -824,7 +887,7 @@ export function MixingForm({
                 </Select>
               </div>
               {fieldErrors.outputQty && (
-                <p className="text-xs text-destructive">{t(fieldErrors.outputQty as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.outputQty as MessageKey, errorParams)}</p>
               )}
             </div>
 

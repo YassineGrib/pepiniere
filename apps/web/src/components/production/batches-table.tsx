@@ -26,6 +26,7 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { rejectionKey } from "@/lib/call-action"
+import { formatStockNumber } from "@/components/stock/quantity-format"
 import {
   getBatches,
   type BatchSummaryRowDto,
@@ -248,13 +249,13 @@ export function BatchesTable({
                     <TableCell>{row.speciesName}</TableCell>
                     <TableCell className="text-muted-foreground">{row.sachetTypeName}</TableCell>
                     <TableCell className="text-end font-mono">
-                      {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(row.planned)}
+                      {formatStockNumber(row.planned, locale)}
                     </TableCell>
                     <TableCell className="text-end font-mono">
-                      {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(row.filledGood)}
+                      {formatStockNumber(row.filledGood, locale)}
                     </TableCell>
                     <TableCell className="text-end font-mono">
-                      {new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(row.sown)}
+                      {formatStockNumber(row.sown, locale)}
                     </TableCell>
                     <TableCell>{renderStatusBadge(row.status)}</TableCell>
                     <TableCell className="text-muted-foreground text-xs">

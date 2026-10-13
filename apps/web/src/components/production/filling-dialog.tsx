@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -26,6 +26,7 @@ import { useI18n } from "@workspace/i18n/react"
 import { callAction } from "@/lib/call-action"
 import { addFillingFn, type ProductionFormOptions } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
+import { processActionResultError } from "./form-errors"
 
 export function FillingDialog({
   open,
@@ -45,6 +46,7 @@ export function FillingDialog({
   const { t, locale } = useI18n()
   const today = new Date().toISOString().slice(0, 10)
 
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [opDate, setOpDate] = useState(today)
   const [goodSachets, setGoodSachets] = useState("")
   const [damagedSachets, setDamagedSachets] = useState("0")
@@ -57,7 +59,17 @@ export function FillingDialog({
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setIdempotencyKey(crypto.randomUUID())
+      setFieldErrors({})
+      setErrorParams(undefined)
+      setFormError(null)
+    }
+  }, [open])
 
   // Options filtering
   const bagMaterials = useMemo(() => {
@@ -93,7 +105,21 @@ export function FillingDialog({
     e.preventDefault()
     setSubmitting(true)
     setFieldErrors({})
+    setErrorParams(undefined)
     setFormError(null)
+
+    const isFieldRendered = (k: string) =>
+      [
+        "opDate",
+        "goodSachets",
+        "damagedSachets",
+        "bagMaterialId",
+        "bagLocationId",
+        "substrateMaterialId",
+        "substrateLocationId",
+        "substrateKg",
+        "notes",
+      ].includes(k)
 
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
@@ -104,6 +130,7 @@ export function FillingDialog({
       substrateMaterialId: substrateMaterialId || undefined,
       substrateLocationId: substrateLocationId || undefined,
       notes: notes.trim() || undefined,
+      idempotencyKey,
     }
 
     if (actualSubstrateKg.trim() !== "") {
@@ -115,6 +142,7 @@ export function FillingDialog({
         data: {
           batchId,
           input: payload,
+          idempotencyKey,
         },
       })
     )
@@ -124,12 +152,10 @@ export function FillingDialog({
       onOpenChange(false)
       onSuccess()
     } else {
-      if (res.error.fieldErrors) {
-        setFieldErrors(res.error.fieldErrors)
-      }
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey))
-      }
+      const state = processActionResultError(res.error, isFieldRendered, t)
+      setFieldErrors(state.fieldErrors)
+      setErrorParams(state.errorParams)
+      setFormError(state.bannerError)
     }
   }
 
@@ -169,7 +195,7 @@ export function FillingDialog({
                 aria-invalid={Boolean(fieldErrors.opDate)}
               />
               {fieldErrors.opDate && (
-                <p className="text-xs text-destructive">{t(fieldErrors.opDate as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.opDate as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -189,7 +215,7 @@ export function FillingDialog({
                 aria-invalid={Boolean(fieldErrors.goodSachets)}
               />
               {fieldErrors.goodSachets && (
-                <p className="text-xs text-destructive">{t(fieldErrors.goodSachets as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.goodSachets as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -208,7 +234,7 @@ export function FillingDialog({
                 aria-invalid={Boolean(fieldErrors.damagedSachets)}
               />
               {fieldErrors.damagedSachets && (
-                <p className="text-xs text-destructive">{t(fieldErrors.damagedSachets as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.damagedSachets as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -237,7 +263,7 @@ export function FillingDialog({
                 </SelectContent>
               </Select>
               {fieldErrors.bagMaterialId && (
-                <p className="text-xs text-destructive">{t(fieldErrors.bagMaterialId as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.bagMaterialId as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -266,7 +292,7 @@ export function FillingDialog({
                 </SelectContent>
               </Select>
               {fieldErrors.bagLocationId && (
-                <p className="text-xs text-destructive">{t(fieldErrors.bagLocationId as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.bagLocationId as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -299,7 +325,7 @@ export function FillingDialog({
               </Select>
               {fieldErrors.substrateMaterialId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.substrateMaterialId as MessageKey)}
+                  {t(fieldErrors.substrateMaterialId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -333,7 +359,7 @@ export function FillingDialog({
               </Select>
               {fieldErrors.substrateLocationId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.substrateLocationId as MessageKey)}
+                  {t(fieldErrors.substrateLocationId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -361,7 +387,7 @@ export function FillingDialog({
               />
               {fieldErrors.substrateKg && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.substrateKg as MessageKey)}
+                  {t(fieldErrors.substrateKg as MessageKey, errorParams)}
                 </p>
               )}
             </div>

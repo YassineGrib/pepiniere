@@ -24,6 +24,7 @@ import {
   createSievingRunFn,
   type ProductionFormOptions,
 } from "@/server/production"
+import { processActionResultError } from "./form-errors"
 
 type SievingInputLine = {
   id: string
@@ -54,6 +55,7 @@ export function SievingForm({
   const navigate = useNavigate()
   const today = new Date().toISOString().slice(0, 10)
 
+  const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [runDate, setRunDate] = useState(today)
   const [lines, setLines] = useState<SievingInputLine[]>([createEmptyLine()])
   const [outputMaterialId, setOutputMaterialId] = useState("")
@@ -64,6 +66,7 @@ export function SievingForm({
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
 
   // Filter mass materials (baseUnit === "g")
@@ -162,7 +165,20 @@ export function SievingForm({
     e.preventDefault()
     setSubmitting(true)
     setFieldErrors({})
+    setErrorParams(undefined)
     setFormError(null)
+
+    const isFieldRendered = (k: string) => {
+      if (["runDate", "outputMaterialId", "outputLocationId", "usableQty", "notes", "inputs"].includes(k)) {
+        return true
+      }
+      const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)
+      if (m && m[1]) {
+        const idx = Number(m[1])
+        return idx >= 0 && idx < lines.length
+      }
+      return false
+    }
 
     const payload = {
       runDate: runDate.trim() || undefined,
@@ -178,11 +194,12 @@ export function SievingForm({
       usableQty: usableQty.trim() || undefined,
       usableUnit: usableUnit || undefined,
       notes: notes.trim() || undefined,
+      idempotencyKey,
     }
 
     const res = await callAction(() =>
       createSievingRunFn({
-        data: { input: payload },
+        data: { input: payload, idempotencyKey },
       })
     )
 
@@ -193,10 +210,10 @@ export function SievingForm({
         params: { id: res.data.id },
       })
     } else {
-      if (res.error.fieldErrors) setFieldErrors(res.error.fieldErrors)
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey))
-      }
+      const state = processActionResultError(res.error, isFieldRendered, t)
+      setFieldErrors(state.fieldErrors)
+      setErrorParams(state.errorParams)
+      setFormError(state.bannerError)
     }
   }
 
@@ -242,7 +259,7 @@ export function SievingForm({
                 aria-invalid={Boolean(fieldErrors.runDate)}
               />
               {fieldErrors.runDate && (
-                <p className="text-xs text-destructive">{t(fieldErrors.runDate as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.runDate as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -269,7 +286,7 @@ export function SievingForm({
           </div>
 
           {fieldErrors.inputs && (
-            <p className="text-xs text-destructive">{t(fieldErrors.inputs as MessageKey)}</p>
+            <p className="text-xs text-destructive">{t(fieldErrors.inputs as MessageKey, errorParams)}</p>
           )}
 
           <div className="space-y-3">
@@ -310,7 +327,7 @@ export function SievingForm({
                     </Select>
                     {fieldErrors[`inputs.${idx}.materialId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.materialId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.materialId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -344,7 +361,7 @@ export function SievingForm({
                     </Select>
                     {fieldErrors[`inputs.${idx}.locationId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.locationId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.locationId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -363,7 +380,7 @@ export function SievingForm({
                     />
                     {fieldErrors[`inputs.${idx}.lotId`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.lotId`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.lotId`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -398,7 +415,7 @@ export function SievingForm({
                     </div>
                     {fieldErrors[`inputs.${idx}.qty`] && (
                       <p className="text-xs text-destructive">
-                        {t(fieldErrors[`inputs.${idx}.qty`] as MessageKey)}
+                        {t(fieldErrors[`inputs.${idx}.qty`] as MessageKey, errorParams)}
                       </p>
                     )}
                   </div>
@@ -474,7 +491,7 @@ export function SievingForm({
               </Select>
               {fieldErrors.outputMaterialId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.outputMaterialId as MessageKey)}
+                  {t(fieldErrors.outputMaterialId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -515,7 +532,7 @@ export function SievingForm({
               </Select>
               {fieldErrors.outputLocationId && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.outputLocationId as MessageKey)}
+                  {t(fieldErrors.outputLocationId as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -556,7 +573,7 @@ export function SievingForm({
                 </Select>
               </div>
               {fieldErrors.usableQty && (
-                <p className="text-xs text-destructive">{t(fieldErrors.usableQty as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.usableQty as MessageKey, errorParams)}</p>
               )}
             </div>
 

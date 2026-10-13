@@ -531,6 +531,7 @@ export const getRunDetail = createServerFn({ method: "GET" })
 
 const createSievingRunInput = z.object({
   input: z.unknown(),
+  idempotencyKey: z.string().max(100).optional(),
 })
 
 export const createSievingRunFn = createServerFn({ method: "POST" })
@@ -539,12 +540,20 @@ export const createSievingRunFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<CreateRunResult>> =>
       action(async () => {
-        return await createSievingRun(context.appDb, context.tenant, data.input)
+        const raw =
+          typeof data.input === "object" && data.input !== null
+            ? {
+                ...(data.input as Record<string, unknown>),
+                ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
+              }
+            : data.input
+        return await createSievingRun(context.appDb, context.tenant, raw)
       })
   )
 
 const createMixingRunInput = z.object({
   input: z.unknown(),
+  idempotencyKey: z.string().max(100).optional(),
 })
 
 export const createMixingRunFn = createServerFn({ method: "POST" })
@@ -553,7 +562,14 @@ export const createMixingRunFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<CreateRunResult>> =>
       action(async () => {
-        return await createMixingRun(context.appDb, context.tenant, data.input)
+        const raw =
+          typeof data.input === "object" && data.input !== null
+            ? {
+                ...(data.input as Record<string, unknown>),
+                ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
+              }
+            : data.input
+        return await createMixingRun(context.appDb, context.tenant, raw)
       })
   )
 
@@ -745,6 +761,7 @@ export const cancelBatchFn = createServerFn({ method: "POST" })
 const addFillingInput = z.object({
   batchId: z.string().uuid(),
   input: z.unknown(),
+  idempotencyKey: z.string().max(100).optional(),
 })
 
 export const addFillingFn = createServerFn({ method: "POST" })
@@ -753,13 +770,21 @@ export const addFillingFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<AddFillingResult>> =>
       action(async () => {
-        return await addFilling(context.appDb, context.tenant, data.batchId, data.input)
+        const raw =
+          typeof data.input === "object" && data.input !== null
+            ? {
+                ...(data.input as Record<string, unknown>),
+                ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
+              }
+            : data.input
+        return await addFilling(context.appDb, context.tenant, data.batchId, raw)
       })
   )
 
 const addSowingInput = z.object({
   batchId: z.string().uuid(),
   input: z.unknown(),
+  idempotencyKey: z.string().max(100).optional(),
 })
 
 export const addSowingFn = createServerFn({ method: "POST" })
@@ -768,7 +793,14 @@ export const addSowingFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<AddSowingResult>> =>
       action(async () => {
-        return await addSowing(context.appDb, context.tenant, data.batchId, data.input)
+        const raw =
+          typeof data.input === "object" && data.input !== null
+            ? {
+                ...(data.input as Record<string, unknown>),
+                ...(data.idempotencyKey ? { idempotencyKey: data.idempotencyKey } : {}),
+              }
+            : data.input
+        return await addSowing(context.appDb, context.tenant, data.batchId, raw)
       })
   )
 

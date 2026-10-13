@@ -63,6 +63,25 @@ function isRunNumberUniqueViolation(error: unknown): boolean {
   return typeof err.message === "string" && err.message.includes("production_runs_tenant_number")
 }
 
+function isConstraintViolation(error: unknown, name: string): boolean {
+  if (!isUniqueViolation(error)) return false
+  const err = error as { constraint?: string; cause?: { constraint?: string; message?: string }; message?: string }
+  const constraint = err.constraint ?? err.cause?.constraint
+  if (constraint === name) return true
+  const msg = err.cause?.message ?? err.message
+  return typeof msg === "string" && msg.includes(name)
+}
+
+function validateIdempotencyKey(key: unknown): string {
+  if (key === undefined || key === null || (typeof key === "string" && key.trim() === "")) {
+    throw new ValidationError({ idempotencyKey: "errors.field.required" })
+  }
+  if (typeof key !== "string" || key.trim().length > 100) {
+    throw new ValidationError({ idempotencyKey: "errors.field.range" })
+  }
+  return key.trim()
+}
+
 export function checkRunReadPermission(ctx: TenantContext): void {
   const allowed =
     can(ctx.permissions, "batch.create") ||
@@ -226,30 +245,55 @@ async function executeRunPosting(
   tx: Tx,
   db: Db,
   ctx: TenantContext,
+  key: string,
   runId: string,
   inputs: { materialId: string; locationId: string; lotId: string | null; qtyMilli: bigint }[],
   outputMaterialId: string,
   outputLocationId: string,
-  outputQtyMilli: bigint
+  outputQtyMilli: bigint,
+  approving = false
 ): Promise<{ outGroupId: string; inGroupId: string; outputLotId: string }> {
+  if (
+    !can(ctx.permissions, "batch.create") &&
+    !(approving && can(ctx.permissions, "batch.approve"))
+  ) {
+    throw new PermissionDeniedError("batch.create")
+  }
+
   // Step 1: postStock production_out for all inputs
-  const outResult = await postStock(
-    db,
-    ctx,
-    {
-      kind: "production_out",
-      idempotencyKey: `run-out:${runId}`,
-      refType: "production_run",
-      refId: runId,
-      lines: inputs.map((inp) => ({
-        materialId: inp.materialId,
-        locationId: inp.locationId,
-        lotId: inp.lotId ?? undefined,
-        qtyMilli: inp.qtyMilli,
-      })),
-    },
-    tx
-  )
+  let outResult: Awaited<ReturnType<typeof postStock>>
+  try {
+    outResult = await postStock(
+      db,
+      ctx,
+      {
+        kind: "production_out",
+        idempotencyKey: `run-out:${key}`,
+        refType: "production_run",
+        refId: runId,
+        lines: inputs.map((inp) => ({
+          materialId: inp.materialId,
+          locationId: inp.locationId,
+          lotId: inp.lotId ?? undefined,
+          qtyMilli: inp.qtyMilli,
+        })),
+      },
+      tx
+    )
+  } catch (err) {
+    if (err instanceof ValidationError) {
+      const rekeyed: Record<string, string> = {}
+      for (const [k, v] of Object.entries(err.fieldErrors)) {
+        if (k.startsWith("lines.")) {
+          rekeyed[k.replace(/^lines\./, "inputs.")] = v
+        } else {
+          rekeyed[k] = v
+        }
+      }
+      throw new ValidationError(rekeyed, err.params)
+    }
+    throw err
+  }
 
   // Sum |value| of all out movements
   const outMovements = await tx
@@ -266,25 +310,41 @@ async function executeRunPosting(
   const costMicro = runOutputCostMicro(totalValue, outputQtyMilli)
 
   // Post production_in into output
-  const inResult = await postStock(
-    db,
-    ctx,
-    {
-      kind: "production_in",
-      idempotencyKey: `run-in:${runId}`,
-      refType: "production_run",
-      refId: runId,
-      lines: [
-        {
-          materialId: outputMaterialId,
-          locationId: outputLocationId,
-          qtyMilli: outputQtyMilli,
-          costMicro,
-        },
-      ],
-    },
-    tx
-  )
+  let inResult: Awaited<ReturnType<typeof postStock>>
+  try {
+    inResult = await postStock(
+      db,
+      ctx,
+      {
+        kind: "production_in",
+        idempotencyKey: `run-in:${key}`,
+        refType: "production_run",
+        refId: runId,
+        lines: [
+          {
+            materialId: outputMaterialId,
+            locationId: outputLocationId,
+            qtyMilli: outputQtyMilli,
+            costMicro,
+          },
+        ],
+      },
+      tx
+    )
+  } catch (err) {
+    if (err instanceof ValidationError) {
+      const rekeyed: Record<string, string> = {}
+      for (const [k, v] of Object.entries(err.fieldErrors)) {
+        if (k.startsWith("lines.")) {
+          rekeyed["outputMaterialId"] = v
+        } else {
+          rekeyed[k] = v
+        }
+      }
+      throw new ValidationError(rekeyed, err.params)
+    }
+    throw err
+  }
 
   const inMovementId = inResult.movementIds[0]
   if (!inMovementId) {
@@ -323,127 +383,181 @@ export async function createSievingRun(
   ctx: TenantContext,
   input: unknown
 ): Promise<CreateRunResult> {
-  return runAsTenant(db, ctx, "batch.create", async (tx) => {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) {
-      throw new ValidationError({ form: "errors.validation" })
-    }
-    const raw = input as Record<string, unknown>
-    const { materialIds, locationIds, lotIds } = extractReferenceIds(raw)
-    const { materialMap, locationMap, lotMap } = await loadReferences(
-      tx,
-      materialIds,
-      locationIds,
-      lotIds
-    )
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new ValidationError({ form: "errors.validation" })
+  }
+  const raw = input as Record<string, unknown>
+  const idempotencyKey = validateIdempotencyKey(raw.idempotencyKey)
 
-    const activeMaterialMap = new Map<string, { id: string; baseUnit: BaseUnit }>()
-    for (const [id, m] of materialMap.entries()) {
-      if (m.active) {
-        activeMaterialMap.set(id, { id: m.id, baseUnit: m.baseUnit as BaseUnit })
+  try {
+    return await runAsTenant(db, ctx, "batch.create", async (tx) => {
+      // Replay check
+      const [existing] = await tx
+        .select({
+          id: productionRuns.id,
+          number: productionRuns.number,
+          status: productionRuns.status,
+        })
+        .from(productionRuns)
+        .where(
+          and(
+            eq(productionRuns.tenantId, ctx.tenantId),
+            eq(productionRuns.idempotencyKey, idempotencyKey)
+          )
+        )
+      if (existing) {
+        return {
+          id: existing.id,
+          number: existing.number,
+          status: existing.status as RunStatus,
+        }
       }
-    }
 
-    let normError: ValidationError | null = null
-    let values: SievingRunValues | null = null
-    try {
-      values = normalizeSievingRun(input, activeMaterialMap)
-    } catch (err) {
-      if (err instanceof ValidationError) {
-        normError = err
-      } else {
+      const { materialIds, locationIds, lotIds } = extractReferenceIds(raw)
+      const { materialMap, locationMap, lotMap } = await loadReferences(
+        tx,
+        materialIds,
+        locationIds,
+        lotIds
+      )
+
+      const activeMaterialMap = new Map<string, { id: string; baseUnit: BaseUnit }>()
+      for (const [id, m] of materialMap.entries()) {
+        if (m.active) {
+          activeMaterialMap.set(id, { id: m.id, baseUnit: m.baseUnit as BaseUnit })
+        }
+      }
+
+      let normError: ValidationError | null = null
+      let values: SievingRunValues | null = null
+      try {
+        values = normalizeSievingRun(input, activeMaterialMap)
+      } catch (err) {
+        if (err instanceof ValidationError) {
+          normError = err
+        } else {
+          throw err
+        }
+      }
+
+      const fieldErrors: Record<string, string> = { ...(normError?.fieldErrors ?? {}) }
+      validateLocationsAndLots(raw, locationMap, lotMap, materialMap, fieldErrors)
+
+      if (Object.keys(fieldErrors).length > 0 || !values) {
+        throw new ValidationError(fieldErrors)
+      }
+
+      const runId = crypto.randomUUID()
+      const runDateObj = parseRunDate(values.runDate)
+      const number = await nextDocumentNumber(tx, ctx, "run", "RUN-{YYYY}-{#####}", runDateObj)
+
+      const posting = await executeRunPosting(
+        tx,
+        db,
+        ctx,
+        idempotencyKey,
+        runId,
+        values.inputs,
+        values.outputMaterialId,
+        values.outputLocationId,
+        values.usableQtyMilli
+      )
+
+      let createdRun: typeof productionRuns.$inferSelect | undefined
+      try {
+        const [row] = await tx
+          .insert(productionRuns)
+          .values({
+            id: runId,
+            tenantId: ctx.tenantId,
+            number,
+            type: "sieving",
+            runDate: values.runDate,
+            status: "posted",
+            recipeId: null,
+            outputMaterialId: values.outputMaterialId,
+            outputLocationId: values.outputLocationId,
+            outputQty: formatScaled(values.usableQtyMilli, QTY_SCALE),
+            wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
+            outputLotId: posting.outputLotId,
+            outGroupId: posting.outGroupId,
+            inGroupId: posting.inGroupId,
+            overConsumption: false,
+            notes: values.notes,
+            idempotencyKey,
+            createdBy: ctx.userId,
+          })
+          .returning()
+        createdRun = row
+      } catch (err) {
+        if (isRunNumberUniqueViolation(err)) {
+          throw new ConflictError("errors.production.numberTaken")
+        }
         throw err
       }
-    }
 
-    const fieldErrors: Record<string, string> = { ...(normError?.fieldErrors ?? {}) }
-    validateLocationsAndLots(raw, locationMap, lotMap, materialMap, fieldErrors)
+      if (!createdRun) {
+        throw new Error("Failed to insert production run")
+      }
 
-    if (Object.keys(fieldErrors).length > 0 || !values) {
-      throw new ValidationError(fieldErrors)
-    }
+      const inputInserts = values.inputs.map((inp, idx) => ({
+        tenantId: ctx.tenantId,
+        runId: createdRun.id,
+        position: idx + 1,
+        materialId: inp.materialId,
+        locationId: inp.locationId,
+        lotId: inp.lotId,
+        qty: formatScaled(inp.qtyMilli, QTY_SCALE),
+        expectedQty: null,
+        createdBy: ctx.userId,
+      }))
 
-    const runId = crypto.randomUUID()
-    const runDateObj = parseRunDate(values.runDate)
-    const number = await nextDocumentNumber(tx, ctx, "run", "RUN-{YYYY}-{#####}", runDateObj)
+      await tx.insert(productionRunInputs).values(inputInserts)
 
-    const posting = await executeRunPosting(
-      tx,
-      db,
-      ctx,
-      runId,
-      values.inputs,
-      values.outputMaterialId,
-      values.outputLocationId,
-      values.usableQtyMilli
-    )
-
-    let createdRun: typeof productionRuns.$inferSelect | undefined
-    try {
-      const [row] = await tx
-        .insert(productionRuns)
-        .values({
-          id: runId,
-          tenantId: ctx.tenantId,
+      await writeAudit(tx, ctx, {
+        action: "production_run.create",
+        entityType: "production_runs",
+        entityId: createdRun.id,
+        after: auditSnapshot({
+          id: createdRun.id,
           number,
           type: "sieving",
-          runDate: values.runDate,
           status: "posted",
-          recipeId: null,
           outputMaterialId: values.outputMaterialId,
-          outputLocationId: values.outputLocationId,
           outputQty: formatScaled(values.usableQtyMilli, QTY_SCALE),
           wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
-          outputLotId: posting.outputLotId,
-          outGroupId: posting.outGroupId,
-          inGroupId: posting.inGroupId,
-          overConsumption: false,
-          notes: values.notes,
-          createdBy: ctx.userId,
-        })
-        .returning()
-      createdRun = row
-    } catch (err) {
-      if (isRunNumberUniqueViolation(err)) {
-        throw new ConflictError("errors.production.numberTaken")
-      }
-      throw err
-    }
+        }),
+      })
 
-    if (!createdRun) {
-      throw new Error("Failed to insert production run")
-    }
-
-    const inputInserts = values.inputs.map((inp, idx) => ({
-      tenantId: ctx.tenantId,
-      runId: createdRun.id,
-      position: idx + 1,
-      materialId: inp.materialId,
-      locationId: inp.locationId,
-      lotId: inp.lotId,
-      qty: formatScaled(inp.qtyMilli, QTY_SCALE),
-      expectedQty: null,
-      createdBy: ctx.userId,
-    }))
-
-    await tx.insert(productionRunInputs).values(inputInserts)
-
-    await writeAudit(tx, ctx, {
-      action: "production_run.create",
-      entityType: "production_runs",
-      entityId: createdRun.id,
-      after: auditSnapshot({
-        id: createdRun.id,
-        number,
-        type: "sieving",
-        status: "posted",
-        outputMaterialId: values.outputMaterialId,
-        outputQty: formatScaled(values.usableQtyMilli, QTY_SCALE),
-        wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
-      }),
+      return { id: createdRun.id, number, status: "posted" }
     })
-
-    return { id: createdRun.id, number, status: "posted" }
-  })
+  } catch (err) {
+    if (isConstraintViolation(err, "production_runs_idempotency")) {
+      const [existing] = await runAsTenant(db, ctx, "batch.create", async (tx) => {
+        return tx
+          .select({
+            id: productionRuns.id,
+            number: productionRuns.number,
+            status: productionRuns.status,
+          })
+          .from(productionRuns)
+          .where(
+            and(
+              eq(productionRuns.tenantId, ctx.tenantId),
+              eq(productionRuns.idempotencyKey, idempotencyKey)
+            )
+          )
+      })
+      if (existing) {
+        return {
+          id: existing.id,
+          number: existing.number,
+          status: existing.status as RunStatus,
+        }
+      }
+    }
+    throw err
+  }
 }
 
 export async function createMixingRun(
@@ -451,193 +565,248 @@ export async function createMixingRun(
   ctx: TenantContext,
   input: unknown
 ): Promise<CreateRunResult> {
-  return runAsTenant(db, ctx, "batch.create", async (tx) => {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) {
-      throw new ValidationError({ form: "errors.validation" })
-    }
-    const raw = input as Record<string, unknown>
-    const { materialIds, locationIds, lotIds } = extractReferenceIds(raw)
-    const { materialMap, locationMap, lotMap } = await loadReferences(
-      tx,
-      materialIds,
-      locationIds,
-      lotIds
-    )
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new ValidationError({ form: "errors.validation" })
+  }
+  const raw = input as Record<string, unknown>
+  const idempotencyKey = validateIdempotencyKey(raw.idempotencyKey)
 
-    const activeMaterialMap = new Map<string, { id: string; baseUnit: BaseUnit }>()
-    for (const [id, m] of materialMap.entries()) {
-      if (m.active) {
-        activeMaterialMap.set(id, { id: m.id, baseUnit: m.baseUnit as BaseUnit })
-      }
-    }
-
-    const rawRecipeId = raw.recipeId
-    let recipe: RecipeLike | null = null
-
-    if (typeof rawRecipeId === "string" && UUID_REGEX.test(rawRecipeId.trim())) {
-      const [row] = await tx
-        .select()
-        .from(soilRecipes)
-        .where(eq(soilRecipes.id, rawRecipeId.trim().toLowerCase()))
-      if (row) {
-        const itemRows = await tx
-          .select()
-          .from(soilRecipeItems)
-          .where(eq(soilRecipeItems.recipeId, row.id))
-          .orderBy(asc(soilRecipeItems.position))
-
-        recipe = {
-          id: row.id,
-          status: row.status,
-          expectedLossPct: row.expectedLossPct,
-          items: itemRows.map((it) => ({
-            materialId: it.materialId,
-            quantityG: it.quantityG,
-          })),
+  try {
+    return await runAsTenant(db, ctx, "batch.create", async (tx) => {
+      // Replay check
+      const [existing] = await tx
+        .select({
+          id: productionRuns.id,
+          number: productionRuns.number,
+          status: productionRuns.status,
+        })
+        .from(productionRuns)
+        .where(
+          and(
+            eq(productionRuns.tenantId, ctx.tenantId),
+            eq(productionRuns.idempotencyKey, idempotencyKey)
+          )
+        )
+      if (existing) {
+        return {
+          id: existing.id,
+          number: existing.number,
+          status: existing.status as RunStatus,
         }
-      } else {
+      }
+
+      const { materialIds, locationIds, lotIds } = extractReferenceIds(raw)
+      const { materialMap, locationMap, lotMap } = await loadReferences(
+        tx,
+        materialIds,
+        locationIds,
+        lotIds
+      )
+
+      const activeMaterialMap = new Map<string, { id: string; baseUnit: BaseUnit }>()
+      for (const [id, m] of materialMap.entries()) {
+        if (m.active) {
+          activeMaterialMap.set(id, { id: m.id, baseUnit: m.baseUnit as BaseUnit })
+        }
+      }
+
+      const rawRecipeId = raw.recipeId
+      let recipe: RecipeLike | null = null
+
+      if (typeof rawRecipeId === "string" && UUID_REGEX.test(rawRecipeId.trim())) {
+        const [row] = await tx
+          .select()
+          .from(soilRecipes)
+          .where(eq(soilRecipes.id, rawRecipeId.trim().toLowerCase()))
+        if (row) {
+          const itemRows = await tx
+            .select()
+            .from(soilRecipeItems)
+            .where(eq(soilRecipeItems.recipeId, row.id))
+            .orderBy(asc(soilRecipeItems.position))
+
+          recipe = {
+            id: row.id,
+            status: row.status,
+            expectedLossPct: row.expectedLossPct,
+            items: itemRows.map((it) => ({
+              materialId: it.materialId,
+              quantityG: it.quantityG,
+            })),
+          }
+        } else {
+          recipe = {
+            id: rawRecipeId.trim().toLowerCase(),
+            status: "not_found",
+            expectedLossPct: null,
+            items: [],
+          }
+        }
+      } else if (
+        rawRecipeId !== undefined &&
+        rawRecipeId !== null &&
+        String(rawRecipeId).trim() !== ""
+      ) {
         recipe = {
-          id: rawRecipeId.trim().toLowerCase(),
-          status: "not_found",
+          id: String(rawRecipeId),
+          status: "invalid",
           expectedLossPct: null,
           items: [],
         }
       }
-    } else if (
-      rawRecipeId !== undefined &&
-      rawRecipeId !== null &&
-      String(rawRecipeId).trim() !== ""
-    ) {
-      recipe = {
-        id: String(rawRecipeId),
-        status: "invalid",
-        expectedLossPct: null,
-        items: [],
-      }
-    }
 
-    let normError: ValidationError | null = null
-    let values: MixingRunValues | null = null
-    try {
-      values = normalizeMixingRun(input, activeMaterialMap, recipe)
-    } catch (err) {
-      if (err instanceof ValidationError) {
-        normError = err
-      } else {
+      let normError: ValidationError | null = null
+      let values: MixingRunValues | null = null
+      try {
+        values = normalizeMixingRun(input, activeMaterialMap, recipe)
+      } catch (err) {
+        if (err instanceof ValidationError) {
+          normError = err
+        } else {
+          throw err
+        }
+      }
+
+      const fieldErrors: Record<string, string> = { ...(normError?.fieldErrors ?? {}) }
+      validateLocationsAndLots(raw, locationMap, lotMap, materialMap, fieldErrors)
+
+      if (Object.keys(fieldErrors).length > 0 || !values) {
+        throw new ValidationError(fieldErrors)
+      }
+
+      const policies = await readPolicies(tx)
+      const overConsumptionPolicy = policies["production.over_consumption"]
+
+      if (values.isOverConsumption && overConsumptionPolicy === "block") {
+        throw new ValidationError({ inputs: "errors.production.overConsumptionBlocked" })
+      }
+
+      const shouldPost = !values.isOverConsumption || overConsumptionPolicy === "allow"
+      const status: RunStatus = shouldPost ? "posted" : "pending_approval"
+
+      const runId = crypto.randomUUID()
+      const runDateObj = parseRunDate(values.runDate)
+      const number = await nextDocumentNumber(tx, ctx, "run", "RUN-{YYYY}-{#####}", runDateObj)
+
+      let outGroupId: string | null = null
+      let inGroupId: string | null = null
+      let outputLotId: string | null = null
+
+      if (shouldPost) {
+        const posting = await executeRunPosting(
+          tx,
+          db,
+          ctx,
+          idempotencyKey,
+          runId,
+          values.inputs,
+          values.outputMaterialId,
+          values.outputLocationId,
+          values.outputQtyMilli
+        )
+        outGroupId = posting.outGroupId
+        inGroupId = posting.inGroupId
+        outputLotId = posting.outputLotId
+      }
+
+      let createdRun: typeof productionRuns.$inferSelect | undefined
+      try {
+        const [row] = await tx
+          .insert(productionRuns)
+          .values({
+            id: runId,
+            tenantId: ctx.tenantId,
+            number,
+            type: "mixing",
+            runDate: values.runDate,
+            status,
+            recipeId: values.recipeId,
+            outputMaterialId: values.outputMaterialId,
+            outputLocationId: values.outputLocationId,
+            outputQty: formatScaled(values.outputQtyMilli, QTY_SCALE),
+            wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
+            outputLotId,
+            outGroupId,
+            inGroupId,
+            overConsumption: values.isOverConsumption,
+            notes: values.notes,
+            idempotencyKey,
+            createdBy: ctx.userId,
+          })
+          .returning()
+        createdRun = row
+      } catch (err) {
+        if (isRunNumberUniqueViolation(err)) {
+          throw new ConflictError("errors.production.numberTaken")
+        }
         throw err
       }
-    }
 
-    const fieldErrors: Record<string, string> = { ...(normError?.fieldErrors ?? {}) }
-    validateLocationsAndLots(raw, locationMap, lotMap, materialMap, fieldErrors)
+      if (!createdRun) {
+        throw new Error("Failed to insert production run")
+      }
 
-    if (Object.keys(fieldErrors).length > 0 || !values) {
-      throw new ValidationError(fieldErrors)
-    }
+      const inputInserts = values.inputs.map((inp, idx) => ({
+        tenantId: ctx.tenantId,
+        runId: createdRun.id,
+        position: idx + 1,
+        materialId: inp.materialId,
+        locationId: inp.locationId,
+        lotId: inp.lotId,
+        qty: formatScaled(inp.qtyMilli, QTY_SCALE),
+        expectedQty:
+          inp.expectedMilli !== null ? formatScaled(inp.expectedMilli, QTY_SCALE) : null,
+        createdBy: ctx.userId,
+      }))
 
-    const policies = await readPolicies(tx)
-    const overConsumptionPolicy = policies["production.over_consumption"]
+      await tx.insert(productionRunInputs).values(inputInserts)
 
-    if (values.isOverConsumption && overConsumptionPolicy === "block") {
-      throw new ValidationError({ inputs: "errors.production.overConsumptionBlocked" })
-    }
-
-    const shouldPost = !values.isOverConsumption || overConsumptionPolicy === "allow"
-    const status: RunStatus = shouldPost ? "posted" : "pending_approval"
-
-    const runId = crypto.randomUUID()
-    const runDateObj = parseRunDate(values.runDate)
-    const number = await nextDocumentNumber(tx, ctx, "run", "RUN-{YYYY}-{#####}", runDateObj)
-
-    let outGroupId: string | null = null
-    let inGroupId: string | null = null
-    let outputLotId: string | null = null
-
-    if (shouldPost) {
-      const posting = await executeRunPosting(
-        tx,
-        db,
-        ctx,
-        runId,
-        values.inputs,
-        values.outputMaterialId,
-        values.outputLocationId,
-        values.outputQtyMilli
-      )
-      outGroupId = posting.outGroupId
-      inGroupId = posting.inGroupId
-      outputLotId = posting.outputLotId
-    }
-
-    let createdRun: typeof productionRuns.$inferSelect | undefined
-    try {
-      const [row] = await tx
-        .insert(productionRuns)
-        .values({
-          id: runId,
-          tenantId: ctx.tenantId,
+      await writeAudit(tx, ctx, {
+        action: "production_run.create",
+        entityType: "production_runs",
+        entityId: createdRun.id,
+        after: auditSnapshot({
+          id: createdRun.id,
           number,
           type: "mixing",
-          runDate: values.runDate,
           status,
           recipeId: values.recipeId,
           outputMaterialId: values.outputMaterialId,
-          outputLocationId: values.outputLocationId,
           outputQty: formatScaled(values.outputQtyMilli, QTY_SCALE),
           wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
-          outputLotId,
-          outGroupId,
-          inGroupId,
           overConsumption: values.isOverConsumption,
-          notes: values.notes,
-          createdBy: ctx.userId,
-        })
-        .returning()
-      createdRun = row
-    } catch (err) {
-      if (isRunNumberUniqueViolation(err)) {
-        throw new ConflictError("errors.production.numberTaken")
-      }
-      throw err
-    }
+        }),
+      })
 
-    if (!createdRun) {
-      throw new Error("Failed to insert production run")
-    }
-
-    const inputInserts = values.inputs.map((inp, idx) => ({
-      tenantId: ctx.tenantId,
-      runId: createdRun.id,
-      position: idx + 1,
-      materialId: inp.materialId,
-      locationId: inp.locationId,
-      lotId: inp.lotId,
-      qty: formatScaled(inp.qtyMilli, QTY_SCALE),
-      expectedQty: formatScaled(inp.expectedMilli, QTY_SCALE),
-      createdBy: ctx.userId,
-    }))
-
-    await tx.insert(productionRunInputs).values(inputInserts)
-
-    await writeAudit(tx, ctx, {
-      action: "production_run.create",
-      entityType: "production_runs",
-      entityId: createdRun.id,
-      after: auditSnapshot({
-        id: createdRun.id,
-        number,
-        type: "mixing",
-        status,
-        recipeId: values.recipeId,
-        outputMaterialId: values.outputMaterialId,
-        outputQty: formatScaled(values.outputQtyMilli, QTY_SCALE),
-        wasteQty: formatScaled(values.wasteQtyMilli, QTY_SCALE),
-        overConsumption: values.isOverConsumption,
-      }),
+      return { id: createdRun.id, number, status }
     })
-
-    return { id: createdRun.id, number, status }
-  })
+  } catch (err) {
+    if (isConstraintViolation(err, "production_runs_idempotency")) {
+      const [existing] = await runAsTenant(db, ctx, "batch.create", async (tx) => {
+        return tx
+          .select({
+            id: productionRuns.id,
+            number: productionRuns.number,
+            status: productionRuns.status,
+          })
+          .from(productionRuns)
+          .where(
+            and(
+              eq(productionRuns.tenantId, ctx.tenantId),
+              eq(productionRuns.idempotencyKey, idempotencyKey)
+            )
+          )
+      })
+      if (existing) {
+        return {
+          id: existing.id,
+          number: existing.number,
+          status: existing.status as RunStatus,
+        }
+      }
+    }
+    throw err
+  }
 }
 
 export async function approveRun(
@@ -683,11 +852,13 @@ export async function approveRun(
       tx,
       db,
       ctx,
+      run.idempotencyKey ?? run.id,
       run.id,
       inputs,
       run.outputMaterialId,
       run.outputLocationId,
-      outputQtyMilli
+      outputQtyMilli,
+      true
     )
 
     const now = new Date()

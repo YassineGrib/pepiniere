@@ -431,7 +431,7 @@ async function executePosting(
   // Batched lot code duplicate check across the database executed AFTER valuation locks
   const newLotsToCheck = normalizedLines.filter((l) => {
     const mat = materialMap.get(l.materialId)
-    return Boolean(mat?.tracksLots && l.newLot?.lotCode)
+    return Boolean(request.kind !== "production_in" && mat?.tracksLots && l.newLot?.lotCode)
   })
 
   if (newLotsToCheck.length > 0) {
@@ -501,7 +501,7 @@ async function executePosting(
       let lotCode: string
       let isAuto: boolean
 
-      if (mat.tracksLots && norm.newLot?.lotCode) {
+      if (request.kind !== "production_in" && mat.tracksLots && norm.newLot?.lotCode) {
         lotCode = norm.newLot.lotCode
         isAuto = false
       } else {
@@ -1095,7 +1095,13 @@ export async function postStock(
   const perm = permissionForKind(request.kind)
 
   if (outerTx) {
-    if (!can(ctx.permissions, perm)) {
+    if (
+      !can(ctx.permissions, perm) &&
+      !(
+        (request.kind === "production_out" || request.kind === "production_in") &&
+        can(ctx.permissions, "batch.approve")
+      )
+    ) {
       throw new PermissionDeniedError(perm)
     }
     return executePosting(outerTx, db, ctx, request, perm)

@@ -835,11 +835,13 @@ export const productionRuns = pgTable(
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
     notes: text("notes"),
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
     createdBy: createdBy(),
   },
   (t) => [
     uniqueIndex("production_runs_tenant_number").on(t.tenantId, t.number),
+    uniqueIndex("production_runs_idempotency").on(t.tenantId, t.idempotencyKey),
     check(
       "production_runs_type_check",
       sql`${t.type} in ('sieving', 'mixing')`
@@ -940,11 +942,13 @@ export const batchOperations = pgTable(
     seedQty: stockQty("seed_qty"),
     resowing: boolean("resowing").notNull().default(false),
     notes: text("notes"),
+    idempotencyKey: text("idempotency_key"),
     createdAt: createdAt(),
     createdBy: createdBy(),
   },
   (t) => [
     index("batch_operations_batch_id").on(t.batchId),
+    uniqueIndex("batch_operations_idempotency").on(t.tenantId, t.idempotencyKey),
     check(
       "batch_operations_type_check",
       sql`${t.type} in ('filling', 'sowing')`

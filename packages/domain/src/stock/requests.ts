@@ -292,7 +292,7 @@ export function normalizeStockLine(
     let lotCode: string | null = null
     const rawLotCode = newLotObj.lotCode ?? source.lotCode
     if (isBlank(rawLotCode)) {
-      if (material.tracksLots) {
+      if (material.tracksLots && kind !== "production_in") {
         fieldErrors.lotCode = "errors.field.required"
       }
     } else {
@@ -311,7 +311,7 @@ export function normalizeStockLine(
     let expiryDate: string | null = null
     const rawExpiry = newLotObj.expiryDate ?? source.expiryDate
     if (isBlank(rawExpiry)) {
-      if (material.tracksExpiry) {
+      if (material.tracksExpiry && kind !== "production_in") {
         fieldErrors.expiryDate = "errors.stock.expiryRequired"
       }
     } else {

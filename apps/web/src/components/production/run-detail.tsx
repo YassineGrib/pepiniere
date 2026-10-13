@@ -49,6 +49,7 @@ import {
   type ProductionFormOptions,
   type RunDetailDto,
 } from "@/server/production"
+import { processActionResultError } from "./form-errors"
 
 export function RunDetail({
   runId,
@@ -75,13 +76,19 @@ export function RunDetail({
 
   // Dialogs
   const [isApproveOpen, setIsApproveOpen] = useState(false)
+  const [approveError, setApproveError] = useState<string | null>(null)
+
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [rejectReason, setRejectReason] = useState("")
   const [rejectReasonError, setRejectReasonError] = useState<MessageKey | null>(null)
+  const [rejectError, setRejectError] = useState<string | null>(null)
+  const [rejectErrorParams, setRejectErrorParams] = useState<Record<string, string | number> | undefined>()
 
   const [isCancelOpen, setIsCancelOpen] = useState(false)
   const [cancelReason, setCancelReason] = useState("")
   const [cancelReasonError, setCancelReasonError] = useState<MessageKey | null>(null)
+  const [cancelError, setCancelError] = useState<string | null>(null)
+  const [cancelErrorParams, setCancelErrorParams] = useState<Record<string, string | number> | undefined>()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -104,6 +111,7 @@ export function RunDetail({
   // Approve action
   async function handleApprove() {
     setIsActing(true)
+    setApproveError(null)
     setActionError(null)
     const result = await callAction(() =>
       approveRunFn({
@@ -113,7 +121,8 @@ export function RunDetail({
     setIsActing(false)
 
     if (!result.ok) {
-      setActionError(t(result.error.key as MessageKey, result.error.params))
+      const state = processActionResultError(result.error, () => false, t)
+      setApproveError(state.bannerError)
       return
     }
 
@@ -125,6 +134,8 @@ export function RunDetail({
   async function handleReject(e: FormEvent) {
     e.preventDefault()
     setRejectReasonError(null)
+    setRejectError(null)
+    setRejectErrorParams(undefined)
     const trimmed = rejectReason.trim()
     if (!trimmed) {
       setRejectReasonError("errors.field.required")
@@ -145,7 +156,16 @@ export function RunDetail({
     setIsActing(false)
 
     if (!result.ok) {
-      setActionError(t(result.error.key as MessageKey, result.error.params))
+      const state = processActionResultError(
+        result.error,
+        (field) => field === "reason",
+        t
+      )
+      if (state.fieldErrors.reason) {
+        setRejectReasonError(state.fieldErrors.reason as MessageKey)
+      }
+      setRejectError(state.bannerError)
+      setRejectErrorParams(state.errorParams)
       return
     }
 
@@ -158,6 +178,8 @@ export function RunDetail({
   async function handleCancel(e: FormEvent) {
     e.preventDefault()
     setCancelReasonError(null)
+    setCancelError(null)
+    setCancelErrorParams(undefined)
     const trimmed = cancelReason.trim()
     if (!trimmed) {
       setCancelReasonError("errors.field.required")
@@ -178,7 +200,16 @@ export function RunDetail({
     setIsActing(false)
 
     if (!result.ok) {
-      setActionError(t(result.error.key as MessageKey, result.error.params))
+      const state = processActionResultError(
+        result.error,
+        (field) => field === "reason",
+        t
+      )
+      if (state.fieldErrors.reason) {
+        setCancelReasonError(state.fieldErrors.reason as MessageKey)
+      }
+      setCancelError(state.bannerError)
+      setCancelErrorParams(state.errorParams)
       return
     }
 
@@ -294,7 +325,10 @@ export function RunDetail({
               <Button
                 size="sm"
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                onClick={() => setIsApproveOpen(true)}
+                onClick={() => {
+                  setApproveError(null)
+                  setIsApproveOpen(true)
+                }}
                 disabled={isActing}
               >
                 <Check className="me-1.5 size-4" />
@@ -307,6 +341,8 @@ export function RunDetail({
                 onClick={() => {
                   setRejectReason("")
                   setRejectReasonError(null)
+                  setRejectError(null)
+                  setRejectErrorParams(undefined)
                   setIsRejectOpen(true)
                 }}
                 disabled={isActing}
@@ -325,6 +361,8 @@ export function RunDetail({
               onClick={() => {
                 setCancelReason("")
                 setCancelReasonError(null)
+                setCancelError(null)
+                setCancelErrorParams(undefined)
                 setIsCancelOpen(true)
               }}
               disabled={isActing}
@@ -517,6 +555,15 @@ export function RunDetail({
               {t("production.runs.approveDialog.description")}
             </DialogDescription>
           </DialogHeader>
+          {approveError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{approveError}</span>
+            </div>
+          )}
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
               variant="outline"
@@ -547,6 +594,15 @@ export function RunDetail({
               {t("production.runs.rejectDialog.description")}
             </DialogDescription>
           </DialogHeader>
+          {rejectError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{rejectError}</span>
+            </div>
+          )}
           <form onSubmit={(e) => void handleReject(e)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="reject-run-reason" className="text-xs">
@@ -560,9 +616,10 @@ export function RunDetail({
                 rows={3}
                 maxLength={200}
                 required
+                aria-invalid={Boolean(rejectReasonError)}
               />
               {rejectReasonError && (
-                <p className="text-xs text-destructive">{t(rejectReasonError)}</p>
+                <p className="text-xs text-destructive">{t(rejectReasonError, rejectErrorParams)}</p>
               )}
             </div>
             <DialogFooter className="gap-2 sm:gap-0">
@@ -597,6 +654,15 @@ export function RunDetail({
               {t("production.runs.cancelDialog.description")}
             </DialogDescription>
           </DialogHeader>
+          {cancelError && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{cancelError}</span>
+            </div>
+          )}
           <form onSubmit={(e) => void handleCancel(e)} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="cancel-run-reason" className="text-xs">
@@ -610,9 +676,10 @@ export function RunDetail({
                 rows={3}
                 maxLength={200}
                 required
+                aria-invalid={Boolean(cancelReasonError)}
               />
               {cancelReasonError && (
-                <p className="text-xs text-destructive">{t(cancelReasonError)}</p>
+                <p className="text-xs text-destructive">{t(cancelReasonError, cancelErrorParams)}</p>
               )}
             </div>
             <DialogFooter className="gap-2 sm:gap-0">

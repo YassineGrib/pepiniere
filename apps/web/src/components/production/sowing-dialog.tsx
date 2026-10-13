@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -31,6 +31,7 @@ import {
   type ProductionFormSeedLotOption,
 } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
+import { processActionResultError } from "./form-errors"
 
 export function SowingDialog({
   open,
@@ -62,10 +63,11 @@ export function SowingDialog({
 
   const remainingToSow = Math.max(0, filledGood - sown)
 
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [opDate, setOpDate] = useState(today)
   const [selectedLotKey, setSelectedLotKey] = useState("") // `${lotId}:${locationId}`
   const [sachetsSown, setSachetsSown] = useState("")
-  const [seedsPerSachet, setSeedsPerSachet] = useState(String(profile?.seedsPerSachet ?? 1))
+  const [seedsPerSachet, setSeedsPerSachet] = useState("")
   const [resowing, setResowing] = useState(false)
   const [manualSeedGrams, setManualSeedGrams] = useState("")
   const [notes, setNotes] = useState("")
@@ -74,6 +76,23 @@ export function SowingDialog({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
   const [formError, setFormError] = useState<string | null>(null)
+
+  // Reset dialog state every time it opens or profile loads
+  useEffect(() => {
+    if (open) {
+      setOpDate(today)
+      setSelectedLotKey("")
+      setSachetsSown("")
+      setSeedsPerSachet(profile?.seedsPerSachet != null ? String(profile.seedsPerSachet) : "")
+      setResowing(false)
+      setManualSeedGrams("")
+      setNotes("")
+      setFieldErrors({})
+      setErrorParams(undefined)
+      setFormError(null)
+      setIdempotencyKey(crypto.randomUUID())
+    }
+  }, [open, profile?.seedsPerSachet])
 
   const seedLots = useMemo(() => formOptions?.seedLots ?? [], [formOptions?.seedLots])
 
@@ -86,7 +105,7 @@ export function SowingDialog({
   // Live computed seed grams
   const computedSeedsUsed = useMemo(() => {
     const s = Number(sachetsSown) || 0
-    const sp = Number(seedsPerSachet) || 1
+    const sp = Number(seedsPerSachet) || 0
     return s * sp
   }, [sachetsSown, seedsPerSachet])
 
@@ -102,20 +121,39 @@ export function SowingDialog({
     setErrorParams(undefined)
     setFormError(null)
 
+    const errors: Record<string, string> = {}
     if (!selectedLot) {
-      setFieldErrors({ seedLotId: "errors.field.required" })
+      errors.seedLotId = "errors.field.required"
+    }
+    if (!seedsPerSachet.trim()) {
+      errors.seedsPerSachet = "errors.field.required"
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
       setSubmitting(false)
       return
     }
 
+    const isFieldRendered = (k: string) =>
+      [
+        "opDate",
+        "seedLotId",
+        "sachetsSown",
+        "seedsPerSachet",
+        "seedGrams",
+        "notes",
+        "resowing",
+      ].includes(k)
+
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
-      seedLotId: selectedLot.id,
-      seedLocationId: selectedLot.locationId,
+      seedLotId: selectedLot!.id,
+      seedLocationId: selectedLot!.locationId,
       sachetsSown: sachetsSown.trim() !== "" ? Number(sachetsSown) : 0,
-      seedsPerSachet: seedsPerSachet.trim() !== "" ? Number(seedsPerSachet) : 1,
+      seedsPerSachet: Number(seedsPerSachet),
       resowing,
       notes: notes.trim() || undefined,
+      idempotencyKey,
     }
 
     if (manualSeedGrams.trim() !== "") {
@@ -127,6 +165,7 @@ export function SowingDialog({
         data: {
           batchId,
           input: payload,
+          idempotencyKey,
         },
       })
     )
@@ -136,13 +175,10 @@ export function SowingDialog({
       onOpenChange(false)
       onSuccess()
     } else {
-      if (res.error.fieldErrors) {
-        setFieldErrors(res.error.fieldErrors)
-        setErrorParams(res.error.params)
-      }
-      if (!res.error.fieldErrors || Object.keys(res.error.fieldErrors).length === 0) {
-        setFormError(t(res.error.key as MessageKey, res.error.params))
-      }
+      const state = processActionResultError(res.error, isFieldRendered, t)
+      setFieldErrors(state.fieldErrors)
+      setErrorParams(state.errorParams)
+      setFormError(state.bannerError)
     }
   }
 
@@ -171,7 +207,7 @@ export function SowingDialog({
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-3 text-sm">
             <span className="text-muted-foreground">
               {t("production.batches.sowingDialog.remainingToSow", {
-                remaining: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(remainingToSow),
+                remaining: formatStockNumber(remainingToSow, locale),
               })}
             </span>
             <div className="flex items-center gap-2">
@@ -201,7 +237,7 @@ export function SowingDialog({
                 aria-invalid={Boolean(fieldErrors.opDate)}
               />
               {fieldErrors.opDate && (
-                <p className="text-xs text-destructive">{t(fieldErrors.opDate as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.opDate as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -241,7 +277,7 @@ export function SowingDialog({
                 </p>
               )}
               {fieldErrors.seedLotId && (
-                <p className="text-xs text-destructive">{t(fieldErrors.seedLotId as MessageKey)}</p>
+                <p className="text-xs text-destructive">{t(fieldErrors.seedLotId as MessageKey, errorParams)}</p>
               )}
             </div>
 
@@ -285,7 +321,7 @@ export function SowingDialog({
               />
               {fieldErrors.seedsPerSachet && (
                 <p className="text-xs text-destructive">
-                  {t(fieldErrors.seedsPerSachet as MessageKey)}
+                  {t(fieldErrors.seedsPerSachet as MessageKey, errorParams)}
                 </p>
               )}
             </div>
@@ -295,7 +331,7 @@ export function SowingDialog({
               <div className="flex items-center justify-between text-xs text-muted-foreground pb-1">
                 <span>
                   {t("production.batches.sowingDialog.seedsUsed", {
-                    count: new Intl.NumberFormat(locale === "ar" ? "ar-DZ" : "fr-DZ").format(computedSeedsUsed),
+                    count: formatStockNumber(computedSeedsUsed, locale),
                   })}
                 </span>
                 {computedSeedGrams !== null && (
@@ -323,7 +359,7 @@ export function SowingDialog({
                   />
                   {fieldErrors.seedGrams && (
                     <p className="text-xs text-destructive">
-                      {t(fieldErrors.seedGrams as MessageKey)}
+                      {t(fieldErrors.seedGrams as MessageKey, errorParams)}
                     </p>
                   )}
                 </div>

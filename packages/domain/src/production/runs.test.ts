@@ -112,6 +112,32 @@ describe("isOverConsumption", () => {
       ])
     ).toBe(true)
   })
+
+  test("R1: sums actual quantity per material across all lines before comparing with expected", () => {
+    // soil expected 150 kg, lines soil 140 kg @A + 140 kg @B → over-consumption true
+    expect(
+      isOverConsumption([
+        { materialId: MAT_RAW_SOIL, qtyMilli: 140_000_000n, expectedMilli: 150_000_000n },
+        { materialId: MAT_RAW_SOIL, qtyMilli: 140_000_000n, expectedMilli: 150_000_000n },
+      ])
+    ).toBe(true)
+
+    // soil expected 150 kg, lines soil 70 kg @A + 70 kg @B = 140 kg <= 150 kg → false
+    expect(
+      isOverConsumption([
+        { materialId: MAT_RAW_SOIL, qtyMilli: 70_000_000n, expectedMilli: 150_000_000n },
+        { materialId: MAT_RAW_SOIL, qtyMilli: 70_000_000n, expectedMilli: 150_000_000n },
+      ])
+    ).toBe(false)
+
+    // extra materials not in the recipe (expectedMilli null/undefined) are allowed and not over-consumption
+    expect(
+      isOverConsumption([
+        { materialId: MAT_RAW_SOIL, qtyMilli: 140_000_000n, expectedMilli: 150_000_000n },
+        { materialId: MAT_WATER, qtyMilli: 50_000_000n, expectedMilli: null },
+      ])
+    ).toBe(false)
+  })
 })
 
 describe("normalizeSievingRun", () => {
@@ -317,6 +343,40 @@ describe("normalizeMixingRun", () => {
     expect(res.outputQtyMilli).toBe(247_000_000n)
     expect(res.wasteQtyMilli).toBe(13_000_000n)
     expect(res.isOverConsumption).toBe(true)
+  })
+
+  test("R2: accepts batchSizeUnit as 't': batch size '0,26' t → expected quantities as for 260 kg", () => {
+    // Recipe: 60 kg Soil + 40 kg Sand in 100 kg recipe.
+    // batchSize "0,26", batchSizeUnit "t" = 260 kg = 260_000_000n milli-g.
+    // Expected Soil = 60/100 * 260 = 156 kg = 156_000_000n milli-g.
+    // Expected Sand = 40/100 * 260 = 104 kg = 104_000_000n milli-g.
+    const input = {
+      runDate: "2026-10-15",
+      recipeId: RECIPE_ID,
+      batchSize: "0,26",
+      batchSizeUnit: "t",
+      inputs: [
+        {
+          materialId: MAT_RAW_SOIL,
+          locationId: LOC_DEPOT,
+          qty: "156",
+          unit: "kg",
+        },
+        {
+          materialId: MAT_SAND,
+          locationId: LOC_DEPOT,
+          qty: "104",
+          unit: "kg",
+        },
+      ],
+      outputMaterialId: MAT_SUBSTRATE,
+      outputLocationId: LOC_DEPOT,
+    }
+
+    const res = normalizeMixingRun(input, materialsMap, approvedRecipe)
+    expect(res.batchSizeMilli).toBe(260_000_000n)
+    expect(res.inputs[0]?.expectedMilli).toBe(156_000_000n)
+    expect(res.inputs[1]?.expectedMilli).toBe(104_000_000n)
   })
 
   test("detects over-consumption when actual ingredient > expected", () => {

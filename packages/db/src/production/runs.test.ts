@@ -12,6 +12,7 @@ import {
   materials,
   soilRecipeItems,
   soilRecipes,
+  stockBalances,
   stockLocations,
   stockMovements,
   tenantPolicies,
@@ -60,7 +61,8 @@ async function seedMaterial(
   tenantId: string,
   name: string,
   baseUnit: string = "g",
-  tracksLots = false
+  tracksLots = false,
+  tracksExpiry = false
 ): Promise<string> {
   return testDb.asAdmin(async (admin) => {
     const [mat] = await admin
@@ -71,6 +73,7 @@ async function seedMaterial(
         category: "soil",
         baseUnit,
         tracksLots,
+        tracksExpiry,
       })
       .returning({ id: materials.id })
     if (!mat) throw new Error("Failed to seed material")
@@ -153,6 +156,7 @@ describe("production runs repository", () => {
 
     // Usable 850 kg
     const run = await createSievingRun(testDb.db, A, {
+      idempotencyKey: `run-sieve-${crypto.randomUUID()}`,
       runDate: "2026-10-13",
       inputs: [
         {
@@ -253,8 +257,10 @@ describe("production runs repository", () => {
     })
 
     // Batch size 100 kg. Expected Soil = 60 kg, Sand = 40 kg.
+    // Batch size 100 kg. Expected Soil = 60 kg, Sand = 40 kg.
     // Over-consumption: Soil 65 kg (> 60 kg).
-    const overConsumptionPayload = {
+    const makeOverConsumptionPayload = () => ({
+      idempotencyKey: `run-over-${crypto.randomUUID()}`,
       runDate: "2026-10-13",
       recipeId,
       batchSize: "100",
@@ -275,7 +281,7 @@ describe("production runs repository", () => {
       ],
       outputMaterialId: substrateId,
       outputLocationId: locationId,
-    }
+    })
 
     // 1. Policy "block" -> throws ValidationError errors.production.overConsumptionBlocked
     await testDb.asAdmin((admin) =>
@@ -294,7 +300,7 @@ describe("production runs repository", () => {
 
     let blockError: unknown = null
     try {
-      await createMixingRun(testDb.db, A, overConsumptionPayload)
+      await createMixingRun(testDb.db, A, makeOverConsumptionPayload())
     } catch (err) {
       blockError = err
     }
@@ -318,7 +324,7 @@ describe("production runs repository", () => {
         })
     )
 
-    const runAllow = await createMixingRun(testDb.db, A, overConsumptionPayload)
+    const runAllow = await createMixingRun(testDb.db, A, makeOverConsumptionPayload())
     expect(runAllow.status).toBe("posted")
 
     const detailAllow = await getRun(testDb.db, A, runAllow.id)
@@ -342,7 +348,7 @@ describe("production runs repository", () => {
         })
     )
 
-    const runPending = await createMixingRun(testDb.db, A, overConsumptionPayload)
+    const runPending = await createMixingRun(testDb.db, A, makeOverConsumptionPayload())
     expect(runPending.status).toBe("pending_approval")
 
     // No stock movements posted for runPending
@@ -365,7 +371,7 @@ describe("production runs repository", () => {
     expect(detailApproved.outputLot).not.toBeNull()
 
     // 4. Reject cancels the pending run
-    const runToReject = await createMixingRun(testDb.db, A, overConsumptionPayload)
+    const runToReject = await createMixingRun(testDb.db, A, makeOverConsumptionPayload())
     expect(runToReject.status).toBe("pending_approval")
 
     const rejectRes = await rejectRun(
@@ -401,6 +407,7 @@ describe("production runs repository", () => {
     })
 
     const run = await createSievingRun(testDb.db, A, {
+      idempotencyKey: `run-sieve-${crypto.randomUUID()}`,
       runDate: "2026-10-13",
       inputs: [
         {
@@ -510,6 +517,7 @@ describe("production runs repository", () => {
     // Expected Soil = 60/100 * 250 = 150 kg (150 000 g).
     // Expected Sand = 40/100 * 250 = 100 kg (100 000 g).
     const run = await createMixingRun(testDb.db, A, {
+      idempotencyKey: `run-mix-${crypto.randomUUID()}`,
       recipeId,
       batchSize: "250",
       batchSizeUnit: "kg",
@@ -614,6 +622,7 @@ describe("production runs repository", () => {
 
     // Create mixing run requiring 80 kg Soil (over-consumption: expected is 60 kg)
     const run = await createMixingRun(testDb.db, A, {
+      idempotencyKey: `run-mix-${crypto.randomUUID()}`,
       recipeId,
       batchSize: "100",
       batchSizeUnit: "kg",
@@ -659,7 +668,7 @@ describe("production runs repository", () => {
       approveError = err
     }
     expect(approveError).toBeInstanceOf(ValidationError)
-    expect((approveError as ValidationError).fieldErrors["lines.0.qty"]).toBe(
+    expect((approveError as ValidationError).fieldErrors["inputs.0.qty"]).toBe(
       "errors.stock.insufficient"
     )
 
@@ -700,6 +709,7 @@ describe("production runs repository", () => {
     let sievingError: unknown = null
     try {
       await createSievingRun(testDb.db, viewerA, {
+        idempotencyKey: `run-viewer-sieve-${crypto.randomUUID()}`,
         runDate: "2026-10-13",
         inputs: [
           {
@@ -731,6 +741,7 @@ describe("production runs repository", () => {
     let mixingError: unknown = null
     try {
       await createMixingRun(testDb.db, viewerA, {
+        idempotencyKey: `run-viewer-mix-${crypto.randomUUID()}`,
         recipeId,
         batchSize: "100",
         batchSizeUnit: "kg",
@@ -768,6 +779,7 @@ describe("production runs repository", () => {
     })
 
     const run = await createSievingRun(testDb.db, A, {
+      idempotencyKey: `run-owner-sieve-${crypto.randomUUID()}`,
       runDate: "2026-10-13",
       inputs: [
         {
@@ -797,5 +809,279 @@ describe("production runs repository", () => {
     const detailOwner = await getRun(testDb.db, A, run.id)
     expect(detailOwner.totalValue).not.toBeNull()
     expect(detailOwner.unitCostMicro).not.toBeNull()
+  })
+
+  test("R3: mixing run into tracksLots + tracksExpiry output material posts and creates an auto lot", async () => {
+    const soilId = await seedMaterial(A.tenantId, "Soil R3", "g")
+    const sandId = await seedMaterial(A.tenantId, "Sand R3", "g")
+    const trackedOutputId = await seedMaterial(A.tenantId, "Tracked Output", "g", true, true)
+    const locationId = await seedLocation(A.tenantId, "Yard R3")
+
+    const recipeId = await seedRecipe(
+      A.tenantId,
+      "Formula R3",
+      [
+        { materialId: soilId, quantityG: 60_000 },
+        { materialId: sandId, quantityG: 40_000 },
+      ],
+      0
+    )
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-soil-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: soilId,
+          locationId,
+          qty: "100",
+          unit: "kg",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-sand-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: sandId,
+          locationId,
+          qty: "100",
+          unit: "kg",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+
+    const run = await createMixingRun(testDb.db, A, {
+      idempotencyKey: `run-mix-r3-${crypto.randomUUID()}`,
+      recipeId,
+      batchSize: "100",
+      batchSizeUnit: "kg",
+      runDate: "2026-10-13",
+      inputs: [
+        {
+          materialId: soilId,
+          locationId,
+          qty: "60",
+          unit: "kg",
+        },
+        {
+          materialId: sandId,
+          locationId,
+          qty: "40",
+          unit: "kg",
+        },
+      ],
+      outputMaterialId: trackedOutputId,
+      outputLocationId: locationId,
+    })
+
+    expect(run.status).toBe("posted")
+    const detail = await getRun(testDb.db, A, run.id)
+    expect(detail.outputLot).not.toBeNull()
+    expect(detail.outputLot?.lotCode).toMatch(/^AUTO-\d{8}-\d+$/)
+
+    const [lotRow] = await testDb.asAdmin((admin) =>
+      admin.select().from(materialLots).where(eq(materialLots.id, detail.outputLot!.id))
+    )
+    expect(lotRow?.isAuto).toBe(true)
+  })
+
+  test("R4: sieving with more input than in stock maps to inputs.0.qty = errors.stock.insufficient with params.available", async () => {
+    const rawSoilId = await seedMaterial(A.tenantId, "Raw Soil R4", "g")
+    const sievedSoilId = await seedMaterial(A.tenantId, "Sieved Soil R4", "g")
+    const locationId = await seedLocation(A.tenantId, "Hangar R4")
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-raw-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: rawSoilId,
+          locationId,
+          qty: "500",
+          unit: "kg",
+          costMicro: 500_000n,
+        },
+      ],
+    })
+
+    let err: unknown = null
+    try {
+      await createSievingRun(testDb.db, A, {
+        idempotencyKey: `run-sieve-r4-${crypto.randomUUID()}`,
+        runDate: "2026-10-13",
+        inputs: [
+          {
+            materialId: rawSoilId,
+            locationId,
+            qty: "1000",
+            unit: "kg",
+          },
+        ],
+        outputMaterialId: sievedSoilId,
+        outputLocationId: locationId,
+        usableQty: "400",
+        usableUnit: "kg",
+      })
+    } catch (e) {
+      err = e
+    }
+
+    expect(err).toBeInstanceOf(ValidationError)
+    const valErr = err as ValidationError
+    expect(valErr.fieldErrors["inputs.0.qty"]).toBe("errors.stock.insufficient")
+    expect(valErr.params?.available).toBe("500000.000")
+  })
+
+  test("R7: client idempotency for creations: same key twice returns existing run and consumes stock once", async () => {
+    const rawSoilId = await seedMaterial(A.tenantId, "Raw Soil R7", "g")
+    const sievedSoilId = await seedMaterial(A.tenantId, "Sieved Soil R7", "g")
+    const locationId = await seedLocation(A.tenantId, "Depot R7")
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-r7-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: rawSoilId,
+          locationId,
+          qty: "1000",
+          unit: "kg",
+          costMicro: 500_000n,
+        },
+      ],
+    })
+
+    const idempotencyKey = `idem-run-${crypto.randomUUID()}`
+    const payload = {
+      idempotencyKey,
+      runDate: "2026-10-13",
+      inputs: [
+        {
+          materialId: rawSoilId,
+          locationId,
+          qty: "200",
+          unit: "kg",
+        },
+      ],
+      outputMaterialId: sievedSoilId,
+      outputLocationId: locationId,
+      usableQty: "150",
+      usableUnit: "kg",
+    }
+
+    const run1 = await createSievingRun(testDb.db, A, payload)
+    const run2 = await createSievingRun(testDb.db, A, payload)
+
+    expect(run1.id).toBe(run2.id)
+    expect(run1.number).toBe(run2.number)
+
+    // Verify stock consumed only once: 1000 - 200 = 800 kg remaining
+    const [balance] = await testDb.asAdmin((admin) =>
+      admin.select().from(stockBalances).where(eq(stockBalances.materialId, rawSoilId))
+    )
+    expect(balance?.onHand).toBe("800000.000")
+  })
+
+  test("R9: approveRun posts with batch.approve alone", async () => {
+    const soilId = await seedMaterial(A.tenantId, "Soil R9", "g")
+    const sandId = await seedMaterial(A.tenantId, "Sand R9", "g")
+    const substrateId = await seedMaterial(A.tenantId, "Substrate R9", "g")
+    const locationId = await seedLocation(A.tenantId, "Silo R9")
+
+    const recipeId = await seedRecipe(
+      A.tenantId,
+      "Mix R9",
+      [
+        { materialId: soilId, quantityG: 60_000 },
+        { materialId: sandId, quantityG: 40_000 },
+      ],
+      0
+    )
+
+    // Set policy to needs_approval
+    await testDb.asAdmin((admin) =>
+      admin
+        .insert(tenantPolicies)
+        .values({
+          tenantId: A.tenantId,
+          key: "production.over_consumption",
+          value: "needs_approval",
+        })
+        .onConflictDoUpdate({
+          target: [tenantPolicies.tenantId, tenantPolicies.key],
+          set: { value: "needs_approval" },
+        })
+    )
+
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-soil-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: soilId,
+          locationId,
+          qty: "100",
+          unit: "kg",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+    await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-sand-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId: sandId,
+          locationId,
+          qty: "100",
+          unit: "kg",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+
+    // Create over-consumption run (expected 60 soil, actual 70 soil)
+    const run = await createMixingRun(testDb.db, A, {
+      idempotencyKey: `run-mix-r9-${crypto.randomUUID()}`,
+      recipeId,
+      batchSize: "100",
+      batchSizeUnit: "kg",
+      runDate: "2026-10-13",
+      inputs: [
+        {
+          materialId: soilId,
+          locationId,
+          qty: "70",
+          unit: "kg",
+        },
+        {
+          materialId: sandId,
+          locationId,
+          qty: "40",
+          unit: "kg",
+        },
+      ],
+      outputMaterialId: substrateId,
+      outputLocationId: locationId,
+    })
+    expect(run.status).toBe("pending_approval")
+
+    // Custom ctx with batch.approve alone (no batch.create)
+    const approverAlone: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "approver-alone",
+      permissions: ["batch.approve", "reports.view.production"],
+    }
+
+    const approved = await approveRun(testDb.db, approverAlone, run.id)
+    expect(approved.status).toBe("posted")
+
+    const detail = await getRun(testDb.db, approverAlone, run.id)
+    expect(detail.status).toBe("posted")
+    expect(detail.approvedBy).toBe("approver-alone")
   })
 })

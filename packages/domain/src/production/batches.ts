@@ -30,7 +30,7 @@ function isBlank(value: unknown): boolean {
   )
 }
 
-function isValidIsoDate(value: string): boolean {
+export function isValidIsoDate(value: string): boolean {
   if (!DATE_ISO.test(value)) return false
   const [yearStr, monthStr, dayStr] = value.split("-")
   const year = Number(yearStr)

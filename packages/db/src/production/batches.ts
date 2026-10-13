@@ -10,6 +10,7 @@ import {
   ValidationError,
   availabilityNeeds,
   canBatchTransition,
+  isValidIsoDate,
   normalizeBatch,
   type BatchStatus,
 } from "@workspace/domain"
@@ -191,27 +192,27 @@ export async function createBatch(
   return runAsTenant(db, ctx, "batch.create", async (tx) => {
     // Reference checks
     const [species] = await tx
-      .select({ id: treeSpecies.id })
+      .select({ id: treeSpecies.id, active: treeSpecies.active })
       .from(treeSpecies)
       .where(and(eq(treeSpecies.tenantId, ctx.tenantId), eq(treeSpecies.id, values.speciesId)))
-    if (!species) {
+    if (!species || !species.active) {
       throw new ValidationError({ speciesId: "errors.field.reference" })
     }
 
     const [sachetType] = await tx
-      .select({ id: sachetTypes.id })
+      .select({ id: sachetTypes.id, active: sachetTypes.active })
       .from(sachetTypes)
       .where(and(eq(sachetTypes.tenantId, ctx.tenantId), eq(sachetTypes.id, values.sachetTypeId)))
-    if (!sachetType) {
+    if (!sachetType || !sachetType.active) {
       throw new ValidationError({ sachetTypeId: "errors.field.reference" })
     }
 
     if (values.recipeId) {
       const [recipe] = await tx
-        .select({ id: soilRecipes.id })
+        .select({ id: soilRecipes.id, status: soilRecipes.status })
         .from(soilRecipes)
         .where(and(eq(soilRecipes.tenantId, ctx.tenantId), eq(soilRecipes.id, values.recipeId)))
-      if (!recipe) {
+      if (!recipe || recipe.status !== "approved") {
         throw new ValidationError({ recipeId: "errors.field.reference" })
       }
     }
@@ -302,27 +303,27 @@ export async function updateBatch(
     }
 
     const [species] = await tx
-      .select({ id: treeSpecies.id })
+      .select({ id: treeSpecies.id, active: treeSpecies.active })
       .from(treeSpecies)
       .where(and(eq(treeSpecies.tenantId, ctx.tenantId), eq(treeSpecies.id, values.speciesId)))
-    if (!species) {
+    if (!species || !species.active) {
       throw new ValidationError({ speciesId: "errors.field.reference" })
     }
 
     const [sachetType] = await tx
-      .select({ id: sachetTypes.id })
+      .select({ id: sachetTypes.id, active: sachetTypes.active })
       .from(sachetTypes)
       .where(and(eq(sachetTypes.tenantId, ctx.tenantId), eq(sachetTypes.id, values.sachetTypeId)))
-    if (!sachetType) {
+    if (!sachetType || !sachetType.active) {
       throw new ValidationError({ sachetTypeId: "errors.field.reference" })
     }
 
     if (values.recipeId) {
       const [recipe] = await tx
-        .select({ id: soilRecipes.id })
+        .select({ id: soilRecipes.id, status: soilRecipes.status })
         .from(soilRecipes)
         .where(and(eq(soilRecipes.tenantId, ctx.tenantId), eq(soilRecipes.id, values.recipeId)))
-      if (!recipe) {
+      if (!recipe || recipe.status !== "approved") {
         throw new ValidationError({ recipeId: "errors.field.reference" })
       }
     }
@@ -581,7 +582,10 @@ export async function finishProduction(
     }
 
     let readyDate: string | null = null
-    if (input?.expectedReadyDate && typeof input.expectedReadyDate === "string" && input.expectedReadyDate.trim()) {
+    if (input?.expectedReadyDate !== undefined && input?.expectedReadyDate !== null) {
+      if (typeof input.expectedReadyDate !== "string" || !isValidIsoDate(input.expectedReadyDate.trim())) {
+        throw new ValidationError({ expectedReadyDate: "errors.field.date" })
+      }
       readyDate = input.expectedReadyDate.trim()
     } else {
       const [profile] = await tx

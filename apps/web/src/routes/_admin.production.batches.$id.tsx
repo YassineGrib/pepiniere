@@ -78,6 +78,7 @@ function ProductionBatchDetailPage() {
         batchId={id}
         permissions={viewer.permissions}
         formOptions={options ?? undefined}
+        refetchOptions={fetchOptions}
       />
     </div>
   )
