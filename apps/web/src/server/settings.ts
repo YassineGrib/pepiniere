@@ -32,19 +32,19 @@ export const getPolicies = createServerFn({ method: "GET" })
 
 export const savePolicy = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: { key: string; value: unknown }) => input)
+  .validator((input: { key: string; value: unknown }) => input)
   .handler(({ context, data }) => action(() => updatePolicy(context.appDb, context.tenant, data.key, data.value)))
 
 export const getSachetTypes = createServerFn({ method: "GET" })
   .middleware([tenantFn])
-  .inputValidator((input: { includeInactive?: boolean }) => input)
+  .validator((input: { includeInactive?: boolean }) => input)
   .handler(async ({ context, data }) =>
     (await listSachetTypes(context.appDb, context.tenant, { includeInactive: data.includeInactive })).map(toDto)
   )
 
 export const saveSachetType = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: { id?: string; values: SachetTypeInput }) => input)
+  .validator((input: { id?: string; values: SachetTypeInput }) => input)
   .handler(({ context, data }) =>
     action(async () =>
       toDto(
@@ -57,7 +57,7 @@ export const saveSachetType = createServerFn({ method: "POST" })
 
 export const toggleSachetType = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: { id: string; active: boolean }) => input)
+  .validator((input: { id: string; active: boolean }) => input)
   .handler(({ context, data }) =>
     action(async () => toDto(await setSachetTypeActive(context.appDb, context.tenant, data.id, data.active)))
   )

@@ -31,6 +31,7 @@ import {
   BellIcon,
   SettingsIcon,
   LogOutIcon,
+  ShieldCheckIcon,
 } from "lucide-react"
 
 import { ThemeToggle } from "@workspace/ui/components/theme-toggle"
@@ -41,12 +42,14 @@ import { authClient } from "@/lib/auth-client"
 
 export function NavUser({
   user,
+  isPlatformAdmin = false,
 }: {
   user: {
     name: string
     email: string
     avatar: string
   }
+  isPlatformAdmin?: boolean
 }) {
   const { isMobile } = useSidebar()
 
@@ -142,6 +145,18 @@ export function NavUser({
                 {t("user.upgrade")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
+
+            {isPlatformAdmin && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => navigate({ to: "/platform/questionnaire" })}>
+                    <ShieldCheckIcon />
+                    {t("platform.title")}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </>
+            )}
 
             <DropdownMenuSeparator />
 

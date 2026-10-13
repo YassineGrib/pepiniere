@@ -13,7 +13,7 @@ export const getLocale = createServerFn({ method: "GET" }).handler(
 )
 
 export const setLocale = createServerFn({ method: "POST" })
-  .inputValidator((locale: unknown) => {
+  .validator((locale: unknown) => {
     if (!isLocale(locale)) throw new Error("Unsupported locale")
     return locale
   })

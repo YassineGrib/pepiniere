@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/_admin'
+import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as AdminCalendarRouteImport } from './routes/_admin.calendar'
 import { Route as AdminDashboardRouteImport } from './routes/_admin.dashboard'
 import { Route as AdminReportsRouteImport } from './routes/_admin.reports'
@@ -28,6 +29,8 @@ import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activi
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
+import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -36,6 +39,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformRoute = PlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminCalendarRoute = AdminCalendarRouteImport.update({
@@ -123,9 +131,21 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlatformQuestionnaireIndexRoute =
+  PlatformQuestionnaireIndexRouteImport.update({
+    id: '/questionnaire/',
+    path: '/questionnaire/',
+    getParentRoute: () => PlatformRoute,
+  } as any)
+const PlatformQuestionnaireIdRoute = PlatformQuestionnaireIdRouteImport.update({
+  id: '/questionnaire/$id',
+  path: '/questionnaire/$id',
+  getParentRoute: () => PlatformRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/reports': typeof AdminReportsRoute
@@ -141,11 +161,14 @@ export interface FileRoutesByFullPath {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities/': typeof AdminActivitiesIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
+  '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/reports': typeof AdminReportsRoute
@@ -161,13 +184,16 @@ export interface FileRoutesByTo {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities': typeof AdminActivitiesIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
+  '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_admin': typeof AdminRouteWithChildren
+  '/platform': typeof PlatformRouteWithChildren
   '/_admin/calendar': typeof AdminCalendarRoute
   '/_admin/dashboard': typeof AdminDashboardRoute
   '/_admin/reports': typeof AdminReportsRoute
@@ -183,13 +209,16 @@ export interface FileRoutesById {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
+  '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/platform'
     | '/calendar'
     | '/dashboard'
     | '/reports'
@@ -205,11 +234,14 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/settings/$section'
     | '/api/auth/$'
+    | '/platform/questionnaire/$id'
     | '/activities/'
     | '/settings/'
+    | '/platform/questionnaire/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/platform'
     | '/calendar'
     | '/dashboard'
     | '/reports'
@@ -225,12 +257,15 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/settings/$section'
     | '/api/auth/$'
+    | '/platform/questionnaire/$id'
     | '/activities'
     | '/settings'
+    | '/platform/questionnaire'
   id:
     | '__root__'
     | '/'
     | '/_admin'
+    | '/platform'
     | '/_admin/calendar'
     | '/_admin/dashboard'
     | '/_admin/reports'
@@ -246,13 +281,16 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/_admin/settings/$section'
     | '/api/auth/$'
+    | '/platform/questionnaire/$id'
     | '/_admin/activities/'
     | '/_admin/settings/'
+    | '/platform/questionnaire/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
+  PlatformRoute: typeof PlatformRouteWithChildren
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthLoginRoute: typeof AuthLoginRoute
@@ -279,6 +317,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform': {
+      id: '/platform'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof PlatformRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_admin/calendar': {
@@ -400,6 +445,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/platform/questionnaire/': {
+      id: '/platform/questionnaire/'
+      path: '/questionnaire'
+      fullPath: '/platform/questionnaire/'
+      preLoaderRoute: typeof PlatformQuestionnaireIndexRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/questionnaire/$id': {
+      id: '/platform/questionnaire/$id'
+      path: '/questionnaire/$id'
+      fullPath: '/platform/questionnaire/$id'
+      preLoaderRoute: typeof PlatformQuestionnaireIdRouteImport
+      parentRoute: typeof PlatformRoute
+    }
   }
 }
 
@@ -425,9 +484,24 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface PlatformRouteChildren {
+  PlatformQuestionnaireIdRoute: typeof PlatformQuestionnaireIdRoute
+  PlatformQuestionnaireIndexRoute: typeof PlatformQuestionnaireIndexRoute
+}
+
+const PlatformRouteChildren: PlatformRouteChildren = {
+  PlatformQuestionnaireIdRoute: PlatformQuestionnaireIdRoute,
+  PlatformQuestionnaireIndexRoute: PlatformQuestionnaireIndexRoute,
+}
+
+const PlatformRouteWithChildren = PlatformRoute._addFileChildren(
+  PlatformRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
+  PlatformRoute: PlatformRouteWithChildren,
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthLoginRoute: AuthLoginRoute,

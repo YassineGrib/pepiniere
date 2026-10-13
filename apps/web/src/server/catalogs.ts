@@ -46,7 +46,7 @@ const toggleInput = z.object({ name: z.string().max(40), id: z.string().max(64),
 /** Rows of one catalog plus, for each reference field, the options of the referenced catalog. */
 export const getCatalog = createServerFn({ method: "GET" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => listInput.parse(input))
+  .validator((input: unknown) => listInput.parse(input))
   .handler(async ({ context, data }) => {
     const name = catalogName(data.name)
     const spec = CATALOGS[name]
@@ -81,7 +81,7 @@ export const getCatalog = createServerFn({ method: "GET" })
 
 export const saveCatalogRecord = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => saveInput.parse(input))
+  .validator((input: unknown) => saveInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<CatalogDto>> =>
       action(async () => {
@@ -95,7 +95,7 @@ export const saveCatalogRecord = createServerFn({ method: "POST" })
 
 export const toggleCatalogRecord = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => toggleInput.parse(input))
+  .validator((input: unknown) => toggleInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<CatalogDto>> =>
       action(async () =>

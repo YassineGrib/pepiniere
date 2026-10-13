@@ -8,7 +8,7 @@ const config = defineConfig({
   base: "/",
   resolve: { tsconfigPaths: true },
   plugins: [
-    devtools(),
+    devtools({ consolePiping: { enabled: false } }),
     tailwindcss(),
     tanstackStart(),
     viteReact(),

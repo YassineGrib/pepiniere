@@ -74,7 +74,7 @@ const idInput = z.object({ id: z.string().max(64) })
 
 export const getRecipes = createServerFn({ method: "GET" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => getRecipesInput.parse(input))
+  .validator((input: unknown) => getRecipesInput.parse(input))
   .handler(async ({ context, data }) => {
     let rows: RecipeRow[]
     try {
@@ -113,7 +113,7 @@ export const getRecipes = createServerFn({ method: "GET" })
 
 export const saveRecipe = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => saveInput.parse(input))
+  .validator((input: unknown) => saveInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<RecipeDto>> =>
       action(async () => {
@@ -126,7 +126,7 @@ export const saveRecipe = createServerFn({ method: "POST" })
 
 export const approveRecipeFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => idInput.parse(input))
+  .validator((input: unknown) => idInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<RecipeDto>> =>
       action(async () => toDto(await approveRecipe(context.appDb, context.tenant, data.id)))
@@ -134,7 +134,7 @@ export const approveRecipeFn = createServerFn({ method: "POST" })
 
 export const newRecipeVersionFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => idInput.parse(input))
+  .validator((input: unknown) => idInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<RecipeDto>> =>
       action(async () => toDto(await newRecipeVersion(context.appDb, context.tenant, data.id)))
@@ -142,7 +142,7 @@ export const newRecipeVersionFn = createServerFn({ method: "POST" })
 
 export const deleteRecipeFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => idInput.parse(input))
+  .validator((input: unknown) => idInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<{ id: string }>> =>
       action(async () => {

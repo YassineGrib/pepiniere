@@ -45,7 +45,7 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
-        <NavUser user={{ ...viewer.user, avatar: "" }} />
+        <NavUser user={{ ...viewer.user, avatar: "" }} isPlatformAdmin={viewer.isPlatformAdmin} />
       </SidebarFooter>
 
       <SidebarRail className="hover:bg-transparent hover:after:bg-transparent" />

@@ -90,7 +90,7 @@ const toggleInput = z.object({
 
 export const getCarePrograms = createServerFn({ method: "GET" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => getCareProgramsInput.parse(input))
+  .validator((input: unknown) => getCareProgramsInput.parse(input))
   .handler(async ({ context, data }) => {
     let rows: CareProgramRow[]
     try {
@@ -139,7 +139,7 @@ export const getCarePrograms = createServerFn({ method: "GET" })
 
 export const saveCareProgram = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => saveInput.parse(input))
+  .validator((input: unknown) => saveInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<CareProgramDto>> =>
       action(async () => {
@@ -152,7 +152,7 @@ export const saveCareProgram = createServerFn({ method: "POST" })
 
 export const setCareProgramActiveFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
-  .inputValidator((input: unknown) => toggleInput.parse(input))
+  .validator((input: unknown) => toggleInput.parse(input))
   .handler(
     ({ context, data }): Promise<ActionResult<CareProgramDto>> =>
       action(async () => {
