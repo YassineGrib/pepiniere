@@ -12,6 +12,7 @@ import {
   type RepeaterColumn,
 } from "@workspace/domain"
 import {
+  PermissionDeniedError,
   applyResponse,
   getLatestPublished,
   getResponse,
@@ -90,14 +91,30 @@ export type PlannedWriteDto =
   | {
       kind: "catalogCreate"
       catalog: string
+      input: Record<string, Json>
       values: Record<string, Json>
       questionKey: string
       row?: number
     }
 
+export type NeedsCompletionDto = {
+  questionKey: string
+  catalog: string
+  value: Json
+  errors: Record<string, string>
+}
+
+export type ConflictDto = {
+  key: string
+  questionKeys: string[]
+  values: Json[]
+}
+
 export type ApplyPlanDto = {
   writes: PlannedWriteDto[]
   rejected: { questionKey: string; row?: number; errors: Record<string, string> }[]
+  needsCompletion: NeedsCompletionDto[]
+  conflicts: ConflictDto[]
   manual: { questionKey: string; catalog: string }[]
   notes: { questionKey: string; value: Json }[]
   unchanged: { questionKey: string; detail: string }[]
@@ -113,6 +130,9 @@ export type QuestionnaireData = {
   template: TemplateDetailDto
   response: QuestionnaireResponseDto
   missingRequired: string[]
+  latestPublishedVersion: number
+  responseTemplateVersion: number
+  latestTemplate: TemplateDetailDto | null
 }
 
 export type QuestionnaireDataDto = QuestionnaireData
@@ -229,12 +249,24 @@ function toPlanDto(plan: ApplyPlan): ApplyPlanDto {
       return {
         kind: "catalogCreate",
         catalog: w.catalog,
+        input: toJsonRecord(w.input),
         values: toJsonRecord(w.values),
         questionKey: w.questionKey,
         row: w.row,
       }
     }),
     rejected: plan.rejected,
+    needsCompletion: plan.needsCompletion.map((nc) => ({
+      questionKey: nc.questionKey,
+      catalog: nc.catalog,
+      value: toJson(nc.value),
+      errors: nc.errors,
+    })),
+    conflicts: plan.conflicts.map((c) => ({
+      key: c.key,
+      questionKeys: c.questionKeys,
+      values: c.values.map(toJson),
+    })),
     manual: plan.manual,
     notes: plan.notes.map((n) => ({
       questionKey: n.questionKey,
@@ -268,10 +300,15 @@ const responseIdInput = z.object({
  * Returns the questionnaire template, the nursery's current response, and the keys of
  * any missing required questions. Resumes at the template used by the nursery's existing response,
  * or falls back to the latest published template.
+ * Requires settings.manage.
  */
 export const getQuestionnaireFn = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .handler(async ({ context }): Promise<QuestionnaireData> => {
+    if (!context.tenant.permissions.includes("settings.manage")) {
+      throw new Error("errors.permission")
+    }
+
     const [existing] = await runAsTenant(context.appDb, context.tenant, null, (tx) =>
       tx
         .select({ templateId: qResponses.templateId })
@@ -281,24 +318,28 @@ export const getQuestionnaireFn = createServerFn({ method: "GET" })
         .limit(1)
     )
 
+    const latest = await getLatestPublished(context.appDb)
+
     let template: TemplateDetail
     if (existing) {
       try {
         template = await getTemplate(context.appDb, existing.templateId)
       } catch {
-        const latest = await getLatestPublished(context.appDb)
         if (!latest) {
           throw new NotFoundError("errors.questionnaire.noPublished")
         }
         template = latest
       }
     } else {
-      const latest = await getLatestPublished(context.appDb)
       if (!latest) {
         throw new NotFoundError("errors.questionnaire.noPublished")
       }
       template = latest
     }
+
+    const latestPublishedVersion = latest ? latest.version : template.version
+    const responseTemplateVersion = template.version
+    const latestTemplate = latest && latest.id !== template.id ? toTemplateDto(latest) : null
 
     const response = await getResponse(context.appDb, context.tenant, template.id)
     const missing = missingRequired(template, response.answers)
@@ -307,12 +348,16 @@ export const getQuestionnaireFn = createServerFn({ method: "GET" })
       template: toTemplateDto(template),
       response: toResponseDto(response),
       missingRequired: missing,
+      latestPublishedVersion,
+      responseTemplateVersion,
+      latestTemplate,
     }
   })
 
 /**
  * Saves answers for a section of the questionnaire.
  * Partial answers are allowed (required questions are enforced on Apply).
+ * Requires settings.manage.
  */
 export const saveSectionAnswersFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
@@ -320,6 +365,9 @@ export const saveSectionAnswersFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<QuestionnaireResponseDto>> =>
       action(async () => {
+        if (!context.tenant.permissions.includes("settings.manage")) {
+          throw new PermissionDeniedError("settings.manage")
+        }
         const saved = await saveAnswers(
           context.appDb,
           context.tenant,
@@ -332,6 +380,7 @@ export const saveSectionAnswersFn = createServerFn({ method: "POST" })
 
 /**
  * Previews how the nursery's questionnaire answers will apply to Settings.
+ * Requires settings.manage.
  */
 export const previewApplyFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
@@ -339,6 +388,9 @@ export const previewApplyFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<PreviewApplyDataDto>> =>
       action(async () => {
+        if (!context.tenant.permissions.includes("settings.manage")) {
+          throw new PermissionDeniedError("settings.manage")
+        }
         const preview = await previewApply(context.appDb, context.tenant, data.responseId)
         const currentPolicies = await listPolicies(context.appDb, context.tenant)
         return toPreviewDto(preview, currentPolicies)
@@ -355,6 +407,9 @@ export const applyFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<ApplyPlanDto>> =>
       action(async () => {
+        if (!context.tenant.permissions.includes("settings.manage")) {
+          throw new PermissionDeniedError("settings.manage")
+        }
         const plan = await applyResponse(context.appDb, context.tenant, data.responseId)
         return toPlanDto(plan)
       })

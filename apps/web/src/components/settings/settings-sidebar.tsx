@@ -137,6 +137,9 @@ export function SettingsSidebar({ activeSection }: { activeSection: SettingSecti
       <div className="flex flex-row gap-1 border-b pb-2 sm:flex-col sm:gap-6 sm:border-none sm:pb-0">
         {navGroups.map((group) => {
           const visibleItems = group.items.filter((item) => {
+            if (item.id === "questionnaire") {
+              return viewer.permissions.includes("settings.manage")
+            }
             const catalog = SECTION_CATALOG[item.id]
             if (!catalog) return true
             const spec = CATALOGS[catalog]

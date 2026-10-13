@@ -36,6 +36,7 @@ import {
   type ApplyPlanDto,
   type PlannedWriteDto,
   type PreviewApplyDataDto,
+  type QuestionDetailDto,
   type TemplateDetailDto,
 } from "@/server/questionnaire"
 
@@ -43,7 +44,7 @@ export type ApplyPreviewProps = {
   template: TemplateDetailDto
   responseId: string
   onBack?: () => void
-  onApplied?: () => void
+  onApplied?: (plan: ApplyPlanDto) => void
 }
 
 type ToastState = { type: "success" | "error"; message: string } | null
@@ -67,19 +68,119 @@ export function ApplyPreview({
 
   // Map question key to question detail
   const questionMap = useMemo(() => {
-    const map = new Map<string, { labelAr: string; labelFr: string }>()
+    const map = new Map<string, QuestionDetailDto>()
     for (const section of template.sections) {
       for (const q of section.questions) {
-        map.set(q.key, { labelAr: q.labelAr, labelFr: q.labelFr })
+        map.set(q.key, q)
       }
     }
     return map
+  }, [template])
+
+  const areaQuestion = useMemo(() => {
+    for (const section of template.sections) {
+      for (const q of section.questions) {
+        if (q.binding?.target === "tenant" && q.binding.field === "area") {
+          return q
+        }
+      }
+    }
+    return null
   }, [template])
 
   const getQuestionLabel = (key: string): string => {
     const q = questionMap.get(key)
     if (!q) return key
     return locale === "ar" ? q.labelAr : q.labelFr
+  }
+
+  const getRejectedFieldLabel = (questionKey: string, field: string): string => {
+    const q = questionMap.get(questionKey)
+    if (!q || !q.columns) return field
+
+    let colKey: string | undefined
+    if (q.binding?.target === "catalog" && q.binding.mode === "rows" && q.binding.fieldMap) {
+      for (const [cKey, targetField] of Object.entries(q.binding.fieldMap)) {
+        if (targetField === field) {
+          colKey = cKey
+          break
+        }
+      }
+    }
+    if (!colKey) {
+      colKey = field
+    }
+
+    const col = q.columns.find((c) => c.key === colKey)
+    if (col) {
+      return locale === "ar" ? col.labelAr : col.labelFr
+    }
+
+    return field
+  }
+
+  const getCatalogSectionLabel = (catalog: string): string => {
+    switch (catalog) {
+      case "sachet_types":
+        return t("settings.sections.sachetTypes")
+      case "tree_species":
+        return t("settings.sections.species")
+      case "seed_profiles":
+        return t("settings.sections.seedProfiles")
+      case "materials":
+      case "raw_materials":
+        return t("settings.sections.materials")
+      case "wage_rules":
+        return t("settings.sections.wageRules")
+      case "locations":
+        return t("settings.sections.locations")
+      case "quality_criteria":
+        return t("settings.sections.qualityCriteria")
+      case "treatments":
+      case "treatment_protocols":
+        return t("settings.sections.treatments")
+      case "soil_recipes":
+        return t("settings.sections.recipes")
+      case "care_programs":
+        return t("settings.sections.carePrograms")
+      case "price_lists":
+        return t("settings.sections.priceLists")
+      default:
+        return catalog
+    }
+  }
+
+  const getCatalogSectionParam = (
+    catalog: string
+  ): "sachet-types" | "species" | "seed-profiles" | "materials" | "wage-rules" | "locations" | "quality-criteria" | "treatments" | "recipes" | "care-programs" | "price-lists" | "policies" => {
+    switch (catalog) {
+      case "sachet_types":
+        return "sachet-types"
+      case "tree_species":
+        return "species"
+      case "seed_profiles":
+        return "seed-profiles"
+      case "materials":
+      case "raw_materials":
+        return "materials"
+      case "wage_rules":
+        return "wage-rules"
+      case "locations":
+        return "locations"
+      case "quality_criteria":
+        return "quality-criteria"
+      case "treatments":
+      case "treatment_protocols":
+        return "treatments"
+      case "soil_recipes":
+        return "recipes"
+      case "care_programs":
+        return "care-programs"
+      case "price_lists":
+        return "price-lists"
+      default:
+        return "policies"
+    }
   }
 
   const loadPreview = async () => {
@@ -108,9 +209,12 @@ export function ApplyPreview({
         applyFn({ data: { responseId } })
       )
       if (res.ok) {
-        setToast({ type: "success", message: t("questionnaire.toasts.applied") })
+        setToast({
+          type: "success",
+          message: t("questionnaire.appliedWithCounts", { count: res.data.writes.length }),
+        })
         await router.invalidate()
-        onApplied?.()
+        onApplied?.(res.data)
       } else {
         const msg = res.error.fieldErrors?.answers ?? res.error.key
         setToast({
@@ -180,7 +284,7 @@ export function ApplyPreview({
               : t("errors.unexpected")}
           </h3>
           <Button type="button" variant="outline" size="sm" onClick={loadPreview} className="mt-4">
-            {t("questionnaire.preview.applyButton")}
+            {t("questionnaire.retry")}
           </Button>
         </CardContent>
       </Card>
@@ -273,11 +377,7 @@ export function ApplyPreview({
                 {Array.from(catalogGroups.entries()).map(([catalogName, writes]) => (
                   <div key={catalogName} className="rounded-lg border p-3">
                     <p className="text-xs font-semibold text-primary">
-                      {catalogName === "sachet_types"
-                        ? t("settings.sections.sachetTypes")
-                        : catalogName === "tree_species"
-                          ? t("settings.sections.species")
-                          : catalogName}
+                      {getCatalogSectionLabel(catalogName)}
                     </p>
                     <ul className="mt-2 space-y-1.5 text-xs">
                       {writes.map((w, idx) => {
@@ -368,21 +468,32 @@ export function ApplyPreview({
                 {t("questionnaire.preview.nurseryDetails")}
               </h4>
               <div className="space-y-2">
-                {tenantWrites.map((tw) => (
-                  <div
-                    key={tw.field}
-                    className="flex items-center justify-between rounded-lg border p-3 text-xs"
-                  >
-                    <span className="font-semibold">
-                      {tw.field === "name" ? t("auth.register.nurseryName") : t("settings.sections.locations")}
-                    </span>
-                    <span className="font-mono font-medium text-primary">
-                      {tw.field === "area" && typeof tw.value === "number"
-                        ? `${formatNumber(tw.value, locale)} m²`
-                        : String(tw.value)}
-                    </span>
-                  </div>
-                ))}
+                {tenantWrites.map((tw) => {
+                  let label = ""
+                  let displayValue = ""
+                  if (tw.field === "area") {
+                    label = t("questionnaire.area")
+                    const unit = areaQuestion?.unit || "ha"
+                    const valFormatted =
+                      typeof tw.value === "number"
+                        ? formatNumber(tw.value, locale)
+                        : String(tw.value ?? "")
+                    displayValue = `${valFormatted} ${unit}`.trim()
+                  } else {
+                    label = t("auth.register.nurseryName")
+                    displayValue = String(tw.value ?? "")
+                  }
+
+                  return (
+                    <div
+                      key={tw.field}
+                      className="flex items-center justify-between rounded-lg border p-3 text-xs"
+                    >
+                      <span className="font-semibold">{label}</span>
+                      <span className="font-mono font-medium text-primary">{displayValue}</span>
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}
@@ -416,7 +527,9 @@ export function ApplyPreview({
                     <ul className="mt-1.5 space-y-1 text-destructive">
                       {Object.entries(rej.errors).map(([field, errKey]) => (
                         <li key={field} className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px]">{field}:</span>
+                          <span className="font-medium text-[11px]">
+                            {getRejectedFieldLabel(rej.questionKey, field)}:
+                          </span>
                           <span>
                             {errKey.startsWith("errors.") ? t(errKey as MessageKey) : errKey}
                           </span>
@@ -429,22 +542,20 @@ export function ApplyPreview({
             </div>
           )}
 
-          {/* Enter in Settings (Manual items) */}
-          {plan.manual.length > 0 && (
+          {/* Enter in Settings (Manual items & Needs completion) */}
+          {(plan.manual.length > 0 || plan.needsCompletion.length > 0) && (
             <div className="space-y-3">
               <h4 className="border-b pb-2 text-sm font-semibold text-foreground">
                 {t("questionnaire.preview.manualSettings")}
               </h4>
               <div className="space-y-2">
                 {plan.manual.map((m, idx) => {
-                  const targetLabel =
-                    m.catalog === "soil_recipes"
-                      ? t("settings.sections.recipes")
-                      : t("settings.sections.carePrograms")
+                  const targetLabel = getCatalogSectionLabel(m.catalog)
+                  const targetParam = getCatalogSectionParam(m.catalog)
 
                   return (
                     <div
-                      key={idx}
+                      key={`manual-${m.catalog}-${idx}`}
                       className="flex flex-col gap-2 rounded-lg border bg-muted/20 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div>
@@ -453,13 +564,119 @@ export function ApplyPreview({
                       </div>
                       <Link
                         to="/settings/$section"
-                        params={{ section: m.catalog === "soil_recipes" ? "recipes" : "care-programs" }}
+                        params={{ section: targetParam }}
                         className="inline-flex items-center gap-1.5 text-primary hover:underline"
                       >
                         <Settings className="size-3.5" />
                         <span>{t("questionnaire.preview.enterInSettings")}</span>
                         <ExternalLink className="size-3" />
                       </Link>
+                    </div>
+                  )
+                })}
+
+                {plan.needsCompletion.map((nc, idx) => {
+                  const targetLabel = getCatalogSectionLabel(nc.catalog)
+                  const targetParam = getCatalogSectionParam(nc.catalog)
+                  const valStr =
+                    typeof nc.value === "object" && nc.value !== null
+                      ? JSON.stringify(nc.value)
+                      : String(nc.value ?? "")
+
+                  return (
+                    <div
+                      key={`needs-${nc.catalog}-${nc.questionKey}-${idx}`}
+                      className="flex flex-col gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs sm:flex-row sm:items-start sm:justify-between"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <p className="font-semibold">{getQuestionLabel(nc.questionKey)}</p>
+                          <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
+                            {targetLabel}
+                          </Badge>
+                        </div>
+                        {valStr && (
+                          <p className="font-mono text-muted-foreground">{valStr}</p>
+                        )}
+                        <ul className="space-y-0.5 text-destructive">
+                          {Object.entries(nc.errors).map(([field, errKey]) => (
+                            <li key={field} className="flex items-center gap-1">
+                              <span className="font-mono text-[10px]">{field}:</span>
+                              <span>
+                                {errKey.startsWith("errors.") ? t(errKey as MessageKey) : errKey}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <Link
+                        to="/settings/$section"
+                        params={{ section: targetParam }}
+                        className="inline-flex items-center gap-1.5 text-primary hover:underline shrink-0 pt-1 sm:pt-0"
+                      >
+                        <Settings className="size-3.5" />
+                        <span>{t("questionnaire.preview.enterInSettings")}</span>
+                        <ExternalLink className="size-3" />
+                      </Link>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Conflicts Bucket */}
+          {plan.conflicts.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between border-b pb-2">
+                <div className="space-y-0.5">
+                  <h4 className="text-sm font-semibold text-destructive">
+                    {t("questionnaire.conflicts")}
+                  </h4>
+                  <p className="text-xs text-muted-foreground">
+                    {t("questionnaire.conflictsDescription")}
+                  </p>
+                </div>
+                <Badge variant="destructive" className="text-xs">
+                  {plan.conflicts.length}
+                </Badge>
+              </div>
+
+              <div className="space-y-2">
+                {plan.conflicts.map((c) => {
+                  const policyLabelKey = `settings.policies.${c.key}.label` as MessageKey
+                  let polLabel = c.key
+                  try {
+                    const trans = t(policyLabelKey)
+                    if (trans && trans !== policyLabelKey) polLabel = trans
+                  } catch {
+                    // fallback
+                  }
+
+                  return (
+                    <div
+                      key={`conflict-${c.key}`}
+                      className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>{polLabel}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">{c.key}</span>
+                      </div>
+                      <div className="mt-2 space-y-1.5">
+                        {c.questionKeys.map((qKey, qIdx) => {
+                          const val = c.values[qIdx]
+                          const formattedVal = formatPolicyValue(c.key, val)
+                          return (
+                            <div
+                              key={`conflict-row-${c.key}-${qKey}-${qIdx}`}
+                              className="flex items-center justify-between rounded bg-background/50 px-2 py-1"
+                            >
+                              <span className="text-muted-foreground">{getQuestionLabel(qKey)}</span>
+                              <span className="font-medium text-destructive">{formattedVal}</span>
+                            </div>
+                          )
+                        })}
+                      </div>
                     </div>
                   )
                 })}

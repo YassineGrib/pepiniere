@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate, useRouteContext } from "@tanstack/react-router"
 import {
   Calendar,
   CheckCircle2,
@@ -9,6 +9,7 @@ import {
   HelpCircle,
   Loader2,
   RefreshCw,
+  ShieldAlert,
   Sparkles,
 } from "lucide-react"
 
@@ -43,6 +44,7 @@ import {
 import { ApplyPreview } from "@/components/questionnaire/apply-preview"
 import {
   getQuestionnaireFn,
+  saveSectionAnswersFn,
   type Json,
   type QuestionDetailDto,
   type QuestionnaireData,
@@ -57,13 +59,22 @@ function isValueEmpty(val: unknown): boolean {
 
 export function QuestionnaireSettings() {
   const { t, locale } = useI18n()
+  const navigate = useNavigate()
+  const { viewer } = useRouteContext({ from: "/_admin" })
+  const canManage = viewer.permissions.includes("settings.manage")
 
   const [loading, setLoading] = useState(true)
   const [data, setData] = useState<QuestionnaireData | null>(null)
   const [errorKey, setErrorKey] = useState<string | null>(null)
   const [reapplyOpen, setReapplyOpen] = useState(false)
+  const [upgrading, setUpgrading] = useState(false)
+  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null)
 
   const loadData = async () => {
+    if (!canManage) {
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setErrorKey(null)
     try {
@@ -79,7 +90,19 @@ export function QuestionnaireSettings() {
 
   useEffect(() => {
     void loadData()
-  }, [])
+  }, [canManage])
+
+  if (!canManage) {
+    return (
+      <Card>
+        <CardContent className="py-12 text-center">
+          <ShieldAlert className="mx-auto size-10 text-muted-foreground" />
+          <h3 className="mt-3 text-base font-semibold">{t("questionnaire.noAccess")}</h3>
+          <p className="mt-1 text-xs text-muted-foreground">{t("questionnaire.noAccessDescription")}</p>
+        </CardContent>
+      </Card>
+    )
+  }
 
   if (loading) {
     return (
@@ -108,7 +131,37 @@ export function QuestionnaireSettings() {
   const { template, response } = data
   const answers = response.answers ?? {}
   const hasAnswers = Object.keys(answers).length > 0
+  const hasResponse = Boolean(response.id)
   const isApplied = response.status === "applied" && Boolean(response.appliedAt)
+  const isNewerAvailable =
+    data.latestPublishedVersion > data.responseTemplateVersion && Boolean(data.latestTemplate)
+
+  const handleAnswerNewQuestions = async () => {
+    if (!data.latestTemplate) return
+    setUpgrading(true)
+    try {
+      const newKeys = new Set(
+        data.latestTemplate.sections.flatMap((s) => s.questions.map((q) => q.key))
+      )
+      const prefilledAnswers: Record<string, Json> = {}
+      for (const [k, v] of Object.entries(answers)) {
+        if (newKeys.has(k)) {
+          prefilledAnswers[k] = v
+        }
+      }
+      await saveSectionAnswersFn({
+        data: {
+          templateId: data.latestTemplate.id,
+          answers: prefilledAnswers,
+        },
+      })
+      void navigate({ to: "/onboarding/questionnaire" })
+    } catch (err) {
+      console.error("[questionnaire-settings] failed to start newer template response:", err)
+    } finally {
+      setUpgrading(false)
+    }
+  }
 
   const renderAnswerValue = (q: QuestionDetailDto) => {
     const val = answers[q.key]
@@ -195,7 +248,18 @@ export function QuestionnaireSettings() {
                     const cVal = row[col.key]
                     let cellDisplay = "—"
                     if (col.type === "boolean") {
-                      cellDisplay = cVal ? t("questionnaire.yes") : t("questionnaire.no")
+                      if (cVal === true) {
+                        cellDisplay = t("questionnaire.yes")
+                      } else if (cVal === false) {
+                        cellDisplay = t("questionnaire.no")
+                      } else {
+                        cellDisplay = t("questionnaire.notAnswered")
+                      }
+                    } else if (col.type === "number") {
+                      if (cVal !== null && cVal !== undefined && cVal !== "") {
+                        const num = typeof cVal === "number" ? cVal : Number(cVal)
+                        cellDisplay = Number.isNaN(num) ? String(cVal) : formatNumber(num, locale)
+                      }
                     } else if (col.type === "choice") {
                       const opt = (col.options ?? []).find((o: QuestionOption) => o.value === cVal)
                       cellDisplay = opt ? (locale === "ar" ? opt.labelAr : opt.labelFr) : String(cVal ?? "—")
@@ -229,6 +293,66 @@ export function QuestionnaireSettings() {
 
   return (
     <div className="space-y-6">
+      {/* Toast Alert */}
+      {toast && (
+        <div
+          role="status"
+          className={cn(
+            "flex items-center justify-between rounded-lg border p-4 text-sm",
+            toast.type === "success"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              : "border-destructive/30 bg-destructive/10 text-destructive"
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="size-4 shrink-0" />
+            <span>{toast.message}</span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-auto p-1 text-xs"
+            onClick={() => setToast(null)}
+          >
+            ×
+          </Button>
+        </div>
+      )}
+
+      {/* Newer Version Available Card */}
+      {isNewerAvailable && (
+        <Card className="border-primary/30 bg-primary/5">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-4">
+            <div className="flex items-center gap-3">
+              <Sparkles className="size-5 text-primary shrink-0" />
+              <div>
+                <p className="text-sm font-semibold">
+                  {t("questionnaire.newerVersionAvailable", {
+                    version: data.latestPublishedVersion,
+                  })}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t("questionnaire.answerNewQuestions")}
+                </p>
+              </div>
+            </div>
+            <Button
+              size="sm"
+              disabled={upgrading}
+              onClick={() => void handleAnswerNewQuestions()}
+              className="gap-1.5 shrink-0"
+            >
+              {upgrading ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="size-3.5" />
+              )}
+              <span>{t("questionnaire.answerNewQuestions")}</span>
+            </Button>
+          </CardHeader>
+        </Card>
+      )}
+
       {/* Overview Card */}
       <Card>
         <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -278,14 +402,16 @@ export function QuestionnaireSettings() {
               <ExternalLink className="size-3" />
             </Link>
 
-            <Button
-              size="sm"
-              onClick={() => setReapplyOpen(true)}
-              className="gap-1.5 text-xs"
-            >
-              <RefreshCw className="size-3.5" />
-              <span>{t("questionnaire.reapply")}</span>
-            </Button>
+            {hasResponse && (
+              <Button
+                size="sm"
+                onClick={() => setReapplyOpen(true)}
+                className="gap-1.5 text-xs"
+              >
+                <RefreshCw className="size-3.5" />
+                <span>{t("questionnaire.reapply")}</span>
+              </Button>
+            )}
           </div>
         </CardHeader>
       </Card>
@@ -364,8 +490,12 @@ export function QuestionnaireSettings() {
             template={template}
             responseId={response.id ?? ""}
             onBack={() => setReapplyOpen(false)}
-            onApplied={() => {
+            onApplied={(plan) => {
               setReapplyOpen(false)
+              setToast({
+                type: "success",
+                message: t("questionnaire.appliedWithCounts", { count: plan.writes.length }),
+              })
               void loadData()
             }}
           />

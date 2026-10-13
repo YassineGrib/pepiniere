@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { Switch } from "@workspace/ui/components/switch"
 import {
   Table,
   TableBody,
@@ -53,7 +52,7 @@ export function RepeaterField({
     const newRow: Record<string, Json> = {}
     for (const col of columns) {
       if (col.type === "boolean") {
-        newRow[col.key] = false
+        newRow[col.key] = null
       } else {
         newRow[col.key] = ""
       }
@@ -217,13 +216,40 @@ export function RepeaterField({
                           )}
 
                           {col.type === "boolean" && (
-                            <div className="flex h-8 items-center">
-                              <Switch
-                                checked={Boolean(cellValue)}
-                                onCheckedChange={(checked) =>
-                                  updateCell(rIndex, col.key, checked)
-                                }
-                              />
+                            <div className="inline-flex rounded border bg-muted/30 p-0.5 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() => updateCell(rIndex, col.key, true)}
+                                className={`rounded px-1.5 py-0.5 font-medium transition-colors ${
+                                  cellValue === true
+                                    ? "bg-primary text-primary-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                {t("questionnaire.yes")}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateCell(rIndex, col.key, false)}
+                                className={`rounded px-1.5 py-0.5 font-medium transition-colors ${
+                                  cellValue === false
+                                    ? "bg-primary text-primary-foreground shadow-xs"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                {t("questionnaire.no")}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateCell(rIndex, col.key, null)}
+                                className={`rounded px-1.5 py-0.5 font-medium transition-colors ${
+                                  cellValue === null || cellValue === undefined || cellValue === ""
+                                    ? "bg-background text-foreground shadow-xs font-semibold"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                {t("questionnaire.notAnswered")}
+                              </button>
                             </div>
                           )}
 

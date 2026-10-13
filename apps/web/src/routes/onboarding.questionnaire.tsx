@@ -23,6 +23,7 @@ export const Route = createFileRoute("/onboarding/questionnaire")({
     const viewer = await getViewer()
     if (viewer.status === "anonymous") throw redirect({ to: "/auth/login" })
     if (viewer.status === "needs-nursery") throw redirect({ to: "/onboarding/nursery" })
+    if (!viewer.permissions.includes("settings.manage")) throw redirect({ to: "/dashboard" })
     return { viewer }
   },
   loader: async (): Promise<{ data: QuestionnaireData | null; errorKey: string | null }> => {

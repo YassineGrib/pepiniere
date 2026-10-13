@@ -2,6 +2,7 @@ import { useState, useTransition } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from "lucide-react"
 
+import { valuesEqual } from "@workspace/domain"
 import { dirOf, type MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 import { Button } from "@workspace/ui/components/button"
@@ -25,6 +26,13 @@ export type WizardProps = {
   onResponseUpdated?: (response: QuestionnaireResponseDto) => void
 }
 
+function isAnswered(val: unknown): boolean {
+  if (val === null || val === undefined) return false
+  if (typeof val === "string") return val.trim().length > 0
+  if (Array.isArray(val)) return val.length > 0
+  return true
+}
+
 function findStartingSection(
   template: TemplateDetailDto,
   answers: Record<string, Json>,
@@ -38,30 +46,30 @@ function findStartingSection(
     return initialIndex
   }
 
+  // 1. Open first section with an unanswered required question
   for (let sIdx = 0; sIdx < template.sections.length; sIdx++) {
     const section = template.sections[sIdx]
     if (!section) continue
     for (const q of section.questions) {
       if (!q.required || q.type === "file") continue
-      const val = answers[q.key]
-      if (
-        val === null ||
-        val === undefined ||
-        (typeof val === "string" && val.trim() === "") ||
-        (Array.isArray(val) && val.length === 0)
-      ) {
+      if (!isAnswered(answers[q.key])) {
         return sIdx
       }
     }
   }
-  return 0
-}
 
-function isAnswered(val: unknown): boolean {
-  if (val === null || val === undefined) return false
-  if (typeof val === "string") return val.trim().length > 0
-  if (Array.isArray(val)) return val.length > 0
-  return true
+  // 2. When no required question is unanswered, open the first section with no answers at all
+  for (let sIdx = 0; sIdx < template.sections.length; sIdx++) {
+    const section = template.sections[sIdx]
+    if (!section || section.questions.length === 0) continue
+    const hasAnyAnswer = section.questions.some((q) => isAnswered(answers[q.key]))
+    if (!hasAnyAnswer) {
+      return sIdx
+    }
+  }
+
+  // 3. Fallback to section 0
+  return 0
 }
 
 export function QuestionnaireWizard({
@@ -80,6 +88,7 @@ export function QuestionnaireWizard({
     findStartingSection(template, initialResponse.answers, initialSectionIndex)
   )
   const [answers, setAnswers] = useState<Record<string, Json>>(initialResponse.answers)
+  const [savedAnswers, setSavedAnswers] = useState<Record<string, Json>>(initialResponse.answers)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [generalError, setGeneralError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -89,6 +98,12 @@ export function QuestionnaireWizard({
   if (!currentSection) return null
 
   const isLastSection = currentSectionIndex === sections.length - 1
+
+  const isSectionDirty = (secIndex: number = currentSectionIndex): boolean => {
+    const sec = sections[secIndex]
+    if (!sec) return false
+    return sec.questions.some((q) => !valuesEqual(answers[q.key], savedAnswers[q.key]))
+  }
 
   const handleFieldChange = (key: string, val: Json) => {
     setAnswers((prev) => ({ ...prev, [key]: val }))
@@ -101,25 +116,16 @@ export function QuestionnaireWizard({
     }
   }
 
-  const handlePrevious = () => {
-    if (currentSectionIndex > 0) {
-      setCurrentSectionIndex((prev) => prev - 1)
-      setGeneralError(null)
-    }
-  }
-
-  const handleDoItLater = () => {
-    if (onDoItLater) {
-      onDoItLater()
-    } else {
-      void navigate({ to: "/dashboard" })
-    }
-  }
-
-  const handleSaveAndContinue = () => {
+  const saveCurrentSectionAndProceed = (
+    onSuccess: (updatedAnswers: Record<string, Json>) => void
+  ) => {
     setGeneralError(null)
 
-    // Gather answers for the questions in this current section
+    if (!isSectionDirty()) {
+      onSuccess(answers)
+      return
+    }
+
     const sectionAnswers: Record<string, Json> = {}
     for (const q of currentSection.questions) {
       const val = answers[q.key]
@@ -145,9 +151,30 @@ export function QuestionnaireWizard({
         return
       }
 
-      // Update response state
-      setAnswers(res.data.answers)
-      onResponseUpdated?.(res.data)
+      // Merge ONLY the saved section's keys from the server response into local state
+      const mergedAnswers: Record<string, Json> = { ...answers }
+      for (const q of currentSection.questions) {
+        if (Object.hasOwn(res.data.answers, q.key)) {
+          mergedAnswers[q.key] = res.data.answers[q.key]
+        }
+      }
+
+      setAnswers(mergedAnswers)
+      setSavedAnswers((prev) => {
+        const next = { ...prev }
+        for (const q of currentSection.questions) {
+          if (Object.hasOwn(res.data.answers, q.key)) {
+            next[q.key] = res.data.answers[q.key]
+          }
+        }
+        return next
+      })
+
+      const updatedResponse: QuestionnaireResponseDto = {
+        ...res.data,
+        answers: mergedAnswers,
+      }
+      onResponseUpdated?.(updatedResponse)
 
       // Clear errors for this section
       setFieldErrors((prev) => {
@@ -162,12 +189,51 @@ export function QuestionnaireWizard({
         return next
       })
 
-      if (isLastSection) {
-        onComplete?.(res.data.answers)
+      onSuccess(mergedAnswers)
+    })
+  }
+
+  const handlePrevious = () => {
+    if (currentSectionIndex > 0) {
+      saveCurrentSectionAndProceed(() => {
+        setCurrentSectionIndex((prev) => prev - 1)
+        setGeneralError(null)
+      })
+    }
+  }
+
+  const handleSelectSection = (targetIdx: number) => {
+    if (targetIdx === currentSectionIndex) return
+    saveCurrentSectionAndProceed(() => {
+      setCurrentSectionIndex(targetIdx)
+      setGeneralError(null)
+    })
+  }
+
+  const handleDoItLater = () => {
+    saveCurrentSectionAndProceed(() => {
+      if (onDoItLater) {
+        onDoItLater()
       } else {
-        setCurrentSectionIndex((prev) => prev + 1)
+        void navigate({ to: "/dashboard" })
       }
     })
+  }
+
+  const handleReviewAndApply = () => {
+    saveCurrentSectionAndProceed((updated) => {
+      onComplete?.(updated)
+    })
+  }
+
+  const handleSaveAndContinue = () => {
+    if (isLastSection) {
+      handleReviewAndApply()
+    } else {
+      saveCurrentSectionAndProceed(() => {
+        setCurrentSectionIndex((prev) => prev + 1)
+      })
+    }
   }
 
   const sectionTitle = locale === "ar" ? currentSection.titleAr : currentSection.titleFr
@@ -185,7 +251,20 @@ export function QuestionnaireWizard({
               total: sections.length,
             })}
           </span>
-          <span>{Math.round(((currentSectionIndex + 1) / sections.length) * 100)}%</span>
+          <div className="flex items-center gap-3">
+            <span>{Math.round(((currentSectionIndex + 1) / sections.length) * 100)}%</span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleReviewAndApply}
+              disabled={pending}
+              className="gap-1.5 text-xs h-7"
+            >
+              {pending && <Loader2 className="size-3 animate-spin" />}
+              <span>{t("questionnaire.reviewAndApply")}</span>
+            </Button>
+          </div>
         </div>
 
         {/* Progress bar */}
@@ -211,10 +290,8 @@ export function QuestionnaireWizard({
               <button
                 key={sec.id}
                 type="button"
-                onClick={() => {
-                  setCurrentSectionIndex(idx)
-                  setGeneralError(null)
-                }}
+                onClick={() => handleSelectSection(idx)}
+                disabled={pending}
                 className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                   isCurrent
                     ? "bg-primary text-primary-foreground"

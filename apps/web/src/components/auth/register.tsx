@@ -10,6 +10,7 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { authClient } from "@/lib/auth-client"
 import { nurserySlug } from "@/lib/slug"
+import { getViewer } from "@/server/tenant"
 
 import { pressable } from "../landing/motion"
 import { AuthMessage, AuthShell, PasswordToggle } from "./auth-shell"
@@ -52,7 +53,13 @@ export function Register() {
         name: field("nursery"),
         slug: nurserySlug(field("nursery")),
       })
-      await navigate({ to: nursery.error ? "/onboarding/nursery" : "/onboarding/questionnaire" })
+      if (nursery.error) {
+        await navigate({ to: "/onboarding/nursery" })
+      } else {
+        const viewer = await getViewer()
+        const canManage = viewer.status === "ready" && viewer.permissions.includes("settings.manage")
+        await navigate({ to: canManage ? "/onboarding/questionnaire" : "/dashboard" })
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : t("auth.register.failed"))
     } finally {

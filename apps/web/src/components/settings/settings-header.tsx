@@ -7,33 +7,49 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { getQuestionnaireFn, type QuestionnaireData } from "@/server/questionnaire"
 
+let bannerVisitCache: {
+  tenantId: string
+  show: boolean
+} | null = null
+
 export function SettingsHeader() {
   const { t, locale } = useI18n()
   const { viewer } = useRouteContext({ from: "/_admin" })
   const isRtl = dirOf(locale) === "rtl"
 
   const canManage = viewer.permissions.includes("settings.manage")
-  const [showBanner, setShowBanner] = useState(false)
+  const [showBanner, setShowBanner] = useState<boolean>(() => {
+    if (bannerVisitCache && bannerVisitCache.tenantId === viewer.tenant.id) {
+      return bannerVisitCache.show
+    }
+    return false
+  })
 
   useEffect(() => {
     if (!canManage) return
+    if (bannerVisitCache && bannerVisitCache.tenantId === viewer.tenant.id) {
+      setShowBanner(bannerVisitCache.show)
+      return
+    }
 
     let cancelled = false
     getQuestionnaireFn()
       .then((data: QuestionnaireData) => {
         if (cancelled) return
-        if (data.response.status !== "applied" || !data.response.appliedAt) {
-          setShowBanner(true)
-        }
+        const shouldShow = data.response.status !== "applied" || !data.response.appliedAt
+        bannerVisitCache = { tenantId: viewer.tenant.id, show: shouldShow }
+        setShowBanner(shouldShow)
       })
-      .catch(() => {
-        // No published questionnaire or network error; don't show banner
+      .catch((err) => {
+        console.error("[settings-header] questionnaire check failed:", err)
+        bannerVisitCache = { tenantId: viewer.tenant.id, show: false }
+        setShowBanner(false)
       })
 
     return () => {
       cancelled = true
     }
-  }, [canManage])
+  }, [canManage, viewer.tenant.id])
 
   return (
     <div className="flex flex-col gap-4">

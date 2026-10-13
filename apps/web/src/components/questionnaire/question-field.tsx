@@ -14,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
 
 import type { Json, QuestionDetailDto } from "@/server/questionnaire"
@@ -173,15 +172,40 @@ export function QuestionField({
       )}
 
       {question.type === "boolean" && (
-        <div className="flex items-center gap-3 pt-1">
-          <Switch
-            id={`q-${question.key}`}
-            checked={Boolean(value)}
-            onCheckedChange={(checked) => onChange(checked)}
-          />
-          <Label htmlFor={`q-${question.key}`} className="cursor-pointer text-xs font-normal">
-            {value ? t("questionnaire.yes") : t("questionnaire.no")}
-          </Label>
+        <div className="inline-flex rounded-lg border bg-muted/40 p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => onChange(true)}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${
+              value === true
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("questionnaire.yes")}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(false)}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${
+              value === false
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("questionnaire.no")}
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${
+              value === null || value === undefined
+                ? "bg-background text-foreground shadow-xs font-semibold"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t("questionnaire.notAnswered")}
+          </button>
         </div>
       )}
 
