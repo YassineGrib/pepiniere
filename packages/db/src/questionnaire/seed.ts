@@ -1,0 +1,107 @@
+import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
+
+import type { QuestionBinding, QuestionOption, QuestionType, RepeaterColumn } from "@workspace/domain"
+
+import type { Db } from "../client.ts"
+import { qQuestions, qSections, questionnaireTemplates } from "../schema.ts"
+
+type SeedV1Question = {
+  key: string
+  type: QuestionType
+  labelAr: string
+  labelFr: string
+  helpAr?: string | null
+  helpFr?: string | null
+  required: boolean
+  unit?: string | null
+  options?: QuestionOption[] | null
+  columns?: RepeaterColumn[] | null
+  binding?: QuestionBinding | null
+  position: number
+}
+
+type SeedV1Section = {
+  position: number
+  titleAr: string
+  titleFr: string
+  descriptionAr?: string | null
+  descriptionFr?: string | null
+  questions: SeedV1Question[]
+}
+
+type SeedV1Data = {
+  version: number
+  titleAr: string
+  titleFr: string
+  sections: SeedV1Section[]
+}
+
+const seedPath = fileURLToPath(new URL("./seed-v1.json", import.meta.url))
+const seedData = JSON.parse(readFileSync(seedPath, "utf-8")) as SeedV1Data
+
+export async function seedQuestionnaireV1(db: Db): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({ id: questionnaireTemplates.id })
+      .from(questionnaireTemplates)
+      .limit(1)
+
+    if (existing) {
+      return
+    }
+
+    const now = new Date()
+    const [tpl] = await tx
+      .insert(questionnaireTemplates)
+      .values({
+        version: seedData.version,
+        status: "published",
+        titleAr: seedData.titleAr,
+        titleFr: seedData.titleFr,
+        createdAt: now,
+        publishedAt: now,
+        createdBy: "seed",
+      })
+      .returning()
+
+    if (!tpl) throw new Error("insert returned no template row")
+
+    for (const sec of seedData.sections) {
+      const [newSec] = await tx
+        .insert(qSections)
+        .values({
+          templateId: tpl.id,
+          position: sec.position,
+          titleAr: sec.titleAr,
+          titleFr: sec.titleFr,
+          descriptionAr: sec.descriptionAr ?? null,
+          descriptionFr: sec.descriptionFr ?? null,
+        })
+        .returning()
+
+      if (!newSec) throw new Error("insert returned no section row")
+
+      if (sec.questions.length > 0) {
+        await tx.insert(qQuestions).values(
+          sec.questions.map((q) => ({
+            sectionId: newSec.id,
+            templateId: tpl.id,
+            position: q.position,
+            key: q.key,
+            type: q.type,
+            labelAr: q.labelAr,
+            labelFr: q.labelFr,
+            helpAr: q.helpAr ?? null,
+            helpFr: q.helpFr ?? null,
+            required: q.required,
+            unit: q.unit ?? null,
+            options: q.options ?? null,
+            columns: q.columns ?? null,
+            binding: q.binding ?? null,
+          }))
+        )
+      }
+    }
+  })
+}

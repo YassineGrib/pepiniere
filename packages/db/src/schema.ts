@@ -13,6 +13,8 @@ import {
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
+import type { QuestionBinding, QuestionOption, RepeaterColumn } from "@workspace/domain"
+
 /**
  * Conventions (spec §6): every tenant table has tenant_id + RLS (see migrations/*_rls.sql);
  * quantities are numeric(14,3) in g / ml / unit; money is bigint centimes of DZD.
@@ -407,5 +409,59 @@ export const careProgramSteps = pgTable("care_program_steps", {
   quantityUnit: text("quantity_unit"),
   notes: text("notes"),
 })
+
+/*
+ * Questionnaire engine tables (spec §5.3, platform-owned, no tenant_id, no RLS).
+ * Versioned templates of sections and questions in Arabic and French.
+ */
+
+export const questionnaireTemplates = pgTable("questionnaire_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  version: integer("version").notNull().unique(),
+  status: text("status").notNull().default("draft"),
+  titleAr: text("title_ar").notNull(),
+  titleFr: text("title_fr").notNull(),
+  createdAt: createdAt(),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdBy: text("created_by").notNull(),
+})
+
+export const qSections = pgTable("q_sections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  templateId: uuid("template_id")
+    .notNull()
+    .references(() => questionnaireTemplates.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  titleAr: text("title_ar").notNull(),
+  titleFr: text("title_fr").notNull(),
+  descriptionAr: text("description_ar"),
+  descriptionFr: text("description_fr"),
+})
+
+export const qQuestions = pgTable(
+  "q_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sectionId: uuid("section_id")
+      .notNull()
+      .references(() => qSections.id, { onDelete: "cascade" }),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => questionnaireTemplates.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    key: text("key").notNull(),
+    type: text("type").notNull(),
+    labelAr: text("label_ar").notNull(),
+    labelFr: text("label_fr").notNull(),
+    helpAr: text("help_ar"),
+    helpFr: text("help_fr"),
+    required: boolean("required").notNull().default(false),
+    unit: text("unit"),
+    options: jsonb("options").$type<QuestionOption[] | null>(),
+    columns: jsonb("columns").$type<RepeaterColumn[] | null>(),
+    binding: jsonb("binding").$type<QuestionBinding | null>(),
+  },
+  (t) => [uniqueIndex("q_questions_template_key").on(t.templateId, t.key)]
+)
 
 
