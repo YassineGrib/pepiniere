@@ -51,9 +51,15 @@ async function mapConflicts<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-async function findVisibleCareProgram(tx: Tx, id: string): Promise<CareProgramRow> {
+async function findVisibleCareProgram(
+  tx: Tx,
+  id: string,
+  opts?: { forUpdate?: boolean }
+): Promise<CareProgramRow> {
   if (!UUID.test(id)) throw new NotFoundError("errors.care.notFound")
-  const [row] = await tx.select().from(carePrograms).where(eq(carePrograms.id, id))
+  const [row] = opts?.forUpdate
+    ? await tx.select().from(carePrograms).where(eq(carePrograms.id, id)).for("update")
+    : await tx.select().from(carePrograms).where(eq(carePrograms.id, id))
   if (!row) throw new NotFoundError("errors.care.notFound")
 
   const stepRows = await tx
@@ -237,7 +243,7 @@ export async function createCareProgram(
       const [existingProgram] = await tx
         .select({ id: carePrograms.id })
         .from(carePrograms)
-        .where(sql`lower(${carePrograms.name}) = ${values.name.toLowerCase()}`)
+        .where(sql`lower(${carePrograms.name}) = lower(${values.name})`)
         .limit(1)
       if (existingProgram) {
         throw new ConflictError("errors.catalog.duplicate")
@@ -296,7 +302,7 @@ export async function updateCareProgram(
 ): Promise<CareProgramRow> {
   return mapConflicts(() =>
     runAsTenant(db, ctx, "care.schedule", async (tx) => {
-      const before = await findVisibleCareProgram(tx, id)
+      const before = await findVisibleCareProgram(tx, id, { forUpdate: true })
       const values = normalizeCareProgram(input)
       await checkCareProgramReferences(tx, values, {
         speciesId: before.speciesId,
@@ -309,7 +315,7 @@ export async function updateCareProgram(
           .from(carePrograms)
           .where(
             and(
-              sql`lower(${carePrograms.name}) = ${values.name.toLowerCase()}`,
+              sql`lower(${carePrograms.name}) = lower(${values.name})`,
               ne(carePrograms.id, id)
             )
           )
@@ -374,7 +380,7 @@ export async function setCareProgramActive(
   active: boolean
 ): Promise<CareProgramRow> {
   return runAsTenant(db, ctx, "care.schedule", async (tx) => {
-    const before = await findVisibleCareProgram(tx, id)
+    const before = await findVisibleCareProgram(tx, id, { forUpdate: true })
     const [row] = await tx
       .update(carePrograms)
       .set({ active })

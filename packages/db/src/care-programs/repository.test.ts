@@ -203,6 +203,57 @@ describe("care programs repository", () => {
     expect(speciesErrors).toMatchObject({
       speciesId: "errors.field.reference",
     })
+
+    // Cross-nursery material in steps rejected
+    const materialErrors = await errorKeysOf(
+      createCareProgram(testDb.db, A, {
+        name: "Prog Cross Material In Steps",
+        growthStage: "seedling",
+        steps: [
+          {
+            position: 0,
+            type: "fertilization",
+            startDay: 5,
+            materialId: matB.id,
+            quantity: 1,
+            quantityUnit: "g_per_l",
+          },
+        ],
+      })
+    )
+    expect(materialErrors["steps.0.materialId"]).toBe("errors.field.reference")
+  })
+
+  test("rejects another nursery's material in steps", async () => {
+    const matA = await createCatalogRecord(testDb.db, A, "materials", material)
+    const matB = await createCatalogRecord(testDb.db, B, "materials", materialPesticide)
+
+    const errors = await errorKeysOf(
+      createCareProgram(testDb.db, A, {
+        name: "Prog Cross Material",
+        growthStage: "seedling",
+        steps: [
+          {
+            position: 0,
+            type: "fertilization",
+            startDay: 0,
+            materialId: matA.id,
+            quantity: 1,
+            quantityUnit: "g_per_l",
+          },
+          {
+            position: 1,
+            type: "fertilization",
+            startDay: 5,
+            materialId: matB.id,
+            quantity: 2,
+            quantityUnit: "g_per_l",
+          },
+        ],
+      })
+    )
+    expect(errors["steps.1.materialId"]).toBe("errors.field.reference")
+    expect(errors["steps.0.materialId"]).toBeUndefined()
   })
 
   test("day range rules", async () => {

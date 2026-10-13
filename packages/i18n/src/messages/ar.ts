@@ -535,6 +535,7 @@ export const ar = {
     weatherDependent: "حسب الطقس",
     addStep: "إضافة خطوة",
     removeStep: "حذف الخطوة",
+    stepTitle: "الخطوة {n}",
     readOnly: "عرض فقط: تحتاج صلاحية تخطيط الرعاية للتعديل.",
     actions: "إجراءات",
     columns: {
@@ -578,6 +579,7 @@ export const ar = {
       drip: "تنقيط",
       foliar: "رش ورقي",
       soil: "إضافة للتربة",
+      other: "أخرى",
     },
     quantityUnits: {
       l_per_m2: "ل/م²",

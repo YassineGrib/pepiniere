@@ -189,6 +189,64 @@ describe("normalizeCareProgram", () => {
     expect(result.steps[1]?.type).toBe("root_pruning")
   })
 
+  test("method rules per step type", () => {
+    // irrigation + foliar → choice error
+    expect(
+      fieldErrorsOf({
+        ...validProgram,
+        steps: [
+          {
+            type: "irrigation",
+            startDay: 0,
+            method: "foliar",
+          },
+        ],
+      })
+    ).toMatchObject({
+      "steps.0.method": "errors.field.choice",
+    })
+
+    // irrigation + other → ok
+    const irrigationOther = normalizeCareProgram({
+      ...validProgram,
+      steps: [
+        {
+          type: "irrigation",
+          startDay: 0,
+          method: "other",
+        },
+      ],
+    })
+    expect(irrigationOther.steps[0]?.method).toBe("other")
+
+    // fertilization + foliar → ok
+    const fertFoliar = normalizeCareProgram({
+      ...validProgram,
+      steps: [
+        {
+          type: "fertilization",
+          startDay: 10,
+          materialId: MATERIAL_ID,
+          method: "foliar",
+        },
+      ],
+    })
+    expect(fertFoliar.steps[0]?.method).toBe("foliar")
+
+    // fertilization without method → ok
+    const fertNoMethod = normalizeCareProgram({
+      ...validProgram,
+      steps: [
+        {
+          type: "fertilization",
+          startDay: 10,
+          materialId: MATERIAL_ID,
+        },
+      ],
+    })
+    expect(fertNoMethod.steps[0]?.method).toBeNull()
+  })
+
   test("day range rules", () => {
     // endDay < startDay rejected with errors.care.endBeforeStart
     expect(

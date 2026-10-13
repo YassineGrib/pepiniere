@@ -20,10 +20,12 @@ import {
   CARE_QUANTITY_UNITS,
   CARE_STEP_TYPES,
   GROWTH_STAGES,
+  IRRIGATION_METHODS,
   type CareMethod,
   type CareQuantityUnit,
   type CareStepType,
   type GrowthStage,
+  type IrrigationMethod,
 } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
@@ -69,7 +71,7 @@ const EMPTY: CareProgramDraft = {
       startDay: "0",
       endDay: "",
       everyDays: "",
-      method: "sprinkler",
+      method: "",
       materialId: "",
       treatmentProtocolId: "",
       quantity: "",
@@ -112,7 +114,7 @@ function toDraft(row: CareProgramDto): CareProgramDraft {
               startDay: "0",
               endDay: "",
               everyDays: "",
-              method: "sprinkler",
+              method: "",
               materialId: "",
               treatmentProtocolId: "",
               quantity: "",
@@ -183,12 +185,23 @@ export function CareProgramSheet({
     [t]
   )
 
-  const methodItems = useMemo(
+  const irrigationMethodItems = useMemo(
     () =>
-      CARE_METHODS.map((method) => ({
+      IRRIGATION_METHODS.map((method) => ({
         value: method,
         label: t(`carePrograms.methods.${method}` as MessageKey),
       })),
+    [t]
+  )
+
+  const optionalMethodItems = useMemo(
+    () => [
+      { value: "", label: "—" },
+      ...CARE_METHODS.map((method) => ({
+        value: method,
+        label: t(`carePrograms.methods.${method}` as MessageKey),
+      })),
+    ],
     [t]
   )
 
@@ -262,7 +275,7 @@ export function CareProgramSheet({
           startDay: "0",
           endDay: "",
           everyDays: "",
-          method: "sprinkler",
+          method: "",
           materialId: "",
           treatmentProtocolId: "",
           quantity: "",
@@ -297,19 +310,16 @@ export function CareProgramSheet({
         const updated = { ...st, ...patch }
         if (patch.type && patch.type !== st.type) {
           if (patch.type === "irrigation") {
-            updated.method = updated.method || "sprinkler"
+            if (!IRRIGATION_METHODS.includes(st.method as IrrigationMethod)) {
+              updated.method = ""
+            }
             updated.materialId = ""
             updated.treatmentProtocolId = ""
           } else if (patch.type === "fertilization") {
-            updated.method = ""
             updated.treatmentProtocolId = ""
-          } else if (patch.type === "treatment") {
-            updated.method = ""
           } else if (patch.type === "weeding") {
-            updated.method = ""
             updated.treatmentProtocolId = ""
           } else if (patch.type === "root_pruning") {
-            updated.method = ""
             updated.materialId = ""
             updated.treatmentProtocolId = ""
           }
@@ -334,7 +344,7 @@ export function CareProgramSheet({
         startDay: st.startDay,
         endDay: st.endDay || null,
         everyDays: st.everyDays || null,
-        method: st.type === "irrigation" ? st.method || null : null,
+        method: st.method || null,
         materialId:
           st.type === "fertilization" || st.type === "treatment" || st.type === "weeding"
             ? st.materialId || null
@@ -527,6 +537,8 @@ export function CareProgramSheet({
                 const isTreatment = step.type === "treatment"
                 const isIrrigation = step.type === "irrigation"
 
+                const stepMethodItems = isIrrigation ? irrigationMethodItems : optionalMethodItems
+
                 const baseMaterialList = isFertilization ? materialItems : optionalMaterialItems
                 const rowMaterialItems =
                   step.materialId && !availableMaterials.some((m) => m.id === step.materialId)
@@ -559,7 +571,7 @@ export function CareProgramSheet({
                   <div key={index} className="space-y-3 rounded-lg border bg-muted/20 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-muted-foreground">
-                        {t("carePrograms.addStep")} #{index + 1}
+                        {t("carePrograms.stepTitle", { n: index + 1 })}
                       </span>
                       <Button
                         type="button"
@@ -610,43 +622,41 @@ export function CareProgramSheet({
                         )}
                       </div>
 
-                      {isIrrigation && (
-                        <div className="space-y-1">
-                          <Label htmlFor={`care-step-method-${index}`}>
-                            {t("carePrograms.fields.method")}
-                            <span className="text-destructive"> *</span>
-                          </Label>
-                          <Select
-                            items={methodItems}
-                            value={step.method || null}
-                            onValueChange={(val) =>
-                              updateStep(index, { method: (val as CareMethod) || "" })
-                            }
+                      <div className="space-y-1">
+                        <Label htmlFor={`care-step-method-${index}`}>
+                          {t("carePrograms.fields.method")}
+                          {isIrrigation && <span className="text-destructive"> *</span>}
+                        </Label>
+                        <Select
+                          items={stepMethodItems}
+                          value={step.method || null}
+                          onValueChange={(val) =>
+                            updateStep(index, { method: (val as CareMethod) || "" })
+                          }
+                        >
+                          <SelectTrigger
+                            id={`care-step-method-${index}`}
+                            className="w-full"
+                            aria-invalid={Boolean(fieldErrors[`steps.${index}.method`])}
                           >
-                            <SelectTrigger
-                              id={`care-step-method-${index}`}
-                              className="w-full"
-                              aria-invalid={Boolean(fieldErrors[`steps.${index}.method`])}
-                            >
-                              <SelectValue placeholder={t("catalogs.common.choose")}>
-                                {methodItems.find((o) => o.value === step.method)?.label}
-                              </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                              {methodItems.map((opt) => (
-                                <SelectItem key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {fieldErrors[`steps.${index}.method`] && (
-                            <p className="text-xs text-destructive">
-                              {t(fieldErrors[`steps.${index}.method`] as MessageKey)}
-                            </p>
-                          )}
-                        </div>
-                      )}
+                            <SelectValue placeholder={t("catalogs.common.choose")}>
+                              {stepMethodItems.find((o) => o.value === step.method)?.label}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {stepMethodItems.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {fieldErrors[`steps.${index}.method`] && (
+                          <p className="text-xs text-destructive">
+                            {t(fieldErrors[`steps.${index}.method`] as MessageKey)}
+                          </p>
+                        )}
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -13,8 +13,11 @@ export const CARE_STEP_TYPES = [
 ] as const
 export type CareStepType = (typeof CARE_STEP_TYPES)[number]
 
-export const CARE_METHODS = ["manual", "sprinkler", "drip", "foliar", "soil"] as const
+export const CARE_METHODS = ["manual", "sprinkler", "drip", "foliar", "soil", "other"] as const
 export type CareMethod = (typeof CARE_METHODS)[number]
+
+export const IRRIGATION_METHODS = ["manual", "sprinkler", "drip", "other"] as const
+export type IrrigationMethod = (typeof IRRIGATION_METHODS)[number]
 
 export const CARE_QUANTITY_UNITS = [
   "l_per_m2",
@@ -48,6 +51,24 @@ export type CareProgramValues = {
   notes: string | null
   steps: CareStepValues[]
 }
+
+export const CARE_PROGRAM_FIELDS = [
+  "name",
+  "speciesId",
+  "growthStage",
+  "weatherDependent",
+  "notes",
+  "steps.type",
+  "steps.startDay",
+  "steps.endDay",
+  "steps.everyDays",
+  "steps.method",
+  "steps.materialId",
+  "steps.treatmentProtocolId",
+  "steps.quantity",
+  "steps.quantityUnit",
+  "steps.notes",
+] as const
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -204,10 +225,19 @@ export function normalizeCareProgram(input: unknown): CareProgramValues {
         }
       }
 
-      // method: optional enum, required when type = irrigation → errors.field.required / errors.field.choice
+      // method: optional enum for other types, required and restricted for irrigation
       let method: CareMethod | null = null
-      if (stepType === "irrigation" && isBlank(step.method)) {
-        fieldErrors[`steps.${i}.method`] = "errors.field.required"
+      if (stepType === "irrigation") {
+        if (isBlank(step.method)) {
+          fieldErrors[`steps.${i}.method`] = "errors.field.required"
+        } else if (
+          typeof step.method !== "string" ||
+          !IRRIGATION_METHODS.includes(step.method as IrrigationMethod)
+        ) {
+          fieldErrors[`steps.${i}.method`] = "errors.field.choice"
+        } else {
+          method = step.method as CareMethod
+        }
       } else if (!isBlank(step.method)) {
         if (
           typeof step.method !== "string" ||

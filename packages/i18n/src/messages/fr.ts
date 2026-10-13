@@ -536,6 +536,7 @@ export const fr = {
     weatherDependent: "Selon la météo",
     addStep: "Ajouter une étape",
     removeStep: "Supprimer l'étape",
+    stepTitle: "Étape {n}",
     readOnly: "Lecture seule : la permission de planification de l'entretien est requise pour modifier.",
     actions: "Actions",
     columns: {
@@ -579,6 +580,7 @@ export const fr = {
       drip: "Goutte-à-goutte",
       foliar: "Foliaire",
       soil: "Au sol",
+      other: "Autre",
     },
     quantityUnits: {
       l_per_m2: "L/m²",
