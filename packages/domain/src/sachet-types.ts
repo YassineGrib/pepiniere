@@ -36,6 +36,19 @@ export type SachetTypeValues = {
   unitPrice: bigint | null
 }
 
+export const SACHET_TYPE_FIELDS = [
+  "code",
+  "name",
+  "lengthCm",
+  "widthCm",
+  "thicknessMicron",
+  "fillWeightKg",
+  "emptyWeightG",
+  "drainHoles",
+  "reusable",
+  "unitPriceDzd",
+] as const
+
 export function normalizeSachetType(input: unknown): SachetTypeValues {
   const parsed = sachetTypeInputSchema.safeParse(input)
   if (!parsed.success) throw new ValidationError({ form: "errors.validation" })

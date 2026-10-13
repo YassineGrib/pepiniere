@@ -23,6 +23,16 @@ export type RecipeValues = {
   items: RecipeItemValues[]
 }
 
+export const RECIPE_FIELDS = [
+  "name",
+  "fertilizerStage",
+  "expectedLossPct",
+  "speciesId",
+  "notes",
+  "items.materialId",
+  "items.quantityKg",
+] as const
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export function normalizeRecipe(input: unknown): RecipeValues {
