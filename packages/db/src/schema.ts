@@ -464,4 +464,24 @@ export const qQuestions = pgTable(
   (t) => [uniqueIndex("q_questions_template_key").on(t.templateId, t.key)]
 )
 
+/*
+ * Nursery questionnaire responses (spec §5.3, AC-16).
+ * Holds tenant's answers to a published template version; RLS tenant-isolated.
+ */
 
+export const qResponses = pgTable(
+  "q_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => questionnaireTemplates.id),
+    answers: jsonb("answers").$type<Record<string, unknown>>().notNull().default({}),
+    status: text("status").notNull().default("in_progress"),
+    updatedAt: updatedAt(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    appliedBy: text("applied_by"),
+  },
+  (t) => [uniqueIndex("q_responses_tenant_template").on(t.tenantId, t.templateId)]
+)
