@@ -1,5 +1,8 @@
 import type { CatalogSpec } from "./fields.ts"
 
+export const GROWTH_STAGES = ["germination", "seedling", "growth", "hardening", "any"] as const
+export type GrowthStage = (typeof GROWTH_STAGES)[number]
+
 /** Approved treatment protocols per material, species and growth stage (spec §5.1). */
 export const treatmentProtocols = {
   name: "treatment_protocols",
@@ -14,7 +17,7 @@ export const treatmentProtocols = {
       name: "growthStage",
       kind: "enum",
       required: true,
-      options: ["germination", "seedling", "growth", "hardening", "any"],
+      options: GROWTH_STAGES,
     },
     { name: "dose", kind: "number", min: 0.001, max: 1_000_000, decimals: 3, required: true },
     {
