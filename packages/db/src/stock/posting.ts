@@ -52,7 +52,7 @@ function isLotCodeUniqueViolation(error: unknown): boolean {
 }
 
 export type PostStockRequest = {
-  kind: StockMovementKind
+  kind: StockMovementKind | "production_out" | "production_in"
   idempotencyKey: string
   lines: unknown[]
   refType?: string | null
@@ -112,8 +112,8 @@ type PlannedMovement = {
   reason: string | null
 }
 
-function permissionForKind(kind: StockMovementKind): Permission {
-  switch (kind) {
+function permissionForKind(kind: StockMovementKind | "production_out" | "production_in"): Permission {
+  switch (kind as string) {
     case "opening":
     case "adjustment":
     case "scrap":
@@ -123,6 +123,11 @@ function permissionForKind(kind: StockMovementKind): Permission {
       return "stock.issue"
     case "receipt":
       return "stock.receive"
+    case "production_out":
+    case "production_in":
+      return "batch.create"
+    default:
+      return "stock.adjust"
   }
 }
 
@@ -485,15 +490,19 @@ async function executePosting(
   const autoLotCounter = new Map<string, number>()
 
   for (const norm of normalizedLines) {
-    if (request.kind === "opening" || request.kind === "receipt") {
+    if (
+      request.kind === "opening" ||
+      request.kind === "receipt" ||
+      request.kind === "production_in"
+    ) {
       const mat = materialMap.get(norm.materialId)
       if (!mat) continue
 
       let lotCode: string
       let isAuto: boolean
 
-      if (mat.tracksLots) {
-        lotCode = norm.newLot?.lotCode ?? ""
+      if (mat.tracksLots && norm.newLot?.lotCode) {
+        lotCode = norm.newLot.lotCode
         isAuto = false
       } else {
         isAuto = true
@@ -576,9 +585,13 @@ async function executePosting(
   const plannedMovements: PlannedMovement[] = []
 
   for (const norm of normalizedLines) {
-    if (request.kind === "opening" || request.kind === "receipt") {
+    if (
+      request.kind === "opening" ||
+      request.kind === "receipt" ||
+      request.kind === "production_in"
+    ) {
       const lotId = norm.lotId
-      if (!lotId) throw new Error("Missing lot id for opening/receipt")
+      if (!lotId) throw new Error("Missing lot id for opening/receipt/production_in")
       const costMicro = norm.costMicro ?? 0n
       const value = movementValue(norm.qtyMilli, costMicro)
       plannedMovements.push({
@@ -597,6 +610,7 @@ async function executePosting(
     } else if (
       request.kind === "issue" ||
       request.kind === "scrap" ||
+      request.kind === "production_out" ||
       (request.kind === "adjustment" && norm.qtyMilli < 0n)
     ) {
       if (norm.lotId) {
@@ -931,9 +945,19 @@ async function executePosting(
     const currentVal = valuationMap.get(m.materialId)
     if (currentVal) {
       let nextVal = currentVal
-      if (m.type === "opening" || m.type === "receipt" || (m.type === "adjustment" && m.qtyMilli > 0n)) {
+      if (
+        m.type === "opening" ||
+        m.type === "receipt" ||
+        m.type === "production_in" ||
+        (m.type === "adjustment" && m.qtyMilli > 0n)
+      ) {
         nextVal = addIncoming(currentVal, m.qtyMilli, m.costMicro)
-      } else if (m.type === "issue" || m.type === "scrap" || (m.type === "adjustment" && m.qtyMilli < 0n)) {
+      } else if (
+        m.type === "issue" ||
+        m.type === "scrap" ||
+        m.type === "production_out" ||
+        (m.type === "adjustment" && m.qtyMilli < 0n)
+      ) {
         nextVal = removeOutgoing(currentVal, m.qtyMilli)
       }
       valuationMap.set(m.materialId, nextVal)
@@ -1147,7 +1171,16 @@ async function executeReverse(
       .where(eq(stockMovements.groupId, target.groupId))
       .orderBy(asc(stockMovements.postedAt), asc(stockMovements.id))
 
-    if (!allowSourceDoc && group.some((m) => m.refType === "purchase_receipt" || m.refType === "count")) {
+    if (
+      !allowSourceDoc &&
+      group.some(
+        (m) =>
+          m.refType === "purchase_receipt" ||
+          m.refType === "count" ||
+          m.refType === "production_run" ||
+          m.refType === "batch_operation"
+      )
+    ) {
       throw new ConflictError("errors.stock.reverseFromSource")
     }
 
@@ -1226,9 +1259,19 @@ async function executeReverse(
       const currentVal = valuationMap.get(orig.materialId)
       if (currentVal) {
         let nextVal = currentVal
-        if (orig.type === "opening" || orig.type === "receipt" || (orig.type === "adjustment" && origQtyMilli > 0n)) {
+        if (
+          orig.type === "opening" ||
+          orig.type === "receipt" ||
+          orig.type === "production_in" ||
+          (orig.type === "adjustment" && origQtyMilli > 0n)
+        ) {
           nextVal = removeIncoming(currentVal, origQtyMilli, costMicro)
-        } else if (orig.type === "issue" || orig.type === "scrap" || (orig.type === "adjustment" && origQtyMilli < 0n)) {
+        } else if (
+          orig.type === "issue" ||
+          orig.type === "scrap" ||
+          orig.type === "production_out" ||
+          (orig.type === "adjustment" && origQtyMilli < 0n)
+        ) {
           const returningQty = -origQtyMilli
           nextVal = addIncoming(currentVal, returningQty, costMicro)
         }
@@ -1339,7 +1382,12 @@ export async function reverseStock(
   const perm: Permission = "stock.adjust"
 
   if (outerTx) {
-    if (!can(ctx.permissions, perm) && !can(ctx.permissions, "stock.receive")) {
+    if (
+      !can(ctx.permissions, perm) &&
+      !can(ctx.permissions, "stock.receive") &&
+      !can(ctx.permissions, "batch.create") &&
+      !can(ctx.permissions, "batch.approve")
+    ) {
       throw new PermissionDeniedError(perm)
     }
     return executeReverse(outerTx, db, ctx, movementId, cleanReason, true)

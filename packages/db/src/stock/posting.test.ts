@@ -1892,4 +1892,183 @@ describe("stock posting service", () => {
       expect((err as ValidationError).fieldErrors["lines.0.supplierId"]).toBe("errors.field.reference")
     }
   })
+
+  test("production kinds post with batch.create only", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+    const productionManagerA: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "pm-a",
+      permissions: DEFAULT_ROLES.production_manager,
+    }
+
+    // stock_manager does not have batch.create -> refused
+    await expect(
+      postStock(testDb.db, stockManagerA, {
+        kind: "production_in",
+        idempotencyKey: `prod-in-perm-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            qtyMilli: 100000n,
+            costMicro: 500000n,
+          },
+        ],
+      })
+    ).rejects.toThrow(PermissionDeniedError)
+
+    await expect(
+      postStock(testDb.db, stockManagerA, {
+        kind: "production_out",
+        idempotencyKey: `prod-out-perm-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            qtyMilli: 100000n,
+          },
+        ],
+      })
+    ).rejects.toThrow(PermissionDeniedError)
+
+    // production_manager has batch.create -> allowed
+    const postResult = await postStock(testDb.db, productionManagerA, {
+      kind: "production_in",
+      idempotencyKey: `prod-in-perm-ok-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qtyMilli: 100000n,
+          costMicro: 500000n,
+        },
+      ],
+    })
+    expect(postResult.groupId).toBeDefined()
+    expect(postResult.movementIds).toHaveLength(1)
+  })
+
+  test("production movements cannot be reversed from the journal", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+    const productionManagerA: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "pm-a",
+      permissions: DEFAULT_ROLES.production_manager,
+    }
+
+    // Post a production_in with refType "production_run"
+    const inResult = await postStock(testDb.db, productionManagerA, {
+      kind: "production_in",
+      idempotencyKey: `prod-in-run-${crypto.randomUUID()}`,
+      refType: "production_run",
+      refId: crypto.randomUUID(),
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qtyMilli: 200000n,
+          costMicro: 400000n,
+        },
+      ],
+    })
+    const mvId = inResult.movementIds[0]
+    if (!mvId) throw new Error("Missing movement ID")
+
+    // Standalone reverseStock (journal reversal) is refused with ConflictError
+    await expect(reverseStock(testDb.db, A, mvId, "Journal reversal attempt")).rejects.toThrow(
+      ConflictError
+    )
+    await expect(reverseStock(testDb.db, A, mvId, "Journal reversal attempt")).rejects.toThrow(
+      "errors.stock.reverseFromSource"
+    )
+
+    // Post a production_out with refType "batch_operation"
+    const outResult = await postStock(testDb.db, productionManagerA, {
+      kind: "production_out",
+      idempotencyKey: `prod-out-op-${crypto.randomUUID()}`,
+      refType: "batch_operation",
+      refId: crypto.randomUUID(),
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qtyMilli: 50000n,
+        },
+      ],
+    })
+    const outMvId = outResult.movementIds[0]
+    if (!outMvId) throw new Error("Missing out movement ID")
+
+    await expect(reverseStock(testDb.db, A, outMvId, "Journal reversal attempt")).rejects.toThrow(
+      ConflictError
+    )
+    await expect(reverseStock(testDb.db, A, outMvId, "Journal reversal attempt")).rejects.toThrow(
+      "errors.stock.reverseFromSource"
+    )
+
+    // Calling with outerTx succeeds (as a production manager)
+    await runAsTenant(testDb.db, productionManagerA, "batch.create", async (tx) => {
+      const reversed = await reverseStock(testDb.db, productionManagerA, outMvId, "Source doc reversal", tx)
+      expect(reversed.groupId).toBeDefined()
+    })
+  })
+
+  test("production_in creates an auto lot at the given cost", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId)
+    const productionManagerA: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "pm-a",
+      permissions: DEFAULT_ROLES.production_manager,
+    }
+
+    // 850 kg output at cost 0,588235 centime/g = 588 235 micro
+    const postResult = await postStock(testDb.db, productionManagerA, {
+      kind: "production_in",
+      idempotencyKey: `prod-in-cost-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qtyMilli: 850000n,
+          costMicro: 588235n,
+        },
+      ],
+    })
+    expect(postResult.movementIds).toHaveLength(1)
+    const mvId = postResult.movementIds[0]
+    if (!mvId) throw new Error("Missing movement id")
+
+    const [mv] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, mvId))
+    )
+    if (!mv) throw new Error("Missing movement row")
+    expect(mv.type).toBe("production_in")
+    expect(mv.qty).toBe("850.000")
+    expect(mv.unitCost).toBe("0.588235")
+
+    // Verify auto lot was created with the given unit cost
+    const [lot] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(materialLots).where(eq(materialLots.id, mv.lotId))
+    )
+    if (!lot) throw new Error("Missing lot row")
+    expect(lot.isAuto).toBe(true)
+    expect(lot.unitCost).toBe("0.588235")
+    expect(lot.lotCode).toMatch(/^AUTO-\d{8}-\d+$/)
+
+    // Verify valuation updated with incoming cost
+    const [val] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(materialValuation).where(eq(materialValuation.materialId, materialId))
+    )
+    if (!val) throw new Error("Missing valuation row")
+    expect(val.totalQty).toBe("850.000")
+    expect(val.avgUnitCost).toBe("0.588235")
+
+    // Verify stock balance
+    const [bal] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockBalances).where(eq(stockBalances.lotId, lot.id))
+    )
+    if (!bal) throw new Error("Missing balance row")
+    expect(bal.onHand).toBe("850.000")
+  })
 })
+

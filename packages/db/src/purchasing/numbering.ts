@@ -13,7 +13,7 @@ import type { TenantContext } from "../tenant.ts"
 export async function nextDocumentNumber(
   tx: Tx,
   ctx: TenantContext,
-  key: "purchase",
+  key: "purchase" | "batch" | "run",
   pattern: string,
   date: Date
 ): Promise<string> {

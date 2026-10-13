@@ -598,7 +598,7 @@ export const stockMovements = pgTable(
     check("stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
     check(
       "stock_movements_type_check",
-      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal')`
+      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal', 'production_out', 'production_in')`
     ),
   ]
 )
@@ -803,5 +803,158 @@ export const purchaseReceiptLines = pgTable(
       .references(() => stockMovements.id),
   }
 )
+
+/*
+ * Production engine tables (spec §3 3a, runs, run inputs, batches, operations).
+ */
+
+export const productionRuns = pgTable(
+  "production_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    type: text("type").notNull(),
+    runDate: date("run_date").notNull(),
+    status: text("status").notNull().default("pending_approval"),
+    recipeId: uuid("recipe_id").references(() => soilRecipes.id),
+    outputMaterialId: uuid("output_material_id")
+      .notNull()
+      .references(() => materials.id),
+    outputLocationId: uuid("output_location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    outputQty: stockQty("output_qty").notNull(),
+    wasteQty: stockQty("waste_qty").notNull().default("0"),
+    outputLotId: uuid("output_lot_id").references(() => materialLots.id),
+    outGroupId: uuid("out_group_id"),
+    inGroupId: uuid("in_group_id"),
+    overConsumption: boolean("over_consumption").notNull().default(false),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("production_runs_tenant_number").on(t.tenantId, t.number),
+    check(
+      "production_runs_type_check",
+      sql`${t.type} in ('sieving', 'mixing')`
+    ),
+    check(
+      "production_runs_status_check",
+      sql`${t.status} in ('pending_approval', 'posted', 'cancelled')`
+    ),
+  ]
+)
+
+export const productionRunInputs = pgTable(
+  "production_run_inputs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => productionRuns.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    lotId: uuid("lot_id").references(() => materialLots.id),
+    qty: stockQty("qty").notNull(),
+    expectedQty: stockQty("expected_qty"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("production_run_inputs_run_id").on(t.runId),
+  ]
+)
+
+export const productionBatches = pgTable(
+  "production_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    sachetTypeId: uuid("sachet_type_id")
+      .notNull()
+      .references(() => sachetTypes.id),
+    recipeId: uuid("recipe_id").references(() => soilRecipes.id),
+    plannedSachets: integer("planned_sachets").notNull(),
+    locationId: uuid("location_id").references(() => stockLocations.id),
+    status: text("status").notNull().default("draft"),
+    expectedReadyDate: date("expected_ready_date"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("production_batches_tenant_number").on(t.tenantId, t.number),
+    check(
+      "production_batches_status_check",
+      sql`${t.status} in ('draft', 'planned', 'in_production', 'growing', 'cancelled')`
+    ),
+    check(
+      "production_batches_planned_sachets_positive",
+      sql`${t.plannedSachets} > 0`
+    ),
+  ]
+)
+
+export const batchOperations = pgTable(
+  "batch_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    opDate: date("op_date").notNull(),
+    status: text("status").notNull().default("posted"),
+    movementGroupId: uuid("movement_group_id").notNull(),
+    reversalGroupId: uuid("reversal_group_id"),
+    cancelReason: text("cancel_reason"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    goodSachets: integer("good_sachets"),
+    damagedSachets: integer("damaged_sachets"),
+    bagMaterialId: uuid("bag_material_id").references(() => materials.id),
+    substrateMaterialId: uuid("substrate_material_id").references(() => materials.id),
+    substrateQty: stockQty("substrate_qty"),
+    seedLotId: uuid("seed_lot_id").references(() => materialLots.id),
+    sachetsSown: integer("sachets_sown"),
+    seedsPerSachet: integer("seeds_per_sachet"),
+    seedsUsed: integer("seeds_used"),
+    seedQty: stockQty("seed_qty"),
+    resowing: boolean("resowing").notNull().default(false),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("batch_operations_batch_id").on(t.batchId),
+    check(
+      "batch_operations_type_check",
+      sql`${t.type} in ('filling', 'sowing')`
+    ),
+    check(
+      "batch_operations_status_check",
+      sql`${t.status} in ('posted', 'cancelled')`
+    ),
+  ]
+)
+
 
 
