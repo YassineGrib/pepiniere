@@ -8,6 +8,7 @@ import { DataSettings } from "@/components/settings/data-settings"
 import { PoliciesSettings } from "@/components/settings/policies-settings"
 import { SachetTypesSettings } from "@/components/settings/sachet-types-settings"
 import { RecipesSettings } from "@/components/settings/recipes-settings"
+import { CareProgramsSettings } from "@/components/settings/care-programs-settings"
 import { CatalogSettings } from "@/components/settings/catalog-settings"
 
 export function SettingsContent({ activeSection }: { activeSection: SettingSection }) {
@@ -23,6 +24,8 @@ export function SettingsContent({ activeSection }: { activeSection: SettingSecti
       return <SachetTypesSettings />
     case "recipes":
       return <RecipesSettings />
+    case "care-programs":
+      return <CareProgramsSettings />
     case "profile":
       return <ProfileSettings />
     case "security":

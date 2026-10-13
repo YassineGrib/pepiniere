@@ -10,6 +10,7 @@ import {
   ChevronRight,
   CreditCard,
   Database,
+  Droplets,
   FlaskConical,
   FlaskRound,
   Package,
@@ -34,6 +35,7 @@ export const SETTING_SECTIONS = [
   "quality-criteria",
   "treatments",
   "recipes",
+  "care-programs",
   "wage-rules",
   "locations",
   "price-lists",
@@ -88,6 +90,7 @@ const navGroups: NavGroup[] = [
       { id: "quality-criteria", label: "settings.sections.qualityCriteria", icon: BadgeCheck },
       { id: "treatments", label: "settings.sections.treatments", icon: FlaskConical },
       { id: "recipes", label: "settings.sections.recipes", icon: FlaskRound },
+      { id: "care-programs", label: "settings.sections.carePrograms", icon: Droplets },
     ],
   },
   {
