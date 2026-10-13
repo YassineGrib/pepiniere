@@ -82,3 +82,16 @@ Domain worked numbers (wage examples above; sieving 1 000 kg @ 0,5 centime/g wit
 
 ## 8. Docs
 Update `docs/{fr,ar}/01-production-process.md` (bulk runs), `04-data-model.md`, `05-states-transitions.md`, `06-screens.md`, `07-validation-rules.md`, `08-costing-wages.md`, `09-permissions.md`.
+
+## 9. Revision 2026-10-14 — workers and wages (supersedes §3 3b and §4 Wages)
+
+Decided with the user: three pay types — **monthly** (fixed salary, attendance, absences), **contract** (task with agreed amount and deadline), **piece rate** (wage rules per quantity, as in §4 Wages) — and **advances/payments** for all, deducted at settlement.
+
+- **Workers** (`employees`, custom table, not a generic catalog): name, phone, notes, active; pay terms history `employee_pay_terms` (pay_type monthly|contract|piece, monthly_salary centimes for monthly, effective_from date) — the terms in force on a date apply.
+- **Monthly:** daily attendance sheet (`attendance`: employee, date, status present|absent|half_absent); month end: absences as a count of half-days or derived from the sheet (editable). Salary = monthly_salary − absent_days × daily rate; daily rate = monthly_salary ÷ divisor; policy `wages.daily_rate_divisor` = `fixed_30` (default) | `calendar_days`. Closing a month (`payroll_months`: employee, month YYYY-MM, absent half-days, gross, advances, net, status closed|reopened) freezes the figures; reopening needs `wages.record` and is audited.
+- **Contracts** (3b-2): worker, description, agreed amount, start, deadline, optional link to a run or batch, status open|completed|settled|cancelled; overdue flag when open after the deadline; settlement = agreed − advances on the contract.
+- **Piece rate** (3b-2): labour entries per §4 Wages (rule snapshot, approval, daily minimum, pay periods).
+- **Advances and payments** (`wage_payments`): worker, date, kind advance|payment, amount > 0, method cash|bank|other, note, target month (YYYY-MM) | contract | piece; never edited; corrections by reversal (`reverses_id`).
+- **Production link:** runs and batches can record participating workers without pay for non-piece workers (3b-2).
+- Worked numbers: 30 000 DZD/month, 2 days absent → 28 000; advances 2 000 + 3 000 → net 23 000. Contract 4 800 with a 2 000 advance → 2 800.
+- Delivery: **3b-1** workers, attendance, monthly salary, advances & payments; **3b-2** contracts, piece rate, labour on production.
