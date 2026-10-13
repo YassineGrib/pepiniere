@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { ArrowLeftRight, Lock, Plus, RotateCcw } from "lucide-react"
+import { Link } from "@tanstack/react-router"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
@@ -392,7 +393,8 @@ export function MovementsTable({
 
                   const isReversal = Boolean(row.reversesId)
                   const isReversed = row.reversed
-                  const canReverseThis = canAdjust && !isReversal && !isReversed
+                  const hasRef = Boolean(row.refType)
+                  const canReverseThis = canAdjust && !isReversal && !isReversed && !hasRef
 
                   return (
                     <TableRow
@@ -444,7 +446,33 @@ export function MovementsTable({
                         ) : "—"}
                       </TableCell>
                       <TableCell className="text-end">
-                        {canReverseThis && (
+                        {row.refType ? (
+                          row.refType === "purchase" && row.refId ? (
+                            <Link
+                              to="/stock/purchases/$id"
+                              params={{ id: row.refId }}
+                              className="text-xs text-primary hover:underline font-medium whitespace-nowrap"
+                            >
+                              {t("stock.movements.viewPurchase")}
+                            </Link>
+                          ) : row.refType === "count" && row.refId ? (
+                            <Link
+                              to="/stock/counts/$id"
+                              params={{ id: row.refId }}
+                              className="text-xs text-primary hover:underline font-medium whitespace-nowrap"
+                            >
+                              {t("stock.movements.viewCount")}
+                            </Link>
+                          ) : row.refType === "purchase_receipt" ? (
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              {t("stock.movements.linkedToPurchaseReceipt")}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground whitespace-nowrap">
+                              {row.refType}
+                            </span>
+                          )
+                        ) : canReverseThis ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -455,7 +483,7 @@ export function MovementsTable({
                             <RotateCcw className="size-3.5" />
                             {t("stock.movements.reverseAction")}
                           </Button>
-                        )}
+                        ) : null}
                       </TableCell>
                     </TableRow>
                   )

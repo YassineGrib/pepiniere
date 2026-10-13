@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -65,6 +65,8 @@ export function ReceiveDialog({
 }) {
   const { t, locale } = useI18n()
 
+  const prevOpenRef = useRef(false)
+  const [items, setItems] = useState<PurchaseDetailItemDto[]>([])
   const [idempotencyKey, setIdempotencyKey] = useState<string>("")
   const [notes, setNotes] = useState<string>("")
   const [lines, setLines] = useState<ReceiveDialogLineDraft[]>([])
@@ -73,19 +75,16 @@ export function ReceiveDialog({
   const [errorParams, setErrorParams] = useState<Record<string, string | number>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
-  // Only items with remaining > 0
-  const remainingItems = useMemo(() => {
-    return purchase.items.filter((it) => {
-      try {
-        return parseScaled(it.remainingQty, QTY_SCALE) > 0n
-      } catch {
-        return Number(it.remainingQty) > 0
-      }
-    })
-  }, [purchase.items])
-
   useEffect(() => {
-    if (open) {
+    if (open && !prevOpenRef.current) {
+      const snap = purchase.items.filter((it) => {
+        try {
+          return parseScaled(it.remainingQty, QTY_SCALE) > 0n
+        } catch {
+          return Number(it.remainingQty) > 0
+        }
+      })
+      setItems(snap)
       setIdempotencyKey(crypto.randomUUID())
       setNotes("")
       setFieldErrors({})
@@ -93,7 +92,7 @@ export function ReceiveDialog({
       setFormError(null)
       setPending(false)
 
-      const initialLines: ReceiveDialogLineDraft[] = remainingItems.map((it) => {
+      const initialLines: ReceiveDialogLineDraft[] = snap.map((it) => {
         const entryUnit =
           (it.entryUnit as Unit) ||
           (it.baseUnit === "g" ? "kg" : it.baseUnit === "ml" ? "l" : "unit")
@@ -109,7 +108,8 @@ export function ReceiveDialog({
       })
       setLines(initialLines)
     }
-  }, [open, remainingItems])
+    prevOpenRef.current = open
+  }, [open, purchase.items])
 
   const locationItems = useMemo(() => {
     return locations.map((l) => ({
@@ -153,7 +153,7 @@ export function ReceiveDialog({
     lines.forEach((line, idx) => {
       const trimmedQty = line.qty.trim()
       if (trimmedQty !== "" && trimmedQty !== "0") {
-        const item = remainingItems[idx]
+        const item = items[idx]
         if (!item) return
         sentLines.push({
           purchaseItemId: line.itemId,
@@ -180,7 +180,6 @@ export function ReceiveDialog({
           id: purchase.id,
           input: {
             idempotencyKey,
-            receivedAt: new Date().toISOString(),
             receiveNow,
             notes: notes.trim() || null,
             lines: sentLines,
@@ -212,10 +211,37 @@ export function ReceiveDialog({
     }
 
     setFieldErrors(remappedErrors)
-    setErrorParams(result.error.params ?? {})
+    const params = result.error.params ?? {}
+    setErrorParams(params)
 
-    if (Object.keys(remappedErrors).length === 0) {
-      setFormError(t(result.error.key as MessageKey))
+    const isFieldRendered = (key: string): boolean => {
+      const match = /^lines\.(\d+)\.(.+)$/.exec(key)
+      if (!match || !match[1] || !match[2]) return false
+      const idx = Number(match[1])
+      const prop = match[2]
+      const item = items[idx]
+      if (!item) return false
+      if (prop === "qty" || prop === "locationId") return true
+      if (prop === "lotCode" && item.tracksLots) return true
+      if (prop === "expiryDate" && item.tracksExpiry) return true
+      if (prop === "germinationPct" && (item.tracksLots || item.tracksExpiry)) return true
+      return false
+    }
+
+    const unrenderedKeys = Object.keys(remappedErrors).filter((k) => !isFieldRendered(k))
+
+    if (unrenderedKeys.length > 0) {
+      const unrenderedMsgs = unrenderedKeys.map((k) => {
+        const errKey = remappedErrors[k]
+        if (errKey === "errors.purchase.overReceipt") {
+          const rem = params.remaining ?? ""
+          return t("errors.purchase.overReceipt", { remaining: String(rem) })
+        }
+        return t(errKey as MessageKey, params)
+      })
+      setFormError(unrenderedMsgs.join(" — "))
+    } else if (Object.keys(remappedErrors).length === 0) {
+      setFormError(t(result.error.key as MessageKey, params))
     }
   }
 
@@ -262,12 +288,12 @@ export function ReceiveDialog({
           )}
 
           <div className="space-y-4">
-            {remainingItems.length === 0 ? (
+            {items.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">
                 {t("purchasing.receiveDialog.noItemsToReceive")}
               </p>
             ) : (
-              remainingItems.map((item, idx) => {
+              items.map((item, idx) => {
                 const line = lines[idx]
                 if (!line) return null
 
@@ -474,7 +500,7 @@ export function ReceiveDialog({
             </Button>
             <Button
               type="submit"
-              disabled={pending || remainingItems.length === 0}
+              disabled={pending || items.length === 0}
             >
               {pending
                 ? t("purchasing.actions.receiving")

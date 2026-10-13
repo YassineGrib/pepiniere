@@ -25,7 +25,7 @@ import {
   type ReceivePurchaseInput,
   type ReceivePurchaseResult,
 } from "@workspace/db"
-import { can, type BaseUnit, type PurchaseStatus } from "@workspace/domain"
+import { can, PURCHASE_STATUSES, type BaseUnit, type PurchaseStatus } from "@workspace/domain"
 
 import { action, type ActionResult } from "./action"
 import { tenantFn } from "./tenant"
@@ -98,8 +98,8 @@ function isBaseUnit(value: unknown): value is BaseUnit {
 
 const getPurchasesInput = z
   .object({
-    status: z.string().optional(),
-    supplierId: z.string().optional(),
+    status: z.enum(PURCHASE_STATUSES).optional(),
+    supplierId: z.string().uuid().optional(),
   })
   .optional()
 
@@ -113,8 +113,8 @@ export const getPurchases = createServerFn({ method: "GET" })
         context.tenant,
         data
           ? {
-              status: (data.status as PurchaseStatus) || undefined,
-              supplierId: data.supplierId || undefined,
+              status: data.status,
+              supplierId: data.supplierId,
             }
           : undefined
       )
@@ -303,11 +303,16 @@ export const receivePurchaseFn = createServerFn({ method: "POST" })
   .handler(
     ({ context, data }): Promise<ActionResult<ReceivePurchaseResult>> =>
       action(async () => {
+        let sanitizedInput = data.input
+        if (typeof data.input === "object" && data.input !== null) {
+          const { receivedAt: _unused, ...rest } = data.input as Record<string, unknown>
+          sanitizedInput = rest
+        }
         return await receivePurchase(
           context.appDb,
           context.tenant,
           data.id,
-          data.input as ReceivePurchaseInput
+          sanitizedInput as ReceivePurchaseInput
         )
       })
   )

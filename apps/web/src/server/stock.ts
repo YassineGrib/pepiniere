@@ -10,6 +10,7 @@ import {
   PermissionDeniedError,
   runAsTenant,
   listBalances,
+  listLowStock,
   listLots,
   listMovements,
   listCounts,
@@ -30,9 +31,7 @@ import {
 import {
   can,
   formatScaled,
-  parseScaled,
   QTY_SCALE,
-  STOCK_MOVEMENT_KINDS,
   type StockMovementKind,
   type BaseUnit,
 } from "@workspace/domain"
@@ -378,11 +377,46 @@ export const getStockFormOptions = createServerFn({ method: "GET" })
     })
   })
 
-const postStockInput = z.object({
-  kind: z.enum(STOCK_MOVEMENT_KINDS),
-  idempotencyKey: z.string().min(1).max(100),
-  lines: z.array(z.unknown()),
-})
+const PUBLIC_STOCK_KINDS = [
+  "opening",
+  "issue",
+  "transfer",
+  "adjustment",
+  "scrap",
+] as const
+
+const postStockLineInput = z
+  .record(z.string(), z.unknown())
+  .refine(
+    (line) => {
+      if ("supplierId" in line && line.supplierId !== undefined) {
+        return false
+      }
+      if (
+        line.newLot &&
+        typeof line.newLot === "object" &&
+        line.newLot !== null &&
+        "supplierId" in line.newLot &&
+        (line.newLot as Record<string, unknown>).supplierId !== undefined
+      ) {
+        return false
+      }
+      return true
+    },
+    { message: "errors.stock.supplierIdNotAllowed" }
+  )
+
+const postStockInput = z
+  .object({
+    kind: z.enum(PUBLIC_STOCK_KINDS),
+    idempotencyKey: z.string().min(1).max(100),
+    lines: z.array(postStockLineInput),
+    supplierId: z.never().optional(),
+  })
+  .refine(
+    (data) => !("supplierId" in (data as Record<string, unknown>)),
+    { message: "errors.stock.supplierIdNotAllowed" }
+  )
 
 export const postStockFn = createServerFn({ method: "POST" })
   .middleware([tenantFn])
@@ -602,45 +636,18 @@ export const getStockAlerts = createServerFn({ method: "GET" })
 
     try {
       const [lowRows, allExpiringRows, policies] = await Promise.all([
-        listBalances(context.appDb, context.tenant, { lowOnly: true }),
+        listLowStock(context.appDb, context.tenant),
         listBalances(context.appDb, context.tenant, { expiringWithinDays: 30 }),
         listPolicies(context.appDb, context.tenant),
       ])
 
-      const lowMap = new Map<
-        string,
-        {
-          materialId: string
-          materialName: string
-          baseUnit: BaseUnit
-          totalMilli: bigint
-          minStock: string
-        }
-      >()
-
-      for (const r of lowRows) {
-        const onHandMilli = parseScaled(r.onHand, QTY_SCALE)
-        const existing = lowMap.get(r.materialId)
-        if (existing) {
-          existing.totalMilli += onHandMilli
-        } else {
-          lowMap.set(r.materialId, {
-            materialId: r.materialId,
-            materialName: r.materialName,
-            baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
-            totalMilli: onHandMilli,
-            minStock: r.minStock ?? "0.000",
-          })
-        }
-      }
-
-      const lowStock: LowStockAlertDto[] = Array.from(lowMap.values())
-        .map((item) => ({
-          materialId: item.materialId,
-          materialName: item.materialName,
-          baseUnit: item.baseUnit,
-          onHand: formatScaled(item.totalMilli, QTY_SCALE),
-          minStock: item.minStock,
+      const lowStock: LowStockAlertDto[] = lowRows
+        .map((r) => ({
+          materialId: r.materialId,
+          materialName: r.materialName,
+          baseUnit: isBaseUnit(r.baseUnit) ? r.baseUnit : "unit",
+          onHand: r.onHand,
+          minStock: r.minStock,
         }))
         .sort((a, b) => a.materialName.localeCompare(b.materialName))
 

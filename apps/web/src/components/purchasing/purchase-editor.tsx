@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -176,20 +176,9 @@ export function PurchaseEditor({
   const [formError, setFormError] = useState<string | null>(null)
   const [receiveDialogOpen, setReceiveDialogOpen] = useState<boolean>(false)
   const [receiveNowMode, setReceiveNowMode] = useState<boolean>(false)
-  const [receiveTriggered, setReceiveTriggered] = useState<boolean>(false)
+  const autoReceiveCheckedRef = useRef<boolean>(false)
   const [reverseDialogOpen, setReverseDialogOpen] = useState<boolean>(false)
   const [selectedReceipt, setSelectedReceipt] = useState<PurchaseDetailReceiptDto | null>(null)
-
-  const shouldAutoReceive = useMemo(() => {
-    if (receiveTriggered) return false
-    if (initialReceiveNow) return true
-    if (typeof window !== "undefined") {
-      const sp = new URLSearchParams(window.location.search)
-      const val = sp.get("receive")
-      return val === "1" || val === "true"
-    }
-    return false
-  }, [initialReceiveNow, receiveTriggered])
 
   // Confirm dialogs
   const [confirmCancelOpen, setConfirmCancelOpen] = useState<boolean>(false)
@@ -253,8 +242,19 @@ export function PurchaseEditor({
           })
         )
 
-        if (shouldAutoReceive) {
-          setReceiveTriggered(true)
+        let shouldAuto = false
+        if (!autoReceiveCheckedRef.current) {
+          if (initialReceiveNow) {
+            shouldAuto = true
+          } else if (typeof window !== "undefined") {
+            const sp = new URLSearchParams(window.location.search)
+            const val = sp.get("receive")
+            shouldAuto = val === "1" || val === "true"
+          }
+        }
+
+        if (shouldAuto) {
+          autoReceiveCheckedRef.current = true
           setReceiveNowMode(true)
           setReceiveDialogOpen(true)
           if (typeof window !== "undefined" && window.location.search) {
@@ -269,7 +269,7 @@ export function PurchaseEditor({
     } finally {
       setLoading(false)
     }
-  }, [isNew, purchaseId, locale, shouldAutoReceive])
+  }, [isNew, purchaseId, initialReceiveNow])
 
   useEffect(() => {
     void loadPurchase()

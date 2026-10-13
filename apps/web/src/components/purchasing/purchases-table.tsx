@@ -55,7 +55,7 @@ export function PurchasesTable({
       const res = await getPurchases({
         data: {
           supplierId: supplierFilter || undefined,
-          status: statusFilter || undefined,
+          status: (statusFilter || undefined) as PurchaseStatus | undefined,
         },
       })
       setRows(res.rows)
