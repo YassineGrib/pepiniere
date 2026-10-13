@@ -661,6 +661,8 @@ describe("questionnaire responses", () => {
               {
                 key: "task",
                 type: "choice",
+                labelAr: "المهمة",
+                labelFr: "Tâche",
                 options: [
                   { value: "sieving", labelAr: "غربلة", labelFr: "Criblage" },
                   { value: "mixing", labelAr: "خلط", labelFr: "Mélange" },
@@ -669,6 +671,8 @@ describe("questionnaire responses", () => {
               {
                 key: "basis",
                 type: "choice",
+                labelAr: "أساس الدفع",
+                labelFr: "Base de paiement",
                 options: [
                   { value: "per_ton", labelAr: "لكل طن", labelFr: "Par tonne" },
                   { value: "per_bag", labelAr: "لكل ساشي", labelFr: "Par sachet" },
@@ -678,6 +682,8 @@ describe("questionnaire responses", () => {
               {
                 key: "pay_on",
                 type: "choice",
+                labelAr: "يُحسب على",
+                labelFr: "Calculé sur",
                 options: [
                   { value: "produced", labelAr: "منتج", labelFr: "Produit" },
                   { value: "accepted", labelAr: "مقبول", labelFr: "Accepté" },
