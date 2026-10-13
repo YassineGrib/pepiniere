@@ -58,7 +58,7 @@ function toDto(row: RecipeRow): RecipeDto {
     createdAt: row.createdAt.toISOString(),
     items: row.items.map((it) => ({
       materialId: it.materialId,
-      quantityKg: it.quantityG / 1000,
+      quantityKg: Number((it.quantityG / 1000).toFixed(6)),
       position: it.position,
     })),
     batchSizeKg: row.batchSizeKg,

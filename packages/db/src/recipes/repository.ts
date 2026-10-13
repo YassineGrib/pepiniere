@@ -51,9 +51,15 @@ async function mapConflicts<T>(write: () => Promise<T>): Promise<T> {
   }
 }
 
-async function findVisibleRecipe(tx: Tx, id: string): Promise<RecipeRow> {
+async function findVisibleRecipe(
+  tx: Tx,
+  id: string,
+  opts?: { forUpdate?: boolean }
+): Promise<RecipeRow> {
   if (!UUID.test(id)) throw new NotFoundError("errors.recipe.notFound")
-  const [row] = await tx.select().from(soilRecipes).where(eq(soilRecipes.id, id))
+  const [row] = opts?.forUpdate
+    ? await tx.select().from(soilRecipes).where(eq(soilRecipes.id, id)).for("update")
+    : await tx.select().from(soilRecipes).where(eq(soilRecipes.id, id))
   if (!row) throw new NotFoundError("errors.recipe.notFound")
 
   const itemRows = await tx
@@ -201,7 +207,7 @@ export async function createRecipe(db: Db, ctx: TenantContext, input: unknown): 
       const [existingFamily] = await tx
         .select({ id: soilRecipes.id })
         .from(soilRecipes)
-        .where(sql`lower(${soilRecipes.name}) = ${values.name.toLowerCase()}`)
+        .where(sql`lower(${soilRecipes.name}) = lower(${values.name})`)
         .limit(1)
       if (existingFamily) {
         throw new ConflictError("errors.catalog.duplicate")
@@ -249,7 +255,7 @@ export async function createRecipe(db: Db, ctx: TenantContext, input: unknown): 
 export async function updateRecipe(db: Db, ctx: TenantContext, id: string, input: unknown): Promise<RecipeRow> {
   return mapConflicts(() =>
     runAsTenant(db, ctx, "batch.approve", async (tx) => {
-      const before = await findVisibleRecipe(tx, id)
+      const before = await findVisibleRecipe(tx, id, { forUpdate: true })
       if (!canEdit(before.status)) {
         throw new ConflictError("errors.recipe.notEditable")
       }
@@ -267,14 +273,14 @@ export async function updateRecipe(db: Db, ctx: TenantContext, id: string, input
         const [existingTarget] = await tx
           .select({ id: soilRecipes.id })
           .from(soilRecipes)
-          .where(sql`lower(${soilRecipes.name}) = ${values.name.toLowerCase()}`)
+          .where(sql`lower(${soilRecipes.name}) = lower(${values.name})`)
           .limit(1)
         if (existingTarget) {
           throw new ConflictError("errors.catalog.duplicate")
         }
       }
 
-      await tx
+      const updated = await tx
         .update(soilRecipes)
         .set({
           name: values.name,
@@ -283,7 +289,12 @@ export async function updateRecipe(db: Db, ctx: TenantContext, id: string, input
           speciesId: values.speciesId,
           notes: values.notes,
         })
-        .where(eq(soilRecipes.id, id))
+        .where(and(eq(soilRecipes.id, id), eq(soilRecipes.status, "draft")))
+        .returning({ id: soilRecipes.id })
+
+      if (updated.length === 0) {
+        throw new ConflictError("errors.recipe.notEditable")
+      }
 
       await tx.delete(soilRecipeItems).where(eq(soilRecipeItems.recipeId, id))
 
@@ -315,7 +326,7 @@ export async function updateRecipe(db: Db, ctx: TenantContext, id: string, input
 export async function approveRecipe(db: Db, ctx: TenantContext, id: string): Promise<RecipeRow> {
   return mapConflicts(() =>
     runAsTenant(db, ctx, "batch.approve", async (tx) => {
-      const before = await findVisibleRecipe(tx, id)
+      const before = await findVisibleRecipe(tx, id, { forUpdate: true })
       if (!canEdit(before.status)) {
         throw new ConflictError("errors.recipe.notEditable")
       }
@@ -326,21 +337,26 @@ export async function approveRecipe(db: Db, ctx: TenantContext, id: string): Pro
         .set({ status: "archived" })
         .where(
           and(
-            sql`lower(${soilRecipes.name}) = ${before.name.toLowerCase()}`,
+            sql`lower(${soilRecipes.name}) = lower(${before.name})`,
             eq(soilRecipes.status, "approved")
           )
         )
 
       // THEN: set this row approved
       const now = new Date()
-      await tx
+      const updated = await tx
         .update(soilRecipes)
         .set({
           status: "approved",
           approvedAt: now,
           approvedBy: ctx.userId,
         })
-        .where(eq(soilRecipes.id, id))
+        .where(and(eq(soilRecipes.id, id), eq(soilRecipes.status, "draft")))
+        .returning({ id: soilRecipes.id })
+
+      if (updated.length === 0) {
+        throw new ConflictError("errors.recipe.notEditable")
+      }
 
       const after = await findVisibleRecipe(tx, id)
       await writeAudit(tx, ctx, {
@@ -358,7 +374,7 @@ export async function approveRecipe(db: Db, ctx: TenantContext, id: string): Pro
 export async function newRecipeVersion(db: Db, ctx: TenantContext, id: string): Promise<RecipeRow> {
   return mapConflicts(() =>
     runAsTenant(db, ctx, "batch.approve", async (tx) => {
-      const source = await findVisibleRecipe(tx, id)
+      const source = await findVisibleRecipe(tx, id, { forUpdate: true })
       if (canEdit(source.status)) {
         throw new ConflictError("errors.recipe.notEditable")
       }
@@ -369,7 +385,7 @@ export async function newRecipeVersion(db: Db, ctx: TenantContext, id: string): 
         .from(soilRecipes)
         .where(
           and(
-            sql`lower(${soilRecipes.name}) = ${source.name.toLowerCase()}`,
+            sql`lower(${soilRecipes.name}) = lower(${source.name})`,
             eq(soilRecipes.status, "draft")
           )
         )
@@ -381,7 +397,7 @@ export async function newRecipeVersion(db: Db, ctx: TenantContext, id: string): 
       const [maxRow] = await tx
         .select({ maxVersion: sql<number>`max(${soilRecipes.version})` })
         .from(soilRecipes)
-        .where(sql`lower(${soilRecipes.name}) = ${source.name.toLowerCase()}`)
+        .where(sql`lower(${soilRecipes.name}) = lower(${source.name})`)
       const nextVersion = (Number(maxRow?.maxVersion) || source.version) + 1
 
       const [newRecipe] = await tx
@@ -425,12 +441,19 @@ export async function newRecipeVersion(db: Db, ctx: TenantContext, id: string): 
 
 export async function deleteRecipeDraft(db: Db, ctx: TenantContext, id: string): Promise<void> {
   return runAsTenant(db, ctx, "batch.approve", async (tx) => {
-    const before = await findVisibleRecipe(tx, id)
+    const before = await findVisibleRecipe(tx, id, { forUpdate: true })
     if (!canEdit(before.status)) {
       throw new ConflictError("errors.recipe.notEditable")
     }
 
-    await tx.delete(soilRecipes).where(eq(soilRecipes.id, id))
+    const deleted = await tx
+      .delete(soilRecipes)
+      .where(and(eq(soilRecipes.id, id), eq(soilRecipes.status, "draft")))
+      .returning({ id: soilRecipes.id })
+
+    if (deleted.length === 0) {
+      throw new ConflictError("errors.recipe.notEditable")
+    }
 
     await writeAudit(tx, ctx, {
       action: "soil_recipe.delete",

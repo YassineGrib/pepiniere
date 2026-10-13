@@ -53,6 +53,7 @@ export function RecipesSettings() {
   const [deleting, setDeleting] = useState<RecipeDto | null>(null)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
   const [toast, setToast] = useState<ToastState>(null)
+  const [pendingRowId, setPendingRowId] = useState<string | null>(null)
 
   const showToast = useCallback((type: "success" | "error", message: string) => {
     setToast({ type, message })
@@ -83,12 +84,17 @@ export function RecipesSettings() {
 
   const onApprove = useCallback(
     async (recipe: RecipeDto) => {
-      const result = await callAction(() => approveRecipeFn({ data: { id: recipe.id } }))
-      if (result.ok) {
-        showToast("success", t("recipes.approved"))
-        await load()
-      } else {
-        showToast("error", t(result.error.key as MessageKey))
+      setPendingRowId(recipe.id)
+      try {
+        const result = await callAction(() => approveRecipeFn({ data: { id: recipe.id } }))
+        if (result.ok) {
+          showToast("success", t("recipes.approved"))
+          await load()
+        } else {
+          showToast("error", t(result.error.key as MessageKey))
+        }
+      } finally {
+        setPendingRowId(null)
       }
     },
     [load, showToast, t]
@@ -96,12 +102,17 @@ export function RecipesSettings() {
 
   const onNewVersion = useCallback(
     async (recipe: RecipeDto) => {
-      const result = await callAction(() => newRecipeVersionFn({ data: { id: recipe.id } }))
-      if (result.ok) {
-        showToast("success", t("recipes.versionCreated"))
-        await load()
-      } else {
-        showToast("error", t(result.error.key as MessageKey))
+      setPendingRowId(recipe.id)
+      try {
+        const result = await callAction(() => newRecipeVersionFn({ data: { id: recipe.id } }))
+        if (result.ok) {
+          showToast("success", t("recipes.versionCreated"))
+          await load()
+        } else {
+          showToast("error", t(result.error.key as MessageKey))
+        }
+      } finally {
+        setPendingRowId(null)
       }
     },
     [load, showToast, t]
@@ -111,12 +122,17 @@ export function RecipesSettings() {
     if (!deleting) return
     const id = deleting.id
     setDeleting(null)
-    const result = await callAction(() => deleteRecipeFn({ data: { id } }))
-    if (result.ok) {
-      showToast("success", t("recipes.deleted"))
-      await load()
-    } else {
-      showToast("error", t(result.error.key as MessageKey))
+    setPendingRowId(id)
+    try {
+      const result = await callAction(() => deleteRecipeFn({ data: { id } }))
+      if (result.ok) {
+        showToast("success", t("recipes.deleted"))
+        await load()
+      } else {
+        showToast("error", t(result.error.key as MessageKey))
+      }
+    } finally {
+      setPendingRowId(null)
     }
   }, [deleting, load, showToast, t])
 
@@ -185,6 +201,7 @@ export function RecipesSettings() {
         cell: ({ row }) => {
           if (!canEdit) return null
           const recipe = row.original
+          const isPending = pendingRowId === recipe.id
           const hasDraftInFamily = (rows ?? []).some(
             (r) => r.name.toLowerCase() === recipe.name.toLowerCase() && r.status === "draft"
           )
@@ -202,12 +219,18 @@ export function RecipesSettings() {
                 >
                   {t("recipes.edit")}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => void onApprove(recipe)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={isPending}
+                  onClick={() => void onApprove(recipe)}
+                >
                   {t("recipes.approve")}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
+                  disabled={isPending}
                   className="text-destructive hover:text-destructive"
                   onClick={() => setDeleting(recipe)}
                 >
@@ -222,7 +245,7 @@ export function RecipesSettings() {
               <Button
                 size="sm"
                 variant="ghost"
-                disabled={hasDraftInFamily}
+                disabled={hasDraftInFamily || isPending}
                 onClick={() => void onNewVersion(recipe)}
               >
                 {t("recipes.newVersion")}
@@ -232,7 +255,7 @@ export function RecipesSettings() {
         },
       }),
     ])
-  }, [t, locale, species, canEdit, rows, onApprove, onNewVersion])
+  }, [t, locale, species, canEdit, rows, onApprove, onNewVersion, pendingRowId])
 
   const table = useTable({ key: "recipes-table", features, columns, data: rows ?? [] })
   const colSpan = table.getAllLeafColumns().length
@@ -334,16 +357,17 @@ export function RecipesSettings() {
         }}
       />
 
-      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
+      <AlertDialog open={Boolean(deleting)} onOpenChange={(open) => !open && !pendingRowId && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("recipes.delete")}</AlertDialogTitle>
             <AlertDialogDescription>{t("recipes.deleteConfirm")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("recipes.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={Boolean(pendingRowId)}>{t("recipes.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={Boolean(pendingRowId)}
               onClick={() => void onDeleteConfirm()}
             >
               {t("recipes.delete")}

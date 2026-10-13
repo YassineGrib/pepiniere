@@ -683,4 +683,117 @@ describe("soil recipes repository", () => {
     // Cross-tenant: tenant B cannot see tenant A's recipe
     await expect(getRecipe(testDb.db, B, recipeA.id)).rejects.toBeInstanceOf(NotFoundError)
   })
+
+  test("update after approve is rejected even with a stale read", async () => {
+    const m = await createCatalogRecord(testDb.db, A, "materials", materialTerre)
+
+    const draft = await createRecipe(testDb.db, A, {
+      name: "Recette Concurrent Update",
+      fertilizerStage: "none",
+      items: [{ materialId: m.id, quantityKg: "10" }],
+    })
+
+    const approved = await approveRecipe(testDb.db, A, draft.id)
+
+    let caughtError: unknown
+    try {
+      await updateRecipe(testDb.db, A, draft.id, {
+        name: "Recette Modifiée",
+        fertilizerStage: "during_mixing",
+        items: [{ materialId: m.id, quantityKg: "20" }],
+      })
+    } catch (error) {
+      caughtError = error
+    }
+
+    expect(caughtError).toBeInstanceOf(ConflictError)
+    expect((caughtError as ConflictError).key).toBe("errors.recipe.notEditable")
+
+    const unchanged = await getRecipe(testDb.db, A, approved.id)
+    expect(unchanged.name).toBe("Recette Concurrent Update")
+    expect(unchanged.items).toEqual(approved.items)
+  })
+
+  test("second approve is rejected", async () => {
+    const m = await createCatalogRecord(testDb.db, A, "materials", materialTerre)
+
+    const draft = await createRecipe(testDb.db, A, {
+      name: "Recette Double Approve",
+      fertilizerStage: "none",
+      items: [{ materialId: m.id, quantityKg: "10" }],
+    })
+
+    await approveRecipe(testDb.db, A, draft.id)
+
+    let caughtError: unknown
+    try {
+      await approveRecipe(testDb.db, A, draft.id)
+    } catch (error) {
+      caughtError = error
+    }
+
+    expect(caughtError).toBeInstanceOf(ConflictError)
+    expect((caughtError as ConflictError).key).toBe("errors.recipe.notEditable")
+
+    const audits = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(auditLogs)
+    )
+    const approveAudits = audits.filter(
+      (a) => a.entityType === "soil_recipes" && a.entityId === draft.id && a.action === "soil_recipe.approve"
+    )
+    expect(approveAudits).toHaveLength(1)
+  })
+
+  test("delete after approve is rejected", async () => {
+    const m = await createCatalogRecord(testDb.db, A, "materials", materialTerre)
+
+    const draft = await createRecipe(testDb.db, A, {
+      name: "Recette Delete Rejet",
+      fertilizerStage: "none",
+      items: [{ materialId: m.id, quantityKg: "5" }],
+    })
+
+    await approveRecipe(testDb.db, A, draft.id)
+
+    let caughtError: unknown
+    try {
+      await deleteRecipeDraft(testDb.db, A, draft.id)
+    } catch (error) {
+      caughtError = error
+    }
+
+    expect(caughtError).toBeInstanceOf(ConflictError)
+    expect((caughtError as ConflictError).key).toBe("errors.recipe.notEditable")
+
+    const stillThere = await getRecipe(testDb.db, A, draft.id)
+    expect(stillThere.status).toBe("approved")
+  })
+
+  test("sub-gram quantities round-trip", async () => {
+    const m = await createCatalogRecord(testDb.db, A, "materials", materialTerre)
+
+    const created = await createRecipe(testDb.db, A, {
+      name: "Recette Sub-gram",
+      fertilizerStage: "none",
+      items: [{ materialId: m.id, quantityKg: "0,0042" }],
+    })
+
+    const readBack = await getRecipe(testDb.db, A, created.id)
+    const quantityG = readBack.items[0]!.quantityG
+    expect(quantityG).toBe(4.2)
+
+    const computedKg = Number((quantityG / 1000).toFixed(6))
+    const formattedKg = String(computedKg).replace(".", ",")
+
+    const updated = await updateRecipe(testDb.db, A, created.id, {
+      name: "Recette Sub-gram",
+      fertilizerStage: "none",
+      items: [{ materialId: m.id, quantityKg: formattedKg }],
+    })
+
+    expect(updated.items[0]!.quantityG).toBe(4.2)
+
+    const reloaded = await getRecipe(testDb.db, A, created.id)
+    expect(reloaded.items[0]!.quantityG).toBe(4.2)
+  })
 })
