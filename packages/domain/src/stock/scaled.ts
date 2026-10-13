@@ -1,0 +1,134 @@
+import { ValidationError } from "../errors.ts"
+import { parseDZD } from "../money.ts"
+import { UNIT_DIMENSION, type Unit } from "../units.ts"
+
+export const QTY_SCALE = 3
+export const COST_SCALE = 6
+
+export type BaseUnit = "g" | "ml" | "unit"
+
+const BASE_FACTOR: Record<Unit, number> = {
+  g: 1,
+  kg: 1_000,
+  t: 1_000_000,
+  ml: 1,
+  l: 1_000,
+  unit: 1,
+}
+
+/**
+ * Rounds numerator / denominator half away from zero.
+ * Works for both positive and negative numerators.
+ */
+export function roundHalfAwayFromZero(num: bigint, den: bigint): bigint {
+  if (den === 0n) throw new RangeError("Division by zero")
+  const sign = (num < 0n ? -1n : 1n) * (den < 0n ? -1n : 1n)
+  const absNum = num < 0n ? -num : num
+  const absDen = den < 0n ? -den : den
+  const half = absDen / 2n
+  return ((absNum + half) / absDen) * sign
+}
+
+/**
+ * Parses numeric text (e.g. "123.456", "123,456", "-50.000") into a bigint with the given scale.
+ * Throws RangeError if format is invalid or if there are more decimal places than scale.
+ */
+export function parseScaled(text: string, scale: number): bigint {
+  const trimmed = text.trim().replace(/\s/g, "").replace(",", ".")
+  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(trimmed)
+  if (!match) throw new RangeError(`Invalid scaled number: "${text}"`)
+  const sign = match[1]
+  const whole = match[2]
+  const fraction = match[3] ?? ""
+  if (!whole) {
+    throw new RangeError(`Invalid scaled number: "${text}"`)
+  }
+  if (fraction.length > scale) {
+    throw new RangeError(`Too many decimal places in "${text}" for scale ${scale}`)
+  }
+  const scaledWhole = BigInt(whole) * 10n ** BigInt(scale)
+  const scaledFraction = BigInt(fraction.padEnd(scale, "0"))
+  const abs = scaledWhole + scaledFraction
+  return sign ? -abs : abs
+}
+
+/**
+ * Formats a bigint scaled integer into a decimal string with fixed decimal places.
+ */
+export function formatScaled(value: bigint, scale: number): string {
+  const sign = value < 0n ? "-" : ""
+  const abs = value < 0n ? -value : value
+  if (scale === 0) return `${sign}${abs}`
+  const factor = 10n ** BigInt(scale)
+  const whole = abs / factor
+  const frac = (abs % factor).toString().padStart(scale, "0")
+  return `${sign}${whole}.${frac}`
+}
+
+/**
+ * Computes movement value in centimes from qtyMilli and costMicro.
+ * Formula: roundHalfAwayFromZero(qtyMilli * costMicro / 10^9).
+ */
+export function movementValue(qtyMilli: bigint, costMicro: bigint): bigint {
+  return roundHalfAwayFromZero(qtyMilli * costMicro, 1_000_000_000n)
+}
+
+/**
+ * Converts user input quantity to milli base units (qtyMilli).
+ * Validates unit dimension against material baseUnit (cross-dimension -> errors.stock.unitMismatch).
+ * Accepts French comma or dot. At most 3 decimals in entry value (else errors.field.decimals).
+ */
+export function entryQtyToMilli(value: string, unit: Unit, baseUnit: BaseUnit): bigint {
+  if (UNIT_DIMENSION[unit] !== UNIT_DIMENSION[baseUnit]) {
+    throw new ValidationError({ qty: "errors.stock.unitMismatch", unit: "errors.stock.unitMismatch" })
+  }
+  const trimmed = value.trim().replace(/\s/g, "").replace(",", ".")
+  if (!trimmed) {
+    throw new ValidationError({ qty: "errors.field.required" })
+  }
+  const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(trimmed)
+  if (!match) {
+    throw new ValidationError({ qty: "errors.field.number" })
+  }
+  const sign = match[1]
+  const wholeStr = match[2]
+  const fracStr = match[3] ?? ""
+  if (!wholeStr) {
+    throw new ValidationError({ qty: "errors.field.number" })
+  }
+  if (fracStr.length > 3) {
+    throw new ValidationError({ qty: "errors.field.decimals" })
+  }
+  const entryMilli = BigInt(wholeStr) * 1000n + BigInt(fracStr.padEnd(3, "0"))
+  const factor = BigInt(BASE_FACTOR[unit])
+  const absMilli = entryMilli * factor
+  return sign === "-" ? -absMilli : absMilli
+}
+
+/**
+ * Converts price in DZD per entry unit to costMicro per base unit.
+ */
+export function entryPriceToCostMicro(priceDzd: string, unit: Unit, baseUnit: BaseUnit): bigint {
+  if (UNIT_DIMENSION[unit] !== UNIT_DIMENSION[baseUnit]) {
+    throw new ValidationError({ unitPrice: "errors.stock.unitMismatch", unit: "errors.stock.unitMismatch" })
+  }
+  let centimesPerEntryUnit: bigint
+  try {
+    centimesPerEntryUnit = parseDZD(priceDzd.trim())
+  } catch {
+    throw new ValidationError({ unitPrice: "errors.field.money" })
+  }
+  if (centimesPerEntryUnit < 0n) {
+    throw new ValidationError({ unitPrice: "errors.field.range" })
+  }
+  const factor = BigInt(BASE_FACTOR[unit])
+  return roundHalfAwayFromZero(centimesPerEntryUnit * 1_000_000n, factor)
+}
+
+/**
+ * Converts costMicro per base unit to entry price in centimes per entry unit (half-up).
+ */
+export function costMicroToEntryPrice(costMicro: bigint, unit: Unit, _baseUnit?: BaseUnit): bigint {
+  const factor = BigInt(BASE_FACTOR[unit])
+  return roundHalfAwayFromZero(costMicro * factor, 1_000_000n)
+}

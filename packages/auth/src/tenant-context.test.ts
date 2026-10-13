@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { and, eq } from "drizzle-orm"
 
 import { createTestDb, members, runAsTenant, sachetTypes } from "@workspace/db"
+import { PERMISSIONS } from "@workspace/domain"
 
 import { createAuth, type Auth } from "./auth.ts"
 import { permissionsForRoles, resolveTenantContext, resolveViewerState } from "./tenant-context.ts"
@@ -46,7 +47,8 @@ const resolve = (headers: Headers) => admin(() => resolveTenantContext(auth, tes
 
 describe("permissionsForRoles", () => {
   test("owner has every permission", () => {
-    expect(permissionsForRoles("owner")).toHaveLength(20)
+    expect(permissionsForRoles("owner")).toHaveLength(PERMISSIONS.length)
+    expect(permissionsForRoles("owner")).toContain("stock.negative")
   })
 
   test("multiple roles are unioned without duplicates", () => {
@@ -66,7 +68,7 @@ describe("resolveTenantContext", () => {
     const tenantId = await createNursery(headers, "Ain Zaroug")
     const ctx = await resolve(headers)
     expect(ctx).toMatchObject({ tenantId, userId })
-    expect(ctx?.permissions).toHaveLength(20)
+    expect(ctx?.permissions).toHaveLength(PERMISSIONS.length)
     await runAsTenant(testDb.db, ctx!, "settings.manage", (tx) =>
       tx.insert(sachetTypes).values({ tenantId, code: "S-01", name: "S-01" })
     )
