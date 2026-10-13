@@ -1,6 +1,6 @@
 import { POLICY_DEFINITIONS, ValidationError, normalizePolicyValue, resolvePolicies, type Policies, type PolicyKey } from "@workspace/domain"
 
-import type { Db } from "../client.ts"
+import type { Db, Tx } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import { tenantPolicies } from "../schema.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
@@ -10,10 +10,13 @@ function isPolicyKey(key: string): key is PolicyKey {
   return Object.hasOwn(POLICY_DEFINITIONS, key)
 }
 
+export async function readPolicies(tx: Tx): Promise<Policies> {
+  const rows = await tx.select({ key: tenantPolicies.key, value: tenantPolicies.value }).from(tenantPolicies)
+  return resolvePolicies(rows)
+}
+
 export function listPolicies(db: Db, ctx: TenantContext): Promise<Policies> {
-  return runAsTenant(db, ctx, null, async (tx) =>
-    resolvePolicies(await tx.select({ key: tenantPolicies.key, value: tenantPolicies.value }).from(tenantPolicies))
-  )
+  return runAsTenant(db, ctx, null, async (tx) => readPolicies(tx))
 }
 
 /** Validates against the policy registry, upserts, audits, and returns the resolved policies. */
