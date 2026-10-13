@@ -1,0 +1,500 @@
+import {
+  bigint,
+  boolean,
+  check,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+
+import type { QuestionBinding, QuestionOption, RepeaterColumn } from "@workspace/domain"
+
+/**
+ * Conventions (spec §6): every tenant table has tenant_id + RLS (see migrations/*_rls.sql);
+ * quantities are numeric(14,3) in g / ml / unit; money is bigint centimes of DZD.
+ */
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+
+const tenantId = () =>
+  uuid("tenant_id")
+    .notNull()
+    .references(() => tenants.id)
+
+const quantity = (name: string) => numeric(name, { precision: 14, scale: 3, mode: "number" })
+
+const money = (name: string) => bigint(name, { mode: "bigint" })
+
+/** One row per nursery (= Better Auth organization). RLS: a tenant sees only its own row (0002). */
+export const tenants = pgTable("tenants", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  locale: text("locale").notNull().default("ar"),
+  // Better Auth organization fields (organization model = tenants).
+  logo: text("logo"),
+  metadata: text("metadata"),
+  createdAt: createdAt(),
+})
+
+export const tenantPolicies = pgTable(
+  "tenant_policies",
+  {
+    tenantId: tenantId(),
+    key: text("key").notNull(),
+    value: jsonb("value").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.key] })]
+)
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  userId: text("user_id").notNull(),
+  action: text("action").notNull(),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id"),
+  before: jsonb("before"),
+  after: jsonb("after"),
+  createdAt: createdAt(),
+})
+
+export const sachetTypes = pgTable(
+  "sachet_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
+    lengthCm: numeric("length_cm", { precision: 6, scale: 1, mode: "number" }),
+    widthCm: numeric("width_cm", { precision: 6, scale: 1, mode: "number" }),
+    thicknessMicron: integer("thickness_micron"),
+    fillWeightG: quantity("fill_weight_g"),
+    emptyWeightG: quantity("empty_weight_g"),
+    drainHoles: integer("drain_holes"),
+    reusable: boolean("reusable").notNull().default(false),
+    unitPrice: money("unit_price"),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  // Codes are unique per nursery, case-insensitively ("s-01" = "S-01").
+  (t) => [uniqueIndex("sachet_types_tenant_code_ci").on(t.tenantId, sql`lower(${t.code})`)]
+)
+
+/** Tables protected by the tenant_isolation RLS policy. Keep in sync with the rls migration. */
+export const TENANT_TABLES = ["tenant_policies", "audit_logs", "sachet_types"] as const
+
+/*
+ * Better Auth tables (fields per better-auth 1.7.7 getAuthTables + organization plugin).
+ * Privileged access only: app_user has no grants on these tables (migration auth_grants).
+ */
+
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow()
+
+export const users = pgTable("user", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const sessions = pgTable("session", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  activeOrganizationId: uuid("active_organization_id"),
+})
+
+export const accounts = pgTable("account", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const verifications = pgTable("verification", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+})
+
+export const members = pgTable("member", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  createdAt: createdAt(),
+})
+
+export const invitations = pgTable("invitation", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organizationId: uuid("organization_id")
+    .notNull()
+    .references(() => tenants.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  role: text("role"),
+  status: text("status").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  inviterId: uuid("inviter_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+})
+
+/** Model map for the Better Auth drizzle adapter (organization model renamed to tenants). */
+export const authSchema = {
+  user: users,
+  session: sessions,
+  account: accounts,
+  verification: verifications,
+  tenants,
+  member: members,
+  invitation: invitations,
+}
+
+/*
+ * Catalogs managed by the generic catalog engine (@workspace/domain catalogs/*).
+ * Column = snake_case of the spec field; every table is tenant-scoped with forced RLS (0007).
+ */
+
+const catalogBase = () => ({
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+})
+
+export const materials = pgTable(
+  "materials",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    category: text("category").notNull(),
+    baseUnit: text("base_unit").notNull(),
+    minStock: quantity("min_stock"),
+    tracksLots: boolean("tracks_lots").notNull().default(false),
+    tracksExpiry: boolean("tracks_expiry").notNull().default(false),
+  },
+  (t) => [uniqueIndex("materials_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const stockLocations = pgTable(
+  "stock_locations",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    type: text("type").notNull(),
+  },
+  (t) => [uniqueIndex("stock_locations_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const treeSpecies = pgTable(
+  "tree_species",
+  {
+    ...catalogBase(),
+    nameAr: text("name_ar").notNull(),
+    nameFr: text("name_fr").notNull(),
+    scientificName: text("scientific_name"),
+    category: text("category").notNull(),
+  },
+  (t) => [uniqueIndex("tree_species_tenant_name_ar_ci").on(t.tenantId, sql`lower(${t.nameAr})`)]
+)
+
+export const seedProfiles = pgTable(
+  "seed_profiles",
+  {
+    ...catalogBase(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    seedsPerKg: integer("seeds_per_kg"),
+    expectedGerminationPct: numeric("expected_germination_pct", { precision: 5, scale: 2, mode: "number" }),
+    seedsPerSachet: integer("seeds_per_sachet"),
+    pretreatment: text("pretreatment").notNull(),
+    pretreatmentCost: money("pretreatment_cost"),
+    germinationDays: integer("germination_days"),
+    thinningRule: text("thinning_rule").notNull(),
+  },
+  (t) => [uniqueIndex("seed_profiles_tenant_species").on(t.tenantId, t.speciesId)]
+)
+
+export const wageRules = pgTable(
+  "wage_rules",
+  {
+    ...catalogBase(),
+    task: text("task").notNull(),
+    basis: text("basis").notNull(),
+    rate: money("rate").notNull(),
+    payOn: text("pay_on").notNull(),
+    dailyTarget: quantity("daily_target"),
+    minDaily: money("min_daily"),
+    bonusRule: text("bonus_rule"),
+  },
+  (t) => [uniqueIndex("wage_rules_tenant_task").on(t.tenantId, t.task)]
+)
+
+export const qualityCriteria = pgTable(
+  "quality_criteria",
+  {
+    ...catalogBase(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    minAgeDays: integer("min_age_days"),
+    minHeightCm: numeric("min_height_cm", { precision: 6, scale: 1, mode: "number" }),
+    minStemMm: numeric("min_stem_mm", { precision: 6, scale: 2, mode: "number" }),
+    rootCriteria: text("root_criteria"),
+    hardeningDays: integer("hardening_days"),
+  },
+  (t) => [uniqueIndex("quality_criteria_tenant_species").on(t.tenantId, t.speciesId)]
+)
+
+export const treatmentProtocols = pgTable(
+  "treatment_protocols",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    growthStage: text("growth_stage").notNull(),
+    dose: quantity("dose").notNull(),
+    doseUnit: text("dose_unit").notNull(),
+    dilution: text("dilution"),
+    approvedBy: text("approved_by").notNull(),
+  },
+  (t) => [uniqueIndex("treatment_protocols_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const priceLists = pgTable(
+  "price_lists",
+  {
+    ...catalogBase(),
+    segment: text("segment").notNull(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    ageMonths: integer("age_months"),
+    unitPrice: money("unit_price").notNull(),
+  },
+  (t) => [
+    uniqueIndex("price_lists_tenant_segment_species_age").on(
+      t.tenantId,
+      t.segment,
+      t.speciesId,
+      sql`coalesce(${t.ageMonths}, -1)`
+    ),
+  ]
+)
+
+/*
+ * Versioned soil recipes (spec §5.1, §6 integrity).
+ * Line items + lifecycle (draft / approved / archived); partial unique indexes enforce
+ * at most one approved and at most one draft per family.
+ */
+
+export const soilRecipes = pgTable(
+  "soil_recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    createdAt: createdAt(),
+    name: text("name").notNull(),
+    version: integer("version").notNull(),
+    status: text("status").notNull().default("draft"),
+    fertilizerStage: text("fertilizer_stage").notNull(),
+    expectedLossPct: numeric("expected_loss_pct", { precision: 5, scale: 2, mode: "number" }),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    notes: text("notes"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    approvedBy: text("approved_by"),
+  },
+  (t) => [
+    uniqueIndex("soil_recipes_family_version").on(t.tenantId, sql`lower(${t.name})`, t.version),
+    uniqueIndex("soil_recipes_one_approved")
+      .on(t.tenantId, sql`lower(${t.name})`)
+      .where(sql`status = 'approved'`),
+    uniqueIndex("soil_recipes_one_draft")
+      .on(t.tenantId, sql`lower(${t.name})`)
+      .where(sql`status = 'draft'`),
+  ]
+)
+
+export const soilRecipeItems = pgTable(
+  "soil_recipe_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => soilRecipes.id, { onDelete: "cascade" }),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    quantityG: quantity("quantity_g").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [uniqueIndex("soil_recipe_items_recipe_material").on(t.recipeId, t.materialId)]
+)
+
+/*
+ * Care programs and steps (spec §5.1, §6 integrity).
+ * Defines agronomic care programs per species and growth stage, with step line items.
+ */
+
+export const carePrograms = pgTable(
+  "care_programs",
+  {
+    ...catalogBase(),
+    name: text("name").notNull(),
+    speciesId: uuid("species_id").references(() => treeSpecies.id),
+    growthStage: text("growth_stage").notNull(),
+    weatherDependent: boolean("weather_dependent").notNull().default(false),
+    notes: text("notes"),
+  },
+  (t) => [uniqueIndex("care_programs_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`)]
+)
+
+export const careProgramSteps = pgTable("care_program_steps", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: tenantId(),
+  programId: uuid("program_id")
+    .notNull()
+    .references(() => carePrograms.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  type: text("type").notNull(),
+  startDay: integer("start_day").notNull(),
+  endDay: integer("end_day"),
+  everyDays: integer("every_days"),
+  method: text("method"),
+  materialId: uuid("material_id").references(() => materials.id),
+  treatmentProtocolId: uuid("treatment_protocol_id").references(() => treatmentProtocols.id),
+  quantity: quantity("quantity"),
+  quantityUnit: text("quantity_unit"),
+  notes: text("notes"),
+})
+
+/*
+ * Questionnaire engine tables (spec §5.3, platform-owned, no tenant_id, no RLS).
+ * Versioned templates of sections and questions in Arabic and French.
+ */
+
+export const questionnaireTemplates = pgTable(
+  "questionnaire_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    version: integer("version").notNull().unique(),
+    status: text("status").notNull().default("draft"),
+    titleAr: text("title_ar").notNull(),
+    titleFr: text("title_fr").notNull(),
+    createdAt: createdAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+  },
+  (t) => [
+    uniqueIndex("questionnaire_templates_one_draft")
+      .on(t.status)
+      .where(sql`status = 'draft'`),
+    check(
+      "questionnaire_templates_status_check",
+      sql`${t.status} in ('draft', 'published', 'retired')`
+    ),
+  ]
+)
+
+export const qSections = pgTable("q_sections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  templateId: uuid("template_id")
+    .notNull()
+    .references(() => questionnaireTemplates.id, { onDelete: "cascade" }),
+  position: integer("position").notNull(),
+  titleAr: text("title_ar").notNull(),
+  titleFr: text("title_fr").notNull(),
+  descriptionAr: text("description_ar"),
+  descriptionFr: text("description_fr"),
+})
+
+export const qQuestions = pgTable(
+  "q_questions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sectionId: uuid("section_id")
+      .notNull()
+      .references(() => qSections.id, { onDelete: "cascade" }),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => questionnaireTemplates.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    key: text("key").notNull(),
+    type: text("type").notNull(),
+    labelAr: text("label_ar").notNull(),
+    labelFr: text("label_fr").notNull(),
+    helpAr: text("help_ar"),
+    helpFr: text("help_fr"),
+    required: boolean("required").notNull().default(false),
+    unit: text("unit"),
+    options: jsonb("options").$type<QuestionOption[] | null>(),
+    columns: jsonb("columns").$type<RepeaterColumn[] | null>(),
+    binding: jsonb("binding").$type<QuestionBinding | null>(),
+  },
+  (t) => [uniqueIndex("q_questions_template_key").on(t.templateId, t.key)]
+)
+
+/*
+ * Nursery questionnaire responses (spec §5.3, AC-16).
+ * Holds tenant's answers to a published template version; RLS tenant-isolated.
+ */
+
+export const qResponses = pgTable(
+  "q_responses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    templateId: uuid("template_id")
+      .notNull()
+      .references(() => questionnaireTemplates.id),
+    answers: jsonb("answers").$type<Record<string, unknown>>().notNull().default({}),
+    status: text("status").notNull().default("in_progress"),
+    updatedAt: updatedAt(),
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
+    appliedBy: text("applied_by"),
+  },
+  (t) => [uniqueIndex("q_responses_tenant_template").on(t.tenantId, t.templateId)]
+)

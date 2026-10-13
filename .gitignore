@@ -8,3 +8,14 @@ dist/
 nexoratanstack-10/
 # client source notes (private, kept local)
 New Text Document.txt
+dist-ssr
+*.local
+.tanstack
+.wrangler
+.vinxi
+__unconfig*
+todos.json
+*.tsbuildinfo
+.DS_Store
+.superpowers/
+.data/

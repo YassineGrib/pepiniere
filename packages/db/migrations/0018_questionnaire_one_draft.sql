@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "questionnaire_templates_one_draft" ON "questionnaire_templates" USING btree ("status") WHERE status = 'draft';--> statement-breakpoint
+ALTER TABLE "questionnaire_templates" ADD CONSTRAINT "questionnaire_templates_status_check" CHECK ("questionnaire_templates"."status" in ('draft', 'published', 'retired'));

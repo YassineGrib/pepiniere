@@ -1,0 +1,80 @@
+import { describe, expect, test } from "vitest"
+
+import { POLICY_DEFINITIONS, normalizePolicyValue, resolvePolicies, validatePolicyValue } from "./policies.ts"
+
+describe("policies", () => {
+  test("defaults match spec §5.2", () => {
+    expect(resolvePolicies([])).toEqual({
+      "costing.valuation": "weighted_average",
+      "costing.include_transport_in_material": true,
+      "costing.overhead_allocation": "per_sachet",
+      "stock.allow_negative": false,
+      "production.over_consumption": "needs_approval",
+      "production.base_unit_of_output": "healthy_seedling",
+      "wages.pay_period": "weekly",
+      "wages.require_supervisor_approval": true,
+      "quality.count_method": { method: "full" },
+      "sales.reserve_on": "confirmation",
+      "sales.returns_go_to": "quality_review",
+      "numbering.batch_format": "NUR-{YYYY}-{#####}",
+      "locale.default_language": "ar",
+      "display.weight_unit": "ton",
+    })
+    expect(Object.keys(POLICY_DEFINITIONS)).toHaveLength(14)
+  })
+
+  test("stored valid value overrides the default", () => {
+    expect(resolvePolicies([{ key: "costing.valuation", value: "fifo" }])["costing.valuation"]).toBe("fifo")
+  })
+
+  test("invalid stored policy falls back to default", () => {
+    expect(resolvePolicies([{ key: "costing.valuation", value: "lifo" }])["costing.valuation"]).toBe(
+      "weighted_average"
+    )
+  })
+
+  test("unknown keys are ignored", () => {
+    expect(resolvePolicies([{ key: "nope", value: 1 }])).not.toHaveProperty("nope")
+  })
+
+  test("count method sample percentage is bounded", () => {
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 10 })).toBe(true)
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 0 })).toBe(false)
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 101 })).toBe(false)
+    expect(validatePolicyValue("quality.count_method", { method: "full" })).toBe(true)
+  })
+
+  test("batch format needs a counter placeholder", () => {
+    expect(validatePolicyValue("numbering.batch_format", "LOT-{YYYY}-{####}")).toBe(true)
+    expect(validatePolicyValue("numbering.batch_format", "LOT-2026")).toBe(false)
+  })
+
+  test("boolean policies reject non-booleans", () => {
+    expect(validatePolicyValue("wages.require_supervisor_approval", "yes")).toBe(false)
+    expect(validatePolicyValue("wages.require_supervisor_approval", false)).toBe(true)
+  })
+})
+
+describe("normalizePolicyValue (review fixes)", () => {
+  test("count_method keeps only canonical fields", () => {
+    expect(normalizePolicyValue("quality.count_method", { method: "full", junk: "x" })).toEqual({ method: "full" })
+    expect(normalizePolicyValue("quality.count_method", { method: "sample", samplePct: 10, junk: 1 })).toEqual({
+      method: "sample",
+      samplePct: 10,
+    })
+  })
+
+  test("sample percentage must be a whole number from 1 to 100", () => {
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 0.0001 })).toBe(false)
+    expect(validatePolicyValue("quality.count_method", { method: "sample", samplePct: 12.5 })).toBe(false)
+  })
+
+  test("batch format is at most 40 characters", () => {
+    expect(validatePolicyValue("numbering.batch_format", `${"X".repeat(40)}{#}`)).toBe(false)
+    expect(validatePolicyValue("numbering.batch_format", "NUR-{YYYY}-{#####}")).toBe(true)
+  })
+
+  test("invalid values normalise to undefined", () => {
+    expect(normalizePolicyValue("costing.valuation", "lifo")).toBeUndefined()
+  })
+})

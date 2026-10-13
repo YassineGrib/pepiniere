@@ -1,0 +1,3594 @@
+{
+  "version": 1,
+  "titleAr": "استبيان تحليل المشتل",
+  "titleFr": "Questionnaire d’analyse de la pépinière",
+  "sections": [
+    {
+      "position": 1,
+      "titleAr": "معلومات عامة",
+      "titleFr": "Informations générales",
+      "questions": [
+        {
+          "key": "s1_q1",
+          "type": "text",
+          "labelAr": "ما الاسم التجاري للمشتل وموقعه؟",
+          "labelFr": "Quel est le nom commercial de la pépinière et sa localisation ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "tenant",
+            "field": "name"
+          },
+          "position": 1
+        },
+        {
+          "key": "s1_q2",
+          "type": "number",
+          "labelAr": "ما مساحة المشتل الإجمالية؟ وما المساحة المخصصة للإنتاج؟",
+          "labelFr": "Quelle est la superficie totale de la pépinière ? Et la superficie consacrée à la production ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "tenant",
+            "field": "area"
+          },
+          "position": 2
+        },
+        {
+          "key": "s1_q3",
+          "type": "long_text",
+          "labelAr": "كم عدد العمال الدائمين؟ وكم عدد العمال الموسميين؟",
+          "labelFr": "Combien d’ouvriers permanents ? Combien d’ouvriers saisonniers ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s1_q4",
+          "type": "long_text",
+          "labelAr": "كم عدد المشرفين والمسؤولين الذين يتخذون القرارات؟",
+          "labelFr": "Combien de superviseurs et de responsables prennent les décisions ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s1_q5",
+          "type": "long_text",
+          "labelAr": "ما أنواع الأشجار التي ينتجها المشتل حاليًا؟ اذكر الاسم المحلي والعلمي إن أمكن.",
+          "labelFr": "Quelles essences la pépinière produit-elle actuellement ? Indiquer le nom local et scientifique si possible.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "tree_species",
+            "mode": "values",
+            "field": "nameAr"
+          },
+          "position": 5
+        },
+        {
+          "key": "s1_q6",
+          "type": "long_text",
+          "labelAr": "هل ينتج المشتل أنواعًا أخرى غير أشجار الغابات والتشجير؟",
+          "labelFr": "La pépinière produit-elle autre chose que des arbres forestiers et de reboisement ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s1_q7",
+          "type": "long_text",
+          "labelAr": "من هم العملاء الرئيسيون: الأفراد، المقاولون، شركات التشجير، الإدارات أو جهات أخرى؟",
+          "labelFr": "Qui sont les principaux clients : particuliers, entrepreneurs, sociétés de reboisement, administrations ou autres ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "price_lists",
+            "mode": "values",
+            "field": "segment"
+          },
+          "position": 7
+        },
+        {
+          "key": "s1_q8",
+          "type": "long_text",
+          "labelAr": "هل الإنتاج حسب الطلب أم لإعداد مخزون للبيع مستقبلًا أم كلاهما؟",
+          "labelFr": "La production est-elle à la commande, pour constituer un stock à vendre, ou les deux ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        }
+      ]
+    },
+    {
+      "position": 2,
+      "titleAr": "مواصفات الساشي (Sachet / Grow Bag)",
+      "titleFr": "Caractéristiques du sachet (Sachet / Grow Bag)",
+      "questions": [
+        {
+          "key": "s2_sachet_types",
+          "type": "repeater",
+          "labelAr": "بطاقة الساشي",
+          "labelFr": "Fiche sachet",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": [
+            {
+              "key": "q1",
+              "type": "text",
+              "labelAr": "نوع الشجرة المرتبط (مثلًا الصنوبر).",
+              "labelFr": "Essence associée (ex. pin)."
+            },
+            {
+              "key": "code",
+              "type": "text",
+              "labelAr": "اسم أو كود الساشي (مثلًا S-01).",
+              "labelFr": "Nom ou code du sachet (ex. S-01)."
+            },
+            {
+              "key": "length_cm",
+              "type": "number",
+              "labelAr": "الطول بالسنتيمتر (مثلًا 20).",
+              "labelFr": "Longueur en centimètres (ex. 20)."
+            },
+            {
+              "key": "width_cm",
+              "type": "number",
+              "labelAr": "العرض بالسنتيمتر (مثلًا 10).",
+              "labelFr": "Largeur en centimètres (ex. 10)."
+            },
+            {
+              "key": "thickness_micron",
+              "type": "number",
+              "labelAr": "السماكة أو نوع البلاستيك (مثلًا 80 ميكرون).",
+              "labelFr": "Épaisseur ou type de plastique (ex. 80 microns)."
+            },
+            {
+              "key": "fill_weight_kg",
+              "type": "number",
+              "labelAr": "كمية التراب داخل الساشي بالغرام أو الكيلوغرام (مثلًا 1.2 كغ).",
+              "labelFr": "Quantité de terre dans le sachet en grammes ou en kilogrammes (ex. 1,2 kg)."
+            },
+            {
+              "key": "empty_weight_g",
+              "type": "number",
+              "labelAr": "وزن الساشي فارغًا بالغرام (إن كان معروفًا).",
+              "labelFr": "Poids du sachet vide en grammes (si connu)."
+            },
+            {
+              "key": "unit_price_dzd",
+              "type": "number",
+              "labelAr": "سعر الساشي الواحد بالدينار (مثلًا 3.50).",
+              "labelFr": "Prix unitaire du sachet en dinars (ex. 3,50)."
+            },
+            {
+              "key": "drain_holes",
+              "type": "number",
+              "labelAr": "عدد أو نوع ثقوب التصريف (مثلًا 6 ثقوب).",
+              "labelFr": "Nombre ou type de trous de drainage (ex. 6 trous)."
+            },
+            {
+              "key": "reusable",
+              "type": "boolean",
+              "labelAr": "هل الساشي جديد أم يعاد استخدامه؟",
+              "labelFr": "Le sachet est-il neuf ou réutilisé ?"
+            },
+            {
+              "key": "name",
+              "type": "text",
+              "labelAr": "الاسم",
+              "labelFr": "Nom"
+            }
+          ],
+          "binding": {
+            "target": "catalog",
+            "catalog": "sachet_types",
+            "mode": "rows",
+            "fieldMap": {
+              "code": "code",
+              "length_cm": "lengthCm",
+              "width_cm": "widthCm",
+              "thickness_micron": "thicknessMicron",
+              "fill_weight_kg": "fillWeightKg",
+              "empty_weight_g": "emptyWeightG",
+              "unit_price_dzd": "unitPriceDzd",
+              "drain_holes": "drainHoles",
+              "reusable": "reusable",
+              "name": "name"
+            }
+          },
+          "position": 1
+        },
+        {
+          "key": "s2_q11",
+          "type": "long_text",
+          "labelAr": "هل الأبعاد المذكورة هي أبعاد الساشي وهو مسطح أم بعد فتحه؟",
+          "labelFr": "Les dimensions indiquées sont-elles celles du sachet à plat ou une fois ouvert ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s2_q12",
+          "type": "long_text",
+          "labelAr": "هل توجد أحجام مخصصة للأشجار الصغيرة والكبيرة؟",
+          "labelFr": "Existe-t-il des tailles dédiées aux petits et aux grands arbres ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s2_q13",
+          "type": "long_text",
+          "labelAr": "هل تحدد كمية التراب بالوزن أم بارتفاع التعبئة؟",
+          "labelFr": "La quantité de terre est-elle déterminée au poids ou à la hauteur de remplissage ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s2_q14",
+          "type": "long_text",
+          "labelAr": "هل توجد نسبة امتلاء موحدة أم تختلف حسب نوع الشجرة؟",
+          "labelFr": "Le taux de remplissage est-il uniforme ou varie-t-il selon l’essence ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s2_q15",
+          "type": "long_text",
+          "labelAr": "هل يعبئ العامل الساشي بالكامل أم يترك فراغًا في الأعلى؟",
+          "labelFr": "L’ouvrier remplit-il complètement le sachet ou laisse-t-il un espace en haut ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s2_q16",
+          "type": "long_text",
+          "labelAr": "هل تتلف بعض الأكياس أثناء التعبئة؟ وكيف تسجل؟",
+          "labelFr": "Des sachets s’abîment-ils pendant le remplissage ? Comment est-ce enregistré ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s2_q17",
+          "type": "long_text",
+          "labelAr": "هل يشتري المشتل الساشيات جاهزة أم يصنعها؟",
+          "labelFr": "La pépinière achète-t-elle les sachets prêts ou les fabrique-t-elle ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s2_q18",
+          "type": "long_text",
+          "labelAr": "هل تختلف أسعار الشراء حسب الحجم أو السماكة أو المورد؟",
+          "labelFr": "Les prix d’achat varient-ils selon la taille, l’épaisseur ou le fournisseur ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s2_q19",
+          "type": "long_text",
+          "labelAr": "هل نحتاج إلى حساب عدد الساشيات الممكن تعبئتها من كل طن من الخليط؟",
+          "labelFr": "Faut-il calculer le nombre de sachets remplissables par tonne de mélange ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        }
+      ]
+    },
+    {
+      "position": 3,
+      "titleAr": "التراب والرمل والخلطات الزراعية",
+      "titleFr": "Terre, sable et mélanges",
+      "questions": [
+        {
+          "key": "s3_q1",
+          "type": "long_text",
+          "labelAr": "من أين يتم شراء التراب؟ وهل توجد عدة مصادر أو موردين؟",
+          "labelFr": "Où la terre est-elle achetée ? Y a-t-il plusieurs sources ou fournisseurs ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s3_q2",
+          "type": "long_text",
+          "labelAr": "هل يصل التراب بالشاحنات؟ وكيف تُحسب الحمولة: بالوزن المصرح به أم بالوزن المقاس؟",
+          "labelFr": "La terre arrive-t-elle par camion ? Comment la charge est-elle comptée : poids déclaré ou poids mesuré ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s3_q3",
+          "type": "long_text",
+          "labelAr": "هل يوجد ميزان شاحنات أو ميزان آخر؟",
+          "labelFr": "Existe-t-il un pont-bascule ou une autre balance ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s3_q4",
+          "type": "long_text",
+          "labelAr": "هل يُسجل الوزن الإجمالي للشاحنة ووزنها فارغة؟",
+          "labelFr": "Le poids brut du camion et son poids à vide sont-ils enregistrés ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s3_q5",
+          "type": "boolean",
+          "labelAr": "هل توجد تكلفة نقل مستقلة عن سعر التراب؟",
+          "labelFr": "Y a-t-il un coût de transport distinct du prix de la terre ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "costing.include_transport_in_material"
+          },
+          "position": 5
+        },
+        {
+          "key": "s3_q6",
+          "type": "long_text",
+          "labelAr": "هل يُخزن التراب في أكوام مختلفة حسب المصدر أو الجودة؟",
+          "labelFr": "La terre est-elle stockée en tas différents selon la source ou la qualité ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s3_q7",
+          "type": "long_text",
+          "labelAr": "ما نوع التراب المستخدم؟ وهل توجد درجات أو تصنيفات؟",
+          "labelFr": "Quel type de terre est utilisé ? Existe-t-il des qualités ou des classes ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "name"
+          },
+          "position": 7
+        },
+        {
+          "key": "s3_q8",
+          "type": "long_text",
+          "labelAr": "كم طنًا يدخل إلى الغربلة في العملية الواحدة؟",
+          "labelFr": "Combien de tonnes entrent au criblage par opération ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s3_q9",
+          "type": "long_text",
+          "labelAr": "كم طنًا يخرج صالحًا بعد الغربلة؟",
+          "labelFr": "Combien de tonnes ressortent utilisables après criblage ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s3_q10",
+          "type": "long_text",
+          "labelAr": "كم تبلغ نسبة الشوائب أو الفاقد عادة؟",
+          "labelFr": "Quel est habituellement le taux d’impuretés ou de perte ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s3_q11",
+          "type": "long_text",
+          "labelAr": "هل توجد أجور خاصة بغربلة كل طن؟",
+          "labelFr": "Existe-t-il un salaire spécifique par tonne criblée ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "rate"
+          },
+          "position": 11
+        },
+        {
+          "key": "s3_q12",
+          "type": "long_text",
+          "labelAr": "هل تختلف تكلفة الغربلة حسب نوع التراب أو طريقة العمل؟",
+          "labelFr": "Le coût du criblage varie-t-il selon le type de terre ou la méthode ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 12
+        },
+        {
+          "key": "s3_q13",
+          "type": "long_text",
+          "labelAr": "هل يمكن تخزين التراب بعد غربلته قبل خلطه؟",
+          "labelFr": "La terre criblée peut-elle être stockée avant le mélange ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "type"
+          },
+          "position": 13
+        },
+        {
+          "key": "s3_q14",
+          "type": "long_text",
+          "labelAr": "هل تريد تتبع مخزون التراب الخام والتراب المغربل كلًّا على حدة؟",
+          "labelFr": "Faut-il suivre séparément le stock de terre brute et de terre criblée ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 14
+        },
+        {
+          "key": "s3_q15",
+          "type": "long_text",
+          "labelAr": "ما نوع الرمل المستخدم ومصدره؟",
+          "labelFr": "Quel type de sable est utilisé et quelle est sa provenance ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "name"
+          },
+          "position": 15
+        },
+        {
+          "key": "s3_q16",
+          "type": "long_text",
+          "labelAr": "هل يُشترى مغسولًا أم يحتاج إلى معالجة؟",
+          "labelFr": "Est-il acheté lavé ou nécessite-t-il un traitement ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 16
+        },
+        {
+          "key": "s3_q17",
+          "type": "long_text",
+          "labelAr": "كيف تقاس كميته وسعره؟",
+          "labelFr": "Comment sa quantité et son prix sont-ils mesurés ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "baseUnit"
+          },
+          "position": 17
+        },
+        {
+          "key": "s3_q18",
+          "type": "long_text",
+          "labelAr": "هل يخلط مع التراب بنسبة ثابتة؟",
+          "labelFr": "Est-il mélangé à la terre dans une proportion fixe ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 18
+        },
+        {
+          "key": "s3_q19",
+          "type": "long_text",
+          "labelAr": "هل تختلف النسبة حسب نوع الشجرة؟",
+          "labelFr": "La proportion varie-t-elle selon l’essence ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "soil_recipes",
+            "mode": "values",
+            "field": "speciesId"
+          },
+          "position": 19
+        },
+        {
+          "key": "s3_q20",
+          "type": "long_text",
+          "labelAr": "هل توجد خسائر أثناء النقل أو الخلط؟",
+          "labelFr": "Y a-t-il des pertes au transport ou au mélange ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "soil_recipes",
+            "mode": "values",
+            "field": "expectedLossPct"
+          },
+          "position": 20
+        },
+        {
+          "key": "s3_q21",
+          "type": "long_text",
+          "labelAr": "هل يجب تتبع مخزون الرمل مستقلًا عن التراب؟",
+          "labelFr": "Faut-il suivre le stock de sable séparément de la terre ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 21
+        },
+        {
+          "key": "s3_soil_recipes",
+          "type": "repeater",
+          "labelAr": "ج. وصفة الخلطة",
+          "labelFr": "c. Recette du mélange",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": [
+            {
+              "key": "q22",
+              "type": "text",
+              "labelAr": "ما الكمية القياسية للخلطة (مثلًا 500 كغ)؟",
+              "labelFr": "Quelle est la quantité standard du mélange (ex. 500 kg) ?"
+            },
+            {
+              "key": "q23",
+              "type": "text",
+              "labelAr": "ما نسبة التراب (كغ أو %)؟",
+              "labelFr": "Quelle est la proportion de terre (kg ou %) ?"
+            },
+            {
+              "key": "q24",
+              "type": "text",
+              "labelAr": "ما نسبة الرمل (كغ أو %)؟",
+              "labelFr": "Quelle est la proportion de sable (kg ou %) ?"
+            },
+            {
+              "key": "q25",
+              "type": "text",
+              "labelAr": "ما المواد الأخرى في الخلطة (سماد، محسن تربة…) وكمياتها؟",
+              "labelFr": "Quelles autres matières entrent dans le mélange (engrais, amendement…) et en quelles quantités ?"
+            },
+            {
+              "key": "fertilizer_stage",
+              "type": "text",
+              "labelAr": "هل تضاف الأسمدة أثناء الخلط أم بعده؟",
+              "labelFr": "Les engrais sont-ils ajoutés pendant ou après le mélange ?"
+            },
+            {
+              "key": "species_id",
+              "type": "text",
+              "labelAr": "هل توجد وصفات مختلفة لكل نوع أو مجموعة أشجار؟",
+              "labelFr": "Existe-t-il des recettes différentes par essence ou groupe d’essences ?"
+            },
+            {
+              "key": "expected_loss_pct",
+              "type": "number",
+              "labelAr": "ما الفاقد المتوقع للخلطة؟",
+              "labelFr": "Quelle est la perte attendue du mélange ?"
+            },
+            {
+              "key": "q29",
+              "type": "text",
+              "labelAr": "من يعتمد الوصفة؟",
+              "labelFr": "Qui valide la recette ?"
+            },
+            {
+              "key": "q30",
+              "type": "text",
+              "labelAr": "هل يمكن تغيير الوصفة أثناء الموسم؟ وما آلية الاعتماد؟",
+              "labelFr": "La recette peut-elle changer en cours de saison ? Avec quel processus de validation ?"
+            }
+          ],
+          "binding": {
+            "target": "catalog",
+            "catalog": "soil_recipes",
+            "mode": "rows",
+            "fieldMap": {
+              "fertilizer_stage": "fertilizerStage",
+              "species_id": "speciesId",
+              "expected_loss_pct": "expectedLossPct"
+            }
+          },
+          "position": 22
+        }
+      ]
+    },
+    {
+      "position": 4,
+      "titleAr": "البذور والإنبات",
+      "titleFr": "Semences et germination",
+      "questions": [
+        {
+          "key": "s4_seed_profiles",
+          "type": "repeater",
+          "labelAr": "بطاقة البذور",
+          "labelFr": "Fiche semences",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": [
+            {
+              "key": "q1",
+              "type": "text",
+              "labelAr": "اسم الشجرة (المحلي والعلمي).",
+              "labelFr": "Nom de l’arbre (local et scientifique)."
+            },
+            {
+              "key": "q2",
+              "type": "text",
+              "labelAr": "المصدر أو المورد (اسم المورد أو مصدر الجمع).",
+              "labelFr": "Origine ou fournisseur (nom du fournisseur ou lieu de récolte)."
+            },
+            {
+              "key": "q3",
+              "type": "text",
+              "labelAr": "كمية الشراء بالكيلوغرام (مثلًا 10 كغ).",
+              "labelFr": "Quantité achetée en kilogrammes (ex. 10 kg)."
+            },
+            {
+              "key": "q4",
+              "type": "text",
+              "labelAr": "سعر الكيلوغرام بالدينار الجزائري.",
+              "labelFr": "Prix du kilogramme en dinars algériens."
+            },
+            {
+              "key": "seeds_per_kg",
+              "type": "number",
+              "labelAr": "عدد البذور التقريبي في الكيلوغرام (إن كان معروفًا).",
+              "labelFr": "Nombre approximatif de graines par kilogramme (si connu)."
+            },
+            {
+              "key": "expected_germination_pct",
+              "type": "number",
+              "labelAr": "نسبة الإنبات المتوقعة % (مثلًا 75).",
+              "labelFr": "Taux de germination attendu en % (ex. 75)."
+            },
+            {
+              "key": "pretreatment",
+              "type": "choice",
+              "labelAr": "طريقة البذر: مباشر أم بعد معالجة مسبقة؟",
+              "labelFr": "Mode de semis : direct ou après prétraitement ?",
+              "options": [
+                {
+                  "value": "none",
+                  "labelAr": "بدون",
+                  "labelFr": "Aucun"
+                },
+                {
+                  "value": "soak",
+                  "labelAr": "نقع",
+                  "labelFr": "Trempage"
+                },
+                {
+                  "value": "scarify",
+                  "labelAr": "خدش",
+                  "labelFr": "Scarification"
+                },
+                {
+                  "value": "stratify",
+                  "labelAr": "تنضيد",
+                  "labelFr": "Stratification"
+                }
+              ]
+            },
+            {
+              "key": "seeds_per_sachet",
+              "type": "number",
+              "labelAr": "عدد البذور لكل ساشي (مثلًا 2).",
+              "labelFr": "Nombre de graines par sachet (ex. 2)."
+            },
+            {
+              "key": "germination_days",
+              "type": "number",
+              "labelAr": "مدة الإنبات بالأيام (حسب الخبرة أو السجلات).",
+              "labelFr": "Durée de germination en jours (selon l’expérience ou les registres)."
+            }
+          ],
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "rows",
+            "fieldMap": {
+              "seeds_per_kg": "seedsPerKg",
+              "expected_germination_pct": "expectedGerminationPct",
+              "pretreatment": "pretreatment",
+              "seeds_per_sachet": "seedsPerSachet",
+              "germination_days": "germinationDays"
+            }
+          },
+          "position": 1
+        },
+        {
+          "key": "s4_q10",
+          "type": "long_text",
+          "labelAr": "هل يشتري المشتل البذور بالكيلوغرام أم يجمعها بنفسه؟",
+          "labelFr": "La pépinière achète-t-elle les semences au kilo ou les récolte-t-elle elle-même ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s4_q11",
+          "type": "long_text",
+          "labelAr": "هل تختلف الأسعار حسب المورد أو موسم الشراء؟",
+          "labelFr": "Les prix varient-ils selon le fournisseur ou la saison d’achat ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s4_q12",
+          "type": "long_text",
+          "labelAr": "هل يعرف عدد البذور التقريبي في الكيلوغرام لكل نوع؟",
+          "labelFr": "Connaît-elle le nombre approximatif de graines par kilo pour chaque essence ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "values",
+            "field": "seedsPerKg"
+          },
+          "position": 4
+        },
+        {
+          "key": "s4_q13",
+          "type": "long_text",
+          "labelAr": "هل تُزرع البذور مباشرة أم تحتاج إلى نقع أو معالجة أو كسر سكون؟",
+          "labelFr": "Les graines sont-elles semées directement ou nécessitent-elles trempage, traitement ou levée de dormance ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "values",
+            "field": "pretreatment"
+          },
+          "position": 5
+        },
+        {
+          "key": "s4_q14",
+          "type": "long_text",
+          "labelAr": "هل توضع بذرة واحدة أم بذرتان أو أكثر في الساشي؟",
+          "labelFr": "Met-on une, deux graines ou plus par sachet ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "values",
+            "field": "seedsPerSachet"
+          },
+          "position": 6
+        },
+        {
+          "key": "s4_q15",
+          "type": "long_text",
+          "labelAr": "إذا نبتت أكثر من بذرة في الساشي نفسه، هل تُترك كلها أم يُحتفظ بشتلة واحدة؟",
+          "labelFr": "Si plusieurs graines germent dans le même sachet, les garde-t-on toutes ou un seul plant ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "values",
+            "field": "thinningRule"
+          },
+          "position": 7
+        },
+        {
+          "key": "s4_q16",
+          "type": "long_text",
+          "labelAr": "هل توجد بذور لا تنبت رغم زراعتها؟",
+          "labelFr": "Y a-t-il des graines qui ne germent pas malgré le semis ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s4_q17",
+          "type": "choice",
+          "labelAr": "كيف يقيس المشتل نسبة الإنبات؟ هل يعدّ جميع الساشيات أم يأخذ عينة؟",
+          "labelFr": "Comment la pépinière mesure-t-elle le taux de germination : comptage de tous les sachets ou échantillon ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "full",
+              "labelAr": "عدّ كامل",
+              "labelFr": "Comptage complet"
+            },
+            {
+              "value": "sample",
+              "labelAr": "عيّنة",
+              "labelFr": "Échantillon"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "quality.count_method"
+          },
+          "position": 9
+        },
+        {
+          "key": "s4_q18",
+          "type": "long_text",
+          "labelAr": "هل تختلف نسبة الإنبات بين دفعات الشراء؟",
+          "labelFr": "Le taux de germination varie-t-il entre les lots d’achat ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "tracksLots"
+          },
+          "position": 10
+        },
+        {
+          "key": "s4_q19",
+          "type": "long_text",
+          "labelAr": "هل توجد تواريخ صلاحية أو شروط تخزين خاصة بالبذور؟",
+          "labelFr": "Les semences ont-elles des dates de péremption ou des conditions de stockage particulières ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "tracksExpiry"
+          },
+          "position": 11
+        },
+        {
+          "key": "s4_q20",
+          "type": "long_text",
+          "labelAr": "هل يريد المشتل تتبع كل دفعة بذور برقم مستقل؟",
+          "labelFr": "La pépinière veut-elle suivre chaque lot de semences avec un numéro distinct ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "tracksLots"
+          },
+          "position": 12
+        },
+        {
+          "key": "s4_q21",
+          "type": "long_text",
+          "labelAr": "كيف يعالج النظام البذور التالفة أو المرفوضة؟",
+          "labelFr": "Comment le système doit-il traiter les semences abîmées ou rejetées ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 13
+        },
+        {
+          "key": "s4_q22",
+          "type": "long_text",
+          "labelAr": "هل توجد تكلفة إضافية لمعالجة البذور قبل الزراعة؟",
+          "labelFr": "Le prétraitement des semences a-t-il un coût supplémentaire ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "seed_profiles",
+            "mode": "values",
+            "field": "pretreatmentCost"
+          },
+          "position": 14
+        },
+        {
+          "key": "s4_q23",
+          "type": "long_text",
+          "labelAr": "هل يريد النظام توقع عدد الشتلات من كمية البذور قبل بدء الإنتاج؟",
+          "labelFr": "Le système doit-il prévoir le nombre de plants à partir de la quantité de semences avant la production ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 15
+        }
+      ]
+    },
+    {
+      "position": 5,
+      "titleAr": "الأسمدة ومحسنات التربة والأدوية",
+      "titleFr": "Engrais, amendements et produits phytosanitaires",
+      "questions": [
+        {
+          "key": "s5_materials",
+          "type": "repeater",
+          "labelAr": "بطاقة المادة",
+          "labelFr": "Fiche produit",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": [
+            {
+              "key": "name",
+              "type": "text",
+              "labelAr": "الاسم التجاري والاسم الفعال إن وجد.",
+              "labelFr": "Nom commercial et matière active le cas échéant."
+            },
+            {
+              "key": "category",
+              "type": "choice",
+              "labelAr": "التصنيف: سماد، محسن تربة، مبيد حشري، مبيد فطري، مبيد أعشاب أو غير ذلك.",
+              "labelFr": "Catégorie : engrais, amendement, insecticide, fongicide, herbicide ou autre.",
+              "options": [
+                {
+                  "value": "soil",
+                  "labelAr": "تراب",
+                  "labelFr": "Terre"
+                },
+                {
+                  "value": "sand",
+                  "labelAr": "رمل",
+                  "labelFr": "Sable"
+                },
+                {
+                  "value": "fertilizer",
+                  "labelAr": "سماد",
+                  "labelFr": "Engrais"
+                },
+                {
+                  "value": "amendment",
+                  "labelAr": "محسن تربة",
+                  "labelFr": "Amendement"
+                },
+                {
+                  "value": "insecticide",
+                  "labelAr": "مبيد حشري",
+                  "labelFr": "Insecticide"
+                },
+                {
+                  "value": "fungicide",
+                  "labelAr": "مبيد فطري",
+                  "labelFr": "Fongicide"
+                },
+                {
+                  "value": "herbicide",
+                  "labelAr": "مبيد أعشاب",
+                  "labelFr": "Herbicide"
+                },
+                {
+                  "value": "bag",
+                  "labelAr": "أكياس",
+                  "labelFr": "Sachets"
+                },
+                {
+                  "value": "consumable",
+                  "labelAr": "لوازم",
+                  "labelFr": "Fournitures"
+                },
+                {
+                  "value": "other",
+                  "labelAr": "أخرى",
+                  "labelFr": "Autre"
+                }
+              ]
+            },
+            {
+              "key": "base_unit",
+              "type": "choice",
+              "labelAr": "وحدة الشراء والصرف: كغ، غرام، لتر أو مل.",
+              "labelFr": "Unité d’achat et de sortie : kg, g, litre ou ml.",
+              "options": [
+                {
+                  "value": "g",
+                  "labelAr": "غرام",
+                  "labelFr": "Gramme"
+                },
+                {
+                  "value": "ml",
+                  "labelAr": "مليلتر",
+                  "labelFr": "Millilitre"
+                },
+                {
+                  "value": "unit",
+                  "labelAr": "قطعة",
+                  "labelFr": "Pièce"
+                }
+              ]
+            },
+            {
+              "key": "q4",
+              "type": "text",
+              "labelAr": "سعر الوحدة والمورد.",
+              "labelFr": "Prix unitaire et fournisseur."
+            },
+            {
+              "key": "q5",
+              "type": "text",
+              "labelAr": "كمية المخزون الحالية.",
+              "labelFr": "Quantité actuellement en stock."
+            },
+            {
+              "key": "q6",
+              "type": "text",
+              "labelAr": "الجرعة أو التركيز المعتمد.",
+              "labelFr": "Dose ou concentration validée."
+            },
+            {
+              "key": "q7",
+              "type": "text",
+              "labelAr": "كمية الماء أو الخليط المستخدم عند تطبيق الجرعة.",
+              "labelFr": "Quantité d’eau ou de mélange utilisée pour appliquer la dose."
+            },
+            {
+              "key": "q8",
+              "type": "text",
+              "labelAr": "أنواع الأشجار التي يسمح باستخدام المادة عليها.",
+              "labelFr": "Essences sur lesquelles le produit est autorisé."
+            },
+            {
+              "key": "q9",
+              "type": "text",
+              "labelAr": "مرحلة النمو المناسبة.",
+              "labelFr": "Stade de croissance approprié."
+            },
+            {
+              "key": "tracks_expiry",
+              "type": "boolean",
+              "labelAr": "شروط التخزين وتاريخ الصلاحية.",
+              "labelFr": "Conditions de stockage et date de péremption."
+            },
+            {
+              "key": "q11",
+              "type": "text",
+              "labelAr": "العامل المسؤول عن التطبيق.",
+              "labelFr": "Ouvrier responsable de l’application."
+            },
+            {
+              "key": "q12",
+              "type": "text",
+              "labelAr": "التكلفة لكل دفعة إنتاج.",
+              "labelFr": "Coût par lot de production."
+            }
+          ],
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "rows",
+            "fieldMap": {
+              "name": "name",
+              "category": "category",
+              "base_unit": "baseUnit",
+              "tracks_expiry": "tracksExpiry"
+            }
+          },
+          "position": 1
+        },
+        {
+          "key": "s5_q13",
+          "type": "long_text",
+          "labelAr": "ما المواد التي تضاف إلى الخلطة قبل التعبئة؟",
+          "labelFr": "Quelles matières sont ajoutées au mélange avant le remplissage ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s5_q14",
+          "type": "long_text",
+          "labelAr": "ما المواد التي تضاف بعد البذر؟",
+          "labelFr": "Quelles matières sont ajoutées après le semis ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.type"
+          },
+          "position": 3
+        },
+        {
+          "key": "s5_q15",
+          "type": "long_text",
+          "labelAr": "ما المواد التي تستخدم أثناء السقي أو الرش؟",
+          "labelFr": "Quelles matières sont utilisées lors de l’arrosage ou de la pulvérisation ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.type"
+          },
+          "position": 4
+        },
+        {
+          "key": "s5_q16",
+          "type": "long_text",
+          "labelAr": "هل توجد وصفة تسميد ثابتة لكل نوع شجرة؟",
+          "labelFr": "Existe-t-il un programme de fertilisation fixe par essence ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "speciesId"
+          },
+          "position": 5
+        },
+        {
+          "key": "s5_q17",
+          "type": "long_text",
+          "labelAr": "هل تتغير الجرعات حسب العمر أو الموسم؟",
+          "labelFr": "Les doses changent-elles selon l’âge ou la saison ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "treatment_protocols",
+            "mode": "values",
+            "field": "growthStage"
+          },
+          "position": 6
+        },
+        {
+          "key": "s5_q18",
+          "type": "long_text",
+          "labelAr": "من يحدد الجرعة ويعتمدها؟",
+          "labelFr": "Qui détermine et valide la dose ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "treatment_protocols",
+            "mode": "values",
+            "field": "approvedBy"
+          },
+          "position": 7
+        },
+        {
+          "key": "s5_q19",
+          "type": "long_text",
+          "labelAr": "هل تُسجل كمية المادة الفعلية المستخدمة في كل عملية؟",
+          "labelFr": "La quantité réellement utilisée est-elle enregistrée à chaque opération ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s5_q20",
+          "type": "long_text",
+          "labelAr": "هل توجد سجلات لحوادث المعالجة أو تلف الشتلات؟",
+          "labelFr": "Existe-t-il des registres d’incidents de traitement ou de dégâts sur les plants ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s5_q21",
+          "type": "long_text",
+          "labelAr": "كيف يتم تسجيل مكافحة الأعشاب الضارة؟",
+          "labelFr": "Comment le désherbage est-il enregistré ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.type"
+          },
+          "position": 10
+        },
+        {
+          "key": "s5_q22",
+          "type": "long_text",
+          "labelAr": "هل نحتاج إلى تنبيه بشأن المواد منتهية الصلاحية أو التي قاربت على النفاد؟",
+          "labelFr": "Faut-il une alerte pour les produits périmés ou proches de la rupture ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "minStock"
+          },
+          "position": 11
+        }
+      ]
+    },
+    {
+      "position": 6,
+      "titleAr": "العمال والإنتاجية",
+      "titleFr": "Ouvriers et productivité",
+      "questions": [
+        {
+          "key": "s6_wage_rules",
+          "type": "repeater",
+          "labelAr": "جدول الأجور",
+          "labelFr": "Grille des salaires",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": [
+            {
+              "key": "task",
+              "type": "choice",
+              "labelAr": "المهمة",
+              "labelFr": "Tâche",
+              "options": [
+                {
+                  "value": "sieving",
+                  "labelAr": "غربلة التراب",
+                  "labelFr": "Criblage de la terre"
+                },
+                {
+                  "value": "mixing",
+                  "labelAr": "خلط التربة",
+                  "labelFr": "Mélange du substrat"
+                },
+                {
+                  "value": "filling",
+                  "labelAr": "تعبئة الساشيات",
+                  "labelFr": "Remplissage des sachets"
+                },
+                {
+                  "value": "sowing",
+                  "labelAr": "البذر",
+                  "labelFr": "Semis"
+                },
+                {
+                  "value": "irrigation",
+                  "labelAr": "السقي",
+                  "labelFr": "Arrosage"
+                },
+                {
+                  "value": "sorting",
+                  "labelAr": "الفرز",
+                  "labelFr": "Tri"
+                }
+              ]
+            },
+            {
+              "key": "basis",
+              "type": "choice",
+              "labelAr": "أساس الدفع",
+              "labelFr": "Base de paiement",
+              "options": [
+                {
+                  "value": "per_ton",
+                  "labelAr": "لكل طن",
+                  "labelFr": "Par tonne"
+                },
+                {
+                  "value": "per_bag",
+                  "labelAr": "لكل ساشي",
+                  "labelFr": "Par sachet"
+                },
+                {
+                  "value": "per_hour",
+                  "labelAr": "لكل ساعة",
+                  "labelFr": "Par heure"
+                },
+                {
+                  "value": "per_day",
+                  "labelAr": "لكل يوم",
+                  "labelFr": "Par jour"
+                },
+                {
+                  "value": "per_task",
+                  "labelAr": "لكل مهمة",
+                  "labelFr": "Par tâche"
+                },
+                {
+                  "value": "per_seedling",
+                  "labelAr": "لكل شتلة",
+                  "labelFr": "Par plant"
+                }
+              ]
+            },
+            {
+              "key": "rate",
+              "type": "number",
+              "labelAr": "السعر (دج)",
+              "labelFr": "Tarif (DA)"
+            },
+            {
+              "key": "pay_on",
+              "type": "choice",
+              "labelAr": "يُحسب على",
+              "labelFr": "Calculé sur",
+              "options": [
+                {
+                  "value": "produced",
+                  "labelAr": "الكمية المنتجة",
+                  "labelFr": "Quantité produite"
+                },
+                {
+                  "value": "accepted",
+                  "labelAr": "الكمية المقبولة",
+                  "labelFr": "Quantité acceptée"
+                }
+              ]
+            },
+            {
+              "key": "daily_target",
+              "type": "number",
+              "labelAr": "الهدف اليومي",
+              "labelFr": "Objectif journalier"
+            }
+          ],
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "rows",
+            "fieldMap": {
+              "task": "task",
+              "basis": "basis",
+              "rate": "rate",
+              "pay_on": "payOn",
+              "daily_target": "dailyTarget"
+            }
+          },
+          "position": 1
+        },
+        {
+          "key": "s6_q7",
+          "type": "long_text",
+          "labelAr": "هل العامل مختص بمهمة واحدة أم يمكنه العمل في عدة مراحل؟",
+          "labelFr": "L’ouvrier est-il spécialisé dans une tâche ou peut-il travailler à plusieurs étapes ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s6_q8",
+          "type": "long_text",
+          "labelAr": "هل يحاسب العامل على الكمية المنجزة فقط أم على الكمية المقبولة بعد فحص الجودة؟",
+          "labelFr": "L’ouvrier est-il payé sur la quantité réalisée ou sur la quantité acceptée après contrôle qualité ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "payOn"
+          },
+          "position": 3
+        },
+        {
+          "key": "s6_q9",
+          "type": "long_text",
+          "labelAr": "إذا تعبّأ الساشي بشكل خاطئ، هل تُحتسب أجرة التعبئة؟",
+          "labelFr": "Si un sachet est mal rempli, le remplissage est-il quand même payé ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "payOn"
+          },
+          "position": 4
+        },
+        {
+          "key": "s6_q10",
+          "type": "long_text",
+          "labelAr": "هل يُحاسب فريق كامل أم كل عامل بشكل مستقل؟",
+          "labelFr": "Paie-t-on une équipe entière ou chaque ouvrier séparément ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s6_q11",
+          "type": "long_text",
+          "labelAr": "كيف توزع أجرة الفريق على الأفراد؟",
+          "labelFr": "Comment le salaire d’équipe est-il réparti entre les membres ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s6_q12",
+          "type": "long_text",
+          "labelAr": "هل توجد مكافآت عند تجاوز الهدف اليومي؟",
+          "labelFr": "Existe-t-il des primes en cas de dépassement de l’objectif journalier ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "bonusRule"
+          },
+          "position": 7
+        },
+        {
+          "key": "s6_q13",
+          "type": "long_text",
+          "labelAr": "هل يوجد حد أدنى للأجر اليومي؟",
+          "labelFr": "Existe-t-il un salaire journalier minimum ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "minDaily"
+          },
+          "position": 8
+        },
+        {
+          "key": "s6_q14",
+          "type": "long_text",
+          "labelAr": "هل يسجل المشرف الحضور والانصراف؟",
+          "labelFr": "Le superviseur enregistre-t-il les présences ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s6_q15",
+          "type": "long_text",
+          "labelAr": "هل يحتاج النظام إلى سلف العمال والدفعات المقدمة؟",
+          "labelFr": "Le système doit-il gérer les avances et acomptes des ouvriers ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s6_q16",
+          "type": "choice",
+          "labelAr": "هل تُدفع الأجور يوميًا أم أسبوعيًا أم شهريًا؟",
+          "labelFr": "Les salaires sont-ils payés chaque jour, chaque semaine ou chaque mois ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "weekly",
+              "labelAr": "أسبوعيًا",
+              "labelFr": "Hebdomadaire"
+            },
+            {
+              "value": "daily",
+              "labelAr": "يوميًا",
+              "labelFr": "Journalière"
+            },
+            {
+              "value": "monthly",
+              "labelAr": "شهريًا",
+              "labelFr": "Mensuelle"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "wages.pay_period"
+          },
+          "position": 11
+        },
+        {
+          "key": "s6_q17",
+          "type": "long_text",
+          "labelAr": "هل يحتاج المشتل إلى تقرير إنتاجية لكل عامل؟",
+          "labelFr": "La pépinière a-t-elle besoin d’un rapport de productivité par ouvrier ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 12
+        },
+        {
+          "key": "s6_q18",
+          "type": "boolean",
+          "labelAr": "هل يجب أن يسجل العامل العمل بنفسه أم يقوم المشرف بذلك؟",
+          "labelFr": "L’ouvrier saisit-il son travail lui-même ou est-ce le superviseur ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "wages.require_supervisor_approval"
+          },
+          "position": 13
+        }
+      ]
+    },
+    {
+      "position": 7,
+      "titleAr": "السقي والرعاية الزراعية",
+      "titleFr": "Arrosage et entretien agronomique",
+      "questions": [
+        {
+          "key": "s7_q1",
+          "type": "long_text",
+          "labelAr": "ما طريقة السقي: يدوي، رش، تنقيط أو نظام آخر؟",
+          "labelFr": "Quel mode d’arrosage : manuel, aspersion, goutte-à-goutte ou autre ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.method"
+          },
+          "position": 1
+        },
+        {
+          "key": "s7_q2",
+          "type": "long_text",
+          "labelAr": "هل يوجد برنامج ثابت أم يتغير حسب الطقس؟",
+          "labelFr": "Le programme est-il fixe ou varie-t-il selon la météo ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.everyDays"
+          },
+          "position": 2
+        },
+        {
+          "key": "s7_q3",
+          "type": "long_text",
+          "labelAr": "هل السقي لكل المشتل أم حسب كل منطقة أو دفعة؟",
+          "labelFr": "L’arrosage concerne-t-il toute la pépinière ou chaque zone ou lot ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s7_q4",
+          "type": "long_text",
+          "labelAr": "من يحدد موعد السقي؟",
+          "labelFr": "Qui fixe l’heure d’arrosage ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s7_q5",
+          "type": "long_text",
+          "labelAr": "كيف يسجل العامل أن السقي قد تم بالفعل؟",
+          "labelFr": "Comment l’ouvrier enregistre-t-il que l’arrosage a été fait ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s7_q6",
+          "type": "long_text",
+          "labelAr": "هل تسجل كمية المياه المستخدمة أم يكفي تسجيل التنفيذ؟",
+          "labelFr": "Enregistre-t-on la quantité d’eau ou seulement l’exécution ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s7_q7",
+          "type": "long_text",
+          "labelAr": "هل توجد تكلفة للمياه أو ضخ المياه أو الطاقة؟",
+          "labelFr": "Y a-t-il un coût de l’eau, du pompage ou de l’énergie ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s7_q8",
+          "type": "long_text",
+          "labelAr": "هل يوجد برنامج تسميد دوري؟",
+          "labelFr": "Existe-t-il un programme de fertilisation périodique ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.type"
+          },
+          "position": 8
+        },
+        {
+          "key": "s7_q9",
+          "type": "long_text",
+          "labelAr": "هل تسجل كل عملية معالجة على حدة؟",
+          "labelFr": "Chaque traitement est-il enregistré séparément ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s7_q10",
+          "type": "long_text",
+          "labelAr": "هل توجد مهام متكررة يمكن جدولة تنفيذها؟",
+          "labelFr": "Existe-t-il des tâches récurrentes planifiables ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "care_programs",
+            "mode": "values",
+            "field": "steps.everyDays"
+          },
+          "position": 10
+        },
+        {
+          "key": "s7_q11",
+          "type": "long_text",
+          "labelAr": "ماذا يحدث إذا فات موعد السقي؟",
+          "labelFr": "Que se passe-t-il si un arrosage est manqué ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        },
+        {
+          "key": "s7_q12",
+          "type": "long_text",
+          "labelAr": "هل يحتاج النظام إلى تنبيه المشرف بالمهام المتأخرة؟",
+          "labelFr": "Le système doit-il alerter le superviseur des tâches en retard ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 12
+        },
+        {
+          "key": "s7_q13",
+          "type": "long_text",
+          "labelAr": "هل نحتاج إلى سجل يومي لملاحظات الطقس أو الحرارة؟",
+          "labelFr": "Faut-il un registre journalier de la météo ou de la température ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 13
+        },
+        {
+          "key": "s7_q14",
+          "type": "long_text",
+          "labelAr": "هل توجد مناطق تختلف فيها احتياجات السقي؟",
+          "labelFr": "Existe-t-il des zones aux besoins d’arrosage différents ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "type"
+          },
+          "position": 14
+        }
+      ]
+    },
+    {
+      "position": 8,
+      "titleAr": "متابعة النمو والفاقد",
+      "titleFr": "Suivi de croissance et pertes",
+      "questions": [
+        {
+          "key": "s8_q1",
+          "type": "long_text",
+          "labelAr": "ما الموعد الذي تعتبر فيه الدفعة قد أنبتت؟",
+          "labelFr": "À quel moment considère-t-on qu’un lot a germé ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s8_q2",
+          "type": "long_text",
+          "labelAr": "هل تسجل أعداد الشتلات النابتة في تاريخ واحد أم على مراحل؟",
+          "labelFr": "Les plants germés sont-ils comptés à une seule date ou en plusieurs fois ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s8_q3",
+          "type": "choice",
+          "labelAr": "هل يتم عدّ الشتلات بالكامل أم اعتماد عينة؟",
+          "labelFr": "Les plants sont-ils comptés en totalité ou par échantillon ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "full",
+              "labelAr": "عدّ كامل",
+              "labelFr": "Comptage complet"
+            },
+            {
+              "value": "sample",
+              "labelAr": "عيّنة",
+              "labelFr": "Échantillon"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "quality.count_method"
+          },
+          "position": 3
+        },
+        {
+          "key": "s8_q4",
+          "type": "long_text",
+          "labelAr": "كم مرة تُفحص الشتلات خلال فترة النمو؟",
+          "labelFr": "Combien de fois les plants sont-ils contrôlés pendant la croissance ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s8_q5",
+          "type": "long_text",
+          "labelAr": "ما أسباب الفاقد الأكثر شيوعًا؟",
+          "labelFr": "Quelles sont les causes de perte les plus fréquentes ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s8_q6",
+          "type": "long_text",
+          "labelAr": "كيف تسجل الشتلات المفقودة أو المريضة؟",
+          "labelFr": "Comment les plants perdus ou malades sont-ils enregistrés ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s8_q7",
+          "type": "long_text",
+          "labelAr": "هل تعاد زراعة الساشيات التي لم تنبت؟",
+          "labelFr": "Les sachets qui n’ont pas germé sont-ils ressemés ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s8_q8",
+          "type": "long_text",
+          "labelAr": "إذا أعيد البذر، هل يحتفظ الساشي برقم الدفعة نفسه أم يسجل كعملية فرعية؟",
+          "labelFr": "En cas de ressemis, le sachet garde-t-il le même numéro de lot ou est-il enregistré comme sous-opération ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s8_q9",
+          "type": "long_text",
+          "labelAr": "ما معيار الشتلة الجاهزة للتشجير: العمر، الارتفاع، سماكة الساق، الجذور، أو معايير أخرى؟",
+          "labelFr": "Quel est le critère d’un plant prêt pour le reboisement : âge, hauteur, diamètre de tige, racines ou autres ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s8_q10",
+          "type": "long_text",
+          "labelAr": "من يعتمد قرار الجودة؟",
+          "labelFr": "Qui valide la décision qualité ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s8_q11",
+          "type": "long_text",
+          "labelAr": "هل توجد صور أو تقارير فحص يجب حفظها؟",
+          "labelFr": "Faut-il conserver des photos ou des rapports de contrôle ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        },
+        {
+          "key": "s8_q12",
+          "type": "long_text",
+          "labelAr": "هل تحتاج الدفعة إلى فترة تقسية قبل نقل الشتلات إلى مواقع التشجير؟",
+          "labelFr": "Le lot nécessite-t-il une période d’endurcissement avant le transfert vers les sites de reboisement ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "quality_criteria",
+            "mode": "values",
+            "field": "hardeningDays"
+          },
+          "position": 12
+        }
+      ]
+    },
+    {
+      "position": 9,
+      "titleAr": "الإنتاج الفعلي ومقارنة النتائج",
+      "titleFr": "Production réelle et comparaison des résultats",
+      "questions": [
+        {
+          "key": "s9_q1",
+          "type": "long_text",
+          "labelAr": "سجل الإنتاج التجريبي — صف لكل دفعة قديمة: نوع الشجرة، الساشيات المعبأة، المبذورة، التي أنبتت، الشتلات السليمة، مدة الوصول للنتيجة بالأيام (اترك المجهول فارغًا).",
+          "labelFr": "Registre de production de référence — une ligne par lot ancien : essence, sachets remplis, semés, germés, plants sains, délai en jours (laisser vide si inconnu).",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s9_q2",
+          "type": "long_text",
+          "labelAr": "ما الإنتاج المعتاد لكل نوع شجرة في الموسم؟",
+          "labelFr": "Quelle est la production habituelle par essence et par saison ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s9_q3",
+          "type": "long_text",
+          "labelAr": "هل تختلف النتائج كثيرًا بين دفعة وأخرى؟",
+          "labelFr": "Les résultats varient-ils beaucoup d’un lot à l’autre ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s9_q4",
+          "type": "long_text",
+          "labelAr": "ما نسبة الإنبات التي تعتبر مقبولة؟",
+          "labelFr": "Quel taux de germination est considéré comme acceptable ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s9_q5",
+          "type": "long_text",
+          "labelAr": "ما نسبة الفاقد التي تعتبر طبيعية وفق الخبرة؟",
+          "labelFr": "Quel taux de perte est considéré comme normal selon l’expérience ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s9_q6",
+          "type": "long_text",
+          "labelAr": "ما الحد الأدنى لجودة الشتلات التي يمكن بيعها؟",
+          "labelFr": "Quelle est la qualité minimale d’un plant vendable ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s9_q7",
+          "type": "long_text",
+          "labelAr": "هل تريد مقارنة النتائج الفعلية بالتوقعات؟",
+          "labelFr": "Voulez-vous comparer les résultats réels aux prévisions ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s9_q8",
+          "type": "long_text",
+          "labelAr": "هل تريد للنظام أن يتعلم من الدفعات السابقة لتحسين تقدير الإنتاج مستقبلًا (تقديرات إحصائية بسيطة)؟",
+          "labelFr": "Voulez-vous que le système apprenne des lots passés pour améliorer les prévisions (estimations statistiques simples) ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        }
+      ]
+    },
+    {
+      "position": 10,
+      "titleAr": "التكاليف والمشتريات والمصاريف",
+      "titleFr": "Coûts, achats et dépenses",
+      "questions": [
+        {
+          "key": "s10_q1",
+          "type": "long_text",
+          "labelAr": "التراب: سعر الطن، النقل، الغربلة، الفاقد.",
+          "labelFr": "Terre : prix à la tonne, transport, criblage, perte.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s10_q2",
+          "type": "long_text",
+          "labelAr": "الرمل: سعر الطن، النقل، المعالجة إن وجدت.",
+          "labelFr": "Sable : prix à la tonne, transport, traitement éventuel.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s10_q3",
+          "type": "long_text",
+          "labelAr": "الساشيات: سعر القطعة حسب الحجم والسماكة.",
+          "labelFr": "Sachets : prix unitaire selon la taille et l’épaisseur.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "sachet_types",
+            "mode": "values",
+            "field": "unitPriceDzd"
+          },
+          "position": 3
+        },
+        {
+          "key": "s10_q4",
+          "type": "long_text",
+          "labelAr": "البذور: سعر الكيلوغرام حسب النوع والمورد والدفعة.",
+          "labelFr": "Semences : prix au kilo selon l’essence, le fournisseur et le lot.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s10_q5",
+          "type": "long_text",
+          "labelAr": "الأسمدة: سعر الكيلوغرام أو اللتر.",
+          "labelFr": "Engrais : prix au kilo ou au litre.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s10_q6",
+          "type": "long_text",
+          "labelAr": "الأدوية: سعر الوحدة والكمية المستهلكة.",
+          "labelFr": "Produits phytosanitaires : prix unitaire et quantité consommée.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s10_q7",
+          "type": "long_text",
+          "labelAr": "العمال: الأجر حسب المهمة أو الوحدة.",
+          "labelFr": "Ouvriers : salaire selon la tâche ou l’unité.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "wage_rules",
+            "mode": "values",
+            "field": "rate"
+          },
+          "position": 7
+        },
+        {
+          "key": "s10_q8",
+          "type": "long_text",
+          "labelAr": "المياه والطاقة: التكلفة الشهرية أو تكلفة الاستهلاك.",
+          "labelFr": "Eau et énergie : coût mensuel ou coût de consommation.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s10_q9",
+          "type": "long_text",
+          "labelAr": "المعدات: الوقود والصيانة والإصلاحات.",
+          "labelFr": "Matériel : carburant, entretien et réparations.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s10_q10",
+          "type": "long_text",
+          "labelAr": "النقل والتسليم: تكلفة الرحلة أو الكمية المسلّمة.",
+          "labelFr": "Transport et livraison : coût par voyage ou par quantité livrée.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s10_q11",
+          "type": "long_text",
+          "labelAr": "مصاريف أخرى: الإيجار، اللوازم، ومصاريف التشغيل المعتمدة.",
+          "labelFr": "Autres dépenses : loyer, fournitures et frais d’exploitation validés.",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        },
+        {
+          "key": "s10_q12",
+          "type": "choice",
+          "labelAr": "هل تعتمد تكلفة المواد على متوسط سعر الشراء أم على كل دفعة شراء؟",
+          "labelFr": "Le coût des matières repose-t-il sur le prix d’achat moyen ou sur chaque lot d’achat ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "weighted_average",
+              "labelAr": "المتوسط المرجح",
+              "labelFr": "Coût moyen pondéré"
+            },
+            {
+              "value": "fifo",
+              "labelAr": "الوارد أولًا صادر أولًا (FIFO)",
+              "labelFr": "Premier entré, premier sorti (FIFO)"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "costing.valuation"
+          },
+          "position": 12
+        },
+        {
+          "key": "s10_q13",
+          "type": "boolean",
+          "labelAr": "هل تشمل تكلفة التراب سعر النقل؟",
+          "labelFr": "Le coût de la terre inclut-il le transport ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "costing.include_transport_in_material"
+          },
+          "position": 13
+        },
+        {
+          "key": "s10_q14",
+          "type": "choice",
+          "labelAr": "هل توزع المصاريف العامة على جميع الدفعات أم تسجل منفصلة؟",
+          "labelFr": "Les frais généraux sont-ils répartis sur tous les lots ou enregistrés à part ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "per_sachet",
+              "labelAr": "حسب عدد الساشيات",
+              "labelFr": "Au nombre de sachets"
+            },
+            {
+              "value": "per_batch_days",
+              "labelAr": "حسب مدة الدفعة",
+              "labelFr": "Selon la durée du lot"
+            },
+            {
+              "value": "none",
+              "labelAr": "بدون توزيع",
+              "labelFr": "Aucune répartition"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "costing.overhead_allocation"
+          },
+          "position": 14
+        },
+        {
+          "key": "s10_q15",
+          "type": "choice",
+          "labelAr": "هل تريد احتساب التكلفة لكل ساشي، ولكل شتلة سليمة، ولكل شتلة مباعة؟",
+          "labelFr": "Voulez-vous le coût par sachet, par plant sain et par plant vendu ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "healthy_seedling",
+              "labelAr": "الشتلة السليمة",
+              "labelFr": "Plant sain"
+            },
+            {
+              "value": "sown_sachet",
+              "labelAr": "الساشي المبذور",
+              "labelFr": "Sachet semé"
+            },
+            {
+              "value": "ready_seedling",
+              "labelAr": "الشتلة الجاهزة للبيع",
+              "labelFr": "Plant prêt à la vente"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "production.base_unit_of_output"
+          },
+          "position": 15
+        },
+        {
+          "key": "s10_q16",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى مقارنة التكلفة الفعلية بالتكلفة التقديرية؟",
+          "labelFr": "Faut-il comparer le coût réel au coût estimé ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 16
+        },
+        {
+          "key": "s10_q17",
+          "type": "long_text",
+          "labelAr": "هل تُسجل السلف والديون والمدفوعات الجزئية؟",
+          "labelFr": "Enregistre-t-on les avances, dettes et paiements partiels ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 17
+        },
+        {
+          "key": "s10_q18",
+          "type": "long_text",
+          "labelAr": "هل تريد تقرير الأرباح لكل نوع شجرة أو لكل طلب بيع؟",
+          "labelFr": "Voulez-vous un rapport de marge par essence ou par commande ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 18
+        }
+      ]
+    },
+    {
+      "position": 11,
+      "titleAr": "المخزون والمواقع",
+      "titleFr": "Stock et emplacements",
+      "questions": [
+        {
+          "key": "s11_q1",
+          "type": "long_text",
+          "labelAr": "كم عدد المستودعات أو مناطق تخزين المواد؟",
+          "labelFr": "Combien de magasins ou zones de stockage des matières ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "name"
+          },
+          "position": 1
+        },
+        {
+          "key": "s11_q2",
+          "type": "long_text",
+          "labelAr": "هل يخزن التراب الخام في موقع مختلف عن التراب المغربل؟",
+          "labelFr": "La terre brute est-elle stockée à un autre endroit que la terre criblée ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "type"
+          },
+          "position": 2
+        },
+        {
+          "key": "s11_q3",
+          "type": "long_text",
+          "labelAr": "هل توجد مواقع مستقلة للبذور والأسمدة والأدوية؟",
+          "labelFr": "Existe-t-il des emplacements séparés pour les semences, engrais et produits phytosanitaires ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "type"
+          },
+          "position": 3
+        },
+        {
+          "key": "s11_q4",
+          "type": "long_text",
+          "labelAr": "هل توجد مناطق أو أحواض مرقمة للشتلات؟",
+          "labelFr": "Existe-t-il des zones ou planches numérotées pour les plants ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "name"
+          },
+          "position": 4
+        },
+        {
+          "key": "s11_q5",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى نقل المخزون بين المواقع؟",
+          "labelFr": "Faut-il transférer du stock entre emplacements ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s11_q6",
+          "type": "long_text",
+          "labelAr": "هل توجد جردات أسبوعية أو شهرية؟",
+          "labelFr": "Y a-t-il des inventaires hebdomadaires ou mensuels ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s11_q7",
+          "type": "long_text",
+          "labelAr": "من يحق له تصحيح رصيد المخزون؟",
+          "labelFr": "Qui a le droit de corriger le stock ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s11_q8",
+          "type": "long_text",
+          "labelAr": "هل يجب تسجيل سبب كل تعديل؟",
+          "labelFr": "Faut-il enregistrer le motif de chaque ajustement ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s11_q9",
+          "type": "long_text",
+          "labelAr": "هل توجد مواد يجب عزلها عند التلف أو انتهاء الصلاحية؟",
+          "labelFr": "Certaines matières doivent-elles être isolées en cas de dégradation ou de péremption ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "stock_locations",
+            "mode": "values",
+            "field": "type"
+          },
+          "position": 9
+        },
+        {
+          "key": "s11_q10",
+          "type": "long_text",
+          "labelAr": "هل تريد تنبيهًا تلقائيًا عندما يقل المخزون عن حد معين؟",
+          "labelFr": "Voulez-vous une alerte automatique quand le stock passe sous un seuil ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "materials",
+            "mode": "values",
+            "field": "minStock"
+          },
+          "position": 10
+        },
+        {
+          "key": "s11_q11",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى طباعة ملصق لكل دفعة إنتاج يحمل رقم الدفعة والنوع والتاريخ والكمية؟",
+          "labelFr": "Faut-il imprimer une étiquette par lot portant le numéro, l’essence, la date et la quantité ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        }
+      ]
+    },
+    {
+      "position": 12,
+      "titleAr": "المبيعات والتسليمات",
+      "titleFr": "Ventes et livraisons",
+      "questions": [
+        {
+          "key": "s12_q1",
+          "type": "long_text",
+          "labelAr": "هل البيع بالشتلة أم بالساشي أم بالدفعة؟",
+          "labelFr": "La vente se fait-elle au plant, au sachet ou au lot ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s12_q2",
+          "type": "long_text",
+          "labelAr": "هل يختلف السعر حسب نوع الشجرة وحجمها وعمرها؟",
+          "labelFr": "Le prix varie-t-il selon l’essence, la taille et l’âge ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "price_lists",
+            "mode": "values",
+            "field": "unitPrice"
+          },
+          "position": 2
+        },
+        {
+          "key": "s12_q3",
+          "type": "long_text",
+          "labelAr": "هل توجد أسعار خاصة للمقاولين أو الإدارات؟",
+          "labelFr": "Existe-t-il des prix spéciaux pour les entrepreneurs ou les administrations ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "catalog",
+            "catalog": "price_lists",
+            "mode": "values",
+            "field": "segment"
+          },
+          "position": 3
+        },
+        {
+          "key": "s12_q4",
+          "type": "long_text",
+          "labelAr": "هل البيع نقدي أم بالدين أم بدفعات؟",
+          "labelFr": "La vente est-elle au comptant, à crédit ou par échéances ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s12_q5",
+          "type": "long_text",
+          "labelAr": "هل يحتاج العميل إلى عرض سعر قبل تأكيد الطلب؟",
+          "labelFr": "Le client a-t-il besoin d’un devis avant confirmation ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s12_q6",
+          "type": "choice",
+          "labelAr": "هل يجب حجز الشتلات بمجرد تأكيد الطلب؟",
+          "labelFr": "Les plants doivent-ils être réservés dès la confirmation de la commande ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "confirmation",
+              "labelAr": "عند تأكيد الطلب",
+              "labelFr": "À la confirmation"
+            },
+            {
+              "value": "manual",
+              "labelAr": "يدويًا",
+              "labelFr": "Manuellement"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "sales.reserve_on"
+          },
+          "position": 6
+        },
+        {
+          "key": "s12_q7",
+          "type": "long_text",
+          "labelAr": "هل يمكن تسليم الطلب على عدة مراحل؟",
+          "labelFr": "Une commande peut-elle être livrée en plusieurs fois ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s12_q8",
+          "type": "long_text",
+          "labelAr": "هل يحتاج النظام إلى فاتورة أو وصل تسليم؟",
+          "labelFr": "Le système doit-il produire une facture ou un bon de livraison ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s12_q9",
+          "type": "long_text",
+          "labelAr": "هل تسجل تكلفة النقل والتوصيل؟",
+          "labelFr": "Enregistre-t-on le coût du transport et de la livraison ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s12_q10",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى معرفة مخزون الشتلات المتاح للبيع في كل لحظة؟",
+          "labelFr": "Faut-il connaître à tout moment le stock de plants disponible à la vente ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s12_q11",
+          "type": "long_text",
+          "labelAr": "هل تريد سجلًا لكل عميل وطلباته السابقة؟",
+          "labelFr": "Voulez-vous un historique par client et de ses commandes ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        },
+        {
+          "key": "s12_q12",
+          "type": "long_text",
+          "labelAr": "هل توجد عمليات بيع أو تسليم دون دفع فوري؟",
+          "labelFr": "Existe-t-il des ventes ou livraisons sans paiement immédiat ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 12
+        },
+        {
+          "key": "s12_q13",
+          "type": "choice",
+          "labelAr": "هل يجب تسجيل مردودات الشتلات أو الشكاوى؟",
+          "labelFr": "Faut-il enregistrer les retours de plants ou les réclamations ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "quality_review",
+              "labelAr": "إلى فحص الجودة",
+              "labelFr": "Vers le contrôle qualité"
+            },
+            {
+              "value": "stock",
+              "labelAr": "إلى المخزون مباشرة",
+              "labelFr": "Directement en stock"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "sales.returns_go_to"
+          },
+          "position": 13
+        },
+        {
+          "key": "s12_q14",
+          "type": "long_text",
+          "labelAr": "هل يحتاج النظام إلى ربط المبيعات بالمشاريع أو عقود التشجير؟",
+          "labelFr": "Faut-il lier les ventes à des projets ou contrats de reboisement ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 14
+        }
+      ]
+    },
+    {
+      "position": 13,
+      "titleAr": "المستخدمون والتقارير",
+      "titleFr": "Utilisateurs et rapports",
+      "questions": [
+        {
+          "key": "s13_q1",
+          "type": "long_text",
+          "labelAr": "من سيستخدم النظام يوميًا؟",
+          "labelFr": "Qui utilisera le système au quotidien ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 1
+        },
+        {
+          "key": "s13_q2",
+          "type": "long_text",
+          "labelAr": "هل سيستخدم العمال هواتفهم لتسجيل المهام؟",
+          "labelFr": "Les ouvriers utiliseront-ils leur téléphone pour saisir les tâches ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s13_q3",
+          "type": "boolean",
+          "labelAr": "هل يحتاج المشرف إلى اعتماد البيانات قبل احتساب الأجور؟",
+          "labelFr": "Le superviseur doit-il valider les données avant le calcul des salaires ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "wages.require_supervisor_approval"
+          },
+          "position": 3
+        },
+        {
+          "key": "s13_q4",
+          "type": "long_text",
+          "labelAr": "هل تريد شاشة بسيطة باللغة العربية للعمال؟",
+          "labelFr": "Voulez-vous un écran simple en arabe pour les ouvriers ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s13_q5",
+          "type": "long_text",
+          "labelAr": "هل يحتاج المدير إلى تقارير يومية وأسبوعية وشهرية؟",
+          "labelFr": "Le directeur a-t-il besoin de rapports quotidiens, hebdomadaires et mensuels ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s13_q6",
+          "type": "long_text",
+          "labelAr": "هل تريد تقارير قابلة للتصدير إلى Excel أو PDF؟",
+          "labelFr": "Voulez-vous des rapports exportables en Excel ou PDF ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 6
+        },
+        {
+          "key": "s13_q7",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى طباعة قوائم الإنتاج والعمال؟",
+          "labelFr": "Faut-il imprimer les listes de production et d’ouvriers ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s13_q8",
+          "type": "long_text",
+          "labelAr": "هل تريد صلاحيات تمنع العامل من الاطلاع على الأجور أو الأسعار؟",
+          "labelFr": "Voulez-vous des permissions empêchant l’ouvrier de voir les salaires ou les prix ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s13_q9",
+          "type": "long_text",
+          "labelAr": "هل تريد سجلًا لتعديلات المستخدمين؟",
+          "labelFr": "Voulez-vous un historique des modifications des utilisateurs ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s13_q10",
+          "type": "long_text",
+          "labelAr": "هل يجب أن يعمل النظام عند ضعف الإنترنت؟ أم يكفي أن يكون متاحًا عبر المتصفح مع اتصال مستقر؟",
+          "labelFr": "Le système doit-il fonctionner avec une connexion faible, ou suffit-il qu’il soit accessible par navigateur avec une connexion stable ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 10
+        },
+        {
+          "key": "s13_q11",
+          "type": "long_text",
+          "labelAr": "هل تحتاج إلى دعم عدة مستخدمين في الوقت نفسه؟",
+          "labelFr": "Faut-il gérer plusieurs utilisateurs simultanément ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        }
+      ]
+    },
+    {
+      "position": 14,
+      "titleAr": "الأسئلة التحليلية العميقة",
+      "titleFr": "Questions d’analyse approfondie",
+      "questions": [
+        {
+          "key": "s14_q1",
+          "type": "choice",
+          "labelAr": "ما الوحدة الأساسية التي تعتبرها الإدارة «الإنتاج»: الساشي المعبأ، الساشي المبذور، الشتلة السليمة، أم الشتلة الجاهزة للبيع؟",
+          "labelFr": "Quelle unité la direction considère-t-elle comme « la production » : sachet rempli, sachet semé, plant sain ou plant prêt à la vente ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "healthy_seedling",
+              "labelAr": "الشتلة السليمة",
+              "labelFr": "Plant sain"
+            },
+            {
+              "value": "sown_sachet",
+              "labelAr": "الساشي المبذور",
+              "labelFr": "Sachet semé"
+            },
+            {
+              "value": "ready_seedling",
+              "labelAr": "الشتلة الجاهزة للبيع",
+              "labelFr": "Plant prêt à la vente"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "production.base_unit_of_output"
+          },
+          "position": 1
+        },
+        {
+          "key": "s14_q2",
+          "type": "long_text",
+          "labelAr": "في أي لحظة تعتبر تكلفة المادة قد أصبحت جزءًا من تكلفة الدفعة؟",
+          "labelFr": "À quel moment le coût d’une matière devient-il partie du coût du lot ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 2
+        },
+        {
+          "key": "s14_q3",
+          "type": "long_text",
+          "labelAr": "إذا كانت دفعة بذور ضعيفة الإنبات، فكيف تريد أن تظهر الخسارة في التقارير؟",
+          "labelFr": "Si un lot de semences germe mal, comment la perte doit-elle apparaître dans les rapports ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 3
+        },
+        {
+          "key": "s14_q4",
+          "type": "long_text",
+          "labelAr": "إذا استُخدمت خلطة واحدة في دفعتين، كيف تريد توزيع تكلفتها؟",
+          "labelFr": "Si un même mélange sert à deux lots, comment répartir son coût ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 4
+        },
+        {
+          "key": "s14_q5",
+          "type": "long_text",
+          "labelAr": "إذا عمل ثلاثة عمال على المهمة نفسها، كيف توزع التكلفة بينهم؟",
+          "labelFr": "Si trois ouvriers travaillent sur la même tâche, comment répartir le coût entre eux ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 5
+        },
+        {
+          "key": "s14_q6",
+          "type": "choice",
+          "labelAr": "إذا زاد استهلاك المواد عن الوصفة المعتمدة، هل يُسمح بذلك مباشرة أم يحتاج إلى موافقة؟",
+          "labelFr": "Si la consommation dépasse la recette validée, est-ce autorisé directement ou faut-il une approbation ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "needs_approval",
+              "labelAr": "يحتاج موافقة",
+              "labelFr": "Approbation requise"
+            },
+            {
+              "value": "allow",
+              "labelAr": "مسموح",
+              "labelFr": "Autorisé"
+            },
+            {
+              "value": "block",
+              "labelAr": "ممنوع",
+              "labelFr": "Bloqué"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "production.over_consumption"
+          },
+          "position": 6
+        },
+        {
+          "key": "s14_q7",
+          "type": "long_text",
+          "labelAr": "إذا اكتُشف خطأ بعد اعتماد العملية، هل يُسمح بالتعديل أم يجب إنشاء حركة تصحيحية؟ (قاعدة النظام: حركة تصحيحية دائمًا)",
+          "labelFr": "Si une erreur est découverte après validation, peut-on modifier ou faut-il un mouvement correctif ? (règle du système : toujours un mouvement correctif)",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 7
+        },
+        {
+          "key": "s14_q8",
+          "type": "long_text",
+          "labelAr": "إذا تغير سعر المادة بعد الإنتاج، هل تتغير تكلفة الدفعات السابقة؟ (قاعدة النظام: لا؛ تُحفظ التكلفة وقت الاستهلاك)",
+          "labelFr": "Si le prix d’une matière change après la production, le coût des lots passés change-t-il ? (règle du système : non ; le coût au moment de la consommation est conservé)",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 8
+        },
+        {
+          "key": "s14_q9",
+          "type": "long_text",
+          "labelAr": "إذا نُقلت الشتلات بين موقعين، هل نحتاج إلى تتبع النقل فقط أم تتبع مسؤولية الرعاية أيضًا؟",
+          "labelFr": "Si des plants sont déplacés entre deux emplacements, suit-on seulement le transfert ou aussi la responsabilité de l’entretien ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 9
+        },
+        {
+          "key": "s14_q10",
+          "type": "choice",
+          "labelAr": "إذا كانت الشتلات جاهزة للبيع لكن لم تُبع، كيف تُحتسب تكلفة تخزينها أو رعايتها المستمرة؟",
+          "labelFr": "Si des plants prêts ne sont pas vendus, comment compter le coût de leur stockage ou de leur entretien continu ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "per_sachet",
+              "labelAr": "حسب عدد الساشيات",
+              "labelFr": "Au nombre de sachets"
+            },
+            {
+              "value": "per_batch_days",
+              "labelAr": "حسب مدة الدفعة",
+              "labelFr": "Selon la durée du lot"
+            },
+            {
+              "value": "none",
+              "labelAr": "بدون توزيع",
+              "labelFr": "Aucune répartition"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "costing.overhead_allocation"
+          },
+          "position": 10
+        },
+        {
+          "key": "s14_q11",
+          "type": "long_text",
+          "labelAr": "إذا بيع جزء من دفعة، هل نحتاج إلى الاحتفاظ بتكلفة الجزء المتبقي بصورة مستقلة؟",
+          "labelFr": "Si une partie d’un lot est vendue, faut-il conserver séparément le coût de la partie restante ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 11
+        },
+        {
+          "key": "s14_q12",
+          "type": "choice",
+          "labelAr": "إذا أعيدت الشتلات من العميل، هل تعود تلقائيًا إلى المخزون أم تمر عبر فحص الجودة؟",
+          "labelFr": "Si des plants sont retournés par le client, reviennent-ils automatiquement en stock ou passent-ils par un contrôle qualité ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": [
+            {
+              "value": "quality_review",
+              "labelAr": "إلى فحص الجودة",
+              "labelFr": "Vers le contrôle qualité"
+            },
+            {
+              "value": "stock",
+              "labelAr": "إلى المخزون مباشرة",
+              "labelFr": "Directement en stock"
+            }
+          ],
+          "columns": null,
+          "binding": {
+            "target": "policy",
+            "key": "sales.returns_go_to"
+          },
+          "position": 12
+        },
+        {
+          "key": "s14_q13",
+          "type": "long_text",
+          "labelAr": "هل تريد أن يكون النظام مجرد سجل للعمليات أم أن يمنع تنفيذ الخطوات غير المسموح بها؟",
+          "labelFr": "Voulez-vous que le système soit un simple registre des opérations ou qu’il empêche les étapes non autorisées ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 13
+        },
+        {
+          "key": "s14_q14",
+          "type": "long_text",
+          "labelAr": "ما القرارات التي تريد أن يقترحها النظام، وما القرارات التي يجب أن تبقى بيد المسؤول؟",
+          "labelFr": "Quelles décisions le système doit-il proposer, et lesquelles doivent rester au responsable ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 14
+        },
+        {
+          "key": "s14_q15",
+          "type": "long_text",
+          "labelAr": "ما المؤشر الأهم لنجاح المشتل: خفض تكلفة الشتلة، زيادة الإنبات، زيادة إنتاجية العمال، تقليل الفاقد، أم تحسين التسليم في الموعد؟",
+          "labelFr": "Quel est l’indicateur de réussite le plus important : baisse du coût du plant, hausse de la germination, productivité des ouvriers, réduction des pertes ou livraison à temps ?",
+          "helpAr": null,
+          "helpFr": null,
+          "required": false,
+          "unit": null,
+          "options": null,
+          "columns": null,
+          "binding": null,
+          "position": 15
+        }
+      ]
+    }
+  ]
+}
