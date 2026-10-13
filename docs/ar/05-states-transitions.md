@@ -7,65 +7,69 @@ lang: ar
 
 ## المبادئ
 
-- لا يُستعمل حقل حالة واحد لتمثيل كل التفاصيل: للدفعة حالة عامة، ولكل عملية حالة مستقلة، مع سجل تاريخي للانتقالات (`batch_status_history`).
-- آلة الحالات معرّفة في `packages/domain/batch-machine` كدوال صافية، وتُختبر بالكامل.
-- كل انتقال يُفحص في الخادم: الشرط (guard) + الصلاحية + تسجيل في سجل التدقيق.
-- أسماء الحالات في الكود بالإنجليزية؛ الواجهة تعرضها مترجمة.
+- يمتلك كل كيان دورة حياة مستقلة: تشغيلات الإنتاج الكتلية (`production_runs`)، ودفعات الإنتاج (`production_batches`)، وعمليات الدفعات (`batch_operations`) تمتلك آلات حالات مخصصة ومنفصلة.
+- آلات الحالات معرّفة في `packages/domain/src/production/` كدوال صافية (`canBatchTransition`، وقواعد الضبط والتحقق)، وتُختبر بالكامل عبر أرقام وحسابات واقعية.
+- كل انتقال يخضع للتحقق في الخادم: قفل تشاؤمي للسطر (`SELECT ... FOR UPDATE`)، والتحقق من الشرط (guard)، والفحص الصارم لصلاحيات المستأجر (`batch.create` أو `batch.approve`)، والتسجيل في سجل التدقيق (`writeAudit`).
+- أسماء الحالات بالإنجليزية في الكود؛ وتعرضها الواجهة مترجمة بلغة المستخدم.
+
+## تشغيلات الإنتاج (Runs)
+
+```mermaid
+stateDiagram-v2
+  [*] --> posted : إنشاء عادي أو تجاوز استهلاك مسموح به (allow)
+  [*] --> pending_approval : تجاوز استهلاك (سياسة needs_approval)
+  pending_approval --> posted : اعتماد التجاوز (batch.approve)
+  pending_approval --> cancelled : رفض التجاوز مع سبب (batch.approve)
+  posted --> cancelled : إلغاء بالحركة العكسية (batch.create)
+  cancelled --> [*]
+```
+
+| الحالة | المعنى |
+|---|---|
+| `pending_approval` قيد الانتظار | تشغيل خلط مسجل دون حركات مخزون عندما تتجاوز كمية أحد المكونات الوصفة تحت سياسة `needs_approval`. يتطلب قرارًا إداريًا. |
+| `posted` معتمد | تشغيل مسجل مع ترحيل حركات المخزون: صرف المدخلات (`production_out`) وإدخال المنتج النهائي (`production_in`) في دفعة تلقائية مقيّمة بتكلفة الإنتاج الفعلية. |
+| `cancelled` ملغى | تشغيل ملغى مع سبب نصي. إن كان `pending_approval`، يُعلَّم كملغى دون مساس بالمخزون؛ وإن كان `posted`، تُعكس حركات المخزون (المدخل النهائي أولاً ثم المصروفات). يُرفض الإلغاء إذا كان الناتج قد استُهلك لاحقًا في العمليات. |
 
 ## دفعة الإنتاج
 
 ```mermaid
 stateDiagram-v2
   [*] --> draft
-  draft --> planned
-  draft --> cancelled
-  planned --> in_production
-  planned --> cancelled
-  in_production --> growing
-  in_production --> cancelled
-  growing --> cancelled
-  quality_review --> cancelled
-  ready --> cancelled
-  growing --> quality_review
-  quality_review --> growing
-  quality_review --> ready
-  ready --> closed
-  closed --> [*]
+  draft --> planned : تخطيط (التحقق من توافر المواد)
+  draft --> in_production : أول تعبئة مباشرة
+  draft --> cancelled : إلغاء (batch.create)
+  planned --> in_production : أول تعبئة (batch.create)
+  planned --> cancelled : إلغاء (batch.create)
+  in_production --> growing : إنهاء الإنتاج بعد البذر (batch.create)
+  in_production --> cancelled : إلغاء مع عكس العمليات (batch.approve)
+  growing --> cancelled : إلغاء مع عكس العمليات (batch.approve)
+  cancelled --> [*]
+```
+
+> [!NOTE]
+> في المرحلة 3a، تمتد دورة حياة الدفعة من `draft` إلى `growing`. أما الانتقالات اللاحقة (`growing` ← `quality_review` ← `ready` ← `closed`) فستدخل في المرحلة 4 مع فحوص الجودة وبرامج الرعاية.
+
+| الحالة | المعنى |
+|---|---|
+| `draft` مسودة | بيانات الدفعة قابلة للتعديل بحرية (نوع الشجرة، نوع الساشي، الوصفة الإرشادية، الساشيات المخططة، الموقع، التاريخ المستهدف). |
+| `planned` مخططة | جرى فحص توافر الموارد (الركيزة، الساشيات، البذور المطلوبة مقابل المخزون المتاح في المشتل؛ والنقص يظهر كتنبيهات بصرية دون منع الحفظ). قابلة للتعديل. |
+| `in_production` قيد الإنتاج | اعتُمدت أول عملية تعبئة فعلية. تُقفل بيانات الرأس الأساسية؛ وتستقبل الدفعة عمليات تعبئة وبذر متتابعة على مدار عدة أيام. |
+| `growing` قيد النمو | نُفّذ إجراء «إنهاء الإنتاج» بعد تسجيل عملية بذر واحدة معتمدة على الأقل. تغادر الدفعة مرحلة ورشة الإنتاج إلى مرحلة النمو والرعاية في المشتل. |
+| `cancelled` ملغاة | أُلغيت الدفعة بسبب نصي إلزامي. إن كانت `draft` أو `planned`، فالإلغاء بسيط. وإن كانت `in_production` أو `growing`، يتطلب الإلغاء `batch.approve` ويعكس ذريًا جميع عمليات التعبئة والبذر المسجلة. |
+
+## عمليات الدفعة
+
+```mermaid
+stateDiagram-v2
+  [*] --> posted : إدخال واعتماد فوري
+  posted --> cancelled : إلغاء بالحركة العكسية (batch.create)
   cancelled --> [*]
 ```
 
 | الحالة | المعنى |
 |---|---|
-| `draft` مسودة | بيانات الخطة قابلة للتعديل |
-| `planned` مخططة | اعتُمدت الكميات والوصفة والمواد المطلوبة |
-| `in_production` قيد الإنتاج | بدأت أول عملية فعلية (غربلة، خلط، تعبئة، بذر) |
-| `growing` قيد النمو | اكتمل البذر وانتقلت الدفعة إلى الرعاية |
-| `quality_review` مراجعة الجودة | يجري فحص الشتلات وتحديد المقبول والمرفوض |
-| `ready` جاهزة | الشتلات الصالحة متاحة للحجز والبيع (ليس بالضرورة مباعة) |
-| `closed` مغلقة | انتهت الدفعة وسُوّيت الكميات والتكاليف |
-| `cancelled` ملغاة | أُلغيت مع الاحتفاظ بالسجل |
-
-**الدفعات الفرعية:** التقسيم ينشئ دفعات أبناء تحمل `parent_batch_id`، وتُوزَّع التكلفة المتراكمة بالتناسب مع عدد الساشيات.
-
-## العمليات
-
-```mermaid
-stateDiagram-v2
-  [*] --> pending
-  pending --> in_progress
-  pending --> cancelled
-  in_progress --> completed
-  in_progress --> blocked
-  blocked --> in_progress
-  in_progress --> cancelled
-  completed --> [*]
-  cancelled --> [*]
-```
-
-- تنطبق على: الغربلة، الخلط، التعبئة، البذر، الرعاية، الفرز.
-- **إتمام العملية** يرحّل حركات المخزون وإدخالات العمل في معاملة واحدة.
-- لا يُسمح بالإتمام دون البيانات الإلزامية، ولا يُصرف المخزون مرتين عند إعادة إرسال طلب الإتمام (مفتاح عدم التكرار).
-- إلغاء عملية مكتملة ينشئ حركات عكسية؛ لا تُحذف الحركات الأصلية.
+| `posted` معتمدة | عملية تعبئة أو بذر معتمدة فور إدخالها، مع ترحيل مجموعة حركات المخزون `production_out` (استهلاك الساشيات والركيزة، أو البذور). |
+| `cancelled` ملغاة | عملية معكوسة بسبب نصي إلزامي (`cancel_reason`). تنشئ مجموعة حركات عكسية (`reversal_group_id`) وتعيد ضبط عدادات الدفعة فورًا (`filledGood`, `filledDamaged`, `sown`, `resown`). تُرفض إذا كان المخزون غير كافٍ. |
 
 ## طلب البيع
 
@@ -107,15 +111,17 @@ stateDiagram-v2
 
 | الكيان | الانتقال | الشرط | الصلاحية |
 |---|---|---|---|
-| دفعة | draft → planned | النوع، نوع الساشي، إصدار الوصفة، الكمية المخططة محددة؛ التحقق من توافر المواد | `batch.approve` |
-| دفعة | planned → in_production | بدء أول عملية | `batch.create` |
-| دفعة | in_production → growing | اعتماد عملية البذر | `batch.approve` |
-| دفعة | growing → quality_review | طلب فحص | `quality.approve` |
-| دفعة | quality_review → growing | الحاجة لمتابعة النمو أو إعادة الفحص | `quality.approve` |
-| دفعة | quality_review → ready | فحص معتمد بعدد سليم > 0؛ الكمية تدخل `nursery_stock` | `quality.approve` |
-| دفعة | ready → closed | لا رصيد متبقٍ، أو إغلاق يدوي مع ملاحظة تسوية | `batch.approve` |
-| دفعة | draft/planned → cancelled | لا شيء | `batch.create` |
-| دفعة | in_production/growing/quality_review/ready → cancelled | عكس أو إتلاف المواد والشتلات المتبقية مع توثيق السبب؛ تُشطب التكلفة المتراكمة كخسارة | `batch.approve` + `stock.adjust` |
-| عملية | in_progress → completed | البيانات الإلزامية كاملة؛ الأرصدة كافية | حسب نوع العملية |
-| طلب بيع | draft → confirmed | الكمية ≤ المتاح بعد الحجوزات | `sales.create` |
-| تسليم | prepared → dispatched | الكمية ≤ المتبقي في الطلب المؤكد | `delivery.approve` |
+| تشغيل | إنشاء ← posted | مواد صالحة، مادة الناتج تختلف عن المدخلات، الناتج الصالح ≤ إجمالي المدخلات، وصفة معتمدة، لا تجاوز أو تجاوز مسموح به حسب سياسة `allow` | `batch.create` |
+| تشغيل | إنشاء ← pending_approval | تجاوز استهلاك مكون تحت سياسة `needs_approval`؛ لا حركات مخزون مرحلة | `batch.create` |
+| تشغيل | pending_approval ← posted | اعتماد التجاوز؛ يرحل حركات خصم المخزون وإدخال الناتج مقيّمًا حسب المخزون الحالي | `batch.approve` |
+| تشغيل | pending_approval ← cancelled | رفض التجاوز مع سبب نصي؛ لا حركات مخزون لعكسها | `batch.approve` |
+| تشغيل | posted ← cancelled | سبب نصي إلزامي؛ الناتج النهائي لم يُستهلك في العمليات؛ تُعكس حركة الإدخال ثم الصرف | `batch.create` |
+| دفعة | draft ← planned | فحص إرشادي لتوافر الموارد (الركيزة، الساشيات، البذور) | `batch.create` |
+| دفعة | draft/planned ← in_production | أول تعبئة معتمدة بساشيات سليمة أو تالفة > 0 | `batch.create` |
+| دفعة | in_production ← growing | إجراء «إنهاء الإنتاج»؛ يشترط وجود عملية بذر معتمدة واحدة على الأقل في الدفعة | `batch.create` |
+| دفعة | draft/planned ← cancelled | إلغاء دفعة قبل بدء عملياتها | `batch.create` |
+| دفعة | in_production/growing ← cancelled | سبب نصي إلزامي؛ يعكس ذريًا جميع عمليات التعبئة والبذر المسجلة في الدفعة | `batch.approve` |
+| عملية | إنشاء ← posted | التعبئة: سليمة أو تالفة > 0، توفر المخزون. البذر: ساشيات مبذورة ≤ المعبأة المتاحة (يُستثنى إعادة البذر)، دفعة بذور صالحة | `batch.create` |
+| عملية | posted ← cancelled | سبب إلزامي؛ يعكس مجموعة حركات المخزون؛ يعيد حساب إجماليات الدفعة | `batch.create` |
+| طلب بيع | draft ← confirmed | الكمية ≤ المتاح بعد الحجوزات | `sales.create` |
+| تسليم | prepared ← dispatched | الكمية ≤ المتبقي في الطلب المؤكد | `delivery.approve` |

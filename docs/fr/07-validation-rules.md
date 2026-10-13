@@ -5,14 +5,14 @@ lang: fr
 
 # Règles de validation
 
-Chaque règle est appliquée côté serveur (`packages/domain/validation`) et affichée dans l’interface comme erreur de champ ou notification via une clé de traduction. L’identifiant de chaque règle est stable et utilisé dans les tests.
+Chaque règle est appliquée côté serveur (`packages/domain/src/production/*`, `validation`, `stock`) et affichée dans l’interface comme erreur de champ ou notification via une clé de traduction. L’identifiant de chaque règle est stable et utilisé dans les tests.
 
 ## Stock et matières
 
 | ID | Règle |
 |---|---|
 | VR-STK-01 | Saisie des quantités et prix : quantité strictement non nulle (`qty <> 0`), au maximum 3 décimales dans l'unité de saisie (`errors.field.decimals`), prix unitaire d'achat non négatif en DZD (`errors.field.range`, `errors.stock.costRequired` pour l'entrée initiale). |
-| VR-STK-02 | Politique de stock négatif (`stock.allow_negative`) : si `false` (valeur par défaut), toute sortie ou annulation laissant un solde < 0 est strictement bloquée (`errors.stock.insufficient` avec quantité disponible retournée). Si `with_permission`, le passage sous zéro exige la permission `stock.negative`. Les mouvements entrants (entrée initiale, réception, ajustement positif) ne sont jamais bloqués par cette politique. |
+| VR-STK-02 | Politique de stock négatif (`stock.allow_negative`) : si `false` (valeur par défaut), toute sortie ou annulation laissant un solde < 0 est strictement bloquée (`errors.stock.insufficient` avec quantité disponible retournée). Si `with_permission`, le passage sous zéro exige la permission `stock.negative`. Les mouvements entrants (entrée initiale, réception, ajustement positif, entrée de production) ne sont jamais bloqués par cette politique. |
 | VR-STK-03 | Cohérence dimensionnelle des unités : conversion autorisée uniquement au sein de la même dimension physique (masse, volume ou comptage) ; tout croisement dimensionnel est rejeté (`errors.stock.unitMismatch`). |
 | VR-STK-04 | Traçabilité des lots et dates de péremption : si la matière a `tracks_lots = true`, le code de lot est obligatoire à l'entrée et la sélection du lot est requise pour toute sortie (`errors.stock.lotRequired`). Si `tracks_expiry = true`, la date de péremption est obligatoire à l'entrée (`errors.stock.expiryRequired`). Les matières sans suivi reçoivent un lot interne automatique (`AUTO-YYYYMMDD-n`). |
 | VR-STK-05 | Règle de transfert : l'emplacement de destination doit être obligatoirement distinct de l'emplacement d'origine (`toLocationId <> locationId`) ; le transfert vers le même emplacement est rejeté (`errors.stock.sameLocation`). |
@@ -53,16 +53,33 @@ Chaque règle est appliquée côté serveur (`packages/domain/validation`) et af
 
 | ID | Règle |
 |---|---|
-| VR-PRD-01 | Chaque lot a un numéro unique, une essence, un type de sachet et une quantité visée > 0. |
-| VR-PRD-02 | Impossible de démarrer la production avant la validation du lot et la vérification de la disponibilité des matières. |
-| VR-PRD-03 | Les quantités réellement consommées sont saisies ; on ne se fie pas uniquement à la recette théorique. |
-| VR-PRD-04 | Le dépassement de la recette suit la politique `production.over_consumption` (approbation requise / autorisé / bloqué). |
-| VR-PRD-05 | Le nombre de sachets semés ne dépasse pas le nombre de sachets remplis disponibles pour le lot. |
-| VR-PRD-06 | La consommation de semences ne dépasse pas le solde du lot de semences choisi. |
-| VR-PRD-07 | La cohérence des unités est vérifiée avant tout calcul de consommation. |
-| VR-PRD-08 | Une recette validée n’est pas modifiée rétroactivement ; la modification crée une nouvelle version. |
-| VR-PRD-09 | Criblage : utilisable + perte = entrée (à l’arrondi de l’unité près). Mélange : production ≤ somme des entrées. |
-| VR-PRD-10 | Remplissage : bons + abîmés = sachets sortis du stock. |
+| VR-PRD-01 | Identification et numérotation : chaque lot porte un numéro unique généré selon `numbering.batch_format` (clé `batch`, défaut `NUR-{YYYY}-{#####}`), une essence active, un type de sachet actif et une quantité prévue strictement positive (`plannedSachets > 0`, `errors.field.range`). Les campagnes portent un numéro annuel séquentiel fixe `RUN-{YYYY}-{#####}` (clé `run`). |
+| VR-PRD-02 | Matière de sortie distincte (`output ≠ input`) : dans toute campagne de criblage ou de mélange, la matière produite en sortie doit être strictement différente de chacune des matières consommées en entrée (`outputMaterialId ≠ inputs.materialId`). Tout doublon est rejeté (`errors.production.sameMaterial`). |
+| VR-PRD-03 | Conservation de la masse et rendement (`usable ≤ inputs`) : dans une campagne de criblage ou de mélange, la quantité utile obtenue en sortie ne peut excéder la somme totale des matières entrées (`outputQty ≤ Σ inputs`). Tout dépassement est rejeté avec `errors.production.outputExceedsInput`. La perte ou les déchets sont calculés automatiquement (`wasteQty = Σ inputs − outputQty`). |
+| VR-PRD-04 | Approbation obligatoire de la recette : une campagne de mélange requiert une recette existante dont le statut est impérativement approuvé (`recipe.status = 'approved'`). Toute tentative d'utiliser une recette en brouillon ou archivée renvoie `errors.production.recipeNotApproved`. |
+| VR-PRD-05 | Politique de surconsommation (`production.over_consumption`) : lors d'un mélange, si la quantité réelle d'au moins un ingrédient dépasse la quantité théorique calculée (`actual > expected`), le comportement dépend de la politique : `block` (enregistrement strictement refusé, `errors.production.overConsumptionBlocked`), `allow` (campagne enregistrée et validée directement à l'état `posted`), ou `needs_approval` (défaut : campagne enregistrée à l'état `pending_approval` sans mouvement de stock ; l'approbation par `batch.approve` déclenche le débit du stock à cet instant, tandis que le rejet annule la campagne). |
+| VR-PRD-06 | Consommations de remplissage : une opération de remplissage consomme du stock de sachets vides et de substrat. Sachets sortis = `bons + abîmés` (`goodSachets + damagedSachets`), avec au moins l'un des deux > 0 (`errors.production.nothingFilled`). Substrat sorti = par défaut `bons × fillWeightG` (en grammes ramenés à l'échelle milli-base), ou la quantité réelle saisie en kg (`substrateKg`). Le premier remplissage fait passer automatiquement un lot `draft` ou `planned` à `in_production`. |
+| VR-PRD-07 | Plafond de semis et exemption du ressemis : dans une opération de semis initiale (`resowing = false`), le nombre de sachets semés ne peut excéder le disponible non encore semé (`sachetsSown ≤ Σ bons_remplis − Σ déjà_semés`). Tout dépassement est rejeté avec `errors.production.sowingExceedsFilled` et le paramètre `available`. L'opération de ressemis (`resowing = true`) est expressément exemptée de ce plafond et ne consomme aucun sachet supplémentaire. |
+| VR-PRD-08 | Conversion des graines en masse (`seeds → grams`) : le nombre total de graines nécessaires est `sachetsSown × seedsPerSachet`. Si l'essence possède une fiche semences avec `seedsPerKg > 0`, la masse consommée est dérivée automatiquement en micro/milli grammes par `roundHalfAwayFromZero(totalGraines × 10^6 / seedsPerKg)`. Si aucune fiche semences n'est renseignée, la saisie manuelle de la masse en grammes par l'utilisateur est obligatoire (`errors.production.seedProfileMissing`). |
+| VR-PRD-09 | Achèvement de la production (`finishProduction`) : le passage d'un lot de `in_production` à `growing` exige qu'au moins une opération de semis validée ait été enregistrée sur le lot. À défaut, l'action est refusée (`errors.production.noSowing`). |
+| VR-PRD-10 | Refus d'annulation si le stock est déjà consommé : l'annulation d'une campagne contre-passe l'entrée du produit fini (`production_in`) puis les sorties d'intrants (`production_out`). Si la matière produite a déjà été consommée en aval (ex. substrat utilisé dans un remplissage) et que le solde restant est insuffisant, l'annulation est strictement bloquée avec `errors.stock.insufficient`. L'utilisateur doit préalablement annuler les opérations consommatrices en aval. |
+| VR-PRD-11 | Annulation d'un lot démarré : l'annulation d'un lot à l'état `draft` ou `planned` est libre (`batch.create`). En revanche, l'annulation d'un lot démarré (`in_production` ou `growing`) exige la permission `batch.approve` ainsi qu'un motif obligatoire, et contre-passe en une seule transaction toutes les opérations de remplissage et de semis enregistrées (du plus récent au plus ancien), réinitialisant les compteurs du lot à zéro. |
+| VR-PRD-12 | Imperméabilité des mouvements de production au journal des stocks : les mouvements de stock de type `production_out` et `production_in` portent les types de référence `production_run` et `batch_operation`. Ils ne peuvent être ni saisis manuellement dans le formulaire public de stock, ni contre-passés directement depuis le journal des mouvements (`errors.stock.reverseFromSource`). Leur annulation s'effectue exclusivement depuis leur document source d'origine. |
+
+### Transitions de statut des campagnes et lots de production
+
+| Entité | État source | Action | État cible | Règles et conditions |
+|---|---|---|---|---|
+| Campagne | - | `create` | `posted` | Pas de dépassement ou surconsommation sous politique `allow`. Débite les intrants et crédite le produit fini. |
+| Campagne | - | `create` | `pending_approval` | Dépassement d'ingrédient sous politique `needs_approval`. Aucun mouvement de stock créé. |
+| Campagne | `pending_approval` | `approve` | `posted` | Requiert `batch.approve`. Débite les intrants et crédite le produit fini selon l'état actuel du stock. |
+| Campagne | `pending_approval` | `reject` | `cancelled` | Requiert `batch.approve` et motif obligatoire. Marqué annulé sans impacter les stocks. |
+| Campagne | `posted` | `cancel` | `cancelled` | Motif obligatoire. Inverse l'entrée puis les sorties. Refusé si le produit fini a été consommé en aval. |
+| Lot | `draft` | `plan` | `planned` | Exécute la vérification de disponibilité des matières (avertissements non bloquants). |
+| Lot | `draft` / `planned` | `addFilling` | `in_production` | Premier remplissage validé. Débite sachets et substrat. Verrouille l'en-tête du lot. |
+| Lot | `in_production` | `finish` | `growing` | Exige au moins une opération de semis (`errors.production.noSowing`). |
+| Lot | `draft` / `planned` | `cancel` | `cancelled` | Annulation simple avec `batch.create`. |
+| Lot | `in_production` / `growing` | `cancel` | `cancelled` | Requiert `batch.approve` et motif obligatoire. Contre-passe toutes les opérations de remplissage et semis. |
 
 ## Ouvriers et salaires
 

@@ -14,17 +14,15 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Public | Connexion, inscription, récupération, 2FA, acceptation d’invitation | Authentification et adhésion à une pépinière | `components/auth/*` |
 | Public | Questionnaire de démarrage | Sections, progression « 3 / 27 », enregistrer et reprendre, appliquer | `leads/new-leads/*` (formulaire par sections) |
 | Vue d’ensemble | Tableau de bord | Sachets remplis aujourd’hui, lots en croissance, tâches d’entretien en retard, alertes stock bas (`low-stock-card`), lots expirant bientôt (`expiring-lots-card`), plants prêts, graphique de production, tâches à venir | `components/dashboard/*` |
-| Production | Liste des lots | Tableau avec filtres, recherche et pagination | `leads/leads-table.tsx` + toolbar + columns |
-| Production | Tableau des lots par statut | Kanban par colonnes de statut | `deals/pipeline/*` |
-| Production | Détail du lot | Onglets (voir ci-dessous) | `companies/details/*` |
-| Production | Nouveau lot | Formulaire : essence, sachet, recette, quantité, emplacement | `leads/new-leads/*` |
-| Opérations | Criblage, mélange, remplissage, semis | Formulaires de saisie rapide (Sheet) adaptés au mobile | `activities/create-activity-sheet.tsx` |
-| Entretien | Calendrier d’entretien | Tâches dues et en retard, saisie de l’exécution | `components/calendar/*` |
-| Qualité | Contrôles | Liste + formulaire de saisie + photos | `activities/*` |
+| Production | Liste des lots (`/production/batches`) | Tableau avec filtres par statut et essence, recherche et pagination | `leads/leads-table.tsx` + toolbar + columns |
+| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, annulation | `companies/details/*` + tables dédiées |
+| Production | Liste des campagnes (`/production/runs`) | Tableau des campagnes de criblage/mélange, file d'approbation des surconsommations | `leads/leads-table.tsx` + tabs + badges |
+| Production | Formulaires de campagne (`/production/runs/new-*`) | Formulaires de criblage (entrées, utilisable, déchet) et mélange (recette, taille, pesées réelles) | `leads/new-leads/*` |
+| Entretien (Phase 4) | Calendrier d’entretien | Tâches dues et en retard, saisie de l’exécution | `components/calendar/*` |
+| Qualité (Phase 4) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
 | Stock | Soldes des matières, lots, journal des mouvements, inventaires, achats (liste, éditeur, dialogue de réception, historique avec annulation), catalogue des fournisseurs | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*` (balances, lots, movements, counts), `components/purchasing/*` (purchases-table, purchase-editor, receive-dialog) |
-| Main-d’œuvre | Ouvriers | Données, type, statut | `components/team/*` |
-| Main-d’œuvre | Saisies de travail et salaires | Dû, payé, restant | `leads/leads-table.tsx` |
-| Commerce | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
+| Main-d’œuvre (Phase 3b) | Ouvriers, saisies de travail et salaires | Données, type, état des salaires | `components/team/*`, `leads/leads-table.tsx` |
+| Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
 | Administration | Journal d’audit | Tableau filtrable | `leads/leads-table.tsx` |
@@ -93,18 +91,57 @@ Le menu **Stock** regroupe six écrans principaux pour la gestion et le suivi de
 - **Données du fournisseur :** nom (obligatoire, unique insensible à la casse, max 120 caractères), numéro de téléphone (max 40 caractères), adresse (max 200 caractères), notes (max 500 caractères), et statut actif/inactif.
 - **Interface :** tableau avec recherche, filtrage par statut actif/inactif, barre d'outils, panneau latéral (Sheet) de création/modification, et désactivation douce (`active = false`) préservant l'intégrité référentielle des commandes et lots historiques.
 
-## Détail de l’écran du lot de production
+## Détail du groupe Production
 
-| Onglet | Contenu |
-|---|---|
-| Vue d’ensemble | Essence, type de sachet, quantité visée, statut, emplacement, lot parent/enfants |
-| Matières | Recette et version, matières consommées, quantités réelles et leur coût |
-| Opérations | Criblage, mélange, remplissage et semis avec dates d’exécution et statuts |
-| Ouvriers | Tâches, quantités, tarifs et salaires |
-| Entretien | Échéances d’arrosage, de fertilisation et de traitement et historique d’exécution |
-| Qualité | Germination, pertes, contrôles et décisions de validation |
-| Coûts | Coût cumulé par étape, coût par sachet et par plant sain |
-| Historique | Toutes les modifications, validations et transitions |
+Le menu **Production** regroupe la gestion complète des lots de plants et des campagnes en vrac de transformation de substrat. Accessible aux utilisateurs possédant `batch.create`, `batch.approve` ou `reports.view.production` :
+
+### 1. Liste des lots (`/production/batches`)
+- **Vue d'ensemble :** tableau paginé des lots de production avec filtres par statut (`draft`, `planned`, `in_production`, `growing`, `cancelled`) et par essence (`speciesId`), avec recherche textuelle sur le numéro.
+- **Colonnes :** numéro séquentiel du lot (format `numbering.batch_format`, ex. `NUR-2026-00001`), essence d'arbre (`tree_species`), type de sachet (`sachet_types`), quantité prévue (`plannedSachets`), sachets bons remplis (`filledGood`), sachets semés (`sown`), badge de statut, et date prévisionnelle de disponibilité (`expectedReadyDate`).
+- **Dialogue « Nouveau lot » (`new-batch-dialog`) :** formulaire modal demandant l'essence d'arbre, le type de sachet, une recette de terreau indicative (optionnelle), le nombre de sachets prévus (> 0), l'emplacement de culture (planche/serre), une date prévisionnelle optionnelle et des notes. Requiert `batch.create`.
+
+### 2. Fiche du lot de production (`/production/batches/$id`)
+- **En-tête et barre d'actions :**
+  - Informations de base (numéro, essence, format de sachet, statut, emplacement) avec badge visuel d'état.
+  - **Action « Planifier » (`Plan`) :** exécute la vérification de disponibilité des ressources (`availabilityNeeds`) comparant les besoins théoriques calculés (substrat en kg, sachets vides, et semences en grammes selon le profil de graines) aux stocks actuellement disponibles en pépinière. Affiche un tableau récapitulatif où les éventuelles pénuries (`short`) sont surlignées en avertissement sans jamais bloquer l'enregistrement.
+  - **Action « Terminer la production » (`Finish production`) :** disponible à l'état `in_production` dès qu'au moins une opération de semis a été enregistrée (`errors.production.noSowing` sinon). Fait basculer le lot à l'état `growing` et propose une date prête estimée dérivée du temps de germination de l'essence.
+  - **Action « Annuler le lot » (`Cancel batch`) :** ouvre une boîte de dialogue exigeant un motif écrit obligatoire (jusqu'à 200 caractères). Requiert `batch.create` pour un lot en brouillon ou planifié ; requiert `batch.approve` pour un lot déjà démarré (`in_production` ou `growing`) et contre-passe en une seule transaction toutes ses opérations de remplissage et de semis.
+- **Tableau des remplissages (`fillings-table`) :**
+  - Liste chronologique des opérations de remplissage : date, nombre de sachets bons et abîmés, matière et emplacement des sachets vides, matière et emplacement du substrat, poids de substrat consommé, et badge de statut (`posted` / `cancelled`).
+  - **Dialogue « Ajouter un remplissage » (`add-filling-dialog`) :** date, nombre de sachets bons et abîmés (au moins un > 0), sélection de la matière sachet et de son emplacement, sélection du substrat et de son emplacement, quantité de substrat en kg (pré-calculée par défaut via `bons × fillWeightG`, modifiable manuellement). La validation déduit les matières du stock via `production_out` et fait automatiquement passer un lot `draft` ou `planned` à `in_production`.
+  - **Bouton d'annulation d'opération (`Cancel`) :** ouvre une boîte de dialogue avec motif obligatoire. Contre-passe les mouvements de stock associés et réajuste immédiatement les compteurs du lot.
+- **Tableau des semis (`sowings-table`) :**
+  - Liste chronologique des opérations de semis : date, lot de semences utilisé, sachets semés, graines par sachet, graines totales, poids en grammes déduit, indicateur de ressemis, et badge de statut.
+  - **Dialogue « Ajouter un semis » (`add-sowing-dialog`) :** date, sélection du lot de semences (affichant le stock disponible et la date de péremption), emplacement des semences, nombre de sachets semés, graines par sachet (pré-rempli selon la fiche semences), calcul dynamique des grammes consommés (via `seedsPerKg` ou saisie manuelle si le profil est absent), et interrupteur « Ressemis » (`resowing`). Le nombre de sachets semés initiaux est strictement plafonné aux sachets remplis disponibles non encore semés (`bons_remplis - déjà_semés`), tandis que le ressemis est exempté de ce plafond.
+  - **Bouton d'annulation d'opération (`Cancel`) :** contre-passe la sortie de semences avec motif obligatoire.
+- **Synthèse des matières consommées et valorisation :**
+  - Tableau récapitulatif des matières sorties du stock pour le lot. Les colonnes de coût unitaire et de valeur totale ne sont affichées qu'aux utilisateurs disposant de la permission `stock.receive` ou `reports.view.finance`.
+
+### 3. Liste des campagnes (`/production/runs`) et file d'approbation
+- **Tableau chronologique des campagnes :** liste paginée affichant le numéro séquentiel (`RUN-{YYYY}-{#####}`), le type (`sieving` pour criblage, `mixing` pour mélange), la date d'exécution, la matière et quantité produite en sortie, le badge de statut (`pending_approval`, `posted`, `cancelled`), et un badge d'avertissement en cas de surconsommation d'ingrédients (`over_consumption`).
+- **File d'attente d'approbation (`pending-approval`) :** onglet ou filtre rapide isolant les campagnes bloquées en attente de décision managériale sous la politique `production.over_consumption = needs_approval`. Les boutons « Approuver » (`Approve` : valide la campagne et débite les stocks) et « Rejeter » (`Reject` : annule sans mouvement de stock) sont réservés aux porteurs de la permission `batch.approve`.
+- **Boutons d'accès :** accès direct aux formulaires « Nouveau criblage » et « Nouveau mélange ». Requiert `batch.create`.
+
+### 4. Formulaire de criblage (`/production/runs/new-sieving`)
+- Formulaire dédié à la transformation en vrac de terre brute en terre criblée utilisable :
+  - Date de campagne et notes libres.
+  - Lignes de matières brutes consommées : matière d'entrée (terre brute), emplacement de départ, sélection de lot (optionnelle, allocation FIFO par défaut), et quantité saisie (en kg ou tonnes).
+  - Produit fini : sélection de la matière cible (terre criblée, obligatoirement distincte des matières d'entrée) et emplacement de stockage cible.
+  - Quantité utilisable : poids net tamisé utilisable (strictement inférieur ou égal à la somme des entrées).
+  - Calcul dynamique en direct des déchets/pertes (`wasteQty = entrées - utilisable`) affiché à l'écran.
+
+### 5. Formulaire de mélange (`/production/runs/new-mixing`)
+- Formulaire dédié à la préparation en vrac de substrat selon une recette validée :
+  - Sélection d'une recette approuvée (`soil_recipes`, filtrée exclusivement sur les recettes au statut `approved`).
+  - Saisie de la taille globale de la gâchée (`batchSize` en kg).
+  - Pré-remplissage automatique des lignes d'ingrédients au prorata de la taille de gâchée (`expectedQty`). Pour chaque composant, l'utilisateur indique l'emplacement, le lot (optionnel) et ajuste la quantité réellement pesée/consommée (`actualQty`).
+  - Détection dynamique et avertissement visuel de surconsommation : si une quantité réelle dépasse la théorie, un badge prévient l'opérateur du comportement configuré (blocage, passage direct ou passage en file d'attente pour approbation).
+  - Produit fini : matière de sortie (substrat) et emplacement, avec quantité produite pré-calculée par défaut après déduction de la perte théorique de la recette (`expectedLossPct`), modifiable au besoin.
+
+### 6. Fiche détaillée d'une campagne (`/production/runs/$id`)
+- Consultation complète de la campagne : en-tête avec statuts et approbateurs, tableau comparatif des matières consommées (quantités attendues vs réelles), et lot généré en sortie.
+- Coût de revient unitaire calculé (en micro-centimes) et valeur totale produite, visibles uniquement avec permission financière (`stock.receive` ou `reports.view.finance`).
+- Action « Annuler la campagne » (`Cancel run`) : dialogue modal exigeant un motif écrit obligatoire. Contre-passe les mouvements de stock associés (sortie du produit fini puis réintégration des intrants). L'action est strictement refusée si le produit fini a déjà été consommé en aval par des opérations de remplissage.
 
 ## Paramètres
 

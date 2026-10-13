@@ -12,8 +12,16 @@ lang: fr
 - **Quantités :** `numeric(14,3)` en unités de base : masse en grammes (g), volume en millilitres (ml), comptage en pièces (unit). La terre est saisie en kg ou en tonnes et stockée en grammes (2 500 kg = 2 500 000 g = 2,5 t), ce qui évite les imprécisions décimales.
 - **Coûts unitaires :** `numeric(18,6)` en centimes de dinar algérien par unité de base. Cette échelle est indispensable pour les matières pondéreuses à faible coût unitaire : par exemple, 5 000 DZD/t équivaut à 500 000 centimes / 1 000 000 g = 0,5 centime/g (soit `0.500000`). Une granularité au centime entier détruirait la précision lors de petites consommations.
 - **Valeurs et montants :** `bigint` en centimes de dinar algérien (1 DZD = 100 centimes). La valeur d'un mouvement est calculée par `roundHalfAwayFromZero(quantite_milli × cout_micro / 10^9)`.
-- **Pas de suppression (append-only) :** les mouvements de stock et écritures financières validés ne sont ni modifiés ni supprimés ; la table `stock_movements` est strictement append-only (accès restreint à `INSERT` et `SELECT` pour `app_user`, doublé d'un déclencheur PostgreSQL rejetant `UPDATE` et `DELETE`). Toute correction passe par un mouvement d'inversion (`reversal`). De même, les réceptions d'achat (`purchase_receipts`) ne sont jamais supprimées mais contre-passées via `reversed_at` et `reversal_group_id`.
-- **Numérotation séquentielle :** la table `tenant_counters (tenant_id, key, year, next_value)` génère les séquences annuelles (numéros de lots `NUR-{YYYY}-{#####}`, commandes d'achat `ACH-{YYYY}-{#####}`, ventes et livraisons) avec verrouillage atomique de ligne `FOR UPDATE`. Le numéro d'achat est attribué dès la création (y compris en brouillon), tolérant des discontinuités en cas d'annulation.
+- **Pas de suppression (append-only) :** les mouvements de stock et écritures financières validés ne sont ni modifiés ni supprimés ; la table `stock_movements` est strictement append-only (accès restreint à `INSERT` et `SELECT` pour `app_user`, doublé d'un déclencheur PostgreSQL rejetant `UPDATE` et `DELETE`). Toute correction passe par un mouvement d'inversion (`reversal`). De même, les réceptions d'achat (`purchase_receipts`), les campagnes de production (`production_runs`) et les opérations de lot (`batch_operations`) ne sont jamais supprimées mais contre-passées.
+- **Numérotation séquentielle :** la table `tenant_counters (tenant_id, key, year, next_value)` génère les séquences annuelles avec verrouillage atomique de ligne `FOR UPDATE` :
+  - Commandes d'achat : clé `purchase`, formaté selon `numbering.purchase_format` (ex. `ACH-{YYYY}-{#####}`).
+  - Lots de production : clé `batch`, formaté selon `numbering.batch_format` (défaut `NUR-{YYYY}-{#####}`).
+  - Campagnes de production (criblage et mélange) : clé `run`, format annuel fixe `RUN-{YYYY}-{#####}`.
+  Le numéro est attribué dès la création (y compris en brouillon), tolérant des discontinuités en cas d'annulation.
+- **Types de mouvements de stock :** le journal `stock_movements` gère les types standards (`opening`, `receipt`, `issue`, `transfer_out`, `transfer_in`, `adjustment`, `scrap`, `reversal`) ainsi que deux types internes dédiés à la production :
+  - `production_out` : sortie de matières premières, consommées soit par une campagne (`ref_type = 'production_run'`), soit par une opération de lot (`ref_type = 'batch_operation'`).
+  - `production_in` : entrée en stock de produit fini issu d'une campagne de criblage ou de mélange (`ref_type = 'production_run'`), valorisée au coût de revient réel calculé.
+  Ces deux types sont protégés : ils exigent la permission `batch.create`, ne sont pas exposés sur le formulaire public de stock, et ne peuvent jamais être contre-passés depuis le journal général des stocks (`errors.stock.reverseFromSource`), mais uniquement depuis leur document source.
 
 ## Diagramme des relations
 
@@ -55,19 +63,26 @@ erDiagram
   MATERIALS ||--o{ RECIPE_ITEMS : used_in
   TREE_SPECIES ||--o{ SEED_PROFILES : described_by
   TREE_SPECIES ||--o{ QUALITY_CRITERIA : judged_by
-  SACHET_TYPES ||--o{ PRODUCTION_BATCHES : packs
-  TREE_SPECIES ||--o{ PRODUCTION_BATCHES : grows
-  SOIL_RECIPES ||--o{ PRODUCTION_BATCHES : feeds
-  PRODUCTION_BATCHES ||--o{ PRODUCTION_BATCHES : splits_into
 
-  PRODUCTION_BATCHES ||--o{ OPERATIONS : has
-  OPERATIONS ||--o{ OPERATION_MATERIALS : consumes
-  OPERATION_MATERIALS ||--|| STOCK_MOVEMENTS : posts
-  OPERATIONS ||--o{ LABOR_ENTRIES : staffed_by
-  EMPLOYEES ||--o{ LABOR_ENTRIES : performs
-  WAGE_RULES ||--o{ LABOR_ENTRIES : priced_by
-  PRODUCTION_BATCHES ||--o{ SOWING_RECORDS : sown_in
-  MATERIAL_LOTS ||--o{ SOWING_RECORDS : seeds_from
+  PRODUCTION_RUNS ||--o{ PRODUCTION_RUN_INPUTS : consumes
+  SOIL_RECIPES ||--o{ PRODUCTION_RUNS : guides
+  MATERIALS ||--o{ PRODUCTION_RUNS : yields
+  STOCK_LOCATIONS ||--o{ PRODUCTION_RUNS : receives
+  MATERIAL_LOTS ||--o{ PRODUCTION_RUNS : lands_in
+  MATERIALS ||--o{ PRODUCTION_RUN_INPUTS : takes
+  STOCK_LOCATIONS ||--o{ PRODUCTION_RUN_INPUTS : takes_from
+  MATERIAL_LOTS ||--o{ PRODUCTION_RUN_INPUTS : chooses_lot
+  PRODUCTION_RUNS ||--o{ STOCK_MOVEMENTS : posts
+
+  TREE_SPECIES ||--o{ PRODUCTION_BATCHES : grows
+  SACHET_TYPES ||--o{ PRODUCTION_BATCHES : packs
+  SOIL_RECIPES ||--o{ PRODUCTION_BATCHES : references
+  STOCK_LOCATIONS ||--o{ PRODUCTION_BATCHES : placed_in
+  PRODUCTION_BATCHES ||--o{ BATCH_OPERATIONS : undergoes
+  BATCH_OPERATIONS ||--o{ STOCK_MOVEMENTS : posts
+  MATERIALS ||--o{ BATCH_OPERATIONS : consumes_bags
+  MATERIALS ||--o{ BATCH_OPERATIONS : consumes_substrate
+  MATERIAL_LOTS ||--o{ BATCH_OPERATIONS : seeds_from
 
   CARE_PROGRAMS ||--o{ CARE_SCHEDULES : generates
   PRODUCTION_BATCHES ||--o{ CARE_SCHEDULES : scheduled_for
@@ -127,49 +142,35 @@ erDiagram
 | Domaine | Table | Champs principaux |
 |---|---|---|
 | Achats | `suppliers` | Catalogue fournisseurs géré dans Stock (`writePermission: "stock.receive"`). id, tenant_id, name (unique insensible à la casse par locataire), phone, address, notes, active |
-| | `tenant_counters` | tenant_id, key ("purchase", "batch", etc.), year, next_value (clé unique tenant_id, key, year). Compteur annuel incrémenté atomiquement sous verrou FOR UPDATE |
+| | `tenant_counters` | tenant_id, key ("purchase", "batch", "run"), year, next_value (clé unique tenant_id, key, year). Compteur annuel incrémenté atomiquement sous verrou FOR UPDATE |
 | | `purchases` | id, tenant_id, number (attribué à la création selon `numbering.purchase_format`, ex. ACH-2026-00001, unique par locataire), supplier_id (FK `suppliers`), ordered_at, supplier_invoice_ref (réf. facture externe ≤ 60 car.), transport_cost (bigint centimes DZD, défaut 0), status (draft → ordered → partially_received → received / cancelled), closed_short (booléen pour clôture anticipée sans reliquat), notes (≤ 500 car.), created_at, created_by |
 | | `purchase_items` | id, tenant_id, purchase_id (FK `purchases` cascade), position (ordre d'affichage), material_id (FK `materials`), qty (quantité commandée numeric(14,3) en unité de base g/ml/unit, > 0), entry_unit (unité de saisie kg, t, l, etc.), unit_price (bigint centimes DZD par unité de saisie telle que saisie), unit_cost (numeric(18,6) micro-centimes DZD par unité de base dérivé), transport_cost_micro (numeric(18,6) micro-centimes DZD par unité de base, quote-part de transport allouée et figée à la commande), received_qty (numeric(14,3) en unité de base, cumul des réceptions) |
 | | `purchase_receipts` | id, tenant_id, purchase_id (FK `purchases`), received_at (timestamp), notes, idempotency_key (texte unique par locataire), movement_group_id (uuid du groupe de mouvements dans `stock_movements`), reversed_at (timestamp d'annulation), reversal_group_id (uuid du groupe d'inversion), reversal_reason (motif textuel obligatoire ≤ 200 car.), created_at, created_by |
 | | `purchase_receipt_lines` | id, tenant_id, receipt_id (FK `purchase_receipts` cascade), purchase_item_id (FK `purchase_items`), qty (numeric(14,3) en unité de base), location_id (FK `stock_locations`), lot_id (FK `material_lots`), movement_id (FK `stock_movements`) |
 | Stock | `material_lots` | material_id, lot_code (unique par locataire et matière, insensible à la casse), is_auto (booléen masqué pour matières sans suivi), supplier_id (FK nullable vers `suppliers`, renseigné lors des réceptions d'achat), expiry_date (nullable, obligatoire si tracks_expiry), germination_pct (0–100 pour semences), unit_cost (coût unitaire de réception en centimes/unité base incluant le transport si configuré), received_at |
-| | `stock_movements` | Journal append-only (permissions SELECT+INSERT pour app_user, trigger interdisant UPDATE/DELETE). group_id (uuid liant les écritures multi-lignes, transferts et divisions FIFO), type (opening, receipt, issue, transfer_out, transfer_in, adjustment, scrap, reversal), material_id, lot_id, location_id, qty (signée, ≠ 0, numeric(14,3)), unit_cost (figé au mouvement, numeric(18,6)), value (signée, bigint centimes), reason (damaged/expired/other pour rebut, texte obligatoire pour ajustement/annulation), ref_type, ref_id (count, purchase_receipt), reverses_id (unique : un mouvement est annulé au plus une fois), idempotency_key (unique par locataire), posted_at |
+| | `stock_movements` | Journal append-only (permissions SELECT+INSERT pour app_user, trigger interdisant UPDATE/DELETE). group_id (uuid liant les écritures multi-lignes, transferts et divisions FIFO), type (opening, receipt, issue, transfer_out, transfer_in, adjustment, scrap, reversal, production_out, production_in), material_id, lot_id, location_id, qty (signée, ≠ 0, numeric(14,3)), unit_cost (figé au mouvement, numeric(18,6)), value (signée, bigint centimes), reason (damaged/expired/other pour rebut, texte obligatoire pour ajustement/annulation), ref_type (count, purchase_receipt, production_run, batch_operation), ref_id, reverses_id (unique : un mouvement est annulé au plus une fois), idempotency_key (unique par locataire), posted_at |
 | | `stock_balances` | material_id, lot_id, location_id (clé unique par locataire), on_hand (numeric(14,3)). Maintenu exclusivement dans la transaction de mouvement avec verrou FOR UPDATE ; toujours égal à la somme des mouvements |
 | | `material_valuation` | material_id (unique par locataire), total_qty (numeric(14,3) tous emplacements confondus), avg_unit_cost (numeric(18,6) centimes/unité base, coût unitaire moyen pondéré mis à jour à chaque entrée/sortie/annulation) |
 | | `stock_counts` + lignes | `stock_counts` : label, location_id (nullable = tous emplacements), status (draft → posted / cancelled), started_at, posted_at, posting_group_id. `stock_count_lines` : count_id, material_id, lot_id, location_id (clé unique), system_qty (instantané au démarrage), counted_qty. La validation génère des mouvements d'ajustement pour les écarts (counted - system) |
-| Production | `production_batches` | batch_code, species_id, sachet_type_id, recipe_version_id, planned_sachets, status, location_id, parent_batch_id, expected_ready_date |
-| | `operations` | batch_id, type (sieving/mixing/filling/sowing/care/sorting), status, started_at, completed_at, data (jsonb) |
-| | `operation_materials` | operation_id, stock_movement_id |
-| | `sieving_runs` | operation_id, input_g, usable_g, waste_g |
-| | `mix_runs` | operation_id, recipe_version_id, input_g, output_g, loss_g |
-| | `sowing_records` | batch_id, seed_lot_id, sachets_sown, seeds_used, is_resowing |
-| Main-d’œuvre | `employees` | name, phone, type (permanent/seasonal), is_active |
-| | `labor_entries` | operation_id, employee_id ou team_id, qty_produced, qty_accepted, wage_rule_snapshot, amount_due, status |
-| | `wage_payments`, `advances` | employee_id, amount, paid_at |
-| Entretien et qualité | `care_schedules` | batch_id, program_step_id, due_at, status |
+| Production | `production_runs` | Campagnes en vrac de criblage et mélange (stock vers stock). id, tenant_id, number (format fixe RUN-{YYYY}-{#####}, clé run dans tenant_counters, unique par locataire), type (sieving, mixing), run_date, status (pending_approval, posted, cancelled), recipe_id (FK nullable soil_recipes, requis pour mixing), output_material_id (FK materials), output_location_id (FK stock_locations), output_qty (numeric(14,3)), waste_qty (numeric(14,3), défaut 0), output_lot_id (FK nullable material_lots), out_group_id (uuid groupe production_out), in_group_id (uuid groupe production_in), over_consumption (booléen, défaut false), approved_by, approved_at, cancelled_at, cancel_reason, notes, created_at, created_by |
+| | `production_run_inputs` | Lignes de matières consommées par les campagnes. id, tenant_id, run_id (FK production_runs cascade), position (ordre d'affichage), material_id (FK materials), location_id (FK stock_locations), lot_id (FK nullable material_lots, null = allocation FIFO), qty (quantité réelle numeric(14,3)), expected_qty (quantité théorique calculée au prorata de la gâchée pour mixing), created_at, created_by |
+| | `production_batches` | Lots de production de plants. id, tenant_id, number (format numbering.batch_format, défaut NUR-{YYYY}-{#####}, clé batch dans tenant_counters, unique par locataire), species_id (FK tree_species), sachet_type_id (FK sachet_types), recipe_id (FK nullable soil_recipes, indicatif), planned_sachets (integer > 0), location_id (FK nullable stock_locations, planche/serre), status (draft, planned, in_production, growing, cancelled), expected_ready_date (date), cancelled_at, cancel_reason, notes, created_at, created_by |
+| | `batch_operations` | Opérations d'un lot (remplissage et semis). id, tenant_id, batch_id (FK production_batches cascade), type (filling, sowing), op_date, status (posted, cancelled), movement_group_id (uuid groupe production_out), reversal_group_id (uuid groupe d'inversion), cancel_reason, cancelled_at; remplissage: good_sachets, damaged_sachets, bag_material_id (FK materials), substrate_material_id (FK materials), substrate_qty (numeric(14,3)); semis: seed_lot_id (FK material_lots), sachets_sown, seeds_per_sachet, seeds_used, seed_qty (numeric(14,3)), resowing (booléen, défaut false); notes, created_at, created_by |
+| Main-d’œuvre (Phase 3b) | `employees` | id, tenant_id, name (unique insensible à la casse), kind (permanent, seasonal), phone, notes, active, created_at, created_by |
+| | `labor_entries` | employee_id, work_date, task, source_type (run, operation, manual), source_id, qty_produced, qty_accepted, amount, bonus, status (draft, approved, cancelled) |
+| | `wage_payments` | employee_id, pay_date, kind (advance, payment), amount, note, reverses_id |
+| Entretien et qualité (Phase 4) | `care_schedules` | batch_id, program_step_id, due_at, status |
 | | `care_records` | schedule_id, batch_id, performed_at, employee_id, notes |
 | | `quality_checks` | batch_id, method (full/sample), inspected, germinated, healthy, weak, rejected, reasons, checked_by |
-| Commerce | `customers` | name, segment, phone, address |
+| Commerce (Phase 5) | `customers` | name, segment, phone, address |
 | | `nursery_stock` | batch_id, location_id, on_hand, reserved |
 | | `sales_orders` + `sales_items` | customer_id, status, batch_id, quantity, unit_price, unit_cost_snapshot |
 | | `deliveries` + `delivery_items` | sales_order_id, status, sales_item_id, quantity |
 | | `payments` | sales_order_id, amount, method, paid_at |
-| Transverse | `batch_status_history` | batch_id, from, to, by, at, note |
 
-## Règles d’intégrité
+## Règles de sécurité
 
-- Chaque consommation référence un mouvement de stock, et à travers lui une opération et un lot.
-- `unit_cost` est figé lors du mouvement de stock : une variation ultérieure des prix d’achat ne modifie pas le coût des anciens mouvements ou lots.
-- Corrections du stock uniquement par contre-passation (mouvement inverse `reversal`) : aucune modification ni suppression directe n'est permise sur `stock_movements`.
-- Un mouvement de stock est annulé au plus une fois (`reverses_id` est unique et non nul pour les annulations).
-- Invariant fondamental de stock : pour chaque triplet (matière, lot, emplacement), le solde `stock_balances.on_hand` est rigoureusement égal à la somme algébrique des quantités des mouvements correspondants (`stock_movements.qty`), et `material_valuation.total_qty` égale la somme des soldes en stock.
-- Les écritures concurrentes sont sérialisées par un verrouillage de lignes dans un ordre strict : d'abord `material_valuation` par `material_id`, puis `stock_balances` par `(material_id, lot_id, location_id)`.
-- Les réceptions d'achat transitent obligatoirement par le moteur de stock (`postStock` avec type `receipt` dans une transaction externe) : chaque ligne crée un mouvement de stock valorisé au coût d'achat unitaire majoré de la quote-part de transport figée (`unit_cost + transport_cost_micro`) et atterrit dans un lot portant la référence du fournisseur (`supplier_id`).
-- Intégrité quantitative des réceptions : pour chaque article commandé, la quantité reçue cumulée ne peut dépasser la quantité commandée (`received_qty ≤ qty`) ; tout dépassement (sur-réception) est strictement refusé avec retour de la quantité restante disponible.
-- Annulation des réceptions sans suppression : une réception d'achat n'est jamais supprimée physiquement de la base. Son annulation (`reverseReceipt`) invoque `reverseStock` sur son groupe de mouvements, consigne `reversed_at`, `reversal_group_id` et `reversal_reason`, déduit les quantités reçues de chaque article (`received_qty`), et recalcule le statut de la commande (`ordered` si le total reçu redevient nul, sinon `partially_received`). L'annulation est refusée si les matières ont déjà été consommées et entraîneraient un solde négatif non autorisé.
-- Numérotation séquentielle annuelle : les numéros de commande d'achat sont générés à la création sous verrou `FOR UPDATE` sur `tenant_counters` ; des trous dans la séquence sont tolérés en cas d'annulation ou suppression de brouillons.
-- Les recettes validées sont figées ; toute modification crée une nouvelle version.
-- Le semis est rattaché au lot de semences (`seed_lot_id`), pas seulement à l’essence.
-- Les quantités livrées sont rattachées aux lignes de la commande d’origine et ne dépassent pas la quantité confirmée restante.
-- La clé d’idempotence unique (`idempotency_key`) et le verrouillage des soldes empêchent toute double déduction ou double soumission.
-- Aucun calcul entre unités de dimensions différentes (masse/volume/comptage) sans facteur de conversion validé.
+- **Contrôle d'accès strict au niveau du serveur :** l'ensemble des écritures sur les achats, le stock et la production est validé par les fonctions de domaine et les permissions du locataire (`stock.receive`, `stock.issue`, `stock.adjust`, `batch.create`, `batch.approve`).
+- **Verrouillage pessimiste atomique :** chaque transition d'état ou modification (sur les achats, les campagnes, les lots de production ou les réceptions) verrouille la ligne concernée via `SELECT ... FOR UPDATE` au début de la transaction, empêchant toute concurrence ou état incohérent.
+- **Réversibilité par document source :** les mouvements de stock rattachés aux achats (`purchase_receipt`) ou à la production (`production_run`, `batch_operation`) sont protégés contre toute inversion directe dans le journal des stocks ; leur annulation doit obligatoirement émaner de l'action d'annulation du document source d'origine.
+- **Isolation des locataires :** garantie physiquement au niveau de PostgreSQL par les politiques de sécurité au niveau des lignes (RLS) sur chaque table avec `tenant_id`.
