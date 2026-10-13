@@ -8,7 +8,9 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Settings,
+  ShoppingCart,
   Tags,
+  Truck,
   Users,
 } from "lucide-react"
 
@@ -70,6 +72,18 @@ export const navigation: readonly NavGroup[] = [
         title: "nav.stockCounts",
         url: "/stock/counts",
         icon: ClipboardCheck,
+      },
+      {
+        title: "nav.stockPurchases",
+        url: "/stock/purchases",
+        icon: ShoppingCart,
+        anyPermission: ["stock.receive", "stock.issue", "stock.adjust", "reports.view.stock", "reports.view.finance"],
+      },
+      {
+        title: "nav.stockSuppliers",
+        url: "/stock/suppliers",
+        icon: Truck,
+        anyPermission: ["stock.receive", "stock.issue", "stock.adjust", "reports.view.stock"],
       },
     ],
   },
