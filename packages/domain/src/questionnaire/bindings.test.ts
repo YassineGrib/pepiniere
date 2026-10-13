@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest"
 
+import { ValidationError } from "../errors.ts"
 import { POLICY_DEFINITIONS, type PolicyKey, validatePolicyValue } from "../policies.ts"
 import { BINDING_TARGETS, checkBinding } from "./bindings.ts"
-import type { QuestionValues } from "./model.ts"
+import { normalizeQuestion, type QuestionValues } from "./model.ts"
 
 function makeQuestion(overrides: Partial<QuestionValues>): QuestionValues {
   return {
@@ -266,6 +267,10 @@ describe("checkBinding", () => {
       test("returns unknownField when fieldMap maps to an unknown field", () => {
         const q = makeQuestion({
           type: "repeater",
+          columns: [
+            { key: "mat_name", type: "text", labelAr: "اسم", labelFr: "Nom" },
+            { key: "mat_foo", type: "text", labelAr: "تجربة", labelFr: "Test" },
+          ],
           binding: {
             target: "catalog",
             catalog: "materials",
@@ -279,9 +284,109 @@ describe("checkBinding", () => {
         expect(checkBinding(q)).toBe("errors.questionnaire.binding.unknownField")
       })
 
+      test("requires non-empty fieldMap", () => {
+        const q = makeQuestion({
+          type: "repeater",
+          columns: [{ key: "col1", type: "text", labelAr: "عمود", labelFr: "Col" }],
+          binding: {
+            target: "catalog",
+            catalog: "materials",
+            mode: "rows",
+            fieldMap: {},
+          },
+        })
+        expect(checkBinding(q)).toBe("errors.questionnaire.binding.unknownField")
+      })
+
+      test("returns unknownColumn when fieldMap key is not a column key of the question", () => {
+        const q = makeQuestion({
+          type: "repeater",
+          columns: [{ key: "col_a", type: "text", labelAr: "أ", labelFr: "A" }],
+          binding: {
+            target: "catalog",
+            catalog: "materials",
+            mode: "rows",
+            fieldMap: {
+              col_a: "name",
+              col_b: "category",
+            },
+          },
+        })
+        expect(checkBinding(q)).toBe("errors.questionnaire.binding.unknownColumn")
+      })
+
+      test("returns duplicateField when two columns map to the same field", () => {
+        const q = makeQuestion({
+          type: "repeater",
+          columns: [
+            { key: "col_1", type: "text", labelAr: "1", labelFr: "1" },
+            { key: "col_2", type: "text", labelAr: "2", labelFr: "2" },
+          ],
+          binding: {
+            target: "catalog",
+            catalog: "materials",
+            mode: "rows",
+            fieldMap: {
+              col_1: "name",
+              col_2: "name",
+            },
+          },
+        })
+        expect(checkBinding(q)).toBe("errors.questionnaire.binding.duplicateField")
+      })
+
+      test("normalizeQuestion rejects non-string fieldMap values with unknownField error", () => {
+        expect(() =>
+          normalizeQuestion({
+            key: "test_q",
+            type: "repeater",
+            labelAr: "سؤال",
+            labelFr: "Question",
+            columns: [{ key: "c1", type: "text", labelAr: "1", labelFr: "1" }],
+            binding: {
+              target: "catalog",
+              catalog: "materials",
+              mode: "rows",
+              fieldMap: {
+                c1: 123 as unknown as string,
+              },
+            },
+          })
+        ).toThrowError()
+
+        try {
+          normalizeQuestion({
+            key: "test_q",
+            type: "repeater",
+            labelAr: "سؤال",
+            labelFr: "Question",
+            columns: [{ key: "c1", type: "text", labelAr: "1", labelFr: "1" }],
+            binding: {
+              target: "catalog",
+              catalog: "materials",
+              mode: "rows",
+              fieldMap: {
+                c1: 123 as unknown as string,
+              },
+            },
+          })
+          expect.unreachable("should have thrown")
+        } catch (err) {
+          expect(err).toBeInstanceOf(ValidationError)
+          expect((err as ValidationError).fieldErrors).toMatchObject({
+            binding: "errors.questionnaire.binding.unknownField",
+          })
+        }
+      })
+
       test("works with soil_recipes and care_programs and sachet_types", () => {
         const qRecipe = makeQuestion({
           type: "repeater",
+          columns: [
+            { key: "r_name", type: "text", labelAr: "اسم", labelFr: "Nom" },
+            { key: "r_mat", type: "text", labelAr: "مادة", labelFr: "Mat" },
+            { key: "r_qty", type: "number", labelAr: "كمية", labelFr: "Qty" },
+          ],
           binding: {
             target: "catalog",
             catalog: "soil_recipes",
@@ -297,6 +402,10 @@ describe("checkBinding", () => {
 
         const qCare = makeQuestion({
           type: "repeater",
+          columns: [
+            { key: "p_name", type: "text", labelAr: "اسم", labelFr: "Nom" },
+            { key: "s_type", type: "text", labelAr: "نوع", labelFr: "Type" },
+          ],
           binding: {
             target: "catalog",
             catalog: "care_programs",
@@ -311,6 +420,11 @@ describe("checkBinding", () => {
 
         const qSachet = makeQuestion({
           type: "repeater",
+          columns: [
+            { key: "s_code", type: "text", labelAr: "كود", labelFr: "Code" },
+            { key: "s_len", type: "number", labelAr: "طول", labelFr: "Long" },
+            { key: "s_wid", type: "number", labelAr: "عرض", labelFr: "Larg" },
+          ],
           binding: {
             target: "catalog",
             catalog: "sachet_types",
@@ -425,6 +539,20 @@ describe("checkBinding", () => {
         binding: { target: "tenant", field: "unknown_tenant_field" },
       })
       expect(checkBinding(q)).toBe("errors.questionnaire.binding.unknownField")
+    })
+
+    test("tenant name requires question type text, area requires number (else typeMismatch)", () => {
+      const qNameWrong = makeQuestion({
+        type: "number",
+        binding: { target: "tenant", field: "name" },
+      })
+      expect(checkBinding(qNameWrong)).toBe("errors.questionnaire.binding.typeMismatch")
+
+      const qAreaWrong = makeQuestion({
+        type: "text",
+        binding: { target: "tenant", field: "area" },
+      })
+      expect(checkBinding(qAreaWrong)).toBe("errors.questionnaire.binding.typeMismatch")
     })
   })
 

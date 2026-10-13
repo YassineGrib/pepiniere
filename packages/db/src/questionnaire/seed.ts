@@ -1,10 +1,8 @@
-import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
-
 import type { QuestionBinding, QuestionOption, QuestionType, RepeaterColumn } from "@workspace/domain"
 
 import type { Db } from "../client.ts"
 import { qQuestions, qSections, questionnaireTemplates } from "../schema.ts"
+import seedData from "./seed-v1.json" with { type: "json" }
 
 type SeedV1Question = {
   key: string
@@ -37,28 +35,37 @@ type SeedV1Data = {
   sections: SeedV1Section[]
 }
 
-const seedPath = fileURLToPath(new URL("./seed-v1.json", import.meta.url))
-const seedData = JSON.parse(readFileSync(seedPath, "utf-8")) as SeedV1Data
-
 export async function seedQuestionnaireV1(db: Db): Promise<void> {
+  const data = seedData as SeedV1Data
   await db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({ id: questionnaireTemplates.id })
+    const existingTemplates = await tx
+      .select({
+        id: questionnaireTemplates.id,
+        version: questionnaireTemplates.version,
+        status: questionnaireTemplates.status,
+      })
       .from(questionnaireTemplates)
-      .limit(1)
+      .for("update")
 
-    if (existing) {
+    const hasPublished = existingTemplates.some((t) => t.status === "published")
+    if (hasPublished) {
       return
+    }
+
+    let version = data.version
+    if (existingTemplates.length > 0) {
+      const maxVersion = Math.max(...existingTemplates.map((t) => t.version))
+      version = maxVersion + 1
     }
 
     const now = new Date()
     const [tpl] = await tx
       .insert(questionnaireTemplates)
       .values({
-        version: seedData.version,
+        version,
         status: "published",
-        titleAr: seedData.titleAr,
-        titleFr: seedData.titleFr,
+        titleAr: data.titleAr,
+        titleFr: data.titleFr,
         createdAt: now,
         publishedAt: now,
         createdBy: "seed",
@@ -67,7 +74,7 @@ export async function seedQuestionnaireV1(db: Db): Promise<void> {
 
     if (!tpl) throw new Error("insert returned no template row")
 
-    for (const sec of seedData.sections) {
+    for (const sec of data.sections) {
       const [newSec] = await tx
         .insert(qSections)
         .values({

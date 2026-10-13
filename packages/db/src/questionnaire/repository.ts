@@ -246,116 +246,123 @@ export async function listTemplates(db: Db | Tx): Promise<TemplateSummary[]> {
 export async function createDraft(db: Db, ctx: PlatformContext): Promise<TemplateDetail> {
   assertPlatformAdmin(ctx)
 
-  return db.transaction(async (tx) => {
-    const [existingDraft] = await tx
-      .select({ id: questionnaireTemplates.id })
-      .from(questionnaireTemplates)
-      .where(eq(questionnaireTemplates.status, "draft"))
-      .for("update")
+  try {
+    return await db.transaction(async (tx) => {
+      const [existingDraft] = await tx
+        .select({ id: questionnaireTemplates.id })
+        .from(questionnaireTemplates)
+        .where(eq(questionnaireTemplates.status, "draft"))
+        .for("update")
 
-    if (existingDraft) {
-      throw new ConflictError("errors.questionnaire.draftExists")
-    }
+      if (existingDraft) {
+        throw new ConflictError("errors.questionnaire.draftExists")
+      }
 
-    const [maxRow] = await tx
-      .select({ maxVersion: sql<number>`coalesce(max(${questionnaireTemplates.version}), 0)` })
-      .from(questionnaireTemplates)
-    const maxVersion = Number(maxRow?.maxVersion ?? 0)
+      const [maxRow] = await tx
+        .select({ maxVersion: sql<number>`coalesce(max(${questionnaireTemplates.version}), 0)` })
+        .from(questionnaireTemplates)
+      const maxVersion = Number(maxRow?.maxVersion ?? 0)
 
-    const [latestPublished] = await tx
-      .select()
-      .from(questionnaireTemplates)
-      .where(eq(questionnaireTemplates.status, "published"))
-      .orderBy(desc(questionnaireTemplates.version))
-      .limit(1)
+      const [latestPublished] = await tx
+        .select()
+        .from(questionnaireTemplates)
+        .where(eq(questionnaireTemplates.status, "published"))
+        .orderBy(desc(questionnaireTemplates.version))
+        .limit(1)
 
-    if (latestPublished) {
+      if (latestPublished) {
+        const [newTemplate] = await tx
+          .insert(questionnaireTemplates)
+          .values({
+            version: maxVersion + 1,
+            status: "draft",
+            titleAr: latestPublished.titleAr,
+            titleFr: latestPublished.titleFr,
+            createdBy: ctx.userId,
+          })
+          .returning()
+
+        if (!newTemplate) throw new Error("insert returned no template row")
+
+        const sections = await tx
+          .select()
+          .from(qSections)
+          .where(eq(qSections.templateId, latestPublished.id))
+          .orderBy(asc(qSections.position))
+
+        const questions = await tx
+          .select()
+          .from(qQuestions)
+          .where(eq(qQuestions.templateId, latestPublished.id))
+          .orderBy(asc(qQuestions.position))
+
+        const oldToNewSectionId = new Map<string, string>()
+        for (const sec of sections) {
+          const [clonedSec] = await tx
+            .insert(qSections)
+            .values({
+              templateId: newTemplate.id,
+              position: sec.position,
+              titleAr: sec.titleAr,
+              titleFr: sec.titleFr,
+              descriptionAr: sec.descriptionAr,
+              descriptionFr: sec.descriptionFr,
+            })
+            .returning()
+
+          if (!clonedSec) throw new Error("insert returned no section row")
+          oldToNewSectionId.set(sec.id, clonedSec.id)
+        }
+
+        if (questions.length > 0) {
+          await tx.insert(qQuestions).values(
+            questions.map((q) => {
+              const newSectionId = oldToNewSectionId.get(q.sectionId)
+              if (!newSectionId) throw new Error(`Missing cloned section for ${q.sectionId}`)
+              return {
+                sectionId: newSectionId,
+                templateId: newTemplate.id,
+                position: q.position,
+                key: q.key,
+                type: q.type,
+                labelAr: q.labelAr,
+                labelFr: q.labelFr,
+                helpAr: q.helpAr,
+                helpFr: q.helpFr,
+                required: q.required,
+                unit: q.unit,
+                options: q.options,
+                columns: q.columns,
+                binding: q.binding,
+              }
+            })
+          )
+        }
+
+        return getTemplate(tx, newTemplate.id)
+      }
+
       const [newTemplate] = await tx
         .insert(questionnaireTemplates)
         .values({
-          version: maxVersion + 1,
+          version: maxVersion > 0 ? maxVersion + 1 : 1,
           status: "draft",
-          titleAr: latestPublished.titleAr,
-          titleFr: latestPublished.titleFr,
+          titleAr: "استبيان",
+          titleFr: "Questionnaire",
           createdBy: ctx.userId,
         })
         .returning()
 
       if (!newTemplate) throw new Error("insert returned no template row")
 
-      const sections = await tx
-        .select()
-        .from(qSections)
-        .where(eq(qSections.templateId, latestPublished.id))
-        .orderBy(asc(qSections.position))
-
-      const questions = await tx
-        .select()
-        .from(qQuestions)
-        .where(eq(qQuestions.templateId, latestPublished.id))
-        .orderBy(asc(qQuestions.position))
-
-      const oldToNewSectionId = new Map<string, string>()
-      for (const sec of sections) {
-        const [clonedSec] = await tx
-          .insert(qSections)
-          .values({
-            templateId: newTemplate.id,
-            position: sec.position,
-            titleAr: sec.titleAr,
-            titleFr: sec.titleFr,
-            descriptionAr: sec.descriptionAr,
-            descriptionFr: sec.descriptionFr,
-          })
-          .returning()
-
-        if (!clonedSec) throw new Error("insert returned no section row")
-        oldToNewSectionId.set(sec.id, clonedSec.id)
-      }
-
-      if (questions.length > 0) {
-        await tx.insert(qQuestions).values(
-          questions.map((q) => {
-            const newSectionId = oldToNewSectionId.get(q.sectionId)
-            if (!newSectionId) throw new Error(`Missing cloned section for ${q.sectionId}`)
-            return {
-              sectionId: newSectionId,
-              templateId: newTemplate.id,
-              position: q.position,
-              key: q.key,
-              type: q.type,
-              labelAr: q.labelAr,
-              labelFr: q.labelFr,
-              helpAr: q.helpAr,
-              helpFr: q.helpFr,
-              required: q.required,
-              unit: q.unit,
-              options: q.options,
-              columns: q.columns,
-              binding: q.binding,
-            }
-          })
-        )
-      }
-
       return getTemplate(tx, newTemplate.id)
+    })
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new ConflictError("errors.questionnaire.draftExists")
     }
-
-    const [newTemplate] = await tx
-      .insert(questionnaireTemplates)
-      .values({
-        version: maxVersion > 0 ? maxVersion + 1 : 1,
-        status: "draft",
-        titleAr: "استبيان",
-        titleFr: "Questionnaire",
-        createdBy: ctx.userId,
-      })
-      .returning()
-
-    if (!newTemplate) throw new Error("insert returned no template row")
-
-    return getTemplate(tx, newTemplate.id)
-  })
+    throw error
+  }
 }
 
 export async function updateTemplateTitle(

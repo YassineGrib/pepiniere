@@ -221,7 +221,7 @@ function buildWageGridQuestion(secPos, itemFr, itemAr, messages, qPos) {
       labelFr: messages?.fr?.catalogs?.wage_rules?.fields?.rate ?? "Tarif (DA)",
     },
     {
-      key: "dailyTarget",
+      key: "daily_target",
       type: "number",
       labelAr: messages?.ar?.catalogs?.wage_rules?.fields?.dailyTarget ?? "الهدف اليومي",
       labelFr: messages?.fr?.catalogs?.wage_rules?.fields?.dailyTarget ?? "Objectif journalier",
@@ -247,7 +247,7 @@ function buildWageGridQuestion(secPos, itemFr, itemAr, messages, qPos) {
         task: "task",
         basis: "basis",
         rate: "rate",
-        dailyTarget: "dailyTarget",
+        daily_target: "dailyTarget",
       },
     },
     position: qPos,
@@ -313,6 +313,67 @@ function findRepeaterCatalog(sub, secPos, usedKeys) {
   return bestCat
 }
 
+function fieldToSnakeCase(field) {
+  return field
+    .replace(/\./g, "_")
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+}
+
+const BOOLEAN_CATALOG_FIELDS = new Set([
+  "reusable",
+  "tracksLots",
+  "tracksExpiry",
+])
+
+const NUMERIC_CATALOG_FIELDS = new Set([
+  // sachet_types
+  "lengthCm",
+  "widthCm",
+  "thicknessMicron",
+  "fillWeightKg",
+  "emptyWeightG",
+  "drainHoles",
+  "unitPriceDzd",
+  // materials
+  "minStock",
+  // soil_recipes
+  "expectedLossPct",
+  "items.quantityKg",
+  // seed_profiles
+  "seedsPerKg",
+  "expectedGerminationPct",
+  "seedsPerSachet",
+  "pretreatmentCost",
+  "germinationDays",
+  // wage_rules
+  "rate",
+  "dailyTarget",
+  "minDaily",
+  // care_programs
+  "steps.startDay",
+  "steps.endDay",
+  "steps.everyDays",
+  "steps.quantity",
+  // quality_criteria
+  "minAgeDays",
+  "minHeightCm",
+  "minStemMm",
+  "hardeningDays",
+  // treatment_protocols
+  "dose",
+  "safetyIntervalDays",
+  // price_lists
+  "ageMonths",
+  "unitPrice",
+])
+
+function resolveCatalogColumnType(field) {
+  if (BOOLEAN_CATALOG_FIELDS.has(field)) return "boolean"
+  if (NUMERIC_CATALOG_FIELDS.has(field)) return "number"
+  return "text"
+}
+
 function parseBindingAndType(tag, policies, messages) {
   if (tag.startsWith("policy:")) {
     const k = tag.slice("policy:".length)
@@ -327,7 +388,7 @@ function parseBindingAndType(tag, policies, messages) {
   if (tag.startsWith("tenant:")) {
     const f = tag.slice("tenant:".length)
     return {
-      type: "text",
+      type: f === "area" ? "number" : "text",
       binding: { target: "tenant", field: f },
       options: null,
     }
@@ -491,20 +552,42 @@ export function buildSeed({
             const cAr = itemAr.questions[colIdx]
 
             let colKey
+            let colType = "text"
             if (cFr.tag.startsWith(`catalog:${t}.`)) {
               const field = cFr.tag.slice(`catalog:${t}.`.length)
-              colKey = field
-              fieldMap[field] = field
+              colKey = fieldToSnakeCase(field)
+              colType = resolveCatalogColumnType(field)
+              fieldMap[colKey] = field
             } else {
               colKey = `q${cFr.n}`
+              colType = "text"
             }
 
             columns.push({
               key: colKey,
-              type: "text",
+              type: colType,
               labelAr: cAr.label,
               labelFr: cFr.label,
             })
+          }
+
+          if (t === "sachet_types") {
+            const hasName =
+              columns.some((c) => c.key === "name") ||
+              Object.values(fieldMap).includes("name")
+            if (!hasName) {
+              const nameLabelAr =
+                messages?.ar?.settings?.sachetTypes?.fields?.name ?? "الاسم"
+              const nameLabelFr =
+                messages?.fr?.settings?.sachetTypes?.fields?.name ?? "Nom"
+              columns.push({
+                key: "name",
+                type: "text",
+                labelAr: nameLabelAr,
+                labelFr: nameLabelFr,
+              })
+              fieldMap.name = "name"
+            }
           }
 
           const repKey = `s${currentSecPos}_${t}`

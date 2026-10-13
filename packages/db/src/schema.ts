@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  check,
   integer,
   jsonb,
   numeric,
@@ -415,16 +416,28 @@ export const careProgramSteps = pgTable("care_program_steps", {
  * Versioned templates of sections and questions in Arabic and French.
  */
 
-export const questionnaireTemplates = pgTable("questionnaire_templates", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  version: integer("version").notNull().unique(),
-  status: text("status").notNull().default("draft"),
-  titleAr: text("title_ar").notNull(),
-  titleFr: text("title_fr").notNull(),
-  createdAt: createdAt(),
-  publishedAt: timestamp("published_at", { withTimezone: true }),
-  createdBy: text("created_by").notNull(),
-})
+export const questionnaireTemplates = pgTable(
+  "questionnaire_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    version: integer("version").notNull().unique(),
+    status: text("status").notNull().default("draft"),
+    titleAr: text("title_ar").notNull(),
+    titleFr: text("title_fr").notNull(),
+    createdAt: createdAt(),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdBy: text("created_by").notNull(),
+  },
+  (t) => [
+    uniqueIndex("questionnaire_templates_one_draft")
+      .on(t.status)
+      .where(sql`status = 'draft'`),
+    check(
+      "questionnaire_templates_status_check",
+      sql`${t.status} in ('draft', 'published', 'retired')`
+    ),
+  ]
+)
 
 export const qSections = pgTable("q_sections", {
   id: uuid("id").primaryKey().defaultRandom(),

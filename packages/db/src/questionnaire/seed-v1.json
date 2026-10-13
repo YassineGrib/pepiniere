@@ -27,7 +27,7 @@
         },
         {
           "key": "s1_q2",
-          "type": "text",
+          "type": "number",
           "labelAr": "ما مساحة المشتل الإجمالية؟ وما المساحة المخصصة للإنتاج؟",
           "labelFr": "Quelle est la superficie totale de la pépinière ? Et la superficie consacrée à la production ?",
           "helpAr": null,
@@ -167,52 +167,58 @@
               "labelFr": "Nom ou code du sachet (ex. S-01)."
             },
             {
-              "key": "lengthCm",
-              "type": "text",
+              "key": "length_cm",
+              "type": "number",
               "labelAr": "الطول بالسنتيمتر (مثلًا 20).",
               "labelFr": "Longueur en centimètres (ex. 20)."
             },
             {
-              "key": "widthCm",
-              "type": "text",
+              "key": "width_cm",
+              "type": "number",
               "labelAr": "العرض بالسنتيمتر (مثلًا 10).",
               "labelFr": "Largeur en centimètres (ex. 10)."
             },
             {
-              "key": "thicknessMicron",
-              "type": "text",
+              "key": "thickness_micron",
+              "type": "number",
               "labelAr": "السماكة أو نوع البلاستيك (مثلًا 80 ميكرون).",
               "labelFr": "Épaisseur ou type de plastique (ex. 80 microns)."
             },
             {
-              "key": "fillWeightKg",
-              "type": "text",
+              "key": "fill_weight_kg",
+              "type": "number",
               "labelAr": "كمية التراب داخل الساشي بالغرام أو الكيلوغرام (مثلًا 1.2 كغ).",
               "labelFr": "Quantité de terre dans le sachet en grammes ou en kilogrammes (ex. 1,2 kg)."
             },
             {
-              "key": "emptyWeightG",
-              "type": "text",
+              "key": "empty_weight_g",
+              "type": "number",
               "labelAr": "وزن الساشي فارغًا بالغرام (إن كان معروفًا).",
               "labelFr": "Poids du sachet vide en grammes (si connu)."
             },
             {
-              "key": "unitPriceDzd",
-              "type": "text",
+              "key": "unit_price_dzd",
+              "type": "number",
               "labelAr": "سعر الساشي الواحد بالدينار (مثلًا 3.50).",
               "labelFr": "Prix unitaire du sachet en dinars (ex. 3,50)."
             },
             {
-              "key": "drainHoles",
-              "type": "text",
+              "key": "drain_holes",
+              "type": "number",
               "labelAr": "عدد أو نوع ثقوب التصريف (مثلًا 6 ثقوب).",
               "labelFr": "Nombre ou type de trous de drainage (ex. 6 trous)."
             },
             {
               "key": "reusable",
-              "type": "text",
+              "type": "boolean",
               "labelAr": "هل الساشي جديد أم يعاد استخدامه؟",
               "labelFr": "Le sachet est-il neuf ou réutilisé ?"
+            },
+            {
+              "key": "name",
+              "type": "text",
+              "labelAr": "الاسم",
+              "labelFr": "Nom"
             }
           ],
           "binding": {
@@ -221,14 +227,15 @@
             "mode": "rows",
             "fieldMap": {
               "code": "code",
-              "lengthCm": "lengthCm",
-              "widthCm": "widthCm",
-              "thicknessMicron": "thicknessMicron",
-              "fillWeightKg": "fillWeightKg",
-              "emptyWeightG": "emptyWeightG",
-              "unitPriceDzd": "unitPriceDzd",
-              "drainHoles": "drainHoles",
-              "reusable": "reusable"
+              "length_cm": "lengthCm",
+              "width_cm": "widthCm",
+              "thickness_micron": "thicknessMicron",
+              "fill_weight_kg": "fillWeightKg",
+              "empty_weight_g": "emptyWeightG",
+              "unit_price_dzd": "unitPriceDzd",
+              "drain_holes": "drainHoles",
+              "reusable": "reusable",
+              "name": "name"
             }
           },
           "position": 1
@@ -734,20 +741,20 @@
               "labelFr": "Quelles autres matières entrent dans le mélange (engrais, amendement…) et en quelles quantités ?"
             },
             {
-              "key": "fertilizerStage",
+              "key": "fertilizer_stage",
               "type": "text",
               "labelAr": "هل تضاف الأسمدة أثناء الخلط أم بعده؟",
               "labelFr": "Les engrais sont-ils ajoutés pendant ou après le mélange ?"
             },
             {
-              "key": "speciesId",
+              "key": "species_id",
               "type": "text",
               "labelAr": "هل توجد وصفات مختلفة لكل نوع أو مجموعة أشجار؟",
               "labelFr": "Existe-t-il des recettes différentes par essence ou groupe d’essences ?"
             },
             {
-              "key": "expectedLossPct",
-              "type": "text",
+              "key": "expected_loss_pct",
+              "type": "number",
               "labelAr": "ما الفاقد المتوقع للخلطة؟",
               "labelFr": "Quelle est la perte attendue du mélange ?"
             },
@@ -769,9 +776,9 @@
             "catalog": "soil_recipes",
             "mode": "rows",
             "fieldMap": {
-              "fertilizerStage": "fertilizerStage",
-              "speciesId": "speciesId",
-              "expectedLossPct": "expectedLossPct"
+              "fertilizer_stage": "fertilizerStage",
+              "species_id": "speciesId",
+              "expected_loss_pct": "expectedLossPct"
             }
           },
           "position": 22
@@ -819,14 +826,14 @@
               "labelFr": "Prix du kilogramme en dinars algériens."
             },
             {
-              "key": "seedsPerKg",
-              "type": "text",
+              "key": "seeds_per_kg",
+              "type": "number",
               "labelAr": "عدد البذور التقريبي في الكيلوغرام (إن كان معروفًا).",
               "labelFr": "Nombre approximatif de graines par kilogramme (si connu)."
             },
             {
-              "key": "expectedGerminationPct",
-              "type": "text",
+              "key": "expected_germination_pct",
+              "type": "number",
               "labelAr": "نسبة الإنبات المتوقعة % (مثلًا 75).",
               "labelFr": "Taux de germination attendu en % (ex. 75)."
             },
@@ -837,14 +844,14 @@
               "labelFr": "Mode de semis : direct ou après prétraitement ?"
             },
             {
-              "key": "seedsPerSachet",
-              "type": "text",
+              "key": "seeds_per_sachet",
+              "type": "number",
               "labelAr": "عدد البذور لكل ساشي (مثلًا 2).",
               "labelFr": "Nombre de graines par sachet (ex. 2)."
             },
             {
-              "key": "germinationDays",
-              "type": "text",
+              "key": "germination_days",
+              "type": "number",
               "labelAr": "مدة الإنبات بالأيام (حسب الخبرة أو السجلات).",
               "labelFr": "Durée de germination en jours (selon l’expérience ou les registres)."
             }
@@ -854,11 +861,11 @@
             "catalog": "seed_profiles",
             "mode": "rows",
             "fieldMap": {
-              "seedsPerKg": "seedsPerKg",
-              "expectedGerminationPct": "expectedGerminationPct",
+              "seeds_per_kg": "seedsPerKg",
+              "expected_germination_pct": "expectedGerminationPct",
               "pretreatment": "pretreatment",
-              "seedsPerSachet": "seedsPerSachet",
-              "germinationDays": "germinationDays"
+              "seeds_per_sachet": "seedsPerSachet",
+              "germination_days": "germinationDays"
             }
           },
           "position": 1
@@ -1144,7 +1151,7 @@
               "labelFr": "Catégorie : engrais, amendement, insecticide, fongicide, herbicide ou autre."
             },
             {
-              "key": "baseUnit",
+              "key": "base_unit",
               "type": "text",
               "labelAr": "وحدة الشراء والصرف: كغ، غرام، لتر أو مل.",
               "labelFr": "Unité d’achat et de sortie : kg, g, litre ou ml."
@@ -1186,8 +1193,8 @@
               "labelFr": "Stade de croissance approprié."
             },
             {
-              "key": "tracksExpiry",
-              "type": "text",
+              "key": "tracks_expiry",
+              "type": "boolean",
               "labelAr": "شروط التخزين وتاريخ الصلاحية.",
               "labelFr": "Conditions de stockage et date de péremption."
             },
@@ -1211,8 +1218,8 @@
             "fieldMap": {
               "name": "name",
               "category": "category",
-              "baseUnit": "baseUnit",
-              "tracksExpiry": "tracksExpiry"
+              "base_unit": "baseUnit",
+              "tracks_expiry": "tracksExpiry"
             }
           },
           "position": 1
@@ -1493,7 +1500,7 @@
               "labelFr": "Tarif (DA)"
             },
             {
-              "key": "dailyTarget",
+              "key": "daily_target",
               "type": "number",
               "labelAr": "الهدف اليومي",
               "labelFr": "Objectif journalier"
@@ -1507,7 +1514,7 @@
               "task": "task",
               "basis": "basis",
               "rate": "rate",
-              "dailyTarget": "dailyTarget"
+              "daily_target": "dailyTarget"
             }
           },
           "position": 1

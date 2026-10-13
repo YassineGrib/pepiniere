@@ -1,28 +1,12 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { readFile, rm } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { buildSeed, parseQuestionnaireDoc, resolvePolicyKind } from "./build-questionnaire-seed.mjs"
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)))
-
-// If stale seed-v1.json exists from a previous run, delete it so the orchestrator can regenerate it.
-const seedPath = resolve(ROOT, "packages/db/src/questionnaire/seed-v1.json")
-try {
-  const existing = await readFile(seedPath, "utf8")
-  const [frText, arText] = await Promise.all([
-    readFile(resolve(ROOT, "docs/fr/11-questionnaire.md"), "utf8"),
-    readFile(resolve(ROOT, "docs/ar/11-questionnaire.md"), "utf8"),
-  ])
-  const fresh = buildSeed({ frText, arText })
-  if (existing !== JSON.stringify(fresh, null, 2) + "\n") {
-    await rm(seedPath, { force: true })
-  }
-} catch {
-  // Ignored if file does not exist
-}
 
 function doc(lang, title, body = "") {
   return `---\ntitle: ${title}\nlang: ${lang}\n---\n\n## ${title}\n\n${body}`
@@ -165,8 +149,9 @@ lang: ar
     mode: "rows",
     fieldMap: {
       code: "code",
-      lengthCm: "lengthCm",
-      widthCm: "widthCm",
+      length_cm: "lengthCm",
+      width_cm: "widthCm",
+      name: "name",
     },
   })
 
@@ -184,16 +169,22 @@ lang: ar
       labelFr: "Code du sachet",
     },
     {
-      key: "lengthCm",
-      type: "text",
+      key: "length_cm",
+      type: "number",
       labelAr: "الطول بالسنتيمتر",
       labelFr: "Longueur en centimètres",
     },
     {
-      key: "widthCm",
-      type: "text",
+      key: "width_cm",
+      type: "number",
       labelAr: "العرض بالسنتيمتر",
       labelFr: "Largeur en centimètres",
+    },
+    {
+      key: "name",
+      type: "text",
+      labelAr: "الاسم",
+      labelFr: "Nom",
     },
   ])
 
@@ -268,7 +259,7 @@ lang: ar
       task: "task",
       basis: "basis",
       rate: "rate",
-      dailyTarget: "dailyTarget",
+      daily_target: "dailyTarget",
     },
   })
   assert.equal(wageRep.columns.length, 4)
@@ -292,7 +283,7 @@ lang: ar
   assert.equal(wageRep.columns[2].key, "rate")
   assert.equal(wageRep.columns[2].type, "number")
 
-  assert.equal(wageRep.columns[3].key, "dailyTarget")
+  assert.equal(wageRep.columns[3].key, "daily_target")
   assert.equal(wageRep.columns[3].type, "number")
 
   assert.equal(sec.questions[1].key, "s1_q7")
@@ -681,8 +672,8 @@ test("real docs produce 14 sections and every question has non-empty labelAr and
   assert.equal(sec2.questions[0].type, "repeater")
   assert.equal(sec2.questions[0].labelFr, "Fiche sachet")
   assert.equal(sec2.questions[0].labelAr, "بطاقة الساشي")
-  assert.equal(sec2.questions[0].columns.length, 10)
-  assert.equal(Object.keys(sec2.questions[0].binding.fieldMap).length, 9)
+  assert.equal(sec2.questions[0].columns.length, 11)
+  assert.equal(Object.keys(sec2.questions[0].binding.fieldMap).length, 10)
   assert.equal(sec2.questions[1].key, "s2_q11")
   assert.equal(sec2.questions.at(-1).key, "s2_q19")
 
@@ -725,7 +716,7 @@ test("real docs produce 14 sections and every question has non-empty labelAr and
     task: "task",
     basis: "basis",
     rate: "rate",
-    dailyTarget: "dailyTarget",
+    daily_target: "dailyTarget",
   })
 })
 
@@ -744,13 +735,14 @@ test("deterministic: two builds produce identical JSON", async () => {
   )
 })
 
-test("if packages/db/src/questionnaire/seed-v1.json exists, it equals a fresh build of the real docs", async () => {
+test("if packages/db/src/questionnaire/seed-v1.json exists, it equals a fresh build of the real docs", async (t) => {
   const seedFile = resolve(ROOT, "packages/db/src/questionnaire/seed-v1.json")
   let existing
   try {
     existing = await readFile(seedFile, "utf8")
   } catch {
     // File not created yet or deleted (orchestrator generates it via CLI)
+    t.skip("seed-v1.json does not exist")
     return
   }
 
@@ -762,11 +754,9 @@ test("if packages/db/src/questionnaire/seed-v1.json exists, it equals a fresh bu
   const fresh = buildSeed({ frText, arText })
   const expected = JSON.stringify(fresh, null, 2) + "\n"
 
-  if (existing !== expected) {
-    // Stale seed file from previous run - delete it as requested by orchestrator
-    await rm(seedFile, { force: true })
-    return
-  }
-
-  assert.equal(existing, expected)
+  assert.equal(
+    existing,
+    expected,
+    "seed-v1.json is stale: run node scripts/build-questionnaire-seed.mjs"
+  )
 })

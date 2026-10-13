@@ -1,7 +1,7 @@
 import { isBlank } from "../catalogs/parse.ts"
 import { ValidationError } from "../errors.ts"
 import { checkBinding } from "./bindings.ts"
-import type { TemplateDraft } from "./model.ts"
+import { normalizeQuestion, normalizeSection, type TemplateDraft } from "./model.ts"
 
 export function validateTemplate(t: TemplateDraft): void {
   const fieldErrors: Record<string, string> = {}
@@ -28,6 +28,18 @@ export function validateTemplate(t: TemplateDraft): void {
     for (let i = 0; i < t.sections.length; i++) {
       const section = t.sections[i]
       if (!section) continue
+
+      try {
+        normalizeSection(section)
+      } catch (error) {
+        if (error instanceof ValidationError) {
+          for (const [k, msg] of Object.entries(error.fieldErrors)) {
+            fieldErrors[`sections.${i}.${k}`] = msg
+          }
+        } else {
+          throw error
+        }
+      }
 
       // Section titles: required <= 120
       if (isBlank(section.titleAr)) {
@@ -58,16 +70,30 @@ export function validateTemplate(t: TemplateDraft): void {
           const question = section.questions[j]
           if (!question) continue
 
+          try {
+            normalizeQuestion(question)
+          } catch (error) {
+            if (error instanceof ValidationError) {
+              for (const [k, msg] of Object.entries(error.fieldErrors)) {
+                fieldErrors[`sections.${i}.questions.${j}.${k}`] = msg
+              }
+            } else {
+              throw error
+            }
+          }
+
           // Question key unique across the template
-          if (seenQuestionKeys.has(question.key)) {
-            fieldErrors[`sections.${i}.questions.${j}.key`] = "errors.questionnaire.duplicateKey"
-          } else {
-            seenQuestionKeys.add(question.key)
+          if (question.key) {
+            if (seenQuestionKeys.has(question.key)) {
+              fieldErrors[`sections.${i}.questions.${j}.key`] = "errors.questionnaire.duplicateKey"
+            } else {
+              seenQuestionKeys.add(question.key)
+            }
           }
 
           // Semantic binding validation
           const bindingError = checkBinding(question)
-          if (bindingError) {
+          if (bindingError && !fieldErrors[`sections.${i}.questions.${j}.binding`]) {
             fieldErrors[`sections.${i}.questions.${j}.binding`] = bindingError
           }
         }

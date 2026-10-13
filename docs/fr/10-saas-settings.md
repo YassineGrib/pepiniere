@@ -106,3 +106,11 @@ flowchart TD
 | Commerce | Listes de prix, emplacements | Catalogues |
 | Règles | Politiques, unités, numérotation | Politiques |
 | Questionnaire | Réponses, notes, réapplication | Moteur de questionnaire |
+
+## Administrateur de la plateforme
+
+Les adresses e-mail des administrateurs de la plateforme sont définies dans la variable d'environnement `PLATFORM_ADMIN_EMAILS` (séparées par des virgules). En production, l'adresse e-mail du compte doit être vérifiée (`email_verified = true`). En attendant que la vérification des e-mails soit automatisée, validez manuellement le compte administrateur en exécutant la commande SQL :
+
+```sql
+UPDATE "user" SET email_verified = true WHERE email = '<admin email>';
+```

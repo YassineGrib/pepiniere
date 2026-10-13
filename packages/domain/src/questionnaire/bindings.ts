@@ -129,10 +129,27 @@ export function checkBinding(
         if (question.type !== "repeater") {
           return "errors.questionnaire.binding.typeMismatch"
         }
+        const entries = Object.entries(binding.fieldMap)
+        if (entries.length === 0) {
+          return "errors.questionnaire.binding.unknownField"
+        }
+        const columnKeys = new Set((question.columns ?? []).map((c) => c.key))
+        for (const colKey of Object.keys(binding.fieldMap)) {
+          if (!columnKeys.has(colKey)) {
+            return "errors.questionnaire.binding.unknownColumn"
+          }
+        }
         for (const field of Object.values(binding.fieldMap)) {
           if (!catalogFields.includes(field)) {
             return "errors.questionnaire.binding.unknownField"
           }
+        }
+        const seenFields = new Set<string>()
+        for (const field of Object.values(binding.fieldMap)) {
+          if (seenFields.has(field)) {
+            return "errors.questionnaire.binding.duplicateField"
+          }
+          seenFields.add(field)
         }
         return null
       }
@@ -157,6 +174,12 @@ export function checkBinding(
     case "tenant": {
       if (!targets.tenantFields.includes(binding.field)) {
         return "errors.questionnaire.binding.unknownField"
+      }
+      if (binding.field === "name" && question.type !== "text") {
+        return "errors.questionnaire.binding.typeMismatch"
+      }
+      if (binding.field === "area" && question.type !== "number") {
+        return "errors.questionnaire.binding.typeMismatch"
       }
       return null
     }

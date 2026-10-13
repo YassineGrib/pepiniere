@@ -3,10 +3,11 @@ import { fileURLToPath } from "node:url"
 
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
-import { ValidationError } from "@workspace/domain"
+import { ValidationError, validateTemplate, type TemplateDraft } from "@workspace/domain"
 
 import { createTestDb } from "../client.ts"
 import { qSections, questionnaireTemplates } from "../schema.ts"
+import { isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { PermissionDeniedError } from "../tenant.ts"
 import {
   addQuestion,
@@ -293,19 +294,47 @@ describe("questionnaire repository", () => {
 
     const latest = await getLatestPublished(testDb.db)
     expect(latest).not.toBeNull()
-    expect(latest?.version).toBe(1)
-    expect(latest?.status).toBe("published")
-    expect(latest?.sections).toHaveLength(14)
+    if (!latest) throw new Error("latest is null")
+    expect(latest.version).toBe(1)
+    expect(latest.status).toBe("published")
+    expect(latest.sections).toHaveLength(14)
 
     const seedQuestionsCount = seedJson.sections.reduce(
       (acc: number, sec: { questions: unknown[] }) => acc + sec.questions.length,
       0
     )
-    const actualQuestionsCount = (latest?.sections ?? []).reduce(
+    const actualQuestionsCount = latest.sections.reduce(
       (acc, sec) => acc + sec.questions.length,
       0
     )
     expect(actualQuestionsCount).toBe(seedQuestionsCount)
+
+    const draftFromSeed: TemplateDraft = {
+      titleAr: latest.titleAr,
+      titleFr: latest.titleFr,
+      sections: latest.sections.map((sec) => ({
+        titleAr: sec.titleAr,
+        titleFr: sec.titleFr,
+        descriptionAr: sec.descriptionAr,
+        descriptionFr: sec.descriptionFr,
+        position: sec.position,
+        questions: sec.questions.map((q) => ({
+          key: q.key,
+          type: q.type,
+          labelAr: q.labelAr,
+          labelFr: q.labelFr,
+          helpAr: q.helpAr,
+          helpFr: q.helpFr,
+          required: q.required,
+          unit: q.unit,
+          options: q.options,
+          columns: q.columns,
+          binding: q.binding,
+          position: q.position,
+        })),
+      })),
+    }
+    expect(() => validateTemplate(draftFromSeed)).not.toThrow()
 
     await testDb.asAdmin((admin) => seedQuestionnaireV1(admin))
     const allTemplates = await testDb.asAdmin((admin) =>
@@ -318,19 +347,20 @@ describe("questionnaire repository", () => {
     await testDb.asAdmin((admin) => seedQuestionnaireV1(admin))
     const published = await getLatestPublished(testDb.db)
     expect(published).not.toBeNull()
+    if (!published) throw new Error("published is null")
 
     const draft = await testDb.asAdmin((admin) => createDraft(admin, adminCtx))
     expect(draft.version).toBe(2)
     expect(draft.status).toBe("draft")
-    expect(draft.sections).toHaveLength(published?.sections.length ?? 0)
+    expect(draft.sections).toHaveLength(published.sections.length)
 
-    const publishedSecIds = new Set(published?.sections.map((s) => s.id))
+    const publishedSecIds = new Set(published.sections.map((s) => s.id))
     for (const sec of draft.sections) {
       expect(publishedSecIds.has(sec.id)).toBe(false)
       expect(sec.templateId).toBe(draft.id)
     }
 
-    const publishedQKeys = published?.sections.flatMap((s) => s.questions.map((q) => q.key)) ?? []
+    const publishedQKeys = published.sections.flatMap((s) => s.questions.map((q) => q.key))
     const draftQKeys = draft.sections.flatMap((s) => s.questions.map((q) => q.key))
     expect(draftQKeys).toEqual(publishedQKeys)
   })
@@ -340,6 +370,50 @@ describe("questionnaire repository", () => {
     await expect(
       testDb.asAdmin((admin) => createDraft(admin, adminCtx))
     ).rejects.toMatchObject({ key: "errors.questionnaire.draftExists" })
+  })
+
+  test("the database allows at most one draft", async () => {
+    await testDb.asAdmin((admin) =>
+      admin.insert(questionnaireTemplates).values({
+        version: 1,
+        status: "draft",
+        titleAr: "مسودة 1",
+        titleFr: "Brouillon 1",
+        createdBy: adminCtx.userId,
+      })
+    )
+
+    let caught: unknown
+    await expect(
+      testDb.asAdmin((admin) =>
+        admin.insert(questionnaireTemplates).values({
+          version: 2,
+          status: "draft",
+          titleAr: "مسودة 2",
+          titleFr: "Brouillon 2",
+          createdBy: adminCtx.userId,
+        })
+      ).catch((err) => {
+        caught = err
+        throw err
+      })
+    ).rejects.toThrow()
+
+    expect(isUniqueViolation(caught)).toBe(true)
+  })
+
+  test("status outside the lifecycle is rejected by the database", async () => {
+    await expect(
+      testDb.asAdmin((admin) =>
+        admin.insert(questionnaireTemplates).values({
+          version: 1,
+          status: "archived",
+          titleAr: "استبيان",
+          titleFr: "Questionnaire",
+          createdBy: adminCtx.userId,
+        })
+      )
+    ).rejects.toThrow()
   })
 
   test("reorder keeps positions dense", async () => {
@@ -447,6 +521,21 @@ describe("questionnaire repository", () => {
       admin.select().from(qSections)
     )
     expect(sections).toHaveLength(14)
+  })
+
+  test("seedQuestionnaireV1 inserts version max+1 published when draft exists without published", async () => {
+    const draft = await testDb.asAdmin((admin) => createDraft(admin, adminCtx))
+    expect(draft.version).toBe(1)
+    expect(draft.status).toBe("draft")
+
+    await testDb.asAdmin((admin) => seedQuestionnaireV1(admin))
+
+    const published = await getLatestPublished(testDb.db)
+    expect(published).not.toBeNull()
+    if (!published) throw new Error("published is null")
+    expect(published.version).toBe(2)
+    expect(published.status).toBe("published")
+    expect(published.sections).toHaveLength(14)
   })
 
   test("retire only older published versions", async () => {

@@ -229,4 +229,99 @@ describe("validateTemplate", () => {
       "sections.0.questions.0.binding": "errors.questionnaire.binding.unknownField",
     })
   })
+
+  test("runs normalizeQuestion and folds column slug errors under sections.i.questions.j.columns.k.key", () => {
+    const draft: TemplateDraft = {
+      ...validDraft,
+      sections: [
+        {
+          titleAr: "القسم الأول",
+          titleFr: "Section 1",
+          descriptionAr: null,
+          descriptionFr: null,
+          questions: [
+            {
+              key: "s1_rep",
+              type: "repeater",
+              labelAr: "سؤال مكرر",
+              labelFr: "Question répétable",
+              helpAr: null,
+              helpFr: null,
+              required: false,
+              unit: null,
+              options: null,
+              columns: [
+                {
+                  key: "camelCaseKey", // camelCase is invalid slug
+                  type: "text",
+                  labelAr: "عمود",
+                  labelFr: "Colonne",
+                },
+              ],
+              binding: null,
+            },
+          ],
+        },
+      ],
+    }
+    const errors = templateErrorsOf(draft)
+    expect(errors).toMatchObject({
+      "sections.0.questions.0.columns.0.key": "errors.field.slug",
+    })
+  })
+
+  test("runs normalizeQuestion and folds invalid question key slug error under sections.i.questions.j.key", () => {
+    const draft: TemplateDraft = {
+      ...validDraft,
+      sections: [
+        {
+          titleAr: "القسم الأول",
+          titleFr: "Section 1",
+          descriptionAr: null,
+          descriptionFr: null,
+          questions: [
+            {
+              key: "INVALID-KEY!", // Invalid slug
+              type: "text",
+              labelAr: "سؤال",
+              labelFr: "Question",
+              helpAr: null,
+              helpFr: null,
+              required: false,
+              unit: null,
+              options: null,
+              columns: null,
+              binding: null,
+            },
+          ],
+        },
+      ],
+    }
+    const errors = templateErrorsOf(draft)
+    expect(errors).toMatchObject({
+      "sections.0.questions.0.key": "errors.field.slug",
+    })
+  })
+
+  test("runs normalizeSection and folds section normalization errors under sections.i.field", () => {
+    const draft: TemplateDraft = {
+      ...validDraft,
+      sections: [
+        {
+          titleAr: "   ",
+          titleFr: "Section 1",
+          descriptionAr: "d".repeat(1005),
+          descriptionFr: null,
+          position: -1,
+          questions: validDraft.sections[0]?.questions ?? [],
+        },
+      ],
+    }
+    const errors = templateErrorsOf(draft)
+    expect(errors).toMatchObject({
+      "sections.0.titleAr": "errors.field.required",
+      "sections.0.descriptionAr": "errors.field.range",
+      "sections.0.position": "errors.field.range",
+    })
+  })
 })

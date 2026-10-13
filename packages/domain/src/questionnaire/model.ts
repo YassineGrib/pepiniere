@@ -469,13 +469,19 @@ export function normalizeQuestion(input: unknown): QuestionValues {
           } else {
             const fm: Record<string, string> = {}
             for (const [k, v] of Object.entries(b.fieldMap)) {
-              if (typeof v === "string") fm[k] = v.trim()
+              if (typeof v !== "string") {
+                fieldErrors.binding = "errors.questionnaire.binding.unknownField"
+                break
+              }
+              fm[k] = v.trim()
             }
-            binding = {
-              target: "catalog",
-              catalog: b.catalog.trim(),
-              mode: "rows",
-              fieldMap: fm,
+            if (!fieldErrors.binding) {
+              binding = {
+                target: "catalog",
+                catalog: b.catalog.trim(),
+                mode: "rows",
+                fieldMap: fm,
+              }
             }
           }
         } else if (b.mode === "values") {
