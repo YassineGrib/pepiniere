@@ -20,6 +20,21 @@ export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number]
 export const SCRAP_REASONS = ["damaged", "expired", "other"] as const
 export type ScrapReason = (typeof SCRAP_REASONS)[number]
 
+export const STOCK_ERRORS = [
+  "errors.stock.costRequired",
+  "errors.stock.expiryRequired",
+  "errors.stock.insufficient",
+  "errors.stock.lotCodeNotAllowed",
+  "errors.stock.lotCodeTaken",
+  "errors.stock.lotMismatch",
+  "errors.stock.lotRequired",
+  "errors.stock.sameLocation",
+  "errors.stock.unitMismatch",
+  "errors.stock.alreadyReversed",
+  "errors.stock.notFound",
+] as const
+export type StockError = (typeof STOCK_ERRORS)[number]
+
 export type NewLotValues = {
   lotCode: string | null
   expiryDate: string | null
@@ -161,8 +176,10 @@ export function normalizeStockLine(
           fieldErrors.qty = "errors.field.range"
         } else {
           qtyMilli = parsedQtyMilli
-          if (qtyMilli > 0n && !lotId && !fieldErrors.lotId) {
-            fieldErrors.lotId = "errors.stock.lotRequired"
+          if (!lotId && !fieldErrors.lotId) {
+            if (material.tracksLots || qtyMilli > 0n) {
+              fieldErrors.lotId = "errors.stock.lotRequired"
+            }
           }
         }
       }
@@ -226,11 +243,15 @@ export function normalizeStockLine(
         fieldErrors.lotCode = "errors.field.required"
       }
     } else {
-      const trimmedCode = String(rawLotCode).trim()
-      if (trimmedCode.length > 80) {
-        fieldErrors.lotCode = "errors.field.range"
+      if (!material.tracksLots) {
+        fieldErrors.lotCode = "errors.stock.lotCodeNotAllowed"
       } else {
-        lotCode = trimmedCode
+        const trimmedCode = String(rawLotCode).trim()
+        if (trimmedCode.length > 80) {
+          fieldErrors.lotCode = "errors.field.range"
+        } else {
+          lotCode = trimmedCode
+        }
       }
     }
 

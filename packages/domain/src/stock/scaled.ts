@@ -34,8 +34,12 @@ export function roundHalfAwayFromZero(num: bigint, den: bigint): bigint {
  * Throws RangeError if format is invalid or if there are more decimal places than scale.
  */
 export function parseScaled(text: string, scale: number): bigint {
-  const trimmed = text.trim().replace(/\s/g, "").replace(",", ".")
-  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(trimmed)
+  const trimmed = text.trim()
+  if (trimmed.includes(".") && trimmed.includes(",")) {
+    throw new RangeError(`Invalid scaled number: "${text}"`)
+  }
+  const clean = trimmed.replace(/[\s\u00A0\u202F]/g, "").replace(",", ".")
+  const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(clean)
   if (!match) throw new RangeError(`Invalid scaled number: "${text}"`)
   const sign = match[1]
   const whole = match[2]
@@ -82,11 +86,15 @@ export function entryQtyToMilli(value: string, unit: Unit, baseUnit: BaseUnit): 
   if (UNIT_DIMENSION[unit] !== UNIT_DIMENSION[baseUnit]) {
     throw new ValidationError({ qty: "errors.stock.unitMismatch", unit: "errors.stock.unitMismatch" })
   }
-  const trimmed = value.trim().replace(/\s/g, "").replace(",", ".")
+  const trimmed = value.trim()
   if (!trimmed) {
     throw new ValidationError({ qty: "errors.field.required" })
   }
-  const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(trimmed)
+  if (trimmed.includes(".") && trimmed.includes(",")) {
+    throw new ValidationError({ qty: "errors.field.number" })
+  }
+  const clean = trimmed.replace(/[\s\u00A0\u202F]/g, "").replace(",", ".")
+  const match = /^([+-])?(\d+)(?:\.(\d+))?$/.exec(clean)
   if (!match) {
     throw new ValidationError({ qty: "errors.field.number" })
   }
@@ -112,9 +120,13 @@ export function entryPriceToCostMicro(priceDzd: string, unit: Unit, baseUnit: Ba
   if (UNIT_DIMENSION[unit] !== UNIT_DIMENSION[baseUnit]) {
     throw new ValidationError({ unitPrice: "errors.stock.unitMismatch", unit: "errors.stock.unitMismatch" })
   }
+  const trimmed = priceDzd.trim()
+  if (trimmed.includes(".") && trimmed.includes(",")) {
+    throw new ValidationError({ unitPrice: "errors.field.number" })
+  }
   let centimesPerEntryUnit: bigint
   try {
-    centimesPerEntryUnit = parseDZD(priceDzd.trim())
+    centimesPerEntryUnit = parseDZD(trimmed)
   } catch {
     throw new ValidationError({ unitPrice: "errors.field.money" })
   }

@@ -52,6 +52,7 @@ export type LotRow = {
   id: string
   materialId: string
   materialName: string
+  baseUnit: string
   lotCode: string
   isAuto: boolean
   expiryDate: string | null
@@ -72,6 +73,7 @@ export type MovementRow = {
   type: string
   materialId: string
   materialName: string
+  baseUnit: string
   lotCode: string
   isAuto: boolean
   locationId: string
@@ -91,6 +93,7 @@ export type MovementRow = {
 export type ListMovementsFilter = {
   materialId?: string
   locationId?: string
+  groupId?: string
   type?: string
   from?: string
   to?: string
@@ -274,6 +277,7 @@ export async function listLots(
         id: materialLots.id,
         materialId: materialLots.materialId,
         materialName: materials.name,
+        baseUnit: materials.baseUnit,
         lotCode: materialLots.lotCode,
         isAuto: materialLots.isAuto,
         expiryDate: materialLots.expiryDate,
@@ -302,6 +306,7 @@ export async function listLots(
         id: r.id,
         materialId: r.materialId,
         materialName: r.materialName,
+        baseUnit: r.baseUnit,
         lotCode: r.lotCode,
         isAuto: r.isAuto,
         expiryDate: r.expiryDate,
@@ -337,6 +342,9 @@ export async function listMovements(
     if (filter?.locationId) {
       conditions.push(eq(stockMovements.locationId, filter.locationId))
     }
+    if (filter?.groupId) {
+      conditions.push(eq(stockMovements.groupId, filter.groupId))
+    }
     if (filter?.type) {
       conditions.push(eq(stockMovements.type, filter.type))
     }
@@ -363,6 +371,7 @@ export async function listMovements(
         type: stockMovements.type,
         materialId: stockMovements.materialId,
         materialName: materials.name,
+        baseUnit: materials.baseUnit,
         lotCode: materialLots.lotCode,
         isAuto: materialLots.isAuto,
         locationId: stockMovements.locationId,
@@ -410,6 +419,7 @@ export async function listMovements(
       type: r.type,
       materialId: r.materialId,
       materialName: r.materialName,
+      baseUnit: r.baseUnit,
       lotCode: r.lotCode,
       isAuto: r.isAuto,
       locationId: r.locationId,

@@ -320,4 +320,82 @@ describe("normalizeStockLine", () => {
     const keys = Object.keys(errors)
     expect(keys.length).toBeGreaterThanOrEqual(4)
   })
+
+  test("tracked adjustment requires a lot", () => {
+    const posErrors = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "adjustment",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "10",
+          reason: "retrouvé",
+        },
+        trackedMaterial
+      )
+    )
+    expect(posErrors.lotId).toBe("errors.stock.lotRequired")
+
+    const negErrors = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "adjustment",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "-10",
+          reason: "perte",
+        },
+        trackedMaterial
+      )
+    )
+    expect(negErrors.lotId).toBe("errors.stock.lotRequired")
+  })
+
+  test("negative adjustment without lot uses fifo", () => {
+    const res = normalizeStockLine(
+      "adjustment",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qty: "-10",
+        reason: "inventaire annuel",
+      },
+      untrackedMaterial
+    )
+    expect(res.qtyMilli).toBe(-10_000n)
+    expect(res.lotId).toBeNull()
+  })
+
+  test("lotCode on untracked material is rejected with errors.stock.lotCodeNotAllowed", () => {
+    const errors = fieldErrorsOf(() =>
+      normalizeStockLine(
+        "opening",
+        {
+          materialId: MAT_UUID,
+          locationId: LOC_UUID,
+          qty: "10",
+          unitPrice: "100",
+          lotCode: "UNTRACKED-CODE",
+        },
+        untrackedMaterial
+      )
+    )
+    expect(errors.lotCode).toBe("errors.stock.lotCodeNotAllowed")
+  })
+
+  test("expiryDate on untracked material is accepted and stored", () => {
+    const res = normalizeStockLine(
+      "opening",
+      {
+        materialId: MAT_UUID,
+        locationId: LOC_UUID,
+        qty: "10",
+        unitPrice: "100",
+        expiryDate: "2027-01-01",
+      },
+      untrackedMaterial
+    )
+    expect(res.newLot?.expiryDate).toBe("2027-01-01")
+    expect(res.newLot?.lotCode).toBeNull()
+  })
 })

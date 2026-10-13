@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm"
 
 import {
   can,
@@ -40,6 +40,14 @@ import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function isLotCodeUniqueViolation(error: unknown): boolean {
+  if (!isUniqueViolation(error)) return false
+  const err = error as { constraint?: string; cause?: { constraint?: string }; message?: string }
+  const constraint = err.constraint ?? err.cause?.constraint
+  if (constraint === "material_lots_tenant_material_code_ci") return true
+  return typeof err.message === "string" && err.message.includes("material_lots_tenant_material_code_ci")
+}
 
 export type PostStockRequest = {
   kind: StockMovementKind
@@ -271,42 +279,29 @@ async function executePosting(
     throw new ValidationError(lineErrors)
   }
 
-  // 6 (pre-check). Tracked lot codes duplicate check
-  const lotCodeErrors: Record<string, string> = {}
+  // Detect duplicate lot codes within the same request
+  const inRequestLotCodeErrors: Record<string, string> = {}
   const seenCodesPerMaterial = new Map<string, Set<string>>()
 
   for (const norm of normalizedLines) {
     const mat = materialMap.get(norm.materialId)
     if (mat?.tracksLots && norm.newLot?.lotCode) {
-      const codeLower = norm.newLot.lotCode.toLowerCase()
+      const codeLower = norm.newLot.lotCode.trim().toLowerCase()
       let seen = seenCodesPerMaterial.get(norm.materialId)
       if (!seen) {
         seen = new Set()
         seenCodesPerMaterial.set(norm.materialId, seen)
       }
       if (seen.has(codeLower)) {
-        lotCodeErrors[`lines.${norm.index}.lotCode`] = "errors.stock.lotCodeTaken"
+        inRequestLotCodeErrors[`lines.${norm.index}.lotCode`] = "errors.stock.lotCodeTaken"
       } else {
         seen.add(codeLower)
-        const existing = await tx
-          .select({ id: materialLots.id })
-          .from(materialLots)
-          .where(
-            and(
-              eq(materialLots.materialId, norm.materialId),
-              sql`lower(${materialLots.lotCode}) = lower(${norm.newLot.lotCode})`
-            )
-          )
-          .limit(1)
-        if (existing.length > 0) {
-          lotCodeErrors[`lines.${norm.index}.lotCode`] = "errors.stock.lotCodeTaken"
-        }
       }
     }
   }
 
-  if (Object.keys(lotCodeErrors).length > 0) {
-    throw new ValidationError(lotCodeErrors)
+  if (Object.keys(inRequestLotCodeErrors).length > 0) {
+    throw new ValidationError(inRequestLotCodeErrors)
   }
 
   // 4. Policies
@@ -353,6 +348,63 @@ async function executePosting(
     .orderBy(asc(stockBalances.materialId), asc(stockBalances.lotId), asc(stockBalances.locationId))
     .for("update")
 
+  // Batched lot code duplicate check across the database executed AFTER valuation locks
+  const newLotsToCheck = normalizedLines.filter((l) => {
+    const mat = materialMap.get(l.materialId)
+    return Boolean(mat?.tracksLots && l.newLot?.lotCode)
+  })
+
+  if (newLotsToCheck.length > 0) {
+    const codesByMaterial = new Map<string, { lotCode: string; index: number }[]>()
+    for (const norm of newLotsToCheck) {
+      const code = norm.newLot?.lotCode
+      if (!code) continue
+      let list = codesByMaterial.get(norm.materialId)
+      if (!list) {
+        list = []
+        codesByMaterial.set(norm.materialId, list)
+      }
+      list.push({ lotCode: code, index: norm.index })
+    }
+
+    const matConditions = []
+    for (const [matId, items] of codesByMaterial) {
+      const codeExprs = items.map((it) => sql`lower(${it.lotCode})`)
+      matConditions.push(
+        and(
+          eq(materialLots.materialId, matId),
+          sql`lower(${materialLots.lotCode}) in (${sql.join(codeExprs, sql`, `)})`
+        )
+      )
+    }
+
+    const whereClause = matConditions.length === 1 ? matConditions[0] : or(...matConditions)
+    if (whereClause) {
+      const existingLots = await tx
+        .select({
+          materialId: materialLots.materialId,
+          lotCodeLower: sql<string>`lower(${materialLots.lotCode})`,
+        })
+        .from(materialLots)
+        .where(whereClause)
+
+      if (existingLots.length > 0) {
+        const dbLotErrors: Record<string, string> = {}
+        for (const ex of existingLots) {
+          const items = codesByMaterial.get(ex.materialId) ?? []
+          for (const item of items) {
+            if (item.lotCode.trim().toLowerCase() === ex.lotCodeLower) {
+              dbLotErrors[`lines.${item.index}.lotCode`] = "errors.stock.lotCodeTaken"
+            }
+          }
+        }
+        if (Object.keys(dbLotErrors).length > 0) {
+          throw new ValidationError(dbLotErrors)
+        }
+      }
+    }
+  }
+
   // 6. New lots (opening / receipt)
   const now = new Date()
   const autoLotCounter = new Map<string, number>()
@@ -396,20 +448,29 @@ async function executePosting(
       }
 
       const costMicro = norm.costMicro ?? 0n
-      const [createdLot] = await tx
-        .insert(materialLots)
-        .values({
-          tenantId: ctx.tenantId,
-          materialId: norm.materialId,
-          lotCode,
-          isAuto,
-          supplierId: null,
-          expiryDate: norm.newLot?.expiryDate ?? null,
-          germinationPct: norm.newLot?.germinationPct ?? null,
-          unitCost: formatScaled(costMicro, COST_SCALE),
-          receivedAt: now,
-        })
-        .returning()
+      let createdLot: typeof materialLots.$inferSelect | undefined
+      try {
+        const [row] = await tx
+          .insert(materialLots)
+          .values({
+            tenantId: ctx.tenantId,
+            materialId: norm.materialId,
+            lotCode,
+            isAuto,
+            supplierId: null,
+            expiryDate: norm.newLot?.expiryDate ?? null,
+            germinationPct: norm.newLot?.germinationPct ?? null,
+            unitCost: formatScaled(costMicro, COST_SCALE),
+            receivedAt: now,
+          })
+          .returning()
+        createdLot = row
+      } catch (err) {
+        if (isLotCodeUniqueViolation(err)) {
+          throw new ValidationError({ lines: "errors.stock.lotCodeTaken" })
+        }
+        throw err
+      }
 
       if (!createdLot) {
         throw new Error("Failed to create lot")
@@ -458,7 +519,11 @@ async function executePosting(
       })
       const k = balanceKey(norm.materialId, lotId, norm.locationId)
       plannedBalances.set(k, (plannedBalances.get(k) ?? 0n) + norm.qtyMilli)
-    } else if (request.kind === "issue" || request.kind === "scrap") {
+    } else if (
+      request.kind === "issue" ||
+      request.kind === "scrap" ||
+      (request.kind === "adjustment" && norm.qtyMilli < 0n)
+    ) {
       if (norm.lotId) {
         const lot = lotMap.get(norm.lotId)
         const lotCostMicro = parseScaled(lot?.unitCost ?? "0", COST_SCALE)
@@ -775,27 +840,18 @@ async function executePosting(
   }
 
   // 8. Apply to locked state in memory and check negative
-  const canGoNegative = can(ctx.permissions, "stock.negative")
+  const initialBalanceMap = new Map<string, bigint>()
+  for (const m of plannedMovements) {
+    const k = balanceKey(m.materialId, m.lotId, m.locationId)
+    if (!initialBalanceMap.has(k)) {
+      initialBalanceMap.set(k, activeBalanceMap.get(k) ?? 0n)
+    }
+  }
 
   for (const m of plannedMovements) {
     const k = balanceKey(m.materialId, m.lotId, m.locationId)
-    const onHandBefore = activeBalanceMap.get(k) ?? 0n
-    const newOnHand = onHandBefore + m.qtyMilli
-    activeBalanceMap.set(k, newOnHand)
-
-    if (m.qtyMilli < 0n) {
-      try {
-        checkNegative(newOnHand, allowNegativePolicy, canGoNegative)
-      } catch (err) {
-        if (err instanceof ValidationError) {
-          throw new ValidationError(
-            { [`lines.${m.lineIndex}.qty`]: "errors.stock.insufficient" },
-            { available: formatScaled(onHandBefore, QTY_SCALE) }
-          )
-        }
-        throw err
-      }
-    }
+    const onHand = activeBalanceMap.get(k) ?? 0n
+    activeBalanceMap.set(k, onHand + m.qtyMilli)
 
     const currentVal = valuationMap.get(m.materialId)
     if (currentVal) {
@@ -806,6 +862,28 @@ async function executePosting(
         nextVal = removeOutgoing(currentVal, m.qtyMilli)
       }
       valuationMap.set(m.materialId, nextVal)
+    }
+  }
+
+  const canGoNegative = can(ctx.permissions, "stock.negative")
+
+  for (const m of plannedMovements) {
+    if (m.qtyMilli >= 0n) continue
+    const k = balanceKey(m.materialId, m.lotId, m.locationId)
+    const onHandBefore = initialBalanceMap.get(k) ?? 0n
+    const finalOnHand = activeBalanceMap.get(k) ?? 0n
+    if (finalOnHand < onHandBefore) {
+      try {
+        checkNegative(finalOnHand, allowNegativePolicy, canGoNegative)
+      } catch (err) {
+        if (err instanceof ValidationError) {
+          throw new ValidationError(
+            { [`lines.${m.lineIndex}.qty`]: "errors.stock.insufficient" },
+            { available: formatScaled(onHandBefore, QTY_SCALE) }
+          )
+        }
+        throw err
+      }
     }
   }
 
@@ -928,6 +1006,9 @@ export async function postStock(
       return executePosting(tx, db, ctx, request, perm)
     })
   } catch (error) {
+    if (isLotCodeUniqueViolation(error)) {
+      throw new ValidationError({ lines: "errors.stock.lotCodeTaken" })
+    }
     if (isUniqueViolation(error)) {
       const key = request.idempotencyKey ? String(request.idempotencyKey).trim() : ""
       if (key) {
@@ -1039,6 +1120,14 @@ export async function reverseStock(
     const allowNegativePolicy = policies["stock.allow_negative"]
     const canGoNegative = can(ctx.permissions, "stock.negative")
 
+    const initialBalanceMap = new Map<string, bigint>()
+    for (const orig of group) {
+      const k = balanceKey(orig.materialId, orig.lotId, orig.locationId)
+      if (!initialBalanceMap.has(k)) {
+        initialBalanceMap.set(k, activeBalanceMap.get(k) ?? 0n)
+      }
+    }
+
     const reversalGroupId = crypto.randomUUID()
     const now = new Date()
 
@@ -1052,23 +1141,8 @@ export async function reverseStock(
       const value = movementValue(reversalQtyMilli, costMicro)
 
       const k = balanceKey(orig.materialId, orig.lotId, orig.locationId)
-      const onHandBefore = activeBalanceMap.get(k) ?? 0n
-      const newOnHand = onHandBefore + reversalQtyMilli
-      activeBalanceMap.set(k, newOnHand)
-
-      if (reversalQtyMilli < 0n) {
-        try {
-          checkNegative(newOnHand, allowNegativePolicy, canGoNegative)
-        } catch (err) {
-          if (err instanceof ValidationError) {
-            throw new ValidationError(
-              { movementId: "errors.stock.insufficient" },
-              { available: formatScaled(onHandBefore, QTY_SCALE) }
-            )
-          }
-          throw err
-        }
-      }
+      const onHand = activeBalanceMap.get(k) ?? 0n
+      activeBalanceMap.set(k, onHand + reversalQtyMilli)
 
       const currentVal = valuationMap.get(orig.materialId)
       if (currentVal) {
@@ -1099,6 +1173,25 @@ export async function reverseStock(
         idempotencyKey: null,
         postedAt: now,
       })
+    }
+
+    for (const orig of group) {
+      const k = balanceKey(orig.materialId, orig.lotId, orig.locationId)
+      const onHandBefore = initialBalanceMap.get(k) ?? 0n
+      const finalOnHand = activeBalanceMap.get(k) ?? 0n
+      if (finalOnHand < onHandBefore) {
+        try {
+          checkNegative(finalOnHand, allowNegativePolicy, canGoNegative)
+        } catch (err) {
+          if (err instanceof ValidationError) {
+            throw new ValidationError(
+              { movementId: "errors.stock.insufficient" },
+              { available: formatScaled(onHandBefore, QTY_SCALE) }
+            )
+          }
+          throw err
+        }
+      }
     }
 
     await tx.insert(stockMovements).values(reversalRows)

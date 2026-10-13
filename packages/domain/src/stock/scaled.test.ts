@@ -43,6 +43,19 @@ describe("scaled math and constants", () => {
     expect(() => parseScaled("abc", 3)).toThrow(RangeError)
   })
 
+  test("parseScaled rejects ambiguous numbers containing both dot and comma", () => {
+    expect(() => parseScaled("1.500,5", 3)).toThrow(RangeError)
+    expect(() => parseScaled("1,500.5", 3)).toThrow(RangeError)
+  })
+
+  test("parseScaled accepts spaces including NBSP and narrow NBSP as thousands separators", () => {
+    expect(parseScaled("1 500,5", 1)).toBe(15005n)
+    expect(parseScaled("1\u00A0500,5", 1)).toBe(15005n)
+    expect(parseScaled("1\u202F500,5", 1)).toBe(15005n)
+    expect(parseScaled("1,5", 1)).toBe(15n)
+    expect(parseScaled("1.5", 1)).toBe(15n)
+  })
+
   test("formatScaled formats bigints to exact decimal strings", () => {
     expect(formatScaled(1500n, 3)).toBe("1.500")
     expect(formatScaled(-1500n, 3)).toBe("-1.500")
@@ -104,6 +117,23 @@ describe("entryQtyToMilli", () => {
       qty: "errors.field.number",
     })
   })
+
+  test("entryQtyToMilli rejects ambiguous input containing both dot and comma", () => {
+    expect(fieldErrorsOf(() => entryQtyToMilli("1.500,5", "unit", "unit"))).toEqual({
+      qty: "errors.field.number",
+    })
+    expect(fieldErrorsOf(() => entryQtyToMilli("1,500.5", "unit", "unit"))).toEqual({
+      qty: "errors.field.number",
+    })
+  })
+
+  test("entryQtyToMilli accepts spaces (normal, NBSP, narrow NBSP) and dot/comma decimals", () => {
+    expect(entryQtyToMilli("1 500,5", "unit", "unit")).toBe(1_500_500n)
+    expect(entryQtyToMilli("1\u00A0500,5", "unit", "unit")).toBe(1_500_500n)
+    expect(entryQtyToMilli("1\u202F500,5", "unit", "unit")).toBe(1_500_500n)
+    expect(entryQtyToMilli("1,5", "unit", "unit")).toBe(1_500n)
+    expect(entryQtyToMilli("1.5", "unit", "unit")).toBe(1_500n)
+  })
 })
 
 describe("entryPriceToCostMicro and costMicroToEntryPrice", () => {
@@ -130,5 +160,23 @@ describe("entryPriceToCostMicro and costMicroToEntryPrice", () => {
     expect(fieldErrorsOf(() => entryPriceToCostMicro("invalid", "kg", "g"))).toEqual({
       unitPrice: "errors.field.money",
     })
+  })
+
+  test("entryPriceToCostMicro rejects ambiguous input containing both dot and comma", () => {
+    expect(fieldErrorsOf(() => entryPriceToCostMicro("1.500,5", "unit", "unit"))).toEqual({
+      unitPrice: "errors.field.number",
+    })
+    expect(fieldErrorsOf(() => entryPriceToCostMicro("1,500.5", "unit", "unit"))).toEqual({
+      unitPrice: "errors.field.number",
+    })
+  })
+
+  test("entryPriceToCostMicro accepts spaces (normal, NBSP, narrow NBSP) and dot/comma decimals", () => {
+    // 1500.5 DZD = 150050 centimes * 1_000_000 costMicro
+    expect(entryPriceToCostMicro("1 500,5", "unit", "unit")).toBe(150_050_000_000n)
+    expect(entryPriceToCostMicro("1\u00A0500,5", "unit", "unit")).toBe(150_050_000_000n)
+    expect(entryPriceToCostMicro("1\u202F500,5", "unit", "unit")).toBe(150_050_000_000n)
+    expect(entryPriceToCostMicro("1,5", "unit", "unit")).toBe(150_000_000n)
+    expect(entryPriceToCostMicro("1.5", "unit", "unit")).toBe(150_000_000n)
   })
 })

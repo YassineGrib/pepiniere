@@ -348,4 +348,62 @@ describe("stock reads service", () => {
     const openMov = allMovs.rows.find((m) => m.id === openRes.movementIds[0])
     expect(openMov?.reversed).toBe(false)
   })
+
+  test("listMovements and listLots include baseUnit and listMovements filters by groupId", async () => {
+    const { materialId, locationId1, locationId2 } = await seedPrerequisites(A.tenantId, {
+      tracksLots: false,
+    })
+
+    const openRes = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-baseunit-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "5000",
+          unit: "g",
+          costMicro: 1_000_000n,
+        },
+      ],
+    })
+
+    const transferRes = await postStock(testDb.db, A, {
+      kind: "transfer",
+      idempotencyKey: `transfer-baseunit-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          toLocationId: locationId2,
+          qty: "2000",
+          unit: "g",
+        },
+      ],
+    })
+
+    // 1. listLots includes baseUnit
+    const lots = await listLots(testDb.db, A, { materialId })
+    expect(lots).toHaveLength(1)
+    expect(lots[0]?.baseUnit).toBe("g")
+
+    // 2. listMovements includes baseUnit
+    const allMovs = await listMovements(testDb.db, A, { materialId })
+    expect(allMovs.rows.length).toBeGreaterThan(0)
+    for (const row of allMovs.rows) {
+      expect(row.baseUnit).toBe("g")
+    }
+
+    // 3. listMovements filters by groupId
+    const groupFiltered = await listMovements(testDb.db, A, { groupId: transferRes.groupId })
+    expect(groupFiltered.rows).toHaveLength(2)
+    for (const row of groupFiltered.rows) {
+      expect(row.groupId).toBe(transferRes.groupId)
+      expect(row.baseUnit).toBe("g")
+    }
+
+    const openFiltered = await listMovements(testDb.db, A, { groupId: openRes.groupId })
+    expect(openFiltered.rows).toHaveLength(1)
+    expect(openFiltered.rows[0]?.groupId).toBe(openRes.groupId)
+  })
 })

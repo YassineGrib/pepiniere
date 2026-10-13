@@ -1279,4 +1279,260 @@ describe("stock posting service", () => {
     )
     expect(balAfterRev?.onHand).toBe("20000.000")
   })
+
+  test("negative adjustment without lot uses fifo", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId, { tracksLots: false })
+
+    // Open two lots: 50 000 g @ 4.000000, 50 000 g @ 6.000000
+    const op1 = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-adj-fifo-1-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "50000",
+          unit: "g",
+          costMicro: 4_000_000n,
+        },
+      ],
+    })
+
+    const op2 = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-adj-fifo-2-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "50000",
+          unit: "g",
+          costMicro: 6_000_000n,
+        },
+      ],
+    })
+
+    const [mv1] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, op1.movementIds[0] ?? ""))
+    )
+    const [mv2] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, op2.movementIds[0] ?? ""))
+    )
+    const lot1Id = mv1?.lotId
+    const lot2Id = mv2?.lotId
+    if (!lot1Id || !lot2Id) throw new Error("Missing seeded lots")
+
+    // Negative adjustment of -60 000 g without lotId -> FIFO splits: 50 000 from lot 1, 10 000 from lot 2
+    const adjResult = await postStock(testDb.db, A, {
+      kind: "adjustment",
+      idempotencyKey: `adj-fifo-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locationId1,
+          qty: "-60000",
+          unit: "g",
+          reason: "inventory audit correction",
+        },
+      ],
+    })
+
+    expect(adjResult.movementIds).toHaveLength(2)
+
+    const movements = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.groupId, adjResult.groupId))
+    )
+    expect(movements).toHaveLength(2)
+    for (const m of movements) {
+      expect(m.type).toBe("adjustment")
+    }
+
+    const b1 = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockBalances)
+        .where(
+          and(
+            eq(stockBalances.materialId, materialId),
+            eq(stockBalances.lotId, lot1Id),
+            eq(stockBalances.locationId, locationId1)
+          )
+        )
+    )
+    expect(b1[0]?.onHand).toBe("0.000")
+
+    const b2 = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockBalances)
+        .where(
+          and(
+            eq(stockBalances.materialId, materialId),
+            eq(stockBalances.lotId, lot2Id),
+            eq(stockBalances.locationId, locationId1)
+          )
+        )
+    )
+    expect(b2[0]?.onHand).toBe("40000.000")
+  })
+
+  test("tracked adjustment requires a lot", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId, { tracksLots: true })
+
+    let error: unknown = null
+    try {
+      await postStock(testDb.db, A, {
+        kind: "adjustment",
+        idempotencyKey: `adj-tracked-no-lot-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            qty: "-1000",
+            unit: "g",
+            reason: "correction",
+          },
+        ],
+      })
+    } catch (err) {
+      error = err
+    }
+
+    expect(error).toBeInstanceOf(ValidationError)
+    const valErr = error as ValidationError
+    expect(valErr.fieldErrors["lines.0.lotId"]).toBe("errors.stock.lotRequired")
+  })
+
+  test("reversal of a group touching one balance both ways is order independent", async () => {
+    const { materialId, locationId1: locX, locationId2: locY } = await seedPrerequisites(A.tenantId, {
+      tracksLots: false,
+    })
+    const [locZRow] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(stockLocations)
+        .values({
+          tenantId: A.tenantId,
+          name: `Hangar-3-${crypto.randomUUID()}`,
+          type: "warehouse",
+        })
+        .returning({ id: stockLocations.id })
+    )
+    const locZ = locZRow?.id
+    if (!locZ) throw new Error("failed to seed locZ")
+
+    // Open 10 000 g at location X
+    const op = await postStock(testDb.db, A, {
+      kind: "opening",
+      idempotencyKey: `open-xyz-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locX,
+          qty: "10000",
+          unit: "g",
+          costMicro: 2_000_000n,
+        },
+      ],
+    })
+    const [openMv] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(stockMovements).where(eq(stockMovements.id, op.movementIds[0] ?? ""))
+    )
+    const lotId = openMv?.lotId
+    if (!lotId) throw new Error("Missing seeded lot")
+
+    // One transfer request with two lines: X -> Y (10 000 g) then Y -> Z (10 000 g)
+    const transfer = await postStock(testDb.db, A, {
+      kind: "transfer",
+      idempotencyKey: `transfer-xyz-${crypto.randomUUID()}`,
+      lines: [
+        {
+          materialId,
+          locationId: locX,
+          toLocationId: locY,
+          lotId,
+          qty: "10000",
+          unit: "g",
+        },
+        {
+          materialId,
+          locationId: locY,
+          toLocationId: locZ,
+          lotId,
+          qty: "10000",
+          unit: "g",
+        },
+      ],
+    })
+
+    // At this point: X has 0, Y has 0, Z has 10 000 g
+    const transferFirstMvId = transfer.movementIds[0]
+    if (!transferFirstMvId) throw new Error("Missing transfer movement id")
+
+    // Reversing the whole transfer group touches Y both ways (-10 000 and +10 000). Reversing succeeds!
+    const revResult = await reverseStock(testDb.db, A, transferFirstMvId, "reversal test")
+    expect(revResult.groupId).toBeDefined()
+
+    // Assert final balances: X has 10 000 g, Y has 0, Z has 0
+    const bX = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockBalances)
+        .where(and(eq(stockBalances.materialId, materialId), eq(stockBalances.locationId, locX)))
+    )
+    expect(bX[0]?.onHand).toBe("10000.000")
+
+    const bY = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockBalances)
+        .where(and(eq(stockBalances.materialId, materialId), eq(stockBalances.locationId, locY)))
+    )
+    expect(bY[0]?.onHand).toBe("0.000")
+
+    const bZ = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(stockBalances)
+        .where(and(eq(stockBalances.materialId, materialId), eq(stockBalances.locationId, locZ)))
+    )
+    expect(bZ[0]?.onHand).toBe("0.000")
+  })
+
+  test("duplicate lot code within one request is rejected", async () => {
+    const { materialId, locationId1 } = await seedPrerequisites(A.tenantId, {
+      tracksLots: true,
+    })
+
+    let error: unknown = null
+    try {
+      await postStock(testDb.db, A, {
+        kind: "opening",
+        idempotencyKey: `open-dup-req-${crypto.randomUUID()}`,
+        lines: [
+          {
+            materialId,
+            locationId: locationId1,
+            lotCode: "LOT-DUP-1",
+            qty: "1000",
+            unit: "g",
+            costMicro: 1_000_000n,
+          },
+          {
+            materialId,
+            locationId: locationId1,
+            lotCode: "lot-dup-1",
+            qty: "2000",
+            unit: "g",
+            costMicro: 1_000_000n,
+          },
+        ],
+      })
+    } catch (err) {
+      error = err
+    }
+
+    expect(error).toBeInstanceOf(ValidationError)
+    const valErr = error as ValidationError
+    expect(valErr.fieldErrors["lines.1.lotCode"]).toBe("errors.stock.lotCodeTaken")
+  })
 })
