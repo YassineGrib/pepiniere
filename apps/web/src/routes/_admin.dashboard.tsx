@@ -99,7 +99,8 @@ function DashboardPage() {
   const canViewCare =
     can(viewer.permissions, "care.schedule") ||
     can(viewer.permissions, "care.record") ||
-    can(viewer.permissions, "batch.create")
+    can(viewer.permissions, "batch.create") ||
+    can(viewer.permissions, "reports.view.agronomy")
 
   return (
     <div className="flex flex-1 flex-col gap-4">

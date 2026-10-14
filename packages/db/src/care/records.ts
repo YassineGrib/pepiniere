@@ -15,6 +15,7 @@ import {
   type CareRecordMaterialRef,
   type CareRecordRefs,
   type LaborStatus,
+  isValidIsoDate,
 } from "@workspace/domain"
 
 import type { Db, Tx } from "../client.ts"
@@ -336,6 +337,34 @@ export async function listCareRecords(
 ): Promise<CareRecordDetail[]> {
   checkCareReadPermission(ctx)
 
+  const dateErrors: Record<string, string> = {}
+  if (filter.fromDate !== undefined && filter.fromDate !== null) {
+    if (typeof filter.fromDate !== "string" || !isValidIsoDate(filter.fromDate.trim())) {
+      dateErrors.fromDate = "errors.field.date"
+    }
+  }
+  if (filter.toDate !== undefined && filter.toDate !== null) {
+    if (typeof filter.toDate !== "string" || !isValidIsoDate(filter.toDate.trim())) {
+      dateErrors.toDate = "errors.field.date"
+    }
+  }
+  if (Object.keys(dateErrors).length > 0) {
+    throw new ValidationError(dateErrors)
+  }
+  if (
+    filter.fromDate &&
+    filter.toDate &&
+    filter.fromDate.trim() > filter.toDate.trim()
+  ) {
+    throw new ValidationError({
+      fromDate: "errors.field.range",
+      toDate: "errors.field.range",
+    })
+  }
+
+  const cleanFromDate = filter.fromDate?.trim()
+  const cleanToDate = filter.toDate?.trim()
+
   return withTx(db, ctx, null, async (tx) => {
     const conditions = [eq(careRecords.tenantId, ctx.tenantId)]
 
@@ -345,11 +374,11 @@ export async function listCareRecords(
     if (filter.status) {
       conditions.push(eq(careRecords.status, filter.status))
     }
-    if (filter.fromDate) {
-      conditions.push(gte(careRecords.recordDate, filter.fromDate))
+    if (cleanFromDate) {
+      conditions.push(gte(careRecords.recordDate, cleanFromDate))
     }
-    if (filter.toDate) {
-      conditions.push(lte(careRecords.recordDate, filter.toDate))
+    if (cleanToDate) {
+      conditions.push(lte(careRecords.recordDate, cleanToDate))
     }
 
     if (filter.batchId) {
@@ -369,17 +398,225 @@ export async function listCareRecords(
       conditions.push(inArray(careRecords.id, matchingIds))
     }
 
-    const recordHeaders = await tx
-      .select({ id: careRecords.id })
+    const recordRows = await tx
+      .select()
       .from(careRecords)
       .where(and(...conditions))
       .orderBy(desc(careRecords.recordDate), desc(careRecords.createdAt), desc(careRecords.id))
 
-    if (recordHeaders.length === 0) {
+    if (recordRows.length === 0) {
       return []
     }
 
-    return Promise.all(recordHeaders.map((h) => getCareRecordDetail(tx, ctx, h.id)))
+    const recordIds = recordRows.map((r) => r.id)
+
+    // 1. Batches (ONE query)
+    const batchRows = await tx
+      .select({
+        careRecordId: careRecordBatches.careRecordId,
+        batchId: careRecordBatches.batchId,
+        batchNumber: productionBatches.number,
+        speciesId: productionBatches.speciesId,
+        speciesName: treeSpecies.nameFr,
+        sachets: careRecordBatches.sachets,
+        shareMicro: careRecordBatches.shareMicro,
+      })
+      .from(careRecordBatches)
+      .innerJoin(productionBatches, eq(careRecordBatches.batchId, productionBatches.id))
+      .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
+      .where(
+        and(
+          eq(careRecordBatches.tenantId, ctx.tenantId),
+          inArray(careRecordBatches.careRecordId, recordIds)
+        )
+      )
+      .orderBy(asc(productionBatches.number))
+
+    const batchesByRecord = new Map<string, CareRecordBatchShare[]>()
+    for (const b of batchRows) {
+      let list = batchesByRecord.get(b.careRecordId)
+      if (!list) {
+        list = []
+        batchesByRecord.set(b.careRecordId, list)
+      }
+      list.push({
+        batchId: b.batchId,
+        batchNumber: b.batchNumber,
+        speciesId: b.speciesId,
+        speciesName: b.speciesName,
+        sachets: b.sachets,
+        shareMicro: b.shareMicro,
+      })
+    }
+
+    // 2. Tasks (ONE query)
+    const taskRows = await tx
+      .select({
+        careRecordId: careSchedules.careRecordId,
+        id: careSchedules.id,
+        batchId: careSchedules.batchId,
+        batchNumber: productionBatches.number,
+        dueDate: careSchedules.dueDate,
+        type: careSchedules.type,
+        status: careSchedules.status,
+      })
+      .from(careSchedules)
+      .innerJoin(productionBatches, eq(careSchedules.batchId, productionBatches.id))
+      .where(
+        and(
+          eq(careSchedules.tenantId, ctx.tenantId),
+          inArray(careSchedules.careRecordId, recordIds)
+        )
+      )
+      .orderBy(asc(careSchedules.dueDate), asc(careSchedules.id))
+
+    const tasksByRecord = new Map<string, CareRecordTaskDone[]>()
+    for (const t of taskRows) {
+      if (!t.careRecordId) continue
+      let list = tasksByRecord.get(t.careRecordId)
+      if (!list) {
+        list = []
+        tasksByRecord.set(t.careRecordId, list)
+      }
+      list.push({
+        id: t.id,
+        batchId: t.batchId,
+        batchNumber: t.batchNumber,
+        dueDate: t.dueDate,
+        type: t.type,
+        status: t.status,
+      })
+    }
+
+    // 3. Materials (ONE query for all movementGroupIds)
+    const movementGroupIds = recordRows
+      .map((r) => r.movementGroupId)
+      .filter((id): id is string => id !== null)
+
+    const materialsByGroup = new Map<string, CareRecordConsumedMaterial[]>()
+    if (movementGroupIds.length > 0) {
+      const visibleValues = canViewFinance(ctx)
+      const movements = await tx
+        .select({
+          groupId: stockMovements.groupId,
+          materialId: stockMovements.materialId,
+          materialName: materials.name,
+          baseUnit: materials.baseUnit,
+          locationId: stockMovements.locationId,
+          locationName: stockLocations.name,
+          lotId: stockMovements.lotId,
+          lotCode: materialLots.lotCode,
+          qty: stockMovements.qty,
+          value: stockMovements.value,
+        })
+        .from(stockMovements)
+        .innerJoin(materials, eq(stockMovements.materialId, materials.id))
+        .innerJoin(stockLocations, eq(stockMovements.locationId, stockLocations.id))
+        .leftJoin(materialLots, eq(stockMovements.lotId, materialLots.id))
+        .where(
+          and(
+            eq(stockMovements.tenantId, ctx.tenantId),
+            inArray(stockMovements.groupId, movementGroupIds),
+            eq(stockMovements.type, "production_out")
+          )
+        )
+        .orderBy(asc(stockMovements.lineIndex), asc(stockMovements.id))
+
+      for (const m of movements) {
+        let list = materialsByGroup.get(m.groupId)
+        if (!list) {
+          list = []
+          materialsByGroup.set(m.groupId, list)
+        }
+        const parsedQty = parseScaled(m.qty, QTY_SCALE)
+        const absQty = parsedQty < 0n ? -parsedQty : parsedQty
+        list.push({
+          materialId: m.materialId,
+          materialName: m.materialName,
+          locationId: m.locationId,
+          locationName: m.locationName,
+          lotId: m.lotId,
+          lotCode: m.lotCode ?? null,
+          baseUnit: m.baseUnit,
+          qty: formatScaled(absQty, QTY_SCALE),
+          value: visibleValues ? (m.value < 0n ? -m.value : m.value).toString() : null,
+        })
+      }
+    }
+
+    // 4. Labor (ONE query)
+    const moneyVisible = canViewWagesMoney(ctx)
+    const laborRows = await tx
+      .select({
+        entry: laborEntries,
+        employeeName: employees.name,
+      })
+      .from(laborEntries)
+      .innerJoin(employees, eq(laborEntries.employeeId, employees.id))
+      .where(
+        and(
+          eq(laborEntries.tenantId, ctx.tenantId),
+          eq(laborEntries.sourceType, "care"),
+          inArray(laborEntries.sourceId, recordIds)
+        )
+      )
+      .orderBy(asc(laborEntries.createdAt), asc(laborEntries.id))
+
+    const laborByRecord = new Map<string, LaborEntryDetail[]>()
+    for (const r of laborRows) {
+      if (!r.entry.sourceId) continue
+      let list = laborByRecord.get(r.entry.sourceId)
+      if (!list) {
+        list = []
+        laborByRecord.set(r.entry.sourceId, list)
+      }
+      list.push({
+        id: r.entry.id,
+        employeeId: r.entry.employeeId,
+        employeeName: r.employeeName,
+        requestId: r.entry.requestId,
+        workDate: r.entry.workDate,
+        task: r.entry.task,
+        sourceType: r.entry.sourceType,
+        sourceId: r.entry.sourceId,
+        qtyProduced: r.entry.qtyProduced,
+        qtyAccepted: r.entry.qtyAccepted,
+        basis: r.entry.basis,
+        rate: moneyVisible ? r.entry.rate : null,
+        payOn: r.entry.payOn,
+        dailyTarget: r.entry.dailyTarget,
+        minDaily: moneyVisible ? r.entry.minDaily : null,
+        amount: moneyVisible ? r.entry.amount : null,
+        bonus: moneyVisible ? r.entry.bonus : null,
+        paid: r.entry.paid,
+        status: r.entry.status as LaborStatus,
+        approvedBy: r.entry.approvedBy,
+        approvedAt: r.entry.approvedAt,
+        cancelReason: r.entry.cancelReason,
+        notes: r.entry.notes,
+        createdAt: r.entry.createdAt,
+        createdBy: r.entry.createdBy,
+      })
+    }
+
+    // 5. Build results
+    return recordRows.map((record) => ({
+      id: record.id,
+      recordDate: record.recordDate,
+      type: record.type as CareStepType,
+      waterLitres: record.waterLitres,
+      movementGroupId: record.movementGroupId,
+      status: record.status as "posted" | "cancelled",
+      cancelReason: record.cancelReason,
+      notes: record.notes,
+      idempotencyKey: record.idempotencyKey,
+      createdAt: record.createdAt,
+      createdBy: record.createdBy,
+      batches: batchesByRecord.get(record.id) ?? [],
+      tasks: tasksByRecord.get(record.id) ?? [],
+      materials: record.movementGroupId ? (materialsByGroup.get(record.movementGroupId) ?? []) : [],
+      labor: laborByRecord.get(record.id) ?? [],
+    }))
   })
 }
 
@@ -521,6 +758,8 @@ export async function recordCare(
             fieldErrors[`taskIds.${i}`] = "errors.care.taskMismatch"
           } else if (task.status !== "due" && task.status !== "postponed") {
             fieldErrors[`taskIds.${i}`] = "errors.care.taskClosed"
+          } else if (task.dueDate > values.recordDate) {
+            fieldErrors[`taskIds.${i}`] = "errors.care.taskFuture"
           }
         }
       }
@@ -729,7 +968,7 @@ export async function cancelCareRecord(
   ) {
     throw new ValidationError({ reason: "errors.field.required" })
   }
-  if (typeof reason !== "string" || reason.trim().length > 500) {
+  if (typeof reason !== "string" || reason.trim().length > 200) {
     throw new ValidationError({ reason: "errors.field.range" })
   }
   const cleanReason = reason.trim()
@@ -758,7 +997,41 @@ export async function cancelCareRecord(
       throw new ConflictError("errors.care.alreadyCancelled")
     }
 
-    // 1. Reverse stock group if present
+    // Lock the record's batches FOR UPDATE (sorted) first
+    const recordBatches = await tx
+      .select({ batchId: careRecordBatches.batchId })
+      .from(careRecordBatches)
+      .where(
+        and(
+          eq(careRecordBatches.tenantId, ctx.tenantId),
+          eq(careRecordBatches.careRecordId, record.id)
+        )
+      )
+
+    const sortedBatchIds = [...new Set(recordBatches.map((b) => b.batchId))].sort()
+    const lockedBatches = sortedBatchIds.length > 0
+      ? await tx
+          .select({
+            id: productionBatches.id,
+            status: productionBatches.status,
+          })
+          .from(productionBatches)
+          .where(
+            and(
+              eq(productionBatches.tenantId, ctx.tenantId),
+              inArray(productionBatches.id, sortedBatchIds)
+            )
+          )
+          .orderBy(asc(productionBatches.id))
+          .for("update")
+      : []
+
+    const batchStatusMap = new Map(lockedBatches.map((b) => [b.id, b.status]))
+
+    // 1. Cancel labor entries BEFORE reversing stock (lock order employees → stock, same as recordCare)
+    await cancelLaborForSource(tx, ctx, "care", record.id, cleanReason)
+
+    // 2. Reverse stock group if present
     if (record.movementGroupId) {
       const [firstMovement] = await tx
         .select({ id: stockMovements.id })
@@ -776,22 +1049,61 @@ export async function cancelCareRecord(
       }
     }
 
-    // 2. Cancel labor entries
-    await cancelLaborForSource(tx, ctx, "care", record.id, cleanReason)
-
-    // 3. Reset affected tasks back to "due"
-    await tx
-      .update(careSchedules)
-      .set({
-        status: "due",
-        careRecordId: null,
+    // 3. Update affected tasks: back to due only when their batch is growing, else cancelled
+    const affectedTasks = await tx
+      .select({
+        id: careSchedules.id,
+        batchId: careSchedules.batchId,
       })
+      .from(careSchedules)
       .where(
         and(
           eq(careSchedules.tenantId, ctx.tenantId),
           eq(careSchedules.careRecordId, record.id)
         )
       )
+      .for("update")
+
+    const dueTaskIds: string[] = []
+    const cancelledTaskIds: string[] = []
+    for (const t of affectedTasks) {
+      const batchStatus = batchStatusMap.get(t.batchId)
+      if (batchStatus === "growing") {
+        dueTaskIds.push(t.id)
+      } else {
+        cancelledTaskIds.push(t.id)
+      }
+    }
+
+    if (dueTaskIds.length > 0) {
+      await tx
+        .update(careSchedules)
+        .set({
+          status: "due",
+          careRecordId: null,
+        })
+        .where(
+          and(
+            eq(careSchedules.tenantId, ctx.tenantId),
+            inArray(careSchedules.id, dueTaskIds)
+          )
+        )
+    }
+
+    if (cancelledTaskIds.length > 0) {
+      await tx
+        .update(careSchedules)
+        .set({
+          status: "cancelled",
+          careRecordId: null,
+        })
+        .where(
+          and(
+            eq(careSchedules.tenantId, ctx.tenantId),
+            inArray(careSchedules.id, cancelledTaskIds)
+          )
+        )
+    }
 
     // 4. Set record to cancelled
     const [updated] = await tx

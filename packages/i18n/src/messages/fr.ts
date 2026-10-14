@@ -753,6 +753,10 @@ export const fr = {
       skipReasonRequired: "Le motif d’abandon est obligatoire.",
       duplicateDay: "Une tâche identique existe déjà pour ce lot à cette date.",
       alreadyCancelled: "Ce registre d’entretien a déjà été annulé.",
+      taskFuture: "Cette tâche est prévue après la date de l’entretien",
+    },
+    carePrograms: {
+      stepInUse: "Cette étape a déjà des tâches générées — elle ne peut pas être supprimée",
     },
     questionnaire: {
       notEditable: "Seul un brouillon de questionnaire peut être modifié ou supprimé.",
@@ -1335,6 +1339,9 @@ export const fr = {
         planned: "Planifié",
         in_production: "En production",
         growing: "En élevage",
+        quality_review: "Contrôle qualité",
+        ready: "Prêt",
+        closed: "Clôturé",
         cancelled: "Annulé",
       },
       actions: {
@@ -2215,6 +2222,7 @@ export const fr = {
       saving: "Enregistrement en cours...",
       cancel: "Annuler",
       errorsBanner: "Veuillez corriger les erreurs ci-dessous.",
+      tasksLoadError: "Impossible de charger les tâches d'entretien pour les lots sélectionnés.",
     },
     records: {
       title: "Registre d’entretien",
@@ -2288,6 +2296,7 @@ export const fr = {
       recordsTitle: "Interventions d’entretien réalisées",
       noTasks: "Aucune tâche d'entretien programmée pour ce lot.",
       noRecords: "Aucun entretien enregistré pour ce lot.",
+      notGrowing: "L’entretien n’est possible que pour les lots en phase d’élevage.",
     },
   },
 } satisfies Messages

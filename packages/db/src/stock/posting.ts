@@ -1095,12 +1095,19 @@ export async function postStock(
   const perm = permissionForKind(request.kind)
 
   if (outerTx) {
+    const isCareRecordProductionOut =
+      request.kind === "production_out" &&
+      request.refType === "care_record" &&
+      can(ctx.permissions, "care.record")
+
+    const isBatchApproveProduction =
+      (request.kind === "production_out" || request.kind === "production_in") &&
+      can(ctx.permissions, "batch.approve")
+
     if (
       !can(ctx.permissions, perm) &&
-      !(
-        (request.kind === "production_out" || request.kind === "production_in") &&
-        can(ctx.permissions, "batch.approve")
-      )
+      !isBatchApproveProduction &&
+      !isCareRecordProductionOut
     ) {
       throw new PermissionDeniedError(perm)
     }

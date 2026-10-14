@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react"
-import { Plus, Trash2 } from "lucide-react"
+import { AlertCircle, Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -38,6 +38,7 @@ import {
 } from "@/server/care-programs"
 
 type StepDraft = {
+  id?: string
   type: CareStepType
   startDay: string
   endDay: string
@@ -97,6 +98,7 @@ function toDraft(row: CareProgramDto): CareProgramDraft {
     steps:
       sortedSteps.length > 0
         ? sortedSteps.map((st) => ({
+            id: st.id,
             type: st.type,
             startDay: String(st.startDay),
             endDay: st.endDay === null ? "" : String(st.endDay),
@@ -291,11 +293,23 @@ export function CareProgramSheet({
       ...d,
       steps: d.steps.filter((_, i) => i !== index),
     }))
+    // Clear and re-key row-level field errors (Lesson 7)
     setFieldErrors((prev) => {
       const next: Record<string, string> = {}
-      for (const [key, val] of Object.entries(prev)) {
-        if (!key.startsWith("steps.") && key !== "steps") {
-          next[key] = val
+      for (const [k, v] of Object.entries(prev)) {
+        if (k.startsWith("steps.")) {
+          const parts = k.split(".")
+          const lineIdx = Number(parts[1])
+          if (lineIdx === index) {
+            continue
+          } else if (lineIdx > index) {
+            parts[1] = String(lineIdx - 1)
+            next[parts.join(".")] = v
+          } else {
+            next[k] = v
+          }
+        } else {
+          next[k] = v
         }
       }
       return next
@@ -329,6 +343,13 @@ export function CareProgramSheet({
     }))
   }
 
+  const removedSteps = useMemo(() => {
+    if (!editing) return []
+    return editing.steps.filter(
+      (orig) => orig.id && !draft.steps.some((d) => d.id === orig.id)
+    )
+  }, [editing, draft.steps])
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setPending(true)
@@ -339,6 +360,7 @@ export function CareProgramSheet({
       weatherDependent: draft.weatherDependent,
       notes: draft.notes,
       steps: draft.steps.map((st, i) => ({
+        ...(st.id ? { id: st.id } : {}),
         position: i,
         type: st.type,
         startDay: st.startDay,
@@ -375,6 +397,11 @@ export function CareProgramSheet({
     const errors = result.error.fieldErrors ?? {}
     setFieldErrors(errors)
 
+    const isStepInUse =
+      result.error.key === "errors.carePrograms.stepInUse" ||
+      errors.steps === "errors.carePrograms.stepInUse" ||
+      Object.values(errors).includes("errors.carePrograms.stepInUse")
+
     const recognizedKeys = new Set([
       "name",
       "speciesId",
@@ -386,7 +413,13 @@ export function CareProgramSheet({
     const unmatched = Object.keys(errors).some(
       (k) => !recognizedKeys.has(k) && !k.startsWith("steps.")
     )
-    setFormError(!result.error.fieldErrors || unmatched ? (result.error.key as MessageKey) : null)
+    setFormError(
+      isStepInUse
+        ? "errors.carePrograms.stepInUse"
+        : !result.error.fieldErrors || unmatched
+          ? (result.error.key as MessageKey)
+          : null
+    )
   }
 
   return (
@@ -529,6 +562,30 @@ export function CareProgramSheet({
               <p className="text-xs text-destructive">{t(fieldErrors.steps as MessageKey)}</p>
             )}
 
+            {((formError === "errors.carePrograms.stepInUse" ||
+              fieldErrors.steps === "errors.carePrograms.stepInUse" ||
+              Object.values(fieldErrors).includes("errors.carePrograms.stepInUse")) &&
+              removedSteps.length > 0) && (
+              <div
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive space-y-1.5"
+              >
+                <div className="flex items-center gap-2 font-medium">
+                  <AlertCircle className="size-4 shrink-0" />
+                  <span>{t("errors.carePrograms.stepInUse")}</span>
+                </div>
+                <div className="ps-6 text-muted-foreground space-y-1">
+                  {removedSteps.map((s, idx) => (
+                    <div key={s.id ?? idx} className="flex items-center justify-between">
+                      <span>
+                        {t(`carePrograms.stepTypes.${s.type}` as MessageKey)} — {t("carePrograms.fields.startDay")} {s.startDay}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               {draft.steps.map((step, index) => {
                 const isFertilization = step.type === "fertilization"
@@ -569,6 +626,11 @@ export function CareProgramSheet({
 
                 return (
                   <div key={index} className="space-y-3 rounded-lg border bg-muted/20 p-3">
+                    {fieldErrors[`steps.${index}`] && (
+                      <p className="text-xs text-destructive">
+                        {t(fieldErrors[`steps.${index}`] as MessageKey) || fieldErrors[`steps.${index}`]}
+                      </p>
+                    )}
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-muted-foreground">
                         {t("carePrograms.stepTitle", { n: index + 1 })}

@@ -28,6 +28,7 @@ function getCareErrorKeys(): string[] {
     "errors.care.skipReasonRequired",
     "errors.care.duplicateDay",
     "errors.care.alreadyCancelled",
+    "errors.care.taskFuture",
   ])
 
   const dirUrls = [
@@ -112,6 +113,33 @@ describe("care labels, task statuses, step types, errors and nav", () => {
 
   it("covers care navigation keys in Arabic and French", () => {
     for (const key of NAV_KEYS) {
+      const arVal = tAr(key as MessageKey)
+      expect(arVal).toBeDefined()
+      expect(typeof arVal).toBe("string")
+      expect(arVal.trim().length).toBeGreaterThan(0)
+
+      const frVal = tFr(key as MessageKey)
+      expect(frVal).toBeDefined()
+      expect(typeof frVal).toBe("string")
+      expect(frVal.trim().length).toBeGreaterThan(0)
+    }
+  })
+
+  it("covers errors.carePrograms.stepInUse in Arabic and French", () => {
+    expect(tAr("errors.carePrograms.stepInUse")).toBe(ar.errors.carePrograms.stepInUse)
+    expect(tFr("errors.carePrograms.stepInUse")).toBe(fr.errors.carePrograms.stepInUse)
+    expect(tFr("errors.carePrograms.stepInUse")).toBe(
+      "Cette étape a déjà des tâches générées — elle ne peut pas être supprimée"
+    )
+  })
+
+  it("covers new care UI keys in Arabic and French", () => {
+    const keys = [
+      "care.batchTab.notGrowing",
+      "care.recordDialog.tasksLoadError",
+    ] as const
+
+    for (const key of keys) {
       const arVal = tAr(key as MessageKey)
       expect(arVal).toBeDefined()
       expect(typeof arVal).toBe("string")

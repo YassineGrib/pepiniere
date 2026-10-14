@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
-import { and, eq } from "drizzle-orm"
+import { and, asc, eq } from "drizzle-orm"
 
 import {
   DEFAULT_ROLES,
   parseScaled,
   QTY_SCALE,
+  ValidationError,
 } from "@workspace/domain"
 
 import { createTestDb } from "../client.ts"
@@ -27,6 +28,7 @@ import {
 } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import { postStock } from "../stock/posting.ts"
+import { cancelBatch } from "../production/batches.ts"
 import { listGrowingBatchesAtLocation } from "./schedules.ts"
 import {
   cancelCareRecord,
@@ -34,6 +36,24 @@ import {
   listCareRecords,
   recordCare,
 } from "./records.ts"
+
+function addDaysIso(isoDate: string, days: number): string {
+  const parts = isoDate.split("-")
+  const yStr = parts[0]
+  const mStr = parts[1]
+  const dStr = parts[2]
+  if (!yStr || !mStr || !dStr) {
+    throw new RangeError(`Invalid ISO date "${isoDate}"`)
+  }
+  const y = Number(yStr)
+  const m = Number(mStr)
+  const d = Number(dStr)
+  const dateObj = new Date(Date.UTC(y, m - 1, d + days))
+  const yOut = String(dateObj.getUTCFullYear()).padStart(4, "0")
+  const mOut = String(dateObj.getUTCMonth() + 1).padStart(2, "0")
+  const dOut = String(dateObj.getUTCDate()).padStart(2, "0")
+  return `${yOut}-${mOut}-${dOut}`
+}
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
@@ -621,5 +641,316 @@ describe("Care records repository", () => {
 
     const allRecords = await listCareRecords(testDb.db, A, { batchId: batch.id })
     expect(allRecords.length).toBe(1)
+  })
+
+  test("R1: recordCare refuses tasks whose due date is after record date (31 tasks)", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-R1-31TASKS",
+      500
+    )
+
+    // Insert 31 irrigation tasks: day 0 (today) to day 30 (30 days in future)
+    const today = "2026-04-01"
+    const taskIds: string[] = []
+    await testDb.asAdmin(async (admin) => {
+      for (let day = 0; day < 31; day++) {
+        const dueDate = addDaysIso(today, day)
+        const [task] = await admin
+          .insert(careSchedules)
+          .values({
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: env.prog.id,
+            stepId: env.step.id,
+            type: "irrigation",
+            dueDate,
+            status: "due",
+            createdBy: A.userId,
+          })
+          .returning({ id: careSchedules.id })
+        if (task) taskIds.push(task.id)
+      }
+    })
+    expect(taskIds.length).toBe(31)
+
+    // Recording today with all 31 task ids -> refused with taskFuture on future tasks
+    await expect(
+      recordCare(testDb.db, A, {
+        recordDate: today,
+        type: "irrigation",
+        batchIds: [batch.id],
+        taskIds,
+        idempotencyKey: "r1-all-tasks",
+      })
+    ).rejects.toThrow(ValidationError)
+
+    try {
+      await recordCare(testDb.db, A, {
+        recordDate: today,
+        type: "irrigation",
+        batchIds: [batch.id],
+        taskIds,
+        idempotencyKey: "r1-all-tasks",
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      const vErr = err as ValidationError
+      expect(vErr.fieldErrors["taskIds.1"]).toBe("errors.care.taskFuture")
+      expect(vErr.fieldErrors["taskIds.30"]).toBe("errors.care.taskFuture")
+      expect(vErr.fieldErrors["taskIds.0"]).toBeUndefined()
+    }
+
+    // Recording with today's task only -> only that task done, the other 30 stay due
+    const todayTaskId = taskIds[0]!
+    const res = await recordCare(testDb.db, A, {
+      recordDate: today,
+      type: "irrigation",
+      batchIds: [batch.id],
+      taskIds: [todayTaskId],
+      idempotencyKey: "r1-today-only",
+    })
+
+    expect(res.status).toBe("posted")
+    expect(res.tasks.length).toBe(1)
+    expect(res.tasks[0]?.id).toBe(todayTaskId)
+
+    // Verify in DB: today's task is done, the other 30 stay due
+    const tasksInDb = await testDb.asAdmin(async (admin) =>
+      admin
+        .select({ id: careSchedules.id, status: careSchedules.status })
+        .from(careSchedules)
+        .where(eq(careSchedules.batchId, batch.id))
+        .orderBy(asc(careSchedules.dueDate))
+    )
+    expect(tasksInDb[0]?.status).toBe("done")
+    for (let i = 1; i < 31; i++) {
+      expect(tasksInDb[i]?.status).toBe("due")
+    }
+  })
+
+  test("R3: labor_supervisor-like ctx (care.record only) records fertilization consuming 10 kg", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-R3-SUPERVISOR",
+      500
+    )
+
+    // Context with care.record only (no batch.create, no batch.approve, no stock.adjust)
+    const supervisorCtx: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "supervisor-1",
+      permissions: ["care.record"],
+    }
+
+    // Records fertilization consuming 10 kg (10 000 g)
+    const rec = await recordCare(testDb.db, supervisorCtx, {
+      recordDate: "2026-04-01",
+      type: "fertilization",
+      batchIds: [batch.id],
+      taskIds: [],
+      materials: [
+        {
+          materialId: env.fertilizer.id,
+          locationId: env.depot.id,
+          qty: "10",
+          unit: "kg",
+        },
+      ],
+      idempotencyKey: "r3-supervisor-fert-10kg",
+    })
+
+    expect(rec.status).toBe("posted")
+    expect(rec.materials.length).toBe(1)
+    expect(rec.materials[0]?.qty).toBe("10000.000")
+    expect(rec.movementGroupId).toBeTruthy()
+  })
+
+  test("R4: record, cancel batch, cancel record → tasks cancelled, not due", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+    const [batch] = await testDb.asAdmin(async (admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: "LOT-R4-BATCH",
+          speciesId: env.species.id,
+          sachetTypeId: env.sachetType.id,
+          plannedSachets: 500,
+          locationId: env.loc1.id,
+          status: "growing",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("failed to insert batch")
+
+    // Create a fertilization task
+    const [task] = await testDb.asAdmin(async (admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          programId: env.prog.id,
+          stepId: env.step.id,
+          type: "fertilization",
+          dueDate: "2026-04-01",
+          status: "due",
+          createdBy: A.userId,
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!task) throw new Error("failed to insert task")
+
+    // Record care: consuming 5 kg fertilizer and recording labor
+    const rec = await recordCare(testDb.db, A, {
+      recordDate: "2026-04-01",
+      type: "fertilization",
+      batchIds: [batch.id],
+      taskIds: [task.id],
+      materials: [
+        {
+          materialId: env.fertilizer.id,
+          locationId: env.depot.id,
+          qty: "5",
+          unit: "kg",
+        },
+      ],
+      labor: {
+        mode: "team",
+        employeeIds: [env.emp.id],
+        teamQty: "1",
+      },
+      idempotencyKey: "r4-care-record",
+    })
+    expect(rec.status).toBe("posted")
+    expect(rec.movementGroupId).toBeTruthy()
+
+    // Cancel batch
+    await cancelBatch(testDb.db, A, batch.id, "Testing batch cancellation")
+
+    // Cancel care record
+    const cancelRes = await cancelCareRecord(
+      testDb.db,
+      A,
+      rec.id,
+      "Cancel record after batch cancelled"
+    )
+    expect(cancelRes.status).toBe("cancelled")
+
+    // 1. Task is "cancelled", NOT "due"
+    const [taskAfter] = await testDb.asAdmin(async (admin) =>
+      admin
+        .select()
+        .from(careSchedules)
+        .where(eq(careSchedules.id, task.id))
+    )
+    expect(taskAfter?.status).toBe("cancelled")
+    expect(taskAfter?.careRecordId).toBeNull()
+
+    // 2. Stock restored back to 50 kg (50 000 000 milli)
+    const balances = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(stockBalances)
+        .where(
+          and(
+            eq(stockBalances.tenantId, A.tenantId),
+            eq(stockBalances.materialId, env.fertilizer.id),
+            eq(stockBalances.locationId, env.depot.id)
+          )
+        )
+    )
+    const onHandMilli = balances.reduce(
+      (sum, b) => sum + parseScaled(b.onHand, QTY_SCALE),
+      0n
+    )
+    expect(onHandMilli).toBe(50_000_000n)
+
+    // 3. Labor cancelled
+    const [labor] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(laborEntries)
+        .where(
+          and(
+            eq(laborEntries.tenantId, A.tenantId),
+            eq(laborEntries.sourceType, "care"),
+            eq(laborEntries.sourceId, rec.id)
+          )
+        )
+    )
+    expect(labor?.status).toBe("cancelled")
+  })
+
+  test("R6: listCareRecords validates fromDate/toDate filters and returns populated details without N+1", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-R6-DATES",
+      500
+    )
+
+    // Invalid fromDate -> ValidationError
+    await expect(
+      listCareRecords(testDb.db, A, { fromDate: "invalid-date" })
+    ).rejects.toThrow(ValidationError)
+
+    // Invalid toDate -> ValidationError
+    await expect(
+      listCareRecords(testDb.db, A, { toDate: "2026-99-99" })
+    ).rejects.toThrow(ValidationError)
+
+    // fromDate > toDate -> ValidationError
+    await expect(
+      listCareRecords(testDb.db, A, { fromDate: "2026-05-01", toDate: "2026-04-01" })
+    ).rejects.toThrow(ValidationError)
+
+    // Record 2 care events with materials and batches
+    await recordCare(testDb.db, A, {
+      recordDate: "2026-04-01",
+      type: "fertilization",
+      batchIds: [batch.id],
+      taskIds: [],
+      materials: [
+        {
+          materialId: env.fertilizer.id,
+          locationId: env.depot.id,
+          qty: "1",
+          unit: "kg",
+        },
+      ],
+      idempotencyKey: "r6-rec-1",
+    })
+
+    await recordCare(testDb.db, A, {
+      recordDate: "2026-04-02",
+      type: "irrigation",
+      batchIds: [batch.id],
+      taskIds: [],
+      waterLitres: "100",
+      idempotencyKey: "r6-rec-2",
+    })
+
+    const list = await listCareRecords(testDb.db, A, {
+      fromDate: "2026-04-01",
+      toDate: "2026-04-02",
+    })
+    expect(list.length).toBe(2)
+    expect(list[0]?.recordDate).toBe("2026-04-02")
+    expect(list[0]?.batches.length).toBe(1)
+    expect(list[1]?.recordDate).toBe("2026-04-01")
+    expect(list[1]?.materials.length).toBe(1)
   })
 })

@@ -9,7 +9,15 @@ import {
 } from "@workspace/domain"
 
 import { createTestDb } from "../client.ts"
-import { auditLogs, careProgramSteps, tenants } from "../schema.ts"
+import {
+  auditLogs,
+  careProgramSteps,
+  careSchedules,
+  productionBatches,
+  sachetTypes,
+  tenants,
+  treeSpecies,
+} from "../schema.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { createCatalogRecord, setCatalogRecordActive } from "../catalogs/repository.ts"
 import {
@@ -623,5 +631,195 @@ describe("care programs repository", () => {
       startDay: 5,
       method: "sprinkler",
     })
+  })
+
+  test("R2: care program update diffs steps by ID and protects referenced steps", async () => {
+    // 1. Create a care program with 2 steps
+    const created = await createCareProgram(testDb.db, A, {
+      name: "Programme Soins Diff",
+      growthStage: "seedling",
+      steps: [
+        {
+          position: 0,
+          type: "irrigation",
+          startDay: 1,
+          method: "drip",
+        },
+        {
+          position: 1,
+          type: "weeding",
+          startDay: 10,
+        },
+      ],
+    })
+    expect(created.steps.length).toBe(2)
+    const step0 = created.steps[0]!
+    const step1 = created.steps[1]!
+    expect(step0.id).toBeDefined()
+    expect(step1.id).toBeDefined()
+
+    // Create a batch and generate care schedule tasks referencing step0
+    const [species] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(treeSpecies)
+        .values({
+          tenantId: A.tenantId,
+          nameAr: "صنوبر",
+          nameFr: "Pin",
+          scientificName: "Pinus",
+          category: "conifer",
+          active: true,
+        })
+        .returning({ id: treeSpecies.id })
+    )
+    if (!species) throw new Error("species failed")
+
+    const [sachetType] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(sachetTypes)
+        .values({
+          tenantId: A.tenantId,
+          code: `ST-${crypto.randomUUID().slice(0, 6)}`,
+          name: "Sachet",
+          fillWeightG: 1000,
+          active: true,
+        })
+        .returning({ id: sachetTypes.id })
+    )
+    if (!sachetType) throw new Error("sachetType failed")
+
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: "LOT-PROG-EDIT",
+          speciesId: species.id,
+          sachetTypeId: sachetType.id,
+          plannedSachets: 100,
+          status: "growing",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("batch failed")
+
+    // Insert task referencing step0
+    const [task] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          programId: created.id,
+          stepId: step0.id,
+          type: "irrigation",
+          dueDate: "2026-05-01",
+          status: "due",
+          createdBy: A.userId,
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!task) throw new Error("task failed")
+
+    // Test A: Rename program after batch generated tasks -> OK
+    const renamed = await updateCareProgram(testDb.db, A, created.id, {
+      name: "Programme Soins Diff Renamed",
+      growthStage: "seedling",
+      steps: [
+        {
+          id: step0.id,
+          position: 0,
+          type: "irrigation",
+          startDay: 1,
+          method: "drip",
+        },
+        {
+          id: step1.id,
+          position: 1,
+          type: "weeding",
+          startDay: 10,
+        },
+      ],
+    })
+    expect(renamed.name).toBe("Programme Soins Diff Renamed")
+    expect(renamed.steps[0]?.id).toBe(step0.id)
+
+    // Verify task is still in DB with same stepId
+    const [taskCheck1] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, task.id))
+    )
+    expect(taskCheck1?.stepId).toBe(step0.id)
+
+    // Test B: Removing referenced step (step0) -> stepInUse error
+    await expect(
+      updateCareProgram(testDb.db, A, created.id, {
+        name: "Programme Soins Diff Renamed",
+        growthStage: "seedling",
+        steps: [
+          {
+            id: step1.id,
+            position: 0,
+            type: "weeding",
+            startDay: 10,
+          },
+        ],
+      })
+    ).rejects.toThrow(ConflictError)
+
+    try {
+      await updateCareProgram(testDb.db, A, created.id, {
+        name: "Programme Soins Diff Renamed",
+        growthStage: "seedling",
+        steps: [
+          {
+            id: step1.id,
+            position: 0,
+            type: "weeding",
+            startDay: 10,
+          },
+        ],
+      })
+    } catch (err) {
+      expect(err).toBeInstanceOf(ConflictError)
+      expect((err as ConflictError).key).toBe("errors.carePrograms.stepInUse")
+    }
+
+    // Test C: Adding a step (without id) -> OK
+    const withAdded = await updateCareProgram(testDb.db, A, created.id, {
+      name: "Programme Soins Diff Renamed",
+      growthStage: "seedling",
+      steps: [
+        {
+          id: step0.id,
+          position: 0,
+          type: "irrigation",
+          startDay: 1,
+          method: "drip",
+        },
+        {
+          id: step1.id,
+          position: 1,
+          type: "weeding",
+          startDay: 10,
+        },
+        {
+          position: 2,
+          type: "root_pruning",
+          startDay: 45,
+        },
+      ],
+    })
+    expect(withAdded.steps.length).toBe(3)
+    expect(withAdded.steps[0]?.id).toBe(step0.id)
+    expect(withAdded.steps[1]?.id).toBe(step1.id)
+    expect(withAdded.steps[2]?.id).toBeDefined()
+    expect(withAdded.steps[2]?.type).toBe("root_pruning")
+
+    // Generated tasks are never changed by a program edit
+    const [taskCheck2] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, task.id))
+    )
+    expect(taskCheck2?.status).toBe("due")
+    expect(taskCheck2?.stepId).toBe(step0.id)
   })
 })

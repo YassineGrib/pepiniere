@@ -1,0 +1,3 @@
+ALTER TABLE "care_schedules" ADD COLUMN "source_operation_id" uuid;--> statement-breakpoint
+ALTER TABLE "care_schedules" ADD CONSTRAINT "care_schedules_source_operation_id_batch_operations_id_fk" FOREIGN KEY ("source_operation_id") REFERENCES "public"."batch_operations"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "care_schedules_tenant_source_op" ON "care_schedules" USING btree ("tenant_id","source_operation_id");

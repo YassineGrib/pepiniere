@@ -43,6 +43,7 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
 import { formatStockNumber, getUnitLabel } from "@/components/stock/quantity-format"
+import { formatCareDate } from "./format-date"
 import {
   getCareFormOptions,
   listCareTasksFn,
@@ -52,6 +53,31 @@ import {
   type CareRecordDetailDto,
   type CareTaskDetailDto,
 } from "@/server/care"
+
+function rekeyArrayErrors(
+  fieldErrors: Record<string, string>,
+  prefix: string,
+  removedIndex: number
+): Record<string, string> {
+  const next: Record<string, string> = {}
+  for (const [k, v] of Object.entries(fieldErrors)) {
+    if (k.startsWith(`${prefix}.`)) {
+      const parts = k.split(".")
+      const idx = Number(parts[1])
+      if (idx === removedIndex) {
+        continue
+      } else if (idx > removedIndex) {
+        parts[1] = String(idx - 1)
+        next[parts.join(".")] = v
+      } else {
+        next[k] = v
+      }
+    } else {
+      next[k] = v
+    }
+  }
+  return next
+}
 
 export type MaterialLineDraft = {
   id: string
@@ -109,6 +135,7 @@ export function RecordCareDialog({
   // Available tasks for the selected batches and type
   const [tasksForSelection, setTasksForSelection] = useState<CareTaskDetailDto[]>([])
   const [loadingTasks, setLoadingTasks] = useState(false)
+  const [tasksError, setTasksError] = useState<string | null>(null)
 
   // "Toute la zone" picker dialog
   const [zonePickerOpen, setZonePickerOpen] = useState(false)
@@ -150,6 +177,7 @@ export function RecordCareDialog({
       setNotes("")
       setFieldErrors({})
       setFormError(null)
+      setTasksError(null)
       setZonePickerOpen(false)
       setSelectedZoneLocationId("")
       setZoneMessage(null)
@@ -160,39 +188,74 @@ export function RecordCareDialog({
   useEffect(() => {
     if (!open || !type || selectedBatchIds.length === 0) {
       setTasksForSelection([])
+      setTasksError(null)
       return
     }
 
     let active = true
     setLoadingTasks(true)
+    setTasksError(null)
 
-    listCareTasksFn({
-      data: {
-        type,
-      },
-    })
-      .then((res) => {
+    // Fetch tasks filtered by the selected batches (batchId filter per batch)
+    Promise.all(
+      selectedBatchIds.map((batchId) =>
+        listCareTasksFn({
+          data: {
+            batchId,
+            type,
+          },
+        })
+      )
+    )
+      .then((results) => {
         if (!active) return
         const batchSet = new Set(selectedBatchIds)
-        const relevant = res.tasks.filter(
-          (t) =>
-            batchSet.has(t.batchId) &&
-            t.type === type &&
-            (t.status === "due" || t.status === "postponed")
-        )
+        const taskMap = new Map<string, CareTaskDetailDto>()
+        for (const res of results) {
+          for (const t of res.tasks) {
+            if (
+              batchSet.has(t.batchId) &&
+              t.type === type &&
+              (t.status === "due" || t.status === "postponed")
+            ) {
+              taskMap.set(t.id, t)
+            }
+          }
+        }
+        const relevant = Array.from(taskMap.values())
         setTasksForSelection(relevant)
 
-        // Preselect due/postponed tasks by default (merge with existing)
+        // Preselect ONLY the task the dialog was opened from (initialTaskId)
+        // plus tasks of the selected batches and type that are due on or before the record date (late or today);
+        // never preselect future tasks. Drop selected task ids that no longer match.
+        const validTaskIds = new Set(relevant.map((t) => t.id))
+        const targetDate = recordDate || todayInAlgeria()
+
         setSelectedTaskIds((prev) => {
-          const currentSet = new Set(prev)
-          for (const task of relevant) {
-            currentSet.add(task.id)
+          const next = new Set<string>()
+          for (const id of prev) {
+            if (validTaskIds.has(id)) {
+              next.add(id)
+            }
           }
-          return Array.from(currentSet)
+          if (initialTaskId && validTaskIds.has(initialTaskId)) {
+            next.add(initialTaskId)
+          }
+          for (const t of relevant) {
+            if (t.dueDate <= targetDate) {
+              next.add(t.id)
+            }
+          }
+          return Array.from(next)
         })
       })
       .catch((err) => {
-        console.error("Failed to load tasks for care record:", err)
+        if (!active) return
+        setTasksError(
+          err instanceof Error && err.message
+            ? err.message
+            : "care.recordDialog.tasksLoadError"
+        )
       })
       .finally(() => {
         if (active) setLoadingTasks(false)
@@ -201,7 +264,7 @@ export function RecordCareDialog({
     return () => {
       active = false
     }
-  }, [open, type, selectedBatchIds])
+  }, [open, type, selectedBatchIds, initialTaskId, recordDate])
 
   // Zone selector action
   const handleApplyZone = async () => {
@@ -248,26 +311,7 @@ export function RecordCareDialog({
   const removeMaterialLine = (index: number) => {
     setMaterials((prev) => prev.filter((_, i) => i !== index))
     // Clear and re-key row-level field errors (Lesson 7)
-    setFieldErrors((prev) => {
-      const next: Record<string, string> = {}
-      for (const [k, v] of Object.entries(prev)) {
-        if (k.startsWith("materials.")) {
-          const parts = k.split(".")
-          const lineIdx = Number(parts[1])
-          if (lineIdx === index) {
-            continue
-          } else if (lineIdx > index) {
-            parts[1] = String(lineIdx - 1)
-            next[parts.join(".")] = v
-          } else {
-            next[k] = v
-          }
-        } else {
-          next[k] = v
-        }
-      }
-      return next
-    })
+    setFieldErrors((prev) => rekeyArrayErrors(prev, "materials", index))
   }
 
   const updateMaterialLine = (index: number, patch: Partial<MaterialLineDraft>) => {
@@ -294,10 +338,53 @@ export function RecordCareDialog({
     for (const [k, v] of Object.entries(fieldErrors)) {
       if (k.startsWith("labor")) {
         res[k] = v
+        if (k.startsWith("labor.")) {
+          res[k.slice(6)] = v
+        }
       }
     }
     return res
   }, [fieldErrors])
+
+  const isFieldMappedInline = useCallback(
+    (key: string): boolean => {
+      if (
+        key === "type" ||
+        key === "recordDate" ||
+        key === "waterLitres" ||
+        key === "notes" ||
+        key === "batchIds" ||
+        key === "taskIds" ||
+        key === "materials"
+      ) {
+        return true
+      }
+      if (key.startsWith("materials.")) {
+        const parts = key.split(".")
+        const idx = Number(parts[1])
+        return !isNaN(idx) && idx >= 0 && idx < materials.length
+      }
+      if (key.startsWith("batchIds.")) {
+        const parts = key.split(".")
+        const idx = Number(parts[1])
+        return !isNaN(idx) && idx >= 0 && idx < selectedBatchIds.length
+      }
+      if (key.startsWith("taskIds.")) {
+        const parts = key.split(".")
+        const idx = Number(parts[1])
+        return !isNaN(idx) && idx >= 0 && idx < selectedTaskIds.length
+      }
+      if (key.startsWith("labor")) {
+        return true
+      }
+      return false
+    },
+    [materials.length, selectedBatchIds.length, selectedTaskIds.length]
+  )
+
+  const unmappedFieldErrors = useMemo(() => {
+    return Object.entries(fieldErrors).filter(([k]) => !isFieldMappedInline(k))
+  }, [fieldErrors, isFieldMappedInline])
 
   // Submit handler
   const handleSubmit = async (e: FormEvent) => {
@@ -360,13 +447,26 @@ export function RecordCareDialog({
             </DialogHeader>
 
             {/* Error Banner */}
-            {formError && (
+            {(formError || unmappedFieldErrors.length > 0) && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                className="space-y-1.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
               >
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{t(formError as MessageKey) || formError}</span>
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="size-4 shrink-0" />
+                  <span>
+                    {formError ? t(formError as MessageKey) || formError : t("errors.validation")}
+                  </span>
+                </div>
+                {unmappedFieldErrors.length > 0 && (
+                  <ul className="list-disc list-inside ps-6 text-xs space-y-0.5">
+                    {unmappedFieldErrors.map(([key, val]) => (
+                      <li key={key}>
+                        <span className="font-mono">{key}</span>: {t(val as MessageKey) || val}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -396,7 +496,10 @@ export function RecordCareDialog({
                 <Select
                   value={type}
                   onValueChange={(val) => {
-                    setType(val ? (val as CareStepType) : "")
+                    const nextType = val ? (val as CareStepType) : ""
+                    setType(nextType)
+                    setSelectedTaskIds([])
+                    setTasksForSelection([])
                     if (fieldErrors.type) {
                       setFieldErrors((prev) => {
                         const n = { ...prev }
@@ -486,51 +589,77 @@ export function RecordCareDialog({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {formOptions.batches.map((b) => {
                       const isSelected = selectedBatchIds.includes(b.id)
+                      const batchIndex = isSelected ? selectedBatchIds.indexOf(b.id) : -1
+                      const batchRowError =
+                        batchIndex !== -1 ? fieldErrors[`batchIds.${batchIndex}`] : undefined
+
                       return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedBatchIds((prev) =>
-                              isSelected ? prev.filter((id) => id !== b.id) : [...prev, b.id]
-                            )
-                            if (fieldErrors.batchIds) {
-                              setFieldErrors((prev) => {
-                                const n = { ...prev }
-                                delete n.batchIds
-                                return n
-                              })
-                            }
-                          }}
-                          className={`flex items-center justify-between p-2 rounded-md border text-start transition-colors ${
-                            isSelected
-                              ? "border-primary bg-primary/5 font-medium"
-                              : "border-border hover:bg-muted/50"
-                          }`}
-                        >
-                          <div className="space-y-0.5 truncate pe-2">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs">{b.number}</span>
-                              <Badge variant="outline" className="text-[10px] py-0">
-                                {locale === "ar" ? b.speciesNameAr : b.speciesNameFr}
-                              </Badge>
-                            </div>
-                            <span className="text-[11px] text-muted-foreground block truncate">
-                              {b.locationName ?? t("care.tasks.noLocation")} •{" "}
-                              {formatStockNumber(b.sownSachets, locale)}{" "}
-                              {t("care.records.sachets")}
-                            </span>
-                          </div>
-                          <div
-                            className={`size-4 rounded border flex items-center justify-center shrink-0 ${
+                        <div key={b.id} className="space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (isSelected) {
+                                const removedIdx = selectedBatchIds.indexOf(b.id)
+                                setSelectedBatchIds((prev) => prev.filter((id) => id !== b.id))
+                                setSelectedTaskIds((prev) => {
+                                  const tasksOfBatch = new Set(
+                                    tasksForSelection
+                                      .filter((tk) => tk.batchId === b.id)
+                                      .map((tk) => tk.id)
+                                  )
+                                  return prev.filter((id) => !tasksOfBatch.has(id))
+                                })
+                                if (removedIdx !== -1) {
+                                  setFieldErrors((prev) =>
+                                    rekeyArrayErrors(prev, "batchIds", removedIdx)
+                                  )
+                                }
+                              } else {
+                                setSelectedBatchIds((prev) => [...prev, b.id])
+                                if (fieldErrors.batchIds) {
+                                  setFieldErrors((prev) => {
+                                    const n = { ...prev }
+                                    delete n.batchIds
+                                    return n
+                                  })
+                                }
+                              }
+                            }}
+                            className={`w-full flex items-center justify-between p-2 rounded-md border text-start transition-colors ${
                               isSelected
-                                ? "bg-primary border-primary text-primary-foreground"
-                                : "border-muted-foreground/30"
-                            }`}
+                                ? "border-primary bg-primary/5 font-medium"
+                                : "border-border hover:bg-muted/50"
+                            } ${batchRowError ? "border-destructive/50 bg-destructive/5" : ""}`}
                           >
-                            {isSelected && <Check className="size-3" />}
-                          </div>
-                        </button>
+                            <div className="space-y-0.5 truncate pe-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-mono text-xs">{b.number}</span>
+                                <Badge variant="outline" className="text-[10px] py-0">
+                                  {locale === "ar" ? b.speciesNameAr : b.speciesNameFr}
+                                </Badge>
+                              </div>
+                              <span className="text-[11px] text-muted-foreground block truncate">
+                                {b.locationName ?? t("care.tasks.noLocation")} •{" "}
+                                {formatStockNumber(b.sownSachets, locale)}{" "}
+                                {t("care.records.sachets")}
+                              </span>
+                            </div>
+                            <div
+                              className={`size-4 rounded border flex items-center justify-center shrink-0 ${
+                                isSelected
+                                  ? "bg-primary border-primary text-primary-foreground"
+                                  : "border-muted-foreground/30"
+                              }`}
+                            >
+                              {isSelected && <Check className="size-3" />}
+                            </div>
+                          </button>
+                          {batchRowError && (
+                            <p className="text-xs text-destructive ps-1">
+                              {t(batchRowError as MessageKey) || batchRowError}
+                            </p>
+                          )}
+                        </div>
                       )
                     })}
                   </div>
@@ -551,6 +680,16 @@ export function RecordCareDialog({
                   </p>
                 </div>
 
+                {tasksError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive"
+                  >
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>{t(tasksError as MessageKey) || tasksError}</span>
+                  </div>
+                )}
+
                 <Card className="p-3 max-h-36 overflow-y-auto space-y-1.5">
                   {loadingTasks ? (
                     <p className="text-xs text-muted-foreground text-center py-2">
@@ -563,36 +702,58 @@ export function RecordCareDialog({
                   ) : (
                     tasksForSelection.map((tk) => {
                       const isChecked = selectedTaskIds.includes(tk.id)
+                      const taskIndex = isChecked ? selectedTaskIds.indexOf(tk.id) : -1
+                      const taskRowError =
+                        taskIndex !== -1 ? fieldErrors[`taskIds.${taskIndex}`] : undefined
+
                       return (
-                        <label
-                          key={tk.id}
-                          className="flex items-center justify-between p-2 rounded hover:bg-muted/50 cursor-pointer text-xs"
-                        >
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={(e) => {
-                                setSelectedTaskIds((prev) =>
-                                  e.target.checked
-                                    ? [...prev, tk.id]
-                                    : prev.filter((id) => id !== tk.id)
-                                )
-                              }}
-                              className="size-4 rounded border-border"
-                            />
-                            <span className="font-mono font-medium">{tk.batchNumber}</span>
-                            <span className="text-muted-foreground">• {tk.programName}</span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono text-muted-foreground">{tk.dueDate}</span>
-                            {tk.isLate && (
-                              <Badge variant="destructive" className="text-[10px] py-0">
-                                {t("care.tasks.lateBadge")}
-                              </Badge>
-                            )}
-                          </div>
-                        </label>
+                        <div key={tk.id} className="space-y-1">
+                          <label
+                            className={`flex items-center justify-between p-2 rounded hover:bg-muted/50 cursor-pointer text-xs ${
+                              taskRowError ? "border border-destructive/40 bg-destructive/5" : ""
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedTaskIds((prev) => [...prev, tk.id])
+                                  } else {
+                                    const removedIdx = selectedTaskIds.indexOf(tk.id)
+                                    setSelectedTaskIds((prev) =>
+                                      prev.filter((id) => id !== tk.id)
+                                    )
+                                    if (removedIdx !== -1) {
+                                      setFieldErrors((prev) =>
+                                        rekeyArrayErrors(prev, "taskIds", removedIdx)
+                                      )
+                                    }
+                                  }
+                                }}
+                                className="size-4 rounded border-border"
+                              />
+                              <span className="font-mono font-medium">{tk.batchNumber}</span>
+                              <span className="text-muted-foreground">• {tk.programName}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-muted-foreground">
+                                {formatCareDate(tk.dueDate, locale)}
+                              </span>
+                              {tk.isLate && (
+                                <Badge variant="destructive" className="text-[10px] py-0">
+                                  {t("care.tasks.lateBadge")}
+                                </Badge>
+                              )}
+                            </div>
+                          </label>
+                          {taskRowError && (
+                            <p className="text-xs text-destructive ps-6">
+                              {t(taskRowError as MessageKey) || taskRowError}
+                            </p>
+                          )}
+                        </div>
                       )
                     })
                   )}
@@ -694,6 +855,12 @@ export function RecordCareDialog({
                             <Trash2 className="size-3.5" />
                           </Button>
                         </div>
+                        {fieldErrors[`materials.${idx}`] && (
+                          <p className="text-xs text-destructive">
+                            {t(fieldErrors[`materials.${idx}`] as MessageKey) ||
+                              fieldErrors[`materials.${idx}`]}
+                          </p>
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {/* Material Select */}
@@ -781,16 +948,18 @@ export function RecordCareDialog({
                                 aria-invalid={Boolean(fieldErrors[`materials.${idx}.lotId`])}
                               >
                                 <SelectValue placeholder={t("care.recordDialog.selectLot")}>
-                                  {line.lotId === "__fifo__"
+                                  {line.lotId === "__fifo__" && !selectedMat?.tracksLots
                                     ? t("care.recordDialog.fifoLot")
                                     : filteredLots.find((l) => l.id === line.lotId)?.lotCode ??
                                       t("care.recordDialog.selectLot")}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="__fifo__">
-                                  {t("care.recordDialog.fifoLot")}
-                                </SelectItem>
+                                {!selectedMat?.tracksLots && (
+                                  <SelectItem value="__fifo__">
+                                    {t("care.recordDialog.fifoLot")}
+                                  </SelectItem>
+                                )}
                                 {filteredLots.map((lot) => (
                                   <SelectItem key={lot.id} value={lot.id}>
                                     {lot.lotCode} (

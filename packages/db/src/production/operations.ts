@@ -19,6 +19,7 @@ import type { Db } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import {
   batchOperations,
+  careSchedules,
   materialLots,
   materials,
   productionBatches,
@@ -632,6 +633,7 @@ export async function addSowing(
         await generateCareSchedules(tx, ctx, batch.id, {
           sowingDate: values.opDate,
           resowing: true,
+          sourceOperationId: opId,
         })
       }
 
@@ -835,6 +837,22 @@ export async function cancelOperation(
     )
 
     await cancelLaborForSource(tx, ctx, "operation", op.id, cleanReason)
+
+    // If sowing operation, cancel its open (due/postponed) tasks in the same transaction (R5)
+    if (op.type === "sowing") {
+      await tx
+        .update(careSchedules)
+        .set({
+          status: "cancelled",
+        })
+        .where(
+          and(
+            eq(careSchedules.tenantId, ctx.tenantId),
+            eq(careSchedules.sourceOperationId, op.id),
+            inArray(careSchedules.status, ["due", "postponed"])
+          )
+        )
+    }
 
     // 6. Update operation to cancelled
     const now = new Date()

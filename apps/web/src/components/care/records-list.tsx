@@ -61,6 +61,7 @@ import {
   formatStockNumber,
   formatStockPrice,
 } from "@/components/stock/quantity-format"
+import { formatCareDate } from "./format-date"
 import {
   cancelCareRecordFn,
   getCareRecordDetail,
@@ -324,7 +325,7 @@ export function RecordsList({
                   >
                     {/* Date */}
                     <TableCell className="font-mono text-xs font-medium">
-                      {rec.recordDate}
+                      {formatCareDate(rec.recordDate, locale)}
                     </TableCell>
 
                     {/* Type */}
@@ -462,7 +463,7 @@ export function RecordsList({
                   {t("care.records.detailTitle")}
                 </SheetTitle>
                 <SheetDescription className="font-mono text-xs">
-                  {activeRecord.recordDate} • ID: {activeRecord.id}
+                  {formatCareDate(activeRecord.recordDate, locale)} • ID: {activeRecord.id}
                 </SheetDescription>
               </SheetHeader>
 
@@ -593,7 +594,7 @@ export function RecordsList({
                           <span className="font-mono font-medium">{tk.batchNumber}</span>
                           <span className="text-muted-foreground">• {t(`care.types.${tk.type}` as MessageKey)}</span>
                         </div>
-                        <span className="font-mono text-muted-foreground">{tk.dueDate}</span>
+                        <span className="font-mono text-muted-foreground">{formatCareDate(tk.dueDate, locale)}</span>
                       </div>
                     ))}
                   </div>

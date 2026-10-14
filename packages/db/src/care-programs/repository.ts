@@ -10,11 +10,12 @@ import {
 
 import type { Db, Tx } from "../client.ts"
 import { writeAudit } from "../audit.ts"
-import { careProgramSteps, carePrograms, materials, treatmentProtocols, treeSpecies } from "../schema.ts"
+import { careProgramSteps, carePrograms, careSchedules, materials, treatmentProtocols, treeSpecies } from "../schema.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 
 export type CareProgramStepRow = {
+  id: string
   position: number
   type: string
   startDay: number
@@ -69,6 +70,7 @@ async function findVisibleCareProgram(
     .orderBy(asc(careProgramSteps.position))
 
   const steps: CareProgramStepRow[] = stepRows.map((st) => ({
+    id: st.id,
     position: st.position,
     type: st.type,
     startDay: st.startDay,
@@ -129,12 +131,46 @@ async function checkCareProgramReferences(
     existing?.steps.map((st) => st.treatmentProtocolId).filter((id): id is string => id !== null) ?? []
   )
 
+  const materialIds = [
+    ...new Set(
+      values.steps
+        .map((st) => st.materialId)
+        .filter((id): id is string => id !== null)
+    ),
+  ]
+  const protocolIds = [
+    ...new Set(
+      values.steps
+        .map((st) => st.treatmentProtocolId)
+        .filter((id): id is string => id !== null)
+    ),
+  ]
+
+  const matMap = new Map<string, { active: boolean }>()
+  if (materialIds.length > 0) {
+    const matRows = await tx
+      .select({ id: materials.id, active: materials.active })
+      .from(materials)
+      .where(inArray(materials.id, materialIds))
+    for (const r of matRows) {
+      matMap.set(r.id, r)
+    }
+  }
+
+  const protoMap = new Map<string, { active: boolean }>()
+  if (protocolIds.length > 0) {
+    const protoRows = await tx
+      .select({ id: treatmentProtocols.id, active: treatmentProtocols.active })
+      .from(treatmentProtocols)
+      .where(inArray(treatmentProtocols.id, protocolIds))
+    for (const r of protoRows) {
+      protoMap.set(r.id, r)
+    }
+  }
+
   for (const [i, step] of values.steps.entries()) {
     if (step.materialId !== null) {
-      const [row] = await tx
-        .select({ active: materials.active })
-        .from(materials)
-        .where(eq(materials.id, step.materialId))
+      const row = matMap.get(step.materialId)
       const keepsExisting = existingMaterialIds.has(step.materialId)
       if (!row || (row.active === false && !keepsExisting)) {
         errors[`steps.${i}.materialId`] = "errors.field.reference"
@@ -142,10 +178,7 @@ async function checkCareProgramReferences(
     }
 
     if (step.treatmentProtocolId !== null) {
-      const [row] = await tx
-        .select({ active: treatmentProtocols.active })
-        .from(treatmentProtocols)
-        .where(eq(treatmentProtocols.id, step.treatmentProtocolId))
+      const row = protoMap.get(step.treatmentProtocolId)
       const keepsExisting = existingProtocolIds.has(step.treatmentProtocolId)
       if (!row || (row.active === false && !keepsExisting)) {
         errors[`steps.${i}.treatmentProtocolId`] = "errors.field.reference"
@@ -192,6 +225,7 @@ export async function listCarePrograms(
         stepsByProgram.set(st.programId, list)
       }
       list.push({
+        id: st.id,
         position: st.position,
         type: st.type,
         startDay: st.startDay,
@@ -338,11 +372,92 @@ export async function updateCareProgram(
         .returning()
       if (!updatedRow) throw new Error("update returned no row")
 
-      await tx.delete(careProgramSteps).where(eq(careProgramSteps.programId, id))
+      const rawInput = (typeof input === "object" && input !== null && !Array.isArray(input))
+        ? (input as Record<string, unknown>)
+        : {}
+      const rawSteps = Array.isArray(rawInput.steps) ? rawInput.steps : []
 
-      if (values.steps.length > 0) {
+      const existingStepIds = new Set(before.steps.map((st) => st.id))
+      const incomingStepIds = new Set<string>()
+
+      const stepsToUpdate: { id: string; step: (typeof values.steps)[number] }[] = []
+      const stepsToInsert: (typeof values.steps)[number][] = []
+
+      for (let i = 0; i < values.steps.length; i++) {
+        const step = values.steps[i]
+        if (!step) continue
+        const rawStep = (typeof rawSteps[i] === "object" && rawSteps[i] !== null && !Array.isArray(rawSteps[i]))
+          ? (rawSteps[i] as Record<string, unknown>)
+          : {}
+        const rawStepId = typeof rawStep.id === "string" && UUID.test(rawStep.id.trim())
+          ? rawStep.id.trim().toLowerCase()
+          : null
+
+        if (rawStepId && existingStepIds.has(rawStepId)) {
+          incomingStepIds.add(rawStepId)
+          stepsToUpdate.push({ id: rawStepId, step })
+        } else {
+          stepsToInsert.push(step)
+        }
+      }
+
+      const removedStepIds = before.steps
+        .map((st) => st.id)
+        .filter((stId) => !incomingStepIds.has(stId))
+
+      if (removedStepIds.length > 0) {
+        const inUse = await tx
+          .select({ id: careSchedules.id })
+          .from(careSchedules)
+          .where(
+            and(
+              eq(careSchedules.tenantId, ctx.tenantId),
+              inArray(careSchedules.stepId, removedStepIds)
+            )
+          )
+          .limit(1)
+
+        if (inUse.length > 0) {
+          throw new ConflictError("errors.carePrograms.stepInUse")
+        }
+
+        await tx
+          .delete(careProgramSteps)
+          .where(
+            and(
+              eq(careProgramSteps.tenantId, ctx.tenantId),
+              inArray(careProgramSteps.id, removedStepIds)
+            )
+          )
+      }
+
+      for (const item of stepsToUpdate) {
+        await tx
+          .update(careProgramSteps)
+          .set({
+            position: item.step.position,
+            type: item.step.type,
+            startDay: item.step.startDay,
+            endDay: item.step.endDay,
+            everyDays: item.step.everyDays,
+            method: item.step.method,
+            materialId: item.step.materialId,
+            treatmentProtocolId: item.step.treatmentProtocolId,
+            quantity: item.step.quantity,
+            quantityUnit: item.step.quantityUnit,
+            notes: item.step.notes,
+          })
+          .where(
+            and(
+              eq(careProgramSteps.tenantId, ctx.tenantId),
+              eq(careProgramSteps.id, item.id)
+            )
+          )
+      }
+
+      if (stepsToInsert.length > 0) {
         await tx.insert(careProgramSteps).values(
-          values.steps.map((st) => ({
+          stepsToInsert.map((st) => ({
             tenantId: ctx.tenantId,
             programId: id,
             position: st.position,

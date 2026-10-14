@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, lte, gte, ne, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, ne, or, sql } from "drizzle-orm"
 
 import {
   can,
@@ -82,6 +82,7 @@ function addDaysIso(isoDate: string, days: number): string {
 export type GenerateCareSchedulesOptions = {
   sowingDate: string
   resowing?: boolean
+  sourceOperationId?: string | null
 }
 
 export type GenerateCareSchedulesResult = {
@@ -162,6 +163,44 @@ export async function generateCareSchedules(
   }
 
   const isResowing = Boolean(options.resowing)
+  let sourceOperationId = options.sourceOperationId ?? null
+
+  if (!sourceOperationId) {
+    if (isResowing) {
+      const [resowingOp] = await tx
+        .select({ id: batchOperations.id })
+        .from(batchOperations)
+        .where(
+          and(
+            eq(batchOperations.tenantId, ctx.tenantId),
+            eq(batchOperations.batchId, batch.id),
+            eq(batchOperations.type, "sowing"),
+            eq(batchOperations.status, "posted"),
+            eq(batchOperations.resowing, true)
+          )
+        )
+        .orderBy(desc(batchOperations.opDate), desc(batchOperations.createdAt), desc(batchOperations.id))
+        .limit(1)
+      sourceOperationId = resowingOp?.id ?? null
+    } else {
+      const [firstSowing] = await tx
+        .select({ id: batchOperations.id })
+        .from(batchOperations)
+        .where(
+          and(
+            eq(batchOperations.tenantId, ctx.tenantId),
+            eq(batchOperations.batchId, batch.id),
+            eq(batchOperations.type, "sowing"),
+            eq(batchOperations.status, "posted"),
+            eq(batchOperations.resowing, false)
+          )
+        )
+        .orderBy(asc(batchOperations.opDate), asc(batchOperations.createdAt), asc(batchOperations.id))
+        .limit(1)
+      sourceOperationId = firstSowing?.id ?? null
+    }
+  }
+
   const rows: (typeof careSchedules.$inferInsert)[] = []
 
   for (const step of steps) {
@@ -188,6 +227,7 @@ export async function generateCareSchedules(
         type: step.type,
         dueDate,
         status: "due",
+        sourceOperationId,
         resowing: isResowing,
         createdBy: ctx.userId,
       })
@@ -243,6 +283,7 @@ export type CareTaskDetail = {
   postponedTo: string | null
   skipReason: string | null
   careRecordId: string | null
+  sourceOperationId: string | null
   resowing: boolean
   isLate: boolean
   createdAt: Date
@@ -311,6 +352,7 @@ export async function listCareTasks(
         postponedTo: careSchedules.postponedTo,
         skipReason: careSchedules.skipReason,
         careRecordId: careSchedules.careRecordId,
+        sourceOperationId: careSchedules.sourceOperationId,
         resowing: careSchedules.resowing,
         createdAt: careSchedules.createdAt,
       })

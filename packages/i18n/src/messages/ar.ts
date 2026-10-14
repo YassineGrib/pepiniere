@@ -752,6 +752,10 @@ export const ar = {
       skipReasonRequired: "سبب التخطي أو الإلغاء إجباري.",
       duplicateDay: "توجد مهمة مماثلة بالفعل لهذه الحصة في هذا التاريخ.",
       alreadyCancelled: "سجل العناية هذا تم إلغاؤه بالفعل.",
+      taskFuture: "هذه المهمة مجدولة بعد تاريخ العناية.",
+    },
+    carePrograms: {
+      stepInUse: "تم إنشاء مهام بالفعل لهذه الخطوة — لا يمكن حذفها.",
     },
     questionnaire: {
       notEditable: "لا يمكن تعديل هذا الاستبيان إلا إذا كان مسودة.",
@@ -1334,6 +1338,9 @@ export const ar = {
         planned: "مخطط",
         in_production: "قيد الإنتاج",
         growing: "قيد التربية",
+        quality_review: "مراقبة الجودة",
+        ready: "جاهز",
+        closed: "مغلق",
         cancelled: "ملغاة",
       },
       actions: {
@@ -2214,6 +2221,7 @@ export const ar = {
       saving: "جاري التسجيل...",
       cancel: "إلغاء",
       errorsBanner: "يرجى تصحيح الأخطاء أدناه.",
+      tasksLoadError: "تعذر تحميل مهام العناية للحصص المحددة.",
     },
     records: {
       title: "سجل العناية",
@@ -2287,6 +2295,7 @@ export const ar = {
       recordsTitle: "تدخلات العناية المنجزة",
       noTasks: "لا توجد مهام عناية مبرمجة لهذه الحصة.",
       noRecords: "لا توجد عمليات عناية مسجلة لهذه الحصة.",
+      notGrowing: "تسجيل العناية متاح فقط لحصص الإنتاج التي في مرحلة التربية.",
     },
   },
 }

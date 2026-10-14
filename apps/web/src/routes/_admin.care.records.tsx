@@ -30,8 +30,7 @@ function CareRecordsPage() {
   const search = useSearch({ from: "/_admin/care/records" })
   const { viewer } = Route.useRouteContext()
 
-  const canRecord =
-    can(viewer.permissions, "care.record") || can(viewer.permissions, "batch.create")
+  const canRecord = can(viewer.permissions, "care.record")
 
   const [recordDialogOpen, setRecordDialogOpen] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)

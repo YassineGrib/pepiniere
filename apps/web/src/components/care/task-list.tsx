@@ -40,7 +40,9 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
+import { useRouteContext } from "@tanstack/react-router"
 import {
+  can,
   CARE_STEP_TYPES,
   todayInAlgeria,
   type CareStepType,
@@ -48,6 +50,8 @@ import {
 } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
+
+import { formatCareDate } from "./format-date"
 
 import {
   listCareTasksFn,
@@ -61,15 +65,24 @@ export function TaskList({
   batchId,
   locationId: propLocationId,
   type: propType,
+  permissions: propPermissions,
   onOpenRecord,
 }: {
   view?: "today" | "late" | "upcoming" | "all"
   batchId?: string
   locationId?: string
   type?: CareStepType
+  permissions?: readonly string[]
   onOpenRecord?: (task: CareTaskDetailDto) => void
 }) {
   const { t, locale } = useI18n()
+  const routeContext = useRouteContext({ strict: false }) as
+    | { viewer?: { permissions?: string[] } }
+    | undefined
+  const effectivePermissions = propPermissions ?? routeContext?.viewer?.permissions ?? []
+
+  const canRecord = can(effectivePermissions, "care.record")
+  const canSchedule = can(effectivePermissions, "care.schedule")
 
   const [tasks, setTasks] = useState<CareTaskDetailDto[]>([])
   const [loading, setLoading] = useState(true)
@@ -182,7 +195,8 @@ export function TaskList({
       })
 
       if (!res.ok) {
-        setPostponeError(res.error.key)
+        const fieldErr = res.error.fieldErrors?.newDate ?? res.error.fieldErrors?.dueDate
+        setPostponeError(fieldErr ?? res.error.key)
         return
       }
 
@@ -212,7 +226,8 @@ export function TaskList({
       })
 
       if (!res.ok) {
-        setSkipError(res.error.key)
+        const fieldErr = res.error.fieldErrors?.reason
+        setSkipError(fieldErr ?? res.error.key)
         return
       }
 
@@ -238,7 +253,11 @@ export function TaskList({
         return (
           <Badge variant="outline" className="border-amber-400 text-amber-700 dark:text-amber-400">
             {t("care.tasks.statuses.postponed")}{" "}
-            {task.postponedTo && <span className="font-mono text-[10px] ms-1">({task.postponedTo})</span>}
+            {task.postponedTo && (
+              <span className="font-mono text-[10px] ms-1">
+                ({formatCareDate(task.postponedTo, locale)})
+              </span>
+            )}
           </Badge>
         )
       case "done":
@@ -469,7 +488,7 @@ export function TaskList({
                               {/* Due Date & Late Badge */}
                               <TableCell className="text-xs font-mono">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span>{task.dueDate}</span>
+                                  <span>{formatCareDate(task.dueDate, locale)}</span>
                                   {task.isLate && (
                                     <Badge variant="destructive" className="text-[10px] py-0 px-1">
                                       {t("care.tasks.lateBadge")}
@@ -485,45 +504,51 @@ export function TaskList({
 
                               {/* Quick Actions */}
                               <TableCell className="text-end">
-                                {canAct ? (
+                                {canAct && ((canRecord && Boolean(onOpenRecord)) || canSchedule) ? (
                                   <div className="flex items-center justify-end gap-1.5">
-                                    <Button
-                                      size="sm"
-                                      variant="default"
-                                      className="h-7 text-xs px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
-                                      onClick={() => onOpenRecord?.(task)}
-                                    >
-                                      <Check className="size-3 me-1" />
-                                      {t("care.tasks.actions.done")}
-                                    </Button>
+                                    {canRecord && onOpenRecord && (
+                                      <Button
+                                        size="sm"
+                                        variant="default"
+                                        className="h-7 text-xs px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                        onClick={() => onOpenRecord(task)}
+                                      >
+                                        <Check className="size-3 me-1" />
+                                        {t("care.tasks.actions.done")}
+                                      </Button>
+                                    )}
 
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 text-xs px-2"
-                                      onClick={() => {
-                                        setPostponeTask(task)
-                                        setPostponeDate(todayInAlgeria())
-                                        setPostponeError(null)
-                                      }}
-                                    >
-                                      <Clock className="size-3 me-1" />
-                                      {t("care.tasks.actions.postpone")}
-                                    </Button>
+                                    {canSchedule && (
+                                      <>
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-7 text-xs px-2"
+                                          onClick={() => {
+                                            setPostponeTask(task)
+                                            setPostponeDate(todayInAlgeria())
+                                            setPostponeError(null)
+                                          }}
+                                        >
+                                          <Clock className="size-3 me-1" />
+                                          {t("care.tasks.actions.postpone")}
+                                        </Button>
 
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-7 text-xs px-2 text-muted-foreground hover:text-destructive"
-                                      onClick={() => {
-                                        setSkipTask(task)
-                                        setSkipReason("")
-                                        setSkipError(null)
-                                      }}
-                                    >
-                                      <XCircle className="size-3 me-1" />
-                                      {t("care.tasks.actions.skip")}
-                                    </Button>
+                                        <Button
+                                          size="sm"
+                                          variant="ghost"
+                                          className="h-7 text-xs px-2 text-muted-foreground hover:text-destructive"
+                                          onClick={() => {
+                                            setSkipTask(task)
+                                            setSkipReason("")
+                                            setSkipError(null)
+                                          }}
+                                        >
+                                          <XCircle className="size-3 me-1" />
+                                          {t("care.tasks.actions.skip")}
+                                        </Button>
+                                      </>
+                                    )}
                                   </div>
                                 ) : (
                                   <span className="text-xs text-muted-foreground">—</span>

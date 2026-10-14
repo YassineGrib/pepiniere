@@ -1271,6 +1271,7 @@ export const careSchedules = pgTable(
     postponedTo: date("postponed_to"),
     skipReason: text("skip_reason"),
     careRecordId: uuid("care_record_id").references(() => careRecords.id),
+    sourceOperationId: uuid("source_operation_id").references(() => batchOperations.id),
     resowing: boolean("resowing").notNull().default(false),
     createdAt: createdAt(),
     createdBy: createdBy(),
@@ -1278,6 +1279,7 @@ export const careSchedules = pgTable(
   (t) => [
     uniqueIndex("care_schedules_key").on(t.tenantId, t.batchId, t.stepId, t.dueDate),
     index("care_schedules_tenant_status_due_date").on(t.tenantId, t.status, t.dueDate),
+    index("care_schedules_tenant_source_op").on(t.tenantId, t.sourceOperationId),
     check(
       "care_schedules_type_check",
       sql`${t.type} in ('irrigation', 'fertilization', 'treatment', 'weeding', 'root_pruning')`

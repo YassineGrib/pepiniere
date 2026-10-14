@@ -1567,6 +1567,7 @@ export function BatchEditor({
           <BatchCareSection
             batchId={batch.id}
             batchNumber={batch.number}
+            status={batch.status}
             permissions={permissions}
           />
         </TabsContent>

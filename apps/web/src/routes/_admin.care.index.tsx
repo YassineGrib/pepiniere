@@ -40,8 +40,7 @@ function CareTasksPage() {
   const { viewer } = Route.useRouteContext()
 
   const currentTab = search.view ?? "today"
-  const canRecord =
-    can(viewer.permissions, "care.record") || can(viewer.permissions, "batch.create")
+  const canRecord = can(viewer.permissions, "care.record")
 
   const [recordDialogOpen, setRecordDialogOpen] = useState(false)
   const [initialTask, setInitialTask] = useState<CareTaskDetailDto | null>(null)
@@ -90,6 +89,7 @@ function CareTasksPage() {
       <TaskList
         key={`${currentTab}-${refreshKey}`}
         view={currentTab}
+        permissions={viewer.permissions}
         onOpenRecord={handleOpenRecord}
       />
 

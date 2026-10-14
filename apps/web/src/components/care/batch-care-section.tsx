@@ -14,15 +14,18 @@ import type { CareTaskDetailDto } from "@/server/care"
 export function BatchCareSection({
   batchId,
   batchNumber,
+  status,
   permissions = [],
 }: {
   batchId: string
   batchNumber: string
+  status?: string
   permissions?: readonly string[]
 }) {
   const { t } = useI18n()
 
-  const canRecord = can(permissions, "care.record") || can(permissions, "batch.create")
+  const canRecord = can(permissions, "care.record")
+  const isGrowing = status === "growing"
 
   const [recordDialogOpen, setRecordDialogOpen] = useState(false)
   const [initialTaskId, setInitialTaskId] = useState<string | undefined>()
@@ -53,10 +56,17 @@ export function BatchCareSection({
         </div>
 
         {canRecord && (
-          <Button size="sm" onClick={handleOpenFreeRecord}>
-            <Plus className="me-1.5 size-4" />
-            {t("care.batchTab.recordCare")}
-          </Button>
+          <div className="flex flex-col sm:items-end gap-1">
+            <Button size="sm" onClick={handleOpenFreeRecord} disabled={!isGrowing}>
+              <Plus className="me-1.5 size-4" />
+              {t("care.batchTab.recordCare")}
+            </Button>
+            {!isGrowing && (
+              <p className="text-[11px] text-muted-foreground">
+                {t("care.batchTab.notGrowing")}
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -69,7 +79,8 @@ export function BatchCareSection({
         <TaskList
           key={`tasks-${refreshKey}`}
           batchId={batchId}
-          onOpenRecord={handleOpenRecordForTask}
+          permissions={permissions}
+          onOpenRecord={isGrowing ? handleOpenRecordForTask : undefined}
         />
       </div>
 
@@ -86,7 +97,7 @@ export function BatchCareSection({
       <RecordCareDialog
         open={recordDialogOpen}
         onOpenChange={setRecordDialogOpen}
-        initialBatchId={batchId}
+        initialBatchId={isGrowing ? batchId : undefined}
         initialTaskId={initialTaskId}
         initialType={initialType}
         onSuccess={() => {
