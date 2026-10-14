@@ -48,6 +48,7 @@ Chaque catalogue est géré avec le même modèle que le template : tableau + ba
 | `production.base_unit_of_output` | `healthy_seedling` \| `sown_sachet` \| `ready_seedling` | Unité de référence de la production |
 | `wages.pay_period` | `weekly` \| `daily` \| `monthly` | Périodicité des salaires |
 | `wages.require_supervisor_approval` | `true` \| `false` | Validation du superviseur avant calcul du salaire |
+| `wages.daily_rate_divisor` | `fixed_30` \| `calendar_days` | Diviseur de calcul du taux journalier pour les salaires mensuels (30 jours fixes par défaut, ou jours calendaires réels du mois) |
 | `quality.count_method` | `full` \| `sample` (+ taux d’échantillon) | Méthode de comptage germination/qualité |
 | `sales.reserve_on` | `confirmation` \| `manual` | Moment de la réservation des plants |
 | `sales.returns_go_to` | `quality_review` \| `stock` | Circuit des plants retournés |

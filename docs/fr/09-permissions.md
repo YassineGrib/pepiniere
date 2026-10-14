@@ -34,8 +34,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `stock.receive` | Gérer le catalogue des fournisseurs, effectuer les actions d'achats, et consulter les coûts et valeurs financières |
 | `stock.adjust` | Ajustements d’inventaire et mouvements exceptionnels |
 | `stock.negative` | Autoriser le passage d’un solde de stock sous zéro (lorsque la politique `stock.allow_negative = with_permission`) |
-| `wages.view` | Consulter tarifs et salaires (Phase 3b) |
-| `wages.record` | Saisir le travail et les paiements (Phase 3b) |
+| `wages.view` | Consulter les salaires, montants d'avances et de paiements, bruts/nets de clôture et soldes dus aux ouvriers |
+| `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, et enregistrer avances, paiements et contre-passations |
 | `care.schedule` | Créer les plannings et programmes d’entretien (Phase 4) |
 | `care.record` | Saisir l’exécution de l’entretien (Phase 4) |
 | `quality.approve` | Saisir et valider les contrôles qualité (Phase 4) |
@@ -57,7 +57,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Validation des mouvements de stock | Oui | Sur délégation | Oui | Non | Non | Lecture | Non | Non |
 | Achats, fournisseurs et réceptions | Oui | Non | Oui | Non | Non | Lecture | Non | Non |
 | Dépassement en stock négatif (exceptionnel) | Oui | Non | Non | Non | Non | Non | Non | Non |
-| Saisie des salaires (Phase 3b) | Oui | Oui | Non | Oui | Selon la tâche | Oui | Non | Non |
+| Saisie ouvriers, présences et salaires (wages.record) | Oui | Non | Non | Oui | Non | Oui | Non | Non |
+| Consultation des montants et salaires (wages.view) | Oui | Non | Non | Sur délégation | Non | Oui | Non | Non |
 | Planification et saisie de l’entretien (Phase 4) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
 | Validation qualité (Phase 4) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
 | Gestion des prix et coûts | Oui | Lecture | Lecture | Non | Lecture | Oui | Sur délégation | Non |
@@ -108,12 +109,30 @@ Toutes les opérations du cycle de production sont protégées par les clés de 
 | Approbation / rejet de surconsommation | `batch.approve` | Approbation (avec déduction des stocks à l'état courant) ou rejet d'une campagne de mélange en attente (`pending_approval`). |
 | Annulation d'une campagne | `batch.create` | Contre-passation d'une campagne validée (reversals in puis out) ou annulation d'une campagne en attente. |
 
+## Permissions des actions de main-d’œuvre
+
+Toutes les opérations de gestion du personnel et de paie sont protégées par les clés de permission suivantes, contrôlées rigoureusement côté serveur :
+
+| Action de main-d’œuvre | Permission requise | Description |
+|---|---|---|
+| Consultation (Ouvriers, Présences) | `wages.record`, `wages.view` ou `batch.create` | Accès au menu Ouvriers, consultation de la liste du personnel et de la feuille de présence quotidienne (sans affichage des montants). La permission `batch.create` permet aux agents de production de choisir des ouvriers actifs pour les travaux d'atelier. |
+| Visibilité financière (Salaires, Avances, Paiements, Soldes) | `wages.view` | Affichage des salaires mensuels contractuels, montants d'avances et de paiements, montants bruts/nets de clôture, et soldes dus aux ouvriers. Sans cette clé, ces données sont masquées dans l'interface et expurgées (null) des réponses serveur. |
+| Gestion des fiches ouvriers (`employees`) | `wages.record` | Création de nouvelles fiches ouvriers, modification des coordonnées, activation et désactivation. |
+| Gestion des conditions de rémunération (`terms`) | `wages.record` | Saisie de nouvelles conditions de rémunération (`monthly`, `contract`, `piece`) avec date de prise d'effet. |
+| Saisie de la présence quotidienne (`attendance`) | `wages.record` | Enregistrement et modification du pointage journalier (présent, absent, demi-journée) pour les ouvriers mensualisés sur un mois ouvert. |
+| Clôture mensuelle des salaires (`closeMonth`) | `wages.record` | Déclenchement du calcul et de la validation de clôture d'un mois de paie, figeant les montants dans `payroll_months`. |
+| Réouverture d'un mois clôturé (`reopenMonth`) | `wages.record` | Déverrouillage d'un mois de paie clôturé avec saisie obligatoire d'un motif textuel consigné dans le journal d'audit. |
+| Enregistrement d'avances et paiements (`wage_payments`) | `wages.record` | Saisie d'une avance sur un mois ouvert ou d'un paiement de solde sur un mois clôturé. |
+| Contre-passation de paiement ou avance (`reversePayment`) | `wages.record` | Annulation d'une écriture financière par émission d'une ligne d'inversion avec motif obligatoire. |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Toutes les opérations de modification d'achats (création, modification, commande, annulation, clôture, réception, annulation de réception) et la gestion du catalogue des fournisseurs exigent rigoureusement la permission `stock.receive`, contrôlée au niveau des fonctions serveur.
 - Toutes les écritures de production (création de lot, planification, remplissage, semis, finition, campagnes) exigent `batch.create` ou `batch.approve`.
+- Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
 - Les données de coût unitaire, de prix d'achat, de frais de transport, de coût de revient de production et de valorisation globale ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; pour tous les autres rôles, ces champs sont expurgés des réponses serveur.
+- Les montants financiers liés aux ouvriers (salaires contractuels, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences et enregistrer des avances sans pouvoir consulter les soldes ni les salaires des ouvriers.
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
 - Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.
 - Le passage en stock négatif exige `stock.negative` lorsque la politique `stock.allow_negative = with_permission` est activée ; chaque mouvement sous zéro est tracé dans le journal d'audit.

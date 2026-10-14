@@ -43,6 +43,57 @@ coût du plant sain = 180 000 ÷ 9 000 = **20 DZD**.
 
 ## Calcul des salaires
 
+Le système gère **trois types de rémunération** adaptés à l’organisation du travail en pépinière :
+1. **Salaire mensuel fixe (`monthly`) :** salaire mensuel convenu, suivi de la présence quotidienne (`attendance`), et déduction des absences au prorata lors de la clôture mensuelle.
+2. **Contrat à la tâche (`contract`, livré en phase 3b-2) :** montant forfaitaire convenu pour une tâche précise, assorti d'une date de début, d'une date limite et d'un constat d'achèvement.
+3. **Rémunération au rendement ou à la pièce (`piece`, livré en phase 3b-2) :** rémunération à l'unité produite ou acceptée selon les règles de rémunération configurées (`wage_rules`).
+
+Pour tous les types d’ouvriers, le système prend en charge les **avances** (déduites lors du règlement), les **paiements**, le suivi du **solde dû**, et applique le principe d'immutabilité avec **contre-passation** (`reversal`) au lieu de la suppression physique.
+
+### 1. Salaire mensuel et gestion des absences
+
+Le salaire mensuel est calculé lors de la clôture mensuelle à partir des absences constatées sur la feuille de présence quotidienne :
+
+```
+Taux journalier          = salaire_mensuel ÷ diviseur
+Déduction pour absences  = roundHalfAwayFromZero(salaire_mensuel × demi_journées_absence ÷ (2 × diviseur))
+Salaire brut mensuel     = max(0, salaire_mensuel − Déduction pour absences)
+Net à payer (règlement)  = brut − Σ avances non contre-passées ciblées sur le mois
+```
+
+- **Décompte des absences en demi-journées :** chaque journée de pointage sur la feuille de présence enregistre un statut : `present` (0 demi-journée d'absence), `half_absent` (1 demi-journée d'absence), ou `absent` (2 demi-journées d'absence).
+- **Diviseur journalier (`wages.daily_rate_divisor`) :**
+  - `fixed_30` (valeur par défaut) : diviseur fixe de 30 jours, quelle que soit la durée réelle du mois (norme habituelle de paie).
+  - `calendar_days` : diviseur correspondant au nombre réel de jours calendaires du mois (ex. 28 ou 29 jours en février, 30 jours en avril, 31 jours en octobre).
+- **Conditions applicables au dernier jour du mois :** le salaire mensuel appliqué est celui défini par les conditions de rémunération (`employee_pay_terms`) en vigueur au **dernier jour calendaire du mois** (date la plus récente `effective_from ≤ dernier_jour`). Une augmentation accordée en milieu de mois (ex. le 15) s'applique ainsi à l'ensemble du mois. Seuls les ouvriers dont le statut est `monthly` au dernier jour du mois figurent sur la feuille de présence et entrent dans la clôture mensuelle.
+
+**Exemple illustratif mensuel :**
+- Un ouvrier mensualisé avec un salaire contractuel de **30 000 DZD/mois** :
+  - En cas de 2 jours d'absence (soit 4 demi-journées) sous politique `fixed_30` :
+    - Déduction = 30 000 × 4 ÷ (2 × 30) = 2 000 DZD.
+    - Salaire brut = 30 000 − 2 000 = **28 000 DZD**.
+  - Avances perçues au cours du mois : 2 000 DZD + 3 000 DZD = 5 000 DZD.
+  - Montant net restant à payer lors du règlement = 28 000 − 5 000 = **23 000 DZD**.
+  - Si l'ouvrier n'a qu'une seule demi-journée d'absence (1 demi-journée = 0,5 jour) : déduction = 30 000 × 1 ÷ 60 = 500 DZD → brut = **29 500 DZD**.
+  - Sous politique `calendar_days` en février 2027 (28 jours) pour un salaire de 28 000 DZD et 1 jour d'absence (2 demi-journées) :
+    - Déduction = 28 000 × 2 ÷ (2 × 28) = 1 000 DZD → brut = **27 000 DZD**.
+
+### 2. Clôture et réouverture du mois (`payroll_months`)
+
+- **Clôture mensuelle (`closeMonth`) :** pour chaque ouvrier mensualisé, la clôture capture les absences, le salaire de base, le brut, les avances ciblées et le net à payer dans la table `payroll_months` avec le statut `closed`. Une fois le mois clôturé, la feuille de présence et les avances ciblant ce mois deviennent strictement en lecture seule (gelées). Les paiements de salaire ciblant ce mois sont alors autorisés.
+- **Réouverture (`reopenMonth`) :** en cas d'erreur ou d'omission, un mois clôturé peut être rouvert par un utilisateur disposant de la permission `wages.record`, avec saisie obligatoire d'un motif textuel consigné dans le journal d'audit. Le statut passe à `reopened`. Les corrections de présence ou d'avances peuvent être apportées, et la clôture suivante recalculera intégralement les montants.
+
+### 3. Avances, paiements et contre-passation
+
+- **Avances (`advance`) :** versées avant ou pendant la période de travail, rattachées à un mois ouvert pour les mensualisés, et déduites lors de la clôture du mois.
+- **Paiements (`payment`) :** règlements intervenant après clôture pour solder le net dû du mois.
+- **Solde dû à l'ouvrier :** `solde = Σ nets des mois clôturés − Σ paiements non contre-passés`.
+- **Immutabilité et contre-passation (`reversal`) :** les écritures financières de `wage_payments` ne sont jamais modifiées ni supprimées physiquement. Toute correction s'effectue par l'émission d'une écriture d'inversion (`reverses_id` unique pointant sur l'écriture initiale, montant identique et motif obligatoire). Une avance contre-passée cesse immédiatement d'être déduite du net du mois ; un paiement contre-passé rétablit immédiatement le solde dû.
+
+### 4. Rémunération au rendement ou à la pièce (Phase 3b-2)
+
+Pour les ouvriers rémunérés au rendement, le calcul s'appuie sur les saisies de travail validées selon les règles de rémunération configurées :
+
 ```
 Salaire dû = quantité (selon la base, produite ou acceptée) × tarif
            + prime de dépassement d’objectif (le cas échéant)
@@ -104,3 +155,4 @@ Les taux de perte historiques sont calculés comme la moyenne des lots clôturé
 | `production.base_unit_of_output` | Unité de référence de la production dans les rapports |
 | `wages.pay_period` | Périodicité du paiement des salaires |
 | `wages.require_supervisor_approval` | Validation du superviseur avant calcul du salaire |
+| `wages.daily_rate_divisor` | Diviseur de calcul du taux journalier pour les salaires mensuels (`fixed_30` ou `calendar_days`) |

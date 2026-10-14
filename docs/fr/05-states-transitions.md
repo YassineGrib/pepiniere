@@ -71,6 +71,42 @@ stateDiagram-v2
 | `posted` validé | Opération de remplissage ou de semis immédiatement validée lors de la saisie, avec émission du groupe de mouvements de stock `production_out` (consommation des sachets et substrat, ou graines). |
 | `cancelled` annulé | Opération contre-passée avec motif textuel obligatoire (`cancel_reason`). Génère un groupe de mouvements d'inversion (`reversal_group_id`) et réajuste immédiatement les compteurs du lot (`filledGood`, `filledDamaged`, `sown`, `resown`). Refusé si le stock est indisponible. |
 
+## Clôture mensuelle et paiements des salaires
+
+### 1. Cycle de vie du mois de paie (Payroll Month)
+
+Chaque mois civil possède son propre cycle de paie pour les ouvriers mensualisés (`monthly`). Avant la clôture, le mois est implicitement ouvert : les pointages de présence quotidienne sont enregistrés et les avances peuvent être saisies en ciblant ce mois. La clôture fige les montants dans `payroll_months`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> open : Début du mois (pointage présences et saisie avances)
+  open --> closed : Clôture du mois (wages.record)
+  closed --> reopened : Réouverture avec motif (wages.record)
+  reopened --> closed : Re-clôture après corrections (wages.record)
+```
+
+| État | Signification |
+|---|---|
+| `open` ouvert | État opérationnel normal avant clôture. La feuille de présence quotidienne est modifiable et des avances peuvent être enregistrées en ciblant ce mois. Aucun enregistrement dans `payroll_months` (ou statut `reopened`). |
+| `closed` clôturé | Le mois est clôturé (`closeMonth`) avec calcul atomique : brut = salaire mensuel − absences (en demi-journées), avances = somme des avances ciblées non contre-passées, net = brut − avances. L'enregistrement `payroll_months` est créé ou mis à jour au statut `closed`. La feuille de présence et les avances du mois sont gelées (lecture seule). Les paiements du solde net sont autorisés. |
+| `reopened` rouvert | Le mois a été déverrouillé (`reopenMonth`) par un utilisateur habilité avec saisie d'un motif obligatoire tracé en audit. Les présences et avances redeviennent modifiables pour rectification. Le mois doit être re-clôturé pour figer les nouveaux montants. |
+
+### 2. Cycle des avances, paiements et contre-passations (Wage Payments)
+
+Les écritures financières de salaires (`wage_payments`) sont strictement append-only et ne font l'objet d'aucune suppression directe :
+
+```mermaid
+stateDiagram-v2
+  [*] --> active : Enregistrement avance ou paiement (wages.record)
+  active --> reversed : Contre-passation avec motif (wages.record)
+  reversed --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `active` actif | Écriture financière créée et prise en compte dans les calculs : une avance diminue le net du mois ouvert lors de la clôture ; un paiement diminue le solde dû sur un mois clôturé. |
+| `reversed` contre-passé | L'écriture a fait l'objet d'une contre-passation (`reversePayment`) créant une ligne d'inversion référençant `reverses_id` avec motif obligatoire. L'écriture d'origine n'est plus prise en compte dans les calculs de net ou de solde. Une écriture ne peut être contre-passée qu'une seule fois. |
+
 ## Commande de vente
 
 ```mermaid
@@ -123,5 +159,10 @@ stateDiagram-v2
 | Lot | in_production/growing → cancelled | Motif obligatoire ; contre-passe atomiquement toutes les opérations de remplissage et de semis | `batch.approve` |
 | Opération | création → posted | Remplissage : bons ou abîmés > 0, stock disponible. Semis : sachets semés ≤ remplis disponibles (exempté si ressemis), lot de graines valide | `batch.create` |
 | Opération | posted → cancelled | Motif obligatoire ; contre-passe le groupe de mouvements de stock ; recalcule les totaux du lot | `batch.create` |
+| Mois de paie | open → closed | Fin de période ; calcul du brut depuis les présences, déduction des avances ciblées et gel dans `payroll_months` | `wages.record` |
+| Mois de paie | closed → reopened | Motif textuel obligatoire consigné dans le journal d'audit ; déverrouille présences et avances pour rectification | `wages.record` |
+| Mois de paie | reopened → closed | Recalcul complet de la paie après corrections et nouveau gel | `wages.record` |
+| Avance / Paiement | création → active | Ouvrier actif ; montant DZD > 0 ; avance sur mois ouvert, paiement sur mois clôturé | `wages.record` |
+| Avance / Paiement | active → reversed | Écriture non encore inversée ; motif obligatoire ; crée la ligne opposée liée à `reverses_id` | `wages.record` |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |

@@ -21,7 +21,7 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Entretien (Phase 4) | Calendrier d’entretien | Tâches dues et en retard, saisie de l’exécution | `components/calendar/*` |
 | Qualité (Phase 4) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
 | Stock | Soldes des matières, lots, journal des mouvements, inventaires, achats (liste, éditeur, dialogue de réception, historique avec annulation), catalogue des fournisseurs | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*` (balances, lots, movements, counts), `components/purchasing/*` (purchases-table, purchase-editor, receive-dialog) |
-| Main-d’œuvre (Phase 3b) | Ouvriers, saisies de travail et salaires | Données, type, état des salaires | `components/team/*`, `leads/leads-table.tsx` |
+| Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et historique des conditions de rémunération, pointage journalier, clôture et déductions, gestion financière sans suppression | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
@@ -142,6 +142,55 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
 - Consultation complète de la campagne : en-tête avec statuts et approbateurs, tableau comparatif des matières consommées (quantités attendues vs réelles), et lot généré en sortie.
 - Coût de revient unitaire calculé (en micro-centimes) et valeur totale produite, visibles uniquement avec permission financière (`stock.receive` ou `reports.view.finance`).
 - Action « Annuler la campagne » (`Cancel run`) : dialogue modal exigeant un motif écrit obligatoire. Contre-passe les mouvements de stock associés (sortie du produit fini puis réintégration des intrants). L'action est strictement refusée si le produit fini a déjà été consommé en aval par des opérations de remplissage.
+
+## Détail du groupe Main-d’œuvre
+
+Le menu **Main-d’œuvre** (ou **Ouvriers**) regroupe la gestion complète du personnel, le suivi des présences quotidiennes, la clôture mensuelle des salaires et le journal des avances et paiements. Il est accessible aux utilisateurs possédant la permission `wages.record` ou `wages.view` (groupe de navigation `nav.groups.workers`) :
+
+### 1. Liste des ouvriers (`/workers`)
+- **Vue d'ensemble :** tableau paginé répertoriant tous les ouvriers de la pépinière avec filtres par statut actif/inactif, type de rémunération en cours (`monthly`, `contract`, `piece`) et recherche textuelle par nom.
+- **Colonnes :** nom de l'ouvrier, type de rémunération actif à la date du jour, salaire mensuel actuel (affiché uniquement si l'utilisateur possède `wages.view`, masqué sinon), solde net dû (`balance`, soumis à `wages.view`), et badge de statut actif/inactif.
+- **Panneau latéral de création/modification (`worker-sheet`) :**
+  - Informations générales : nom (obligatoire, unique insensible à la casse par locataire, max 120 caractères), numéro de téléphone (max 40 caractères), notes libres (max 500 caractères), et statut actif/inactif.
+  - Historique des conditions de rémunération (`employee_pay_terms`) : tableau chronologique des conditions passées et futures, avec formulaire d'ajout d'une nouvelle condition (type de rémunération, salaire mensuel en DZD obligatoire pour `monthly`, et date de prise d'effet `effective_from`).
+  - Requiert la permission `wages.record`.
+
+### 2. Feuille de présence quotidienne (`/workers/attendance`)
+- **Pointage journalier :** sélecteur de date (initialisé par défaut à la date du jour) et tableau des ouvriers dont les conditions actives à cette date sont de type `monthly` (les ouvriers sous contrat ou au rendement n'y figurent pas).
+- **Statut de présence à trois états :** pour chaque ouvrier mensualisé, un sélecteur à boutons bascule permet d'indiquer :
+  - **Présent (`present`) :** journée normale travaillée (0 demi-journée d'absence).
+  - **Absent (`absent`) :** journée entière d'absence (comptabilisée pour 2 demi-journées d'absence).
+  - **Demi-journée (`half_absent`) :** demi-journée d'absence (1 demi-journée d'absence).
+- **Enregistrement et gel :** bouton « Enregistrer » (`Save`) sauvegardant les pointages dans la table `attendance`.
+- **Protection du mois clôturé :** si la date sélectionnée appartient à un mois dont la paie a été clôturée (`payroll_months.status = 'closed'`), la feuille bascule automatiquement en lecture seule avec un bandeau d'avertissement explicite interdisant toute modification (`errors.wages.monthClosed`).
+
+### 3. Clôture mensuelle (`/workers/payroll`)
+- **Sélecteur de période :** sélection du mois au format `YYYY-MM`.
+- **Tableau de paie :** pour chaque ouvrier mensualisé actif au dernier jour du mois :
+  - Jours d'absence issus de la feuille de présence (affichés en jours et demi-jours, par exemple "1,5", et éditables directement pour ajustement avant clôture).
+  - Salaire mensuel contractuel de référence (issu des conditions en vigueur au dernier jour du mois).
+  - Salaire brut calculé selon la formule : `brut = salaire − round(salaire × demi_journées ÷ (2 × diviseur))`.
+  - Total des avances non contre-passées ciblées sur ce mois (`advances`).
+  - Montant net à payer (`net = brut − avances`).
+  - Les colonnes de salaire, brut, avances et net ne sont visibles que pour les porteurs de la permission `wages.view`.
+- **Action « Clôturer le mois » (`Close month`) :** dialogue modal de confirmation récapitulant les totaux. La validation fige atomiquement les montants dans `payroll_months` au statut `closed`, verrouillant la feuille de présence et les avances du mois. Requiert `wages.record`.
+- **Actions sur un mois clôturé :**
+  - **« Rouvrir » (`Reopen`) :** action par ouvrier ou globale exigeant un motif écrit obligatoire consigné en audit, passant le statut à `reopened` et déverrouillant les données pour correction.
+  - **« Payer le net » (`Pay net`) :** bouton ouvrant directement le dialogue d'enregistrement d'un paiement, pré-rempli avec l'ouvrier, le montant net restant dû et le ciblage du mois.
+
+### 4. Avances et paiements (`/workers/payments`)
+- **Historique financier :** tableau chronologique complet de toutes les opérations financières liées à la main-d'œuvre, avec filtres par ouvrier, par nature (`advance` ou `payment`), par mode de règlement (`cash`, `bank`, `other`) et par période de dates.
+- **Colonnes :** date du versement (`pay_date`), ouvrier, badge de nature (Avance ou Paiement), montant en DZD (masqué sans `wages.view`), mode de règlement, cible (mois 'YYYY-MM', contrat ou pièce), notes, et statut actif ou contre-passé.
+- **Dialogue « Nouvelle avance » (`add-advance-dialog`) :** sélection de l'ouvrier actif, date, montant en DZD (> 0), mode de règlement, ciblage (mois 'YYYY-MM' pour les mensualisés) et note optionnelle. Une avance ne peut cibler qu'un mois encore ouvert.
+- **Dialogue « Nouveau paiement » (`add-payment-dialog`) :** sélection de l'ouvrier actif, date, montant en DZD (> 0), mode de règlement, ciblage du mois clôturé et note optionnelle. Tout paiement ciblant un mois non encore clôturé est strictement refusé (`errors.wages.monthNotClosed`).
+- **Action de contre-passation (`Reverse`) :** bouton sur chaque ligne financière active ouvrant un dialogue de confirmation avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Génère une écriture inverse liée à `reverses_id` et réajuste immédiatement le solde dû et les calculs de clôture.
+
+### 5. Fiche détaillée de l'ouvrier (`/workers/$id`)
+- **En-tête :** identité, coordonnées, type de rémunération actif et badge de statut.
+- **Solde total dû (`balance`) :** encadré financier visible uniquement avec `wages.view`, affichant la somme des montants nets des mois clôturés diminuée de l'ensemble des paiements validés non contre-passés.
+- **Onglet « Conditions de rémunération » :** tableau historique complet des conditions contractuelles (`employee_pay_terms`) avec date d'effet, type et salaire associé.
+- **Onglet « Mois de paie » :** récapitulatif de tous les mois de paie de l'ouvrier avec statut (`closed` / `reopened`), absences, salaire de base, brut, avances déduites, net, montants déjà payés et reliquat.
+- **Onglet « Avances et paiements » :** historique chronologique des versements reçus par l'ouvrier avec badge de statut (actif ou contre-passé).
 
 ## Paramètres
 

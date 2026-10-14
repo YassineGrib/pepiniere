@@ -9,10 +9,10 @@ lang: ar
 
 - **قاعدة البيانات:** PostgreSQL، والمخطط معرّف في `packages/db` باستخدام Drizzle.
 - **تعدد المستأجرين:** يحمل كل جدول تشغيلي الحقل `tenant_id uuid not null` وهو محمي بسياسة أمان على مستوى السطر RLS (`tenant_isolation`). كما يحمل كل جدول حقلي `created_at` و`created_by`.
-- **الكميات:** `numeric(14,3)` بوحدات الأساس: الكتلة بالغرام (g)، الحجم بالمليلتر (ml)، والعدد بالقطعة (unit). يدخل التراب بالكيلوغرام أو الطن ويُخزن بالغرام (2,500 كغ = 2,500,000 غ = 2.5 طن)، مما يتفادى الأخطاء العشرية.
-- **تكاليف الوحدة:** `numeric(18,6)` بسنتيم الدينار الجزائري لكل وحدة أساس. هذا المقياس ضروري للمواد الثقيلة ذات التكلفة المنخفضة: على سبيل المثال 5,000 دج/طن تعادل 500,000 سنتيم / 1,000,000 غ = 0.5 سنتيم/غ (أي `0.500000`). التخزين بالسنتيم الصحيح يتلف الدقة عند الاستهلاك الصغير.
+- **الكميات:** `numeric(14,3)` بوحدات الأساس: الكتلة بالغرام (g)، الحجم بالمليلتر (ml)، والعدد بالقطعة (unit). يدخل التراب بالكيلوغرام أو الطن ويُخزن بالغرام (2 500 كغ = 2 500 000 غ = 2,5 طن)، مما يتفادى الأخطاء العشرية.
+- **تكاليف الوحدة:** `numeric(18,6)` بسنتيم الدينار الجزائري لكل وحدة أساس. هذا المقياس ضروري للمواد الثقيلة ذات التكلفة المنخفضة: على سبيل المثال 5 000 دج/طن تعادل 500 000 سنتيم / 1 000 000 غ = 0,5 سنتيم/غ (أي `0.500000`). التخزين بالسنتيم الصحيح يتلف الدقة عند الاستهلاك الصغير.
 - **القيم والمبالغ:** `bigint` بسنتيم الدينار الجزائري (1 دج = 100 سنتيم). تُحسب قيمة الحركة عبر `roundHalfAwayFromZero(quantite_milli × cout_micro / 10^9)`.
-- **عدم الحذف (append-only):** حركات المخزون والقيود المالية المعتمدة لا تُعدل ولا تُحذف؛ جدول `stock_movements` هو للإلحاق فقط append-only (صلاحيات `INSERT` و`SELECT` فقط لدور `app_user` مع مُشغّل PostgreSQL يمنع `UPDATE` و`DELETE`). أي تصحيح يتم عبر حركة عكسية (`reversal`). بالمثل، إيصالات استلام المشتريات (`purchase_receipts`) وتشغيلات الإنتاج (`production_runs`) وعمليات الدفعات (`batch_operations`) لا تُحذف أبدًا بل تُعكس.
+- **عدم الحذف (append-only):** حركات المخزون والقيود المالية المعتمدة لا تُعدل ولا تُحذف؛ جدول `stock_movements` هو للإلحاق فقط append-only (صلاحيات `INSERT` و`SELECT` فقط لدور `app_user` مع مُشغّل PostgreSQL يمنع `UPDATE` و`DELETE`). أي تصحيح يتم عبر حركة عكسية (`reversal`). بالمثل، إيصالات استلام المشتريات (`purchase_receipts`) وتشغيلات الإنتاج (`production_runs`) وعمليات الدفعات (`batch_operations`) لا تُحذف أبدًا بل تُعكس. والأمر عينه ينطبق على تسبيقات ومدفوعات العمال (`wage_payments`)، فهي للإلحاق فقط (محمية بسياسات RLS لـ `SELECT` و`INSERT`) وكل تصحيح فيها يتم عبر قيد عكسي (`reverses_id`).
 - **الترقيم التسلسلي:** ينشئ جدول `tenant_counters (tenant_id, key, year, next_value)` السلاسل السنوية بقفل ذري للسطر `FOR UPDATE`:
   - أوامر الشراء: المفتاح `purchase`، بصيغة `numbering.purchase_format` (مثل `ACH-{YYYY}-{#####}`).
   - دفعات الإنتاج: المفتاح `batch`، بصيغة `numbering.batch_format` (الافتراضي `NUR-{YYYY}-{#####}`).
@@ -97,6 +97,12 @@ erDiagram
   SALES_ORDERS ||--o{ DELIVERIES : fulfilled_by
   DELIVERIES ||--o{ DELIVERY_ITEMS : contains
   SALES_ITEMS ||--o{ DELIVERY_ITEMS : delivered_as
+
+  EMPLOYEES ||--o{ EMPLOYEE_PAY_TERMS : has_terms
+  EMPLOYEES ||--o{ ATTENDANCE : logs
+  EMPLOYEES ||--o{ PAYROLL_MONTHS : closes
+  EMPLOYEES ||--o{ WAGE_PAYMENTS : receives
+  WAGE_PAYMENTS ||--o| WAGE_PAYMENTS : reverses
 ```
 
 ## جداول المنصة والاستبيان
@@ -156,9 +162,12 @@ erDiagram
 | | `production_run_inputs` | بنود المواد المستهلكة في التشغيلات. id, tenant_id, run_id (مفتاح أجنبي production_runs متسلسل), position (ترتيب العرض), material_id (مفتاح أجنبي materials), location_id (مفتاح أجنبي stock_locations), lot_id (مفتاح أجنبي material_lots، إذا كان null يُصرف بـ FIFO), qty (الكمية الفعلية numeric(14,3)), expected_qty (الكمية النظرية المحسوبة للخلطة), created_at, created_by |
 | | `production_batches` | دفعات إنتاج الشتلات. id, tenant_id, number (صيغة numbering.batch_format، الافتراضي NUR-{YYYY}-{#####}، المفتاح batch في tenant_counters، فريد للمستأجر), species_id (مفتاح أجنبي tree_species), sachet_type_id (مفتاح أجنبي sachet_types), recipe_id (مفتاح أجنبي soil_recipes للإرشاد), planned_sachets (عدد صحيح موجز > 0), location_id (مفتاح أجنبي stock_locations للحوض أو المظلة), status (draft, planned, in_production, growing, cancelled), expected_ready_date (تاريخ), cancelled_at, cancel_reason, notes, created_at, created_by |
 | | `batch_operations` | عمليات الدفعة (التعبئة والبذر). id, tenant_id, batch_id (مفتاح أجنبي production_batches متسلسل), type (filling, sowing), op_date, status (posted, cancelled), movement_group_id (معرف مجموعة production_out), reversal_group_id (معرف مجموعة حركة العكس), cancel_reason, cancelled_at; التعبئة: good_sachets, damaged_sachets, bag_material_id (مفتاح أجنبي materials), substrate_material_id (مفتاح أجنبي materials), substrate_qty (numeric(14,3)); البذر: seed_lot_id (مفتاح أجنبي material_lots), sachets_sown, seeds_per_sachet, seeds_used, seed_qty (numeric(14,3)), resowing (منطقي، الافتراضي false); notes, created_at, created_by |
-| العمال (المرحلة 3b) | `employees` | id, tenant_id, name (فريد وغير حساس لحالة الأحرف), kind (permanent, seasonal), phone, notes, active, created_at, created_by |
-| | `labor_entries` | employee_id, work_date, task, source_type (run, operation, manual), source_id, qty_produced, qty_accepted, amount, bonus, status (draft, approved, cancelled) |
-| | `wage_payments` | employee_id, pay_date, kind (advance, payment), amount, note, reverses_id |
+| العمال (المرحلة 3b) | `employees` | دليل العمال. id, tenant_id, name (فريد وغير حساس لحالة الأحرف للمستأجر، حتى 120 حرفًا)، phone (حتى 40 حرفًا)، notes (حتى 500 حرف)، active (منطقي، الافتراضي true)، created_at، created_by |
+| | `employee_pay_terms` | سجل شروط الأجور التعاقدية. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، pay_type (فحص: monthly, contract, piece)، monthly_salary (bigint سنتيم دج، إلزامي > 0 إن كان monthly، وإلا null)، effective_from (تاريخ سريان الشروط، مفتاح فريد employee_id + effective_from)، created_at، created_by |
+| | `attendance` | تسجيل الحضور والغياب اليومي للعمال الشهريين. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، date (تاريخ)، status (فحص: present, absent, half_absent)، مفتاح فريد employee_id + date، created_at، created_by |
+| | `payroll_months` | سجل الإغلاق الشهري للأجور. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، month (بصيغة YYYY-MM)، absent_half_days (عدد صحيح، الافتراضي 0)، monthly_salary (bigint سنتيم دج)، gross (bigint سنتيم دج)، advances (bigint سنتيم دج، الافتراضي 0)، net (bigint سنتيم دج)، status (فحص: closed, reopened)، closed_by، closed_at، مفتاح فريد employee_id + month، created_at، created_by |
+| | `wage_payments` | السجل المالي للتسبيقات والمدفوعات (إلحاق فقط). id, tenant_id, employee_id (مفتاح أجنبي `employees`)، pay_date (تاريخ)، kind (فحص: advance, payment)، amount (bigint سنتيم دج، فحص > 0)، method (فحص: cash, bank, other)، target_type (فحص: month, contract, piece)، target_ref (نص: شهر YYYY-MM للعمال الشهريين)، note (حتى 200 حرف)، reverses_id (مفتاح أجنبي فريد يقبل null يشير إلى `wage_payments`، للتصحيح بالعكس)، created_at، created_by |
+| | `labor_entries` | (المرحلة 3b-2 لعمال المردود) employee_id, work_date, task, source_type (run, operation, manual), source_id, qty_produced, qty_accepted, amount, bonus, status (draft, approved, cancelled) |
 | الرعاية والجودة (المرحلة 4) | `care_schedules` | batch_id, program_step_id, due_at, status |
 | | `care_records` | schedule_id, batch_id, performed_at, employee_id, notes |
 | | `quality_checks` | batch_id, method (full/sample), inspected, germinated, healthy, weak, rejected, reasons, checked_by |
@@ -170,7 +179,8 @@ erDiagram
 
 ## قواعد السلامة
 
-- **التحقق الصارم من الوصول في الخادم:** جميع عمليات الكتابة في المشتريات والمخزون والإنتاج يتم فحصها عبر دوال النطاق وصلاحيات المستأجر (`stock.receive`, `stock.issue`, `stock.adjust`, `batch.create`, `batch.approve`).
-- **القفل التشاؤمي الذري:** كل انتقال للحالة أو تعديل (في المشتريات، والتشغيلات، ودفعات الإنتاج، والاستلامات) يقفل السطر المعني باستخدام `SELECT ... FOR UPDATE` في بداية المعاملة، لمنع التعارض وحالات عدم الاتساق.
-- **العكس حصرًا من الوثيقة المصدرية:** حركات المخزون المرتبطة بالمشتريات (`purchase_receipt`) أو الإنتاج (`production_run`, `batch_operation`) محمية من العكس المباشر في سجل المخزون؛ وإلغاؤها يجب أن ينطلق إلزاميًا من إجراء الإلغاء في الوثيقة المصدرية الأصلية.
+- **التحقق الصارم من الوصول في الخادم:** جميع عمليات الكتابة في المشتريات والمخزون والإنتاج والعمالة يتم فحصها عبر دوال النطاق وصلاحيات المستأجر (`stock.receive`, `stock.issue`, `stock.adjust`, `batch.create`, `batch.approve`, `wages.record`).
+- **القفل التشاؤمي الذري:** كل انتقال للحالة أو تعديل (في المشتريات، والتشغيلات، ودفعات الإنتاج، والاستلامات، والإغلاق الشهري للأجور) يقفل السطر المعني باستخدام `SELECT ... FOR UPDATE` في بداية المعاملة، لمنع التعارض وحالات عدم الاتساق.
+- **العكس حصرًا من الوثيقة المصدرية وثبات القيود:** حركات المخزون المرتبطة بالمشتريات (`purchase_receipt`) أو الإنتاج (`production_run`, `batch_operation`) محمية من العكس المباشر في سجل المخزون؛ وإلغاؤها يجب أن ينطلق إلزاميًا من إجراء الإلغاء في الوثيقة المصدرية الأصلية. والقيود المالية للأجور (`wage_payments`) هي للإلحاق فقط (مقتصرة على `SELECT` و`INSERT`) ولا تُحذف فيزيائيًا، ويتم أي تصحيح عبر العكس (`reverses_id`).
+- **سرية المبالغ المالية للأجور:** الرواتب التعاقدية، ومبالغ التسبيقات والمدفوعات، وصافي الأجور في الإغلاق الشهري، والأرصدة المستحقة للعمال مشروطة بامتلاك صلاحية `wages.view`؛ وبدونها تُحجب هذه الحقول وتُستبعد من استجابة الخادم.
 - **عزل المستأجرين:** مضمون فيزيائيًا على مستوى PostgreSQL عبر سياسات أمان الأسطر (RLS) لكل جدول باستخدام `tenant_id`.
