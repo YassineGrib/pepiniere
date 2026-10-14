@@ -3,15 +3,22 @@ import {
   ArrowLeftRight,
   BarChart3,
   Boxes,
+  Calculator,
+  CalendarCheck,
   CalendarDays,
   ClipboardCheck,
+  ClipboardList,
+  FileSignature,
+  Layers,
   LayoutDashboard,
   type LucideIcon,
   Settings,
   ShoppingCart,
+  Sprout,
   Tags,
   Truck,
   Users,
+  Wallet,
 } from "lucide-react"
 
 import type { MessageKey } from "@workspace/i18n"
@@ -84,6 +91,68 @@ export const navigation: readonly NavGroup[] = [
         url: "/stock/suppliers",
         icon: Truck,
         anyPermission: ["stock.receive", "stock.issue", "stock.adjust", "reports.view.stock"],
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.production",
+    anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+    items: [
+      {
+        title: "nav.productionBatches",
+        url: "/production/batches",
+        icon: Sprout,
+        anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+      },
+      {
+        title: "nav.productionRuns",
+        url: "/production/runs",
+        icon: Layers,
+        anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.workers",
+    anyPermission: ["wages.record", "wages.view"],
+    items: [
+      {
+        title: "nav.workers",
+        url: "/workers",
+        icon: Users,
+        anyPermission: ["wages.record", "wages.view"],
+      },
+      {
+        title: "nav.workersAttendance",
+        url: "/workers/attendance",
+        icon: CalendarCheck,
+        anyPermission: ["wages.record", "wages.view"],
+      },
+      {
+        title: "nav.workersPayroll",
+        url: "/workers/payroll",
+        icon: Calculator,
+        anyPermission: ["wages.record", "wages.view"],
+      },
+      {
+        title: "nav.workersPayments",
+        url: "/workers/payments",
+        icon: Wallet,
+        anyPermission: ["wages.record", "wages.view"],
+      },
+      {
+        title: "nav.workersContracts",
+        url: "/workers/contracts",
+        icon: FileSignature,
+        anyPermission: ["wages.record", "wages.view"],
+      },
+      {
+        title: "nav.workersLabor",
+        url: "/workers/labor",
+        icon: ClipboardList,
+        anyPermission: ["wages.record", "wages.view"],
       },
     ],
   },

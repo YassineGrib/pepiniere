@@ -39,6 +39,38 @@ describe("translator", () => {
       }
     }
   })
+
+  test("translates production labor keys in ar and fr", () => {
+    const tFr = createTranslator("fr")
+    const tAr = createTranslator("ar")
+
+    expect(tFr("production.batches.labor.title")).toBe("Main-d'œuvre liée")
+    expect(tAr("production.batches.labor.title")).toBe("العمالة المرتبطة")
+
+    expect(tFr("production.runs.mixing.laborApprovalHint")).toBe("Le travail sera validé avec le cycle.")
+    expect(tAr("production.runs.mixing.laborApprovalHint")).toBe("سيتم اعتماد العمل المسجل تلقائيًا عند الموافقة على الدورة.")
+
+    expect(tFr("production.runs.cancelDialog.approvedLaborWarning", { count: 3 })).toBe(
+      "Le travail approuvé lié sera annulé (3 saisies)"
+    )
+    expect(tAr("production.runs.cancelDialog.approvedLaborWarning", { count: 3 })).toBe(
+      "سيتم إلغاء العمل المعتمد المرتبط بهذه الدورة (3 سجل)"
+    )
+
+    expect(tFr("production.batches.cancelDialog.approvedLaborWarning", { count: 2 })).toBe(
+      "Le travail approuvé lié sera annulé (2 saisies)"
+    )
+    expect(tAr("production.batches.cancelDialog.approvedLaborWarning", { count: 2 })).toBe(
+      "سيتم إلغاء العمل المعتمد المرتبط بهذه الدفعة (2 سجل)"
+    )
+
+    expect(tFr("production.batches.cancelOpDialog.approvedLaborWarning", { count: 1 })).toBe(
+      "Le travail approuvé lié sera annulé (1 saisies)"
+    )
+    expect(tAr("production.batches.cancelOpDialog.approvedLaborWarning", { count: 1 })).toBe(
+      "سيتم إلغاء العمل المعتمد المرتبط بهذه العملية (1 سجل)"
+    )
+  })
 })
 
 describe("locale", () => {

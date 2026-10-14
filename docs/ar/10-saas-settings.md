@@ -48,6 +48,7 @@ lang: ar
 | `production.base_unit_of_output` | `healthy_seedling` \| `sown_sachet` \| `ready_seedling` | الوحدة المرجعية للإنتاج |
 | `wages.pay_period` | `weekly` \| `daily` \| `monthly` | فترة صرف الأجور |
 | `wages.require_supervisor_approval` | `true` \| `false` | اعتماد المشرف قبل احتساب الأجر |
+| `wages.daily_rate_divisor` | `fixed_30` \| `calendar_days` | قاسم احتساب الأجر اليومي للرواتب الشهرية (30 يومًا ثابتة افتراضيًا، أو عدد الأيام التقويمية الفعلية للشهر) |
 | `quality.count_method` | `full` \| `sample` (+ نسبة العيّنة) | طريقة عدّ الإنبات والجودة |
 | `sales.reserve_on` | `confirmation` \| `manual` | متى تُحجز الشتلات |
 | `sales.returns_go_to` | `quality_review` \| `stock` | مسار الشتلات المرتجعة |

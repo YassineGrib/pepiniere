@@ -55,6 +55,8 @@ export const POLICY_DEFINITIONS = {
   "production.base_unit_of_output": oneOf("healthy_seedling", "sown_sachet", "ready_seedling"),
   "wages.pay_period": oneOf("weekly", "daily", "monthly"),
   "wages.require_supervisor_approval": boolean(true),
+  "wages.daily_rate_divisor": oneOf("fixed_30", "calendar_days"),
+
   "quality.count_method": countMethod,
   "sales.reserve_on": oneOf("confirmation", "manual"),
   "sales.returns_go_to": oneOf("quality_review", "stock"),

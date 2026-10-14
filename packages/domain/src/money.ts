@@ -12,20 +12,25 @@ export function parseDZD(input: string): bigint {
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"))
 }
 
+const NUMBER_FORMATTER = new Intl.NumberFormat("fr-DZ", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+const CURRENCY_LABELS = {
+  "ar-DZ": "د.ج",
+  "fr-DZ": "DA",
+} as const
+
 export function formatDZD(centimes: bigint, locale: "ar-DZ" | "fr-DZ") {
   const negative = centimes < 0n
   const abs = negative ? -centimes : centimes
   const whole = abs / 100n
   const fraction = Number(abs % 100n) / 100
-  const formatter = new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: "DZD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
   // Format whole dinars as bigint (exact) and splice in the 2-digit fraction.
-  const parts = formatter.formatToParts(whole)
-  const decimal = formatter.formatToParts(fraction).find((p) => p.type === "fraction")?.value ?? "00"
-  const text = parts.map((p) => (p.type === "fraction" ? decimal : p.value)).join("")
+  const parts = NUMBER_FORMATTER.formatToParts(whole)
+  const decimal = NUMBER_FORMATTER.formatToParts(fraction).find((p) => p.type === "fraction")?.value ?? "00"
+  const numberText = parts.map((p) => (p.type === "fraction" ? decimal : p.value)).join("")
+  const text = `${numberText}\u00A0${CURRENCY_LABELS[locale]}`
   return negative ? `-${text}` : text
 }

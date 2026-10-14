@@ -5,15 +5,23 @@ lang: ar
 
 # نموذج البيانات
 
-## اصطلاحات التخزين
+## اتفاقيات التخزين
 
-- **قاعدة البيانات:** PostgreSQL، المخطط معرَّف في `packages/db` عبر Drizzle.
-- **تعدد المستأجرين:** كل جدول أعمال يحمل `tenant_id uuid not null` ومحمي بسياسة RLS (`tenant_isolation`). كل جدول يحمل أيضًا `created_at` و`created_by`.
-- **الكميات:** `numeric(14,3)` بوحدات أساسية: الكتلة بالغرام (g)، الحجم بالمليلتر (ml)، العدد بالقطعة (unit). التراب يُدخل بالكغ أو الطن ويُخزَّن بالغرام (2,500 كغ = 2,500,000 g = 2.5 طن)، وهذا يتجنب الأرقام العشرية غير الدقيقة.
-- **تكلفة الوحدة:** `numeric(18,6)` بالسنتيم من الدينار الجزائري لكل وحدة أساسية. هذا المقياس ضروري للمواد السائبة منخفضة التكلفة: على سبيل المثال، 5,000 دج/طن تعادل 500,000 سنتيم / 1,000,000 غ = 0.5 سنتيم/غ (أي `0.500000`). التخزين بالسنتيم الصحيح كان سيتلف الدقة المالية عند الصرف بكميات صغيرة.
-- **القيم والمبالغ:** `bigint` بالسنتيم من الدينار الجزائري (1 دج = 100 سنتيم). تُحسب قيمة الحركة بالمعادلة `roundHalfAwayFromZero(quantite_milli × cout_micro / 10^9)`.
-- **عدم الحذف (إلحاق فقط append-only):** الحركات المخزنية والقيود المالية المعتمدة لا تُعدَّل ولا تُحذف؛ جدول `stock_movements` مخصص للإلحاق فقط (صلاحيات مقتصرة على `INSERT` و`SELECT` للمستخدم `app_user`، مع مُشغّل قاعدة بيانات يرفض `UPDATE` و`DELETE`). كل تصحيح يمر بحركة إلغاء عكسية (`reversal`). وبالمثل، إيصالات استلام المشتريات (`purchase_receipts`) لا تُحذف أبدًا بل تُعكس عبر `reversed_at` و`reversal_group_id`.
-- **الترقيم التسلسلي:** الجدول `tenant_counters (tenant_id, key, year, next_value)` يولّد الأرقام التسلسلية السنوية (أرقام الدفعات `NUR-{YYYY}-{#####}`، أوامر الشراء `ACH-{YYYY}-{#####}`، البيع والتسليم) مع قفل أسطر ذري `FOR UPDATE`. يُمنح رقم أمر الشراء فور إنشائه (بما في ذلك المسودة)، وتُقبل الفجوات في التسلسل عند إلغاء المسودات.
+- **قاعدة البيانات:** PostgreSQL، والمخطط معرّف في `packages/db` باستخدام Drizzle.
+- **تعدد المستأجرين:** يحمل كل جدول تشغيلي الحقل `tenant_id uuid not null` وهو محمي بسياسة أمان على مستوى السطر RLS (`tenant_isolation`). كما يحمل كل جدول حقلي `created_at` و`created_by`.
+- **الكميات:** `numeric(14,3)` بوحدات الأساس: الكتلة بالغرام (g)، الحجم بالمليلتر (ml)، والعدد بالقطعة (unit). يدخل التراب بالكيلوغرام أو الطن ويُخزن بالغرام (2 500 كغ = 2 500 000 غ = 2,5 طن)، مما يتفادى الأخطاء العشرية.
+- **تكاليف الوحدة:** `numeric(18,6)` بسنتيم الدينار الجزائري لكل وحدة أساس. هذا المقياس ضروري للمواد الثقيلة ذات التكلفة المنخفضة: على سبيل المثال 5 000 دج/طن تعادل 500 000 سنتيم / 1 000 000 غ = 0,5 سنتيم/غ (أي `0.500000`). التخزين بالسنتيم الصحيح يتلف الدقة عند الاستهلاك الصغير.
+- **القيم والمبالغ:** `bigint` بسنتيم الدينار الجزائري (1 دج = 100 سنتيم). تُحسب قيمة الحركة عبر `roundHalfAwayFromZero(quantite_milli × cout_micro / 10^9)`.
+- **عدم الحذف (append-only):** حركات المخزون والقيود المالية المعتمدة لا تُعدل ولا تُحذف؛ جدول `stock_movements` هو للإلحاق فقط append-only (صلاحيات `INSERT` و`SELECT` فقط لدور `app_user` مع مُشغّل PostgreSQL يمنع `UPDATE` و`DELETE`). أي تصحيح يتم عبر حركة عكسية (`reversal`). بالمثل، إيصالات استلام المشتريات (`purchase_receipts`) وتشغيلات الإنتاج (`production_runs`) وعمليات الدفعات (`batch_operations`) لا تُحذف أبدًا بل تُعكس. والأمر عينه ينطبق على تسبيقات ومدفوعات العمال (`wage_payments`)، فهي للإلحاق فقط (محمية بسياسات RLS لـ `SELECT` و`INSERT`) وكل تصحيح فيها يتم عبر قيد عكسي (`reverses_id`). أما عقود العمل بالمهمة (`wage_contracts`) وإدخالات العمل (`labor_entries`) فتتبع دورات حالات محكومة دون حذف فيزيائي بمجرد ارتباطها بمدفوعات أو عمليات إنتاجية.
+- **الترقيم التسلسلي:** ينشئ جدول `tenant_counters (tenant_id, key, year, next_value)` السلاسل السنوية بقفل ذري للسطر `FOR UPDATE`:
+  - أوامر الشراء: المفتاح `purchase`، بصيغة `numbering.purchase_format` (مثل `ACH-{YYYY}-{#####}`).
+  - دفعات الإنتاج: المفتاح `batch`، بصيغة `numbering.batch_format` (الافتراضي `NUR-{YYYY}-{#####}`).
+  - تشغيلات الإنتاج (الغربلة والخلط): المفتاح `run`، بصيغة سنوية ثابتة `RUN-{YYYY}-{#####}`.
+  يُمنح الرقم فور الإنشاء (بما في ذلك المسودة)، مع قبول حدوث فجوات تسلسلية في حال الإلغاء.
+- **أنواع حركات المخزون:** يتعامل سجل `stock_movements` مع الأنواع القياسية (`opening`, `receipt`, `issue`, `transfer_out`, `transfer_in`, `adjustment`, `scrap`, `reversal`) بالإضافة إلى نوعين داخليين مخصصين للإنتاج:
+  - `production_out`: صرف المواد الأولية المستهلكة في تشغيل كتلي (`ref_type = 'production_run'`) أو في عملية دفعة (`ref_type = 'batch_operation'`).
+  - `production_in`: دخول المنتج النهائي الناتج عن تشغيل غربلة أو خلط إلى المخزون (`ref_type = 'production_run'`)، مقيّمًا بتكلفة الوحدة الفعلية المحسوبة.
+  هذان النوعان محميان: يتطلبان صلاحية `batch.create`، ولا يظهران في نموذج الصرف العام للمخزون، ولا يمكن عكسهما مباشرة من سجل المخزون العام (`errors.stock.reverseFromSource`) بل حصرًا من وثيقتهما المصدرية.
 
 ## مخطط العلاقات
 
@@ -55,19 +63,26 @@ erDiagram
   MATERIALS ||--o{ RECIPE_ITEMS : used_in
   TREE_SPECIES ||--o{ SEED_PROFILES : described_by
   TREE_SPECIES ||--o{ QUALITY_CRITERIA : judged_by
-  SACHET_TYPES ||--o{ PRODUCTION_BATCHES : packs
-  TREE_SPECIES ||--o{ PRODUCTION_BATCHES : grows
-  SOIL_RECIPES ||--o{ PRODUCTION_BATCHES : feeds
-  PRODUCTION_BATCHES ||--o{ PRODUCTION_BATCHES : splits_into
 
-  PRODUCTION_BATCHES ||--o{ OPERATIONS : has
-  OPERATIONS ||--o{ OPERATION_MATERIALS : consumes
-  OPERATION_MATERIALS ||--|| STOCK_MOVEMENTS : posts
-  OPERATIONS ||--o{ LABOR_ENTRIES : staffed_by
-  EMPLOYEES ||--o{ LABOR_ENTRIES : performs
-  WAGE_RULES ||--o{ LABOR_ENTRIES : priced_by
-  PRODUCTION_BATCHES ||--o{ SOWING_RECORDS : sown_in
-  MATERIAL_LOTS ||--o{ SOWING_RECORDS : seeds_from
+  PRODUCTION_RUNS ||--o{ PRODUCTION_RUN_INPUTS : consumes
+  SOIL_RECIPES ||--o{ PRODUCTION_RUNS : guides
+  MATERIALS ||--o{ PRODUCTION_RUNS : yields
+  STOCK_LOCATIONS ||--o{ PRODUCTION_RUNS : receives
+  MATERIAL_LOTS ||--o{ PRODUCTION_RUNS : lands_in
+  MATERIALS ||--o{ PRODUCTION_RUN_INPUTS : takes
+  STOCK_LOCATIONS ||--o{ PRODUCTION_RUN_INPUTS : takes_from
+  MATERIAL_LOTS ||--o{ PRODUCTION_RUN_INPUTS : chooses_lot
+  PRODUCTION_RUNS ||--o{ STOCK_MOVEMENTS : posts
+
+  TREE_SPECIES ||--o{ PRODUCTION_BATCHES : grows
+  SACHET_TYPES ||--o{ PRODUCTION_BATCHES : packs
+  SOIL_RECIPES ||--o{ PRODUCTION_BATCHES : references
+  STOCK_LOCATIONS ||--o{ PRODUCTION_BATCHES : placed_in
+  PRODUCTION_BATCHES ||--o{ BATCH_OPERATIONS : undergoes
+  BATCH_OPERATIONS ||--o{ STOCK_MOVEMENTS : posts
+  MATERIALS ||--o{ BATCH_OPERATIONS : consumes_bags
+  MATERIALS ||--o{ BATCH_OPERATIONS : consumes_substrate
+  MATERIAL_LOTS ||--o{ BATCH_OPERATIONS : seeds_from
 
   CARE_PROGRAMS ||--o{ CARE_SCHEDULES : generates
   PRODUCTION_BATCHES ||--o{ CARE_SCHEDULES : scheduled_for
@@ -82,20 +97,32 @@ erDiagram
   SALES_ORDERS ||--o{ DELIVERIES : fulfilled_by
   DELIVERIES ||--o{ DELIVERY_ITEMS : contains
   SALES_ITEMS ||--o{ DELIVERY_ITEMS : delivered_as
+
+  EMPLOYEES ||--o{ EMPLOYEE_PAY_TERMS : has_terms
+  EMPLOYEES ||--o{ ATTENDANCE : logs
+  EMPLOYEES ||--o{ PAYROLL_MONTHS : closes
+  EMPLOYEES ||--o{ WAGE_PAYMENTS : receives
+  WAGE_PAYMENTS ||--o| WAGE_PAYMENTS : reverses
+  EMPLOYEES ||--o{ WAGE_CONTRACTS : signs
+  PRODUCTION_RUNS ||--o{ WAGE_CONTRACTS : links_to
+  PRODUCTION_BATCHES ||--o{ WAGE_CONTRACTS : links_to
+  EMPLOYEES ||--o{ LABOR_ENTRIES : performs
+  PRODUCTION_RUNS ||--o{ LABOR_ENTRIES : logs_labor
+  BATCH_OPERATIONS ||--o{ LABOR_ENTRIES : logs_labor
 ```
 
 ## جداول المنصة والاستبيان
 
-| الجدول | الحقول الأساسية | الوظيفة |
+| الجدول | الحقول الأساسية | الدور |
 |---|---|---|
-| `tenants` (organizations) | id, name, slug, plan, locale | المشتل (المستأجر) |
-| `members` | user_id, tenant_id, role | عضوية المستخدم في المشتل ودوره |
-| `roles` | tenant_id, name, permissions[] | أدوار قابلة للتعديل لكل مشتل |
+| `tenants` (المؤسسات) | id, name, slug, plan, locale | المشتل (المستأجر) |
+| `members` | user_id, tenant_id, role | تبعية المستخدم للمشتل ودوره |
+| `roles` | tenant_id, name, permissions[] | الأدوار القابلة للتعديل لكل مشتل |
 | `plans`, `subscriptions` | name, limits, status | باقات SaaS والاشتراكات |
-| `questionnaire_templates` | version, status (draft/published), title_ar, title_fr | قوالب الاستبيان المُصدَرة |
+| `questionnaire_templates` | version, status (draft/published), title_ar, title_fr | قوالب الاستبيان ذات الإصدارات |
 | `q_sections` | template_id, order, title_ar, title_fr | أقسام الاستبيان |
 | `q_questions` | section_id, key, type, label_ar, label_fr, help_ar/fr, options, unit, required, order, binding | الأسئلة وربطها بالإعدادات |
-| `q_responses` | tenant_id, template_version, question_id, answer (jsonb), applied_to | إجابات المشتل وأين طُبّقت |
+| `q_responses` | tenant_id, template_version, question_id, answer (jsonb), applied_to | إجابات المشتل ومكان تطبيقها |
 | `audit_logs` | user_id, action, entity_type, entity_id, before, after | سجل التدقيق |
 | `attachments` | entity_type, entity_id, file, kind | الصور والمرفقات |
 
@@ -103,19 +130,19 @@ erDiagram
 
 **الكتالوجات** (التفاصيل في [10-saas-settings](10-saas-settings.md)):
 
-| الجدول | الوظيفة |
+| الجدول | الدور |
 |---|---|
 | `sachet_types` | أحجام الساشيات: الأبعاد، السماكة، وزن التعبئة، السعر |
-| `materials` | تعريف المواد وتصنيفها ووحدتها والحد الأدنى للمخزون |
-| `soil_recipes` + `recipe_items` | وصفات الخلط (بإصدارات، غير قابلة للتعديل بعد الاعتماد) |
-| `tree_species` | أنواع الأشجار (اسم عربي/فرنسي، اسم علمي) |
-| `seed_profiles` | بيانات البذور لكل نوع: عدد البذور في الكغ، نسبة الإنبات، البذور لكل ساشي |
+| `materials` | تعريف المواد، الفئة، الوحدة، الحد الأدنى للمخزون |
+| `soil_recipes` + `recipe_items` | وصفات الخلط (مُصدرة ومجمّدة بعد الاعتماد) |
+| `tree_species` | أنواع الأشجار (الاسم بالعربية والفرنسية، والاسم العلمي) |
+| `seed_profiles` | بيانات البذور لكل نوع: بذور/كغ، نسبة الإنبات، بذور/ساشي |
 | `treatment_protocols` | الجرعات المعتمدة للأدوية والأسمدة |
-| `wage_rules` | قاعدة الأجر لكل مهمة |
+| `wage_rules` | قواعد الأجور لكل مهمة |
 | `care_programs` + `care_program_steps` | برامج السقي والتسميد والمعالجة |
-| `quality_criteria` | معايير الجاهزية لكل نوع |
-| `stock_locations` | المستودعات والأكوام والأحواض والبيوت الزراعية |
-| `price_lists` + `price_list_items` | أسعار البيع حسب فئة العميل والنوع |
+| `quality_criteria` | معايير الجاهزية والبيع لكل نوع شجرة |
+| `stock_locations` | المخازن، الأكوام، الأحواض والمظلات |
+| `price_lists` + `price_list_items` | قوائم أسعار البيع حسب شريحة العملاء ونوع الشجرة |
 
 > [!NOTE]
 > كتالوج الموردين (`suppliers`) يُدار مباشرة في قائمة **المخزون** بصلاحية `stock.receive` ولا يدخل ضمن كتالوجات الإعدادات الإدارية.
@@ -127,49 +154,40 @@ erDiagram
 | المجال | الجدول | الحقول الأساسية |
 |---|---|---|
 | المشتريات | `suppliers` | كتالوج الموردين يُدار في المخزون (`writePermission: "stock.receive"`). id, tenant_id, name (فريد للمستأجر وغير حساس لحالة الأحرف), phone, address, notes, active |
-| | `tenant_counters` | tenant_id, key ("purchase", "batch", إلخ), year, next_value (مفتاح فريد tenant_id, key, year). عداد سنوي يُزاد ذريًا بقفل FOR UPDATE |
+| | `tenant_counters` | tenant_id, key ("purchase", "batch", "run"), year, next_value (مفتاح فريد tenant_id, key, year). عداد سنوي يُزاد ذريًا بقفل FOR UPDATE |
 | | `purchases` | id, tenant_id, number (يُمنح عند الإنشاء وفق `numbering.purchase_format` مثل ACH-2026-00001، فريد للمستأجر), supplier_id (مفتاح أجنبي `suppliers`), ordered_at, supplier_invoice_ref (مرجع فاتورة المورد الخارجية ≤ 60 حرفًا), transport_cost (bigint سنتيم دج، الافتراضي 0), status (draft → ordered → partially_received → received / cancelled), closed_short (منطقي للإغلاق المبكر دون تسليم الباقي), notes (≤ 500 حرف), created_at, created_by |
 | | `purchase_items` | id, tenant_id, purchase_id (مفتاح أجنبي `purchases` متسلسل), position (ترتيب العرض), material_id (مفتاح أجنبي `materials`), qty (الكمية المطلوبة numeric(14,3) بوحدة الأساس غ/مل/قطعة، > 0), entry_unit (وحدة الإدخال كغ، طن، لتر، إلخ), unit_price (bigint سنتيم دج لكل وحدة إدخال كما أدخلت), unit_cost (numeric(18,6) ميكرو-سنتيم دج لكل وحدة أساس مشتقة), transport_cost_micro (numeric(18,6) ميكرو-سنتيم دج لكل وحدة أساس، حصة النقل الموزعة والمجمّدة عند الطلب), received_qty (numeric(14,3) بوحدة الأساس، تراكمي الاستلام) |
 | | `purchase_receipts` | id, tenant_id, purchase_id (مفتاح أجنبي `purchases`), received_at (طابع زمني), notes, idempotency_key (نص فريد للمستأجر لمنع التكرار), movement_group_id (معرف مجموعة الحركات في `stock_movements`), reversed_at (طابع زمني للإلغاء), reversal_group_id (معرف مجموعة حركة العكس), reversal_reason (سبب نصي إلزامي ≤ 200 حرف), created_at, created_by |
 | | `purchase_receipt_lines` | id, tenant_id, receipt_id (مفتاح أجنبي `purchase_receipts` متسلسل), purchase_item_id (مفتاح أجنبي `purchase_items`), qty (numeric(14,3) بوحدة الأساس), location_id (مفتاح أجنبي `stock_locations`), lot_id (مفتاح أجنبي `material_lots`), movement_id (مفتاح أجنبي `stock_movements`) |
 | المخزون | `material_lots` | material_id، lot_code (فريد للمستأجر والمادة وغير حساس لحالة الأحرف)، is_auto (منطقي مخفي للمواد غير المتبعة بالدفعة)، supplier_id (مفتاح أجنبي يقبل null يشير إلى `suppliers`، يُسجّل عند استلام الشراء)، expiry_date (يقبل null، إلزامي إذا كان tracks_expiry مفعلاً)، germination_pct (0–100 للبذور)، unit_cost (تكلفة وحدة الاستلام بالسنتيم/وحدة أساسية شاملة النقل إن حُددت السياسة)، received_at |
-| | `stock_movements` | سجل إلحاق فقط append-only (صلاحيات SELECT+INSERT لدور app_user، ومُشغّل يمنع UPDATE/DELETE). group_id (معرّف يربط الحركات متعددة البنود والتحويلات وتجزئات FIFO)، type (opening, receipt, issue, transfer_out, transfer_in, adjustment, scrap, reversal)، material_id، lot_id، location_id، qty (كمية بإشارة، ≠ 0، numeric(14,3))، unit_cost (مجمّد عند الحركة، numeric(18,6))، value (قيمة بإشارة، bigint سنتيم)، reason (damaged/expired/other للإتلاف، نص إلزامي للتعديل والإلغاء)، ref_type، ref_id (count, purchase_receipt)، reverses_id (فريد: الحركة تُعكس مرة واحدة فقط)، idempotency_key (فريد للمستأجر لمنع التكرار)، posted_at |
+| | `stock_movements` | سجل إلحاق فقط append-only (صلاحيات SELECT+INSERT لدور app_user، ومُشغّل يمنع UPDATE/DELETE). group_id (معرّف يربط الحركات متعددة البنود والتحويلات وتجزئات FIFO)، type (opening, receipt, issue, transfer_out, transfer_in, adjustment, scrap, reversal, production_out, production_in)، material_id، lot_id، location_id، qty (كمية بإشارة، ≠ 0، numeric(14,3))، unit_cost (مجمّد عند الحركة، numeric(18,6))، value (قيمة بإشارة، bigint سنتيم)، reason (damaged/expired/other للإتلاف، نص إلزامي للتعديل والإلغاء)، ref_type (count, purchase_receipt, production_run, batch_operation)، ref_id، reverses_id (فريد: الحركة تُعكس مرة واحدة فقط)، idempotency_key (فريد للمستأجر لمنع التكرار)، posted_at |
 | | `stock_balances` | material_id، lot_id، location_id (مفتاح فريد للمستأجر)، on_hand (numeric(14,3)). يُحدَّث فقط داخل معاملة الترحيل مع قفل FOR UPDATE؛ ويساوي دائمًا مجموع حركات المخزون المقابلة |
 | | `material_valuation` | material_id (فريد للمستأجر)، total_qty (numeric(14,3) عبر كل المواقع)، avg_unit_cost (numeric(18,6) سنتيم/وحدة أساسية، متوسط التكلفة المرجح يُحدَّث مع كل دخول/خروج/إلغاء) |
 | | `stock_counts` + lines | `stock_counts`: label، location_id (يقبل null = كل المواقع)، status (draft → posted / cancelled)، started_at، posted_at، posting_group_id. `stock_count_lines`: count_id، material_id، lot_id، location_id (مفتاح فريد)، system_qty (لقطة فورية عند البدء)، counted_qty. الاعتماد يُنشئ حركات تعديل للفروق (المحصي - لقطة النظام) |
-| الإنتاج | `production_batches` | batch_code, species_id, sachet_type_id, recipe_version_id, planned_sachets, status, location_id, parent_batch_id, expected_ready_date |
-| | `operations` | batch_id, type (sieving/mixing/filling/sowing/care/sorting), status, started_at, completed_at, data (jsonb) |
-| | `operation_materials` | operation_id, stock_movement_id |
-| | `sieving_runs` | operation_id, input_g, usable_g, waste_g |
-| | `mix_runs` | operation_id, recipe_version_id, input_g, output_g, loss_g |
-| | `sowing_records` | batch_id, seed_lot_id, sachets_sown, seeds_used, is_resowing |
-| العمال | `employees` | name, phone, type (permanent/seasonal), is_active |
-| | `labor_entries` | operation_id, employee_id أو team_id, qty_produced, qty_accepted, wage_rule_snapshot, amount_due, status |
-| | `wage_payments`, `advances` | employee_id, amount, paid_at |
-| الرعاية والجودة | `care_schedules` | batch_id, program_step_id, due_at, status |
+| الإنتاج | `production_runs` | تشغيلات كتليّة لتحويل التربة والخلط (من مخزون إلى مخزون). id, tenant_id, number (صيغة ثابتة RUN-{YYYY}-{#####}، المفتاح run في tenant_counters، فريد للمستأجر), type (sieving, mixing), run_date, status (pending_approval, posted, cancelled), recipe_id (مفتاح أجنبي يقبل null يشير إلى soil_recipes، إلزامي للخلط), output_material_id (مفتاح أجنبي materials), output_location_id (مفتاح أجنبي stock_locations), output_qty (numeric(14,3)), waste_qty (numeric(14,3)، الافتراضي 0), output_lot_id (مفتاح أجنبي material_lots), out_group_id (معرف مجموعة production_out), in_group_id (معرف مجموعة production_in), over_consumption (منطقي، الافتراضي false), approved_by, approved_at, cancelled_at, cancel_reason, notes, created_at, created_by |
+| | `production_run_inputs` | بنود المواد المستهلكة في التشغيلات. id, tenant_id, run_id (مفتاح أجنبي production_runs متسلسل), position (ترتيب العرض), material_id (مفتاح أجنبي materials), location_id (مفتاح أجنبي stock_locations), lot_id (مفتاح أجنبي material_lots، إذا كان null يُصرف بـ FIFO), qty (الكمية الفعلية numeric(14,3)), expected_qty (الكمية النظرية المحسوبة للخلطة), created_at, created_by |
+| | `production_batches` | دفعات إنتاج الشتلات. id, tenant_id, number (صيغة numbering.batch_format، الافتراضي NUR-{YYYY}-{#####}، المفتاح batch في tenant_counters، فريد للمستأجر), species_id (مفتاح أجنبي tree_species), sachet_type_id (مفتاح أجنبي sachet_types), recipe_id (مفتاح أجنبي soil_recipes للإرشاد), planned_sachets (عدد صحيح موجز > 0), location_id (مفتاح أجنبي stock_locations للحوض أو المظلة), status (draft, planned, in_production, growing, cancelled), expected_ready_date (تاريخ), cancelled_at, cancel_reason, notes, created_at, created_by |
+| | `batch_operations` | عمليات الدفعة (التعبئة والبذر). id, tenant_id, batch_id (مفتاح أجنبي production_batches متسلسل), type (filling, sowing), op_date, status (posted, cancelled), movement_group_id (معرف مجموعة production_out), reversal_group_id (معرف مجموعة حركة العكس), cancel_reason, cancelled_at; التعبئة: good_sachets, damaged_sachets, bag_material_id (مفتاح أجنبي materials), substrate_material_id (مفتاح أجنبي materials), substrate_qty (numeric(14,3)); البذر: seed_lot_id (مفتاح أجنبي material_lots), sachets_sown, seeds_per_sachet, seeds_used, seed_qty (numeric(14,3)), resowing (منطقي، الافتراضي false); notes, created_at, created_by |
+| العمال (المرحلة 3b) | `employees` | دليل العمال. id, tenant_id, name (فريد وغير حساس لحالة الأحرف للمستأجر، حتى 120 حرفًا)، phone (حتى 40 حرفًا)، notes (حتى 500 حرف)، active (منطقي، الافتراضي true)، created_at، created_by |
+| | `employee_pay_terms` | سجل شروط الأجور التعاقدية. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، pay_type (فحص: monthly, contract, piece)، monthly_salary (bigint سنتيم دج، إلزامي > 0 إن كان monthly، وإلا null)، effective_from (تاريخ سريان الشروط، مفتاح فريد employee_id + effective_from)، created_at، created_by |
+| | `attendance` | تسجيل الحضور والغياب اليومي للعمال الشهريين. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، date (تاريخ)، status (فحص: present, absent, half_absent)، مفتاح فريد employee_id + date، created_at، created_by |
+| | `payroll_months` | سجل الإغلاق الشهري للأجور. id, tenant_id, employee_id (مفتاح أجنبي `employees`)، month (بصيغة YYYY-MM)، absent_half_days (عدد صحيح، الافتراضي 0)، monthly_salary (bigint سنتيم دج)، gross (bigint سنتيم دج)، advances (bigint سنتيم دج، الافتراضي 0)، net (bigint سنتيم دج)، status (فحص: closed, reopened)، closed_by، closed_at، مفتاح فريد employee_id + month، created_at، created_by |
+| | `wage_payments` | السجل المالي للتسبيقات والمدفوعات (إلحاق فقط). id, tenant_id, employee_id (مفتاح أجنبي `employees`)، pay_date (تاريخ)، kind (فحص: advance, payment)، amount (bigint سنتيم دج، فحص > 0)، method (فحص: cash, bank, other)، target_type (فحص: month, contract, piece)، target_ref (نص: شهر YYYY-MM لـ month، معرف العقد لـ contract، فارغ لـ piece)، note (حتى 200 حرف)، reverses_id (مفتاح أجنبي فريد يقبل null يشير إلى `wage_payments`، للتصحيح بالعكس)، created_at، created_by |
+| | `wage_contracts` | عقود العمل بالمهمة (المرحلة 3b-2). id, tenant_id, employee_id (مفتاح أجنبي `employees`)، description (نص 1..200 حرف)، agreed_amount (bigint سنتيم دج، فحص > 0)، start_date (تاريخ)، deadline (تاريخ، فحص >= start_date)، run_id (مفتاح أجنبي يقبل null يشير إلى `production_runs`)، batch_id (مفتاح أجنبي يقبل null يشير إلى `production_batches`، فحص رابط واحد على الأكثر)، status (فحص: open, completed, settled, cancelled؛ الافتراضي open)، completed_at (طابع زمني)، settled_at (طابع زمني)، cancelled_at (طابع زمني)، cancel_reason (نص)، notes (نص)، فهرس (tenant_id, employee_id)، created_at، created_by |
+| | `labor_entries` | إدخالات العمل والعمالة بالقطعة (المرحلة 3b-2). id, tenant_id, employee_id (مفتاح أجنبي `employees`)، work_date (تاريخ)، task (فحص: sieving, mixing, filling, sowing, irrigation, treatment, weeding, sorting, misc)، source_type (فحص: run, operation, manual)، source_id (uuid)، qty_produced (numeric(14,3))، qty_accepted (numeric(14,3)، يقبل null)، basis (فحص: per_ton, per_bag, per_hour, per_day, per_task, per_seedling)، rate (bigint سنتيم دج)، pay_on (فحص: produced, accepted)، daily_target (numeric(14,3))، min_daily (bigint سنتيم دج)، amount (bigint سنتيم دج، الافتراضي 0)، bonus (bigint سنتيم دج، الافتراضي 0)، paid (منطقي، الافتراضي true؛ false لمشاركة العمال غير المأجورين بالمردود)، status (فحص: draft, approved, cancelled؛ الافتراضي draft)، approved_by، approved_at، cancel_reason، notes، فهرس (tenant_id, employee_id, work_date)، فهرس (tenant_id, source_type, source_id)، created_at، created_by |
+| الرعاية والجودة (المرحلة 4) | `care_schedules` | batch_id, program_step_id, due_at, status |
 | | `care_records` | schedule_id, batch_id, performed_at, employee_id, notes |
 | | `quality_checks` | batch_id, method (full/sample), inspected, germinated, healthy, weak, rejected, reasons, checked_by |
-| التجارة | `customers` | name, segment, phone, address |
+| التجارة (المرحلة 5) | `customers` | name, segment, phone, address |
 | | `nursery_stock` | batch_id, location_id, on_hand, reserved |
 | | `sales_orders` + `sales_items` | customer_id, status, batch_id, quantity, unit_price, unit_cost_snapshot |
 | | `deliveries` + `delivery_items` | sales_order_id, status, sales_item_id, quantity |
 | | `payments` | sales_order_id, amount, method, paid_at |
-| مشترك | `batch_status_history` | batch_id, from, to, by, at, note |
 
 ## قواعد السلامة
 
-- كل استهلاك يشير إلى حركة مخزون، ومن خلالها إلى عملية ودفعة مادة.
-- `unit_cost` يُجمَّد لحظة حركة المخزون: تغيّر أسعار الشراء لاحقًا لا يغيّر تكلفة الحركات أو الدفعات السابقة.
-- تصحيح المخزون يتم حصريًا بحركة عكسية (`reversal`): لا يُسمح بأي تعديل أو حذف مباشر في `stock_movements`.
-- حركة المخزون تُعكس مرة واحدة على الأكثر (`reverses_id` فريد وغير فارغ لحركات الإلغاء).
-- قاعدة توازن المخزون الثابتة: لكل ثلاثية (مادة، دفعة، موقع)، الرصيد `stock_balances.on_hand` يطابق تمامًا المجموع الجبري لكميات الحركات المقابلة (`stock_movements.qty`)؛ و`material_valuation.total_qty` يساوي مجموع الأرصدة المتاحة.
-- تسلسل العمليات المتزامنة يضمنه قفل الأسطر بترتيب إلزامي صارم: أولاً `material_valuation` حسب `material_id`، ثم `stock_balances` حسب `(material_id, lot_id, location_id)`.
-- استلام المشتريات يمر إلزاميًا عبر محرك المخزون (`postStock` بنوع `receipt` ضمن معاملة خارجية): ينشئ كل بند حركة مخزون بتكلفة وحدة مجمّدة تشمل حصة النقل (`unit_cost + transport_cost_micro`) وتستقر في دفعة مادة تحمل معرّف المورد (`supplier_id`).
-- سلامة كميات الاستلام: الكمية المستلمة لكل بند لا تتجاوز المتبقي من الكمية المطلوبة (`received_qty ≤ qty`)؛ وأي تجاوز (استلام زائد) يُرفض قطعيًا مع إرجاع الكمية المتبقية.
-- إلغاء الاستلام دون حذف: إيصالات الاستلام لا تُحذف ماديًا أبدًا من قاعدة البيانات. إجراء الإلغاء (`reverseReceipt`) يعكس حركات المخزون عبر `reverseStock` للمجموعة المعنية، ويسجل `reversed_at` و`reversal_group_id` وسبب الإلغاء `reversal_reason`، ويخصم الكميات المستلمة من بنود الشراء (`received_qty`)، ويعيد احتساب حالة أمر الشراء (تعود إلى `ordered` إذا انعدم المستلم، أو تبقى `partially_received`). ويُرفض الإلغاء إذا استُهلكت المواد ونتج عن ذلك رصيد سالب غير مصرح به.
-- الترقيم التسلسلي السنوي: تُمنح أرقام أوامر الشراء فور الإنشاء بقفل `FOR UPDATE` على `tenant_counters`؛ وتُقبل الفجوات في التسلسل عند إلغاء المسودات أو حذفها.
-- الوصفات المعتمدة غير قابلة للتعديل؛ التعديل ينشئ إصدارًا جديدًا.
-- البذر مرتبط بدفعة البذور (`seed_lot_id`)، وليس بنوع الشجرة فقط.
-- الكميات المسلّمة مرتبطة بأصناف الطلب الأصلي، ولا تتجاوز الكمية المؤكدة المتبقية.
-- مفتاح عدم التكرار الفريد (`idempotency_key`) وقفل الأرصدة يمنعان الخصم المزدوج أو التكرار عند إعادة الإرسال.
-- لا عمليات حسابية بين وحدات من أبعاد مختلفة (كتلة/حجم/عدد) دون معامل تحويل معتمد.
+- **التحقق الصارم من الوصول في الخادم:** جميع عمليات الكتابة في المشتريات والمخزون والإنتاج والعمالة يتم فحصها عبر دوال النطاق وصلاحيات المستأجر (`stock.receive`, `stock.issue`, `stock.adjust`, `batch.create`, `batch.approve`, `wages.record`).
+- **القفل التشاؤمي الذري:** كل انتقال للحالة أو تعديل (في المشتريات، والتشغيلات، ودفعات الإنتاج، والاستلامات، والإغلاق الشهري للأجور) يقفل السطر المعني باستخدام `SELECT ... FOR UPDATE` في بداية المعاملة، لمنع التعارض وحالات عدم الاتساق.
+- **العكس حصرًا من الوثيقة المصدرية وثبات القيود:** حركات المخزون المرتبطة بالمشتريات (`purchase_receipt`) أو الإنتاج (`production_run`, `batch_operation`) محمية من العكس المباشر في سجل المخزون؛ وإلغاؤها يجب أن ينطلق إلزاميًا من إجراء الإلغاء في الوثيقة المصدرية الأصلية. والقيود المالية للأجور (`wage_payments`) هي للإلحاق فقط (مقتصرة على `SELECT` و`INSERT`) ولا تُحذف فيزيائيًا، ويتم أي تصحيح عبر العكس (`reverses_id`).
+- **سرية المبالغ المالية للأجور:** الرواتب التعاقدية، ومبالغ التسبيقات والمدفوعات، وصافي الأجور في الإغلاق الشهري، والأرصدة المستحقة للعمال مشروطة بامتلاك صلاحية `wages.view`؛ وبدونها تُحجب هذه الحقول وتُستبعد من استجابة الخادم.
+- **عزل المستأجرين:** مضمون فيزيائيًا على مستوى PostgreSQL عبر سياسات أمان الأسطر (RLS) لكل جدول باستخدام `tenant_id`.

@@ -13,6 +13,8 @@ export const STOCK_MOVEMENT_KINDS = [
   "transfer",
   "adjustment",
   "scrap",
+  "production_out",
+  "production_in",
 ] as const
 
 export type StockMovementKind = (typeof STOCK_MOVEMENT_KINDS)[number]
@@ -145,7 +147,12 @@ export function normalizeStockLine(
     }
   }
 
-  if (kind === "issue" || kind === "transfer" || kind === "scrap") {
+  if (
+    kind === "issue" ||
+    kind === "transfer" ||
+    kind === "scrap" ||
+    kind === "production_out"
+  ) {
     if (material.tracksLots && !lotId && !fieldErrors.lotId) {
       fieldErrors.lotId = "errors.stock.lotRequired"
     }
@@ -159,13 +166,22 @@ export function normalizeStockLine(
   let qtyMilli = 0n
 
   const applyQtyRules = (milli: bigint): void => {
-    if (kind === "issue" || kind === "transfer" || kind === "scrap") {
+    if (
+      kind === "issue" ||
+      kind === "transfer" ||
+      kind === "scrap" ||
+      kind === "production_out"
+    ) {
       if (milli <= 0n) {
         fieldErrors.qty = "errors.field.range"
       } else {
         qtyMilli = -milli
       }
-    } else if (kind === "opening" || kind === "receipt") {
+    } else if (
+      kind === "opening" ||
+      kind === "receipt" ||
+      kind === "production_in"
+    ) {
       if (milli <= 0n) {
         fieldErrors.qty = "errors.field.range"
       } else {
@@ -210,7 +226,7 @@ export function normalizeStockLine(
     }
   }
 
-  // 6. Cost parsing (required for opening): accepts unitPrice (UI string) or costMicro (internal callers)
+  // 6. Cost parsing (required for opening and production_in): accepts unitPrice (UI string) or costMicro (internal callers)
   let costMicro: bigint | null = null
   const hasUnitPrice = !isBlank(source.unitPrice)
   const hasCostMicro = !isBlank(source.costMicro)
@@ -218,6 +234,8 @@ export function normalizeStockLine(
   if (!hasUnitPrice && !hasCostMicro) {
     if (kind === "opening") {
       fieldErrors.unitPrice = "errors.stock.costRequired"
+    } else if (kind === "production_in") {
+      fieldErrors.costMicro = "errors.stock.costRequired"
     }
   } else if (hasCostMicro) {
     try {
@@ -226,12 +244,20 @@ export function normalizeStockLine(
           ? source.costMicro
           : BigInt(String(source.costMicro).trim())
       if (v < 0n) {
-        fieldErrors.unitPrice = "errors.field.range"
+        if (kind === "production_in") {
+          fieldErrors.costMicro = "errors.field.range"
+        } else {
+          fieldErrors.unitPrice = "errors.field.range"
+        }
       } else {
         costMicro = v
       }
     } catch {
-      fieldErrors.unitPrice = "errors.field.number"
+      if (kind === "production_in") {
+        fieldErrors.costMicro = "errors.field.number"
+      } else {
+        fieldErrors.unitPrice = "errors.field.number"
+      }
     }
   } else if (hasUnitPrice) {
     try {
@@ -247,7 +273,7 @@ export function normalizeStockLine(
     }
   }
 
-  // 7. New lot fields (for opening and receipt)
+  // 7. New lot fields (for opening, receipt, and production_in)
   let newLot: NewLotValues | null = null
   const rawSupplierId =
     (typeof source.newLot === "object" && source.newLot !== null
@@ -258,7 +284,7 @@ export function normalizeStockLine(
     fieldErrors.supplierId = "errors.field.reference"
   }
 
-  if (kind === "opening" || kind === "receipt") {
+  if (kind === "opening" || kind === "receipt" || kind === "production_in") {
     const newLotObj = (
       typeof source.newLot === "object" && source.newLot !== null ? source.newLot : source
     ) as Record<string, unknown>
@@ -266,7 +292,7 @@ export function normalizeStockLine(
     let lotCode: string | null = null
     const rawLotCode = newLotObj.lotCode ?? source.lotCode
     if (isBlank(rawLotCode)) {
-      if (material.tracksLots) {
+      if (material.tracksLots && kind !== "production_in") {
         fieldErrors.lotCode = "errors.field.required"
       }
     } else {
@@ -285,7 +311,7 @@ export function normalizeStockLine(
     let expiryDate: string | null = null
     const rawExpiry = newLotObj.expiryDate ?? source.expiryDate
     if (isBlank(rawExpiry)) {
-      if (material.tracksExpiry) {
+      if (material.tracksExpiry && kind !== "production_in") {
         fieldErrors.expiryDate = "errors.stock.expiryRequired"
       }
     } else {

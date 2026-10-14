@@ -32,6 +32,8 @@ const DERIVED_POLICIES: Record<PolicyKey, PolicyTarget> = {
   },
   "wages.pay_period": { kind: "enum", values: ["weekly", "daily", "monthly"] },
   "wages.require_supervisor_approval": { kind: "boolean" },
+  "wages.daily_rate_divisor": { kind: "enum", values: ["fixed_30", "calendar_days"] },
+
   // Stored value in policies.ts is CountMethod object ({ method: "full" } | { method: "sample", samplePct }).
   // In the questionnaire, choice options are "full" / "sample"; apply() (phase 1d-3b) maps "sample" to { method: "sample", samplePct: <default> } (and "full" to { method: "full" }).
   "quality.count_method": { kind: "enum", values: ["full", "sample"] },

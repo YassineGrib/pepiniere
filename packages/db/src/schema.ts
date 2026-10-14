@@ -598,7 +598,7 @@ export const stockMovements = pgTable(
     check("stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
     check(
       "stock_movements_type_check",
-      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal')`
+      sql`${t.type} in ('opening', 'receipt', 'issue', 'transfer_out', 'transfer_in', 'adjustment', 'scrap', 'reversal', 'production_out', 'production_in')`
     ),
   ]
 )
@@ -804,4 +804,411 @@ export const purchaseReceiptLines = pgTable(
   }
 )
 
+/*
+ * Production engine tables (spec §3 3a, runs, run inputs, batches, operations).
+ */
 
+export const productionRuns = pgTable(
+  "production_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    type: text("type").notNull(),
+    runDate: date("run_date").notNull(),
+    status: text("status").notNull().default("pending_approval"),
+    recipeId: uuid("recipe_id").references(() => soilRecipes.id),
+    outputMaterialId: uuid("output_material_id")
+      .notNull()
+      .references(() => materials.id),
+    outputLocationId: uuid("output_location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    outputQty: stockQty("output_qty").notNull(),
+    wasteQty: stockQty("waste_qty").notNull().default("0"),
+    outputLotId: uuid("output_lot_id").references(() => materialLots.id),
+    outGroupId: uuid("out_group_id"),
+    inGroupId: uuid("in_group_id"),
+    overConsumption: boolean("over_consumption").notNull().default(false),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("production_runs_tenant_number").on(t.tenantId, t.number),
+    uniqueIndex("production_runs_idempotency").on(t.tenantId, t.idempotencyKey),
+    check(
+      "production_runs_type_check",
+      sql`${t.type} in ('sieving', 'mixing')`
+    ),
+    check(
+      "production_runs_status_check",
+      sql`${t.status} in ('pending_approval', 'posted', 'cancelled')`
+    ),
+  ]
+)
+
+export const productionRunInputs = pgTable(
+  "production_run_inputs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => productionRuns.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => materials.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    lotId: uuid("lot_id").references(() => materialLots.id),
+    qty: stockQty("qty").notNull(),
+    expectedQty: stockQty("expected_qty"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("production_run_inputs_run_id").on(t.runId),
+  ]
+)
+
+export const productionBatches = pgTable(
+  "production_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    speciesId: uuid("species_id")
+      .notNull()
+      .references(() => treeSpecies.id),
+    sachetTypeId: uuid("sachet_type_id")
+      .notNull()
+      .references(() => sachetTypes.id),
+    recipeId: uuid("recipe_id").references(() => soilRecipes.id),
+    plannedSachets: integer("planned_sachets").notNull(),
+    locationId: uuid("location_id").references(() => stockLocations.id),
+    status: text("status").notNull().default("draft"),
+    expectedReadyDate: date("expected_ready_date"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("production_batches_tenant_number").on(t.tenantId, t.number),
+    check(
+      "production_batches_status_check",
+      sql`${t.status} in ('draft', 'planned', 'in_production', 'growing', 'cancelled')`
+    ),
+    check(
+      "production_batches_planned_sachets_positive",
+      sql`${t.plannedSachets} > 0`
+    ),
+  ]
+)
+
+export const batchOperations = pgTable(
+  "batch_operations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    opDate: date("op_date").notNull(),
+    status: text("status").notNull().default("posted"),
+    movementGroupId: uuid("movement_group_id").notNull(),
+    reversalGroupId: uuid("reversal_group_id"),
+    cancelReason: text("cancel_reason"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    goodSachets: integer("good_sachets"),
+    damagedSachets: integer("damaged_sachets"),
+    bagMaterialId: uuid("bag_material_id").references(() => materials.id),
+    substrateMaterialId: uuid("substrate_material_id").references(() => materials.id),
+    substrateQty: stockQty("substrate_qty"),
+    seedLotId: uuid("seed_lot_id").references(() => materialLots.id),
+    sachetsSown: integer("sachets_sown"),
+    seedsPerSachet: integer("seeds_per_sachet"),
+    seedsUsed: integer("seeds_used"),
+    seedQty: stockQty("seed_qty"),
+    resowing: boolean("resowing").notNull().default(false),
+    notes: text("notes"),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("batch_operations_batch_id").on(t.batchId),
+    uniqueIndex("batch_operations_idempotency").on(t.tenantId, t.idempotencyKey),
+    check(
+      "batch_operations_type_check",
+      sql`${t.type} in ('filling', 'sowing')`
+    ),
+    check(
+      "batch_operations_status_check",
+      sql`${t.status} in ('posted', 'cancelled')`
+    ),
+  ]
+)
+
+/*
+ * Wages & labor tables (spec §9, phase 3b-1).
+ * Workers catalog, pay terms history, daily attendance, payroll month closing, and wage payments.
+ */
+
+export const employees = pgTable(
+  "employees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    notes: text("notes"),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("employees_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`),
+  ]
+)
+
+export const employeePayTerms = pgTable(
+  "employee_pay_terms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    payType: text("pay_type").notNull(),
+    monthlySalary: money("monthly_salary"),
+    effectiveFrom: date("effective_from").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("employee_pay_terms_key").on(t.employeeId, t.effectiveFrom),
+    check(
+      "employee_pay_terms_type_check",
+      sql`${t.payType} in ('monthly', 'contract', 'piece')`
+    ),
+    check(
+      "employee_pay_terms_salary_check",
+      sql`${t.payType} <> 'monthly' or (${t.monthlySalary} is not null and ${t.monthlySalary} > 0)`
+    ),
+  ]
+)
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    date: date("date").notNull(),
+    status: text("status").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("attendance_key").on(t.employeeId, t.date),
+    check(
+      "attendance_status_check",
+      sql`${t.status} in ('present', 'absent', 'half_absent')`
+    ),
+  ]
+)
+
+export const payrollMonths = pgTable(
+  "payroll_months",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    month: text("month").notNull(),
+    absentHalfDays: integer("absent_half_days").notNull().default(0),
+    monthlySalary: money("monthly_salary").notNull(),
+    gross: money("gross").notNull(),
+    advances: money("advances").notNull().default(sql`0`),
+    net: money("net").notNull(),
+    status: text("status").notNull().default("closed"),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("payroll_months_key").on(t.employeeId, t.month),
+    check(
+      "payroll_months_status_check",
+      sql`${t.status} in ('closed', 'reopened')`
+    ),
+    check(
+      "payroll_months_month_check",
+      sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`
+    ),
+  ]
+)
+
+export const wagePayments = pgTable(
+  "wage_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    requestId: uuid("request_id"),
+    payDate: date("pay_date").notNull(),
+    kind: text("kind").notNull(),
+    amount: money("amount").notNull(),
+    method: text("method").notNull(),
+    targetType: text("target_type").notNull(),
+    targetRef: text("target_ref"),
+    note: text("note"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => wagePayments.id),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    check(
+      "wage_payments_kind_check",
+      sql`${t.kind} in ('advance', 'payment')`
+    ),
+    check(
+      "wage_payments_method_check",
+      sql`${t.method} in ('cash', 'bank', 'other')`
+    ),
+    check(
+      "wage_payments_target_check",
+      sql`${t.targetType} in ('month', 'contract', 'piece')`
+    ),
+    check(
+      "wage_payments_amount_check",
+      sql`${t.amount} > 0`
+    ),
+    uniqueIndex("wage_payments_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    uniqueIndex("wage_payments_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+  ]
+)
+
+export const wageContracts = pgTable(
+  "wage_contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    description: text("description").notNull(),
+    agreedAmount: money("agreed_amount").notNull(),
+    startDate: date("start_date").notNull(),
+    deadline: date("deadline").notNull(),
+    runId: uuid("run_id").references(() => productionRuns.id),
+    batchId: uuid("batch_id").references(() => productionBatches.id),
+    status: text("status").notNull().default("open"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("wage_contracts_tenant_employee").on(t.tenantId, t.employeeId),
+    check(
+      "wage_contracts_amount_check",
+      sql`${t.agreedAmount} > 0`
+    ),
+    check(
+      "wage_contracts_dates_check",
+      sql`${t.deadline} >= ${t.startDate}`
+    ),
+    check(
+      "wage_contracts_link_check",
+      sql`${t.runId} is null or ${t.batchId} is null`
+    ),
+    check(
+      "wage_contracts_status_check",
+      sql`${t.status} in ('open', 'completed', 'settled', 'cancelled')`
+    ),
+  ]
+)
+
+export const laborEntries = pgTable(
+  "labor_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    requestId: uuid("request_id"),
+    workDate: date("work_date").notNull(),
+    task: text("task").notNull(),
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id"),
+    qtyProduced: stockQty("qty_produced").notNull(),
+    qtyAccepted: stockQty("qty_accepted"),
+    basis: text("basis"),
+    rate: money("rate"),
+    payOn: text("pay_on"),
+    dailyTarget: stockQty("daily_target"),
+    minDaily: money("min_daily"),
+    amount: money("amount").notNull().default(sql`0`),
+    bonus: money("bonus").notNull().default(sql`0`),
+    paid: boolean("paid").notNull().default(true),
+    status: text("status").notNull().default("draft"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("labor_entries_tenant_employee_work_date").on(t.tenantId, t.employeeId, t.workDate),
+    index("labor_entries_tenant_source").on(t.tenantId, t.sourceType, t.sourceId),
+    uniqueIndex("labor_entries_request")
+      .on(t.tenantId, t.requestId, t.employeeId)
+      .where(sql`request_id is not null`),
+    check(
+      "labor_entries_task_check",
+      sql`${t.task} in ('sieving', 'mixing', 'filling', 'sowing', 'irrigation', 'treatment', 'weeding', 'sorting', 'misc')`
+    ),
+    check(
+      "labor_entries_source_type_check",
+      sql`${t.sourceType} in ('run', 'operation', 'manual')`
+    ),
+    check(
+      "labor_entries_status_check",
+      sql`${t.status} in ('draft', 'approved', 'cancelled')`
+    ),
+    check("labor_entries_amount_check", sql`${t.amount} >= 0`),
+    check("labor_entries_bonus_check", sql`${t.bonus} >= 0`),
+    check("labor_entries_qty_check", sql`${t.qtyProduced} >= 0`),
+    check(
+      "labor_entries_accepted_check",
+      sql`${t.qtyAccepted} is null or ${t.qtyAccepted} <= ${t.qtyProduced}`
+    ),
+  ]
+)

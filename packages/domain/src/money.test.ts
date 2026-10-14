@@ -31,4 +31,20 @@ describe("money", () => {
     expect(text).toMatch(/1\s?234,56/)
     expect(text).toMatch(/DZD|DA|د\.ج/)
   })
+
+  test("formats centimes in Arabic with space thousands and comma decimals", () => {
+    const text = formatDZD(3000000n, "ar-DZ")
+    expect(text).toMatch(/30\s?000,00/)
+    expect(text).toContain("د.ج")
+  })
+
+  test("formats negative amounts with a leading minus", () => {
+    const textAr = formatDZD(-3000000n, "ar-DZ")
+    expect(textAr).toMatch(/^-30\s?000,00/)
+    expect(textAr).toContain("د.ج")
+
+    const textFr = formatDZD(-123456n, "fr-DZ")
+    expect(textFr).toMatch(/^-1\s?234,56/)
+    expect(textFr).toContain("DA")
+  })
 })
