@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest"
 
 import {
   ATTENDANCE_STATUSES,
+  CONTRACT_STATUSES,
+  LABOR_STATUSES,
   PAY_TYPES,
   PAYMENT_KINDS,
   PAYMENT_METHODS,
@@ -18,12 +20,26 @@ import type { MessageKey } from "./messages/types.ts"
 
 const PAYROLL_STATUSES = ["closed", "reopened", "open"] as const
 
+const WAGE_TASKS = [
+  "sieving",
+  "mixing",
+  "filling",
+  "sowing",
+  "irrigation",
+  "treatment",
+  "weeding",
+  "sorting",
+  "misc",
+] as const
+
 const NAV_KEYS = [
   "nav.groups.workers",
   "nav.workers",
   "nav.workersAttendance",
   "nav.workersPayroll",
   "nav.workersPayments",
+  "nav.workersContracts",
+  "nav.workersLabor",
 ] as const
 
 function getWagesErrorKeys(): string[] {
@@ -249,6 +265,112 @@ describe("wages labels, pay types, attendance statuses, payment kinds/methods/ta
     )
     expect(tAr("errors.wages.termsLocked")).toBe(
       "تعدل هذه الشروط شهراً يحتوي بالفعل على تسجيلات حضور أو تسبيقات أو إقفال — اختر اليوم الأول من شهر دون نشاط"
+    )
+  })
+
+  it("covers every CONTRACT_STATUSES value in Arabic and French", () => {
+    for (const status of CONTRACT_STATUSES) {
+      expect(ar.wages.contractStatuses[status]).toBeDefined()
+      expect(typeof ar.wages.contractStatuses[status]).toBe("string")
+      expect(ar.wages.contractStatuses[status].trim().length).toBeGreaterThan(0)
+
+      expect(fr.wages.contractStatuses[status]).toBeDefined()
+      expect(typeof fr.wages.contractStatuses[status]).toBe("string")
+      expect(fr.wages.contractStatuses[status].trim().length).toBeGreaterThan(0)
+
+      const key = `wages.contractStatuses.${status}` as MessageKey
+      expect(tAr(key)).toBe(ar.wages.contractStatuses[status])
+      expect(tFr(key)).toBe(fr.wages.contractStatuses[status])
+    }
+  })
+
+  it("covers every LABOR_STATUSES value in Arabic and French", () => {
+    for (const status of LABOR_STATUSES) {
+      expect(ar.wages.laborStatuses[status]).toBeDefined()
+      expect(typeof ar.wages.laborStatuses[status]).toBe("string")
+      expect(ar.wages.laborStatuses[status].trim().length).toBeGreaterThan(0)
+
+      expect(fr.wages.laborStatuses[status]).toBeDefined()
+      expect(typeof fr.wages.laborStatuses[status]).toBe("string")
+      expect(fr.wages.laborStatuses[status].trim().length).toBeGreaterThan(0)
+
+      const key = `wages.laborStatuses.${status}` as MessageKey
+      expect(tAr(key)).toBe(ar.wages.laborStatuses[status])
+      expect(tFr(key)).toBe(fr.wages.laborStatuses[status])
+    }
+  })
+
+  it("covers every wage task in Arabic and French", () => {
+    for (const task of WAGE_TASKS) {
+      expect(ar.wages.tasks[task]).toBeDefined()
+      expect(typeof ar.wages.tasks[task]).toBe("string")
+      expect(ar.wages.tasks[task].trim().length).toBeGreaterThan(0)
+
+      expect(fr.wages.tasks[task]).toBeDefined()
+      expect(typeof fr.wages.tasks[task]).toBe("string")
+      expect(fr.wages.tasks[task].trim().length).toBeGreaterThan(0)
+
+      const key = `wages.tasks.${task}` as MessageKey
+      expect(tAr(key)).toBe(ar.wages.tasks[task])
+      expect(tFr(key)).toBe(fr.wages.tasks[task])
+    }
+  })
+
+  it("covers new wage error keys and laborOnPendingRun in Arabic and French", () => {
+    expect(tFr("errors.wages.notContract")).toBe(
+      "Cet ouvrier n'est pas sous contrat à la tâche à cette date."
+    )
+    expect(tAr("errors.wages.notContract")).toBe(
+      "هذا العامل ليس لديه عقد عمل بالمهام في هذا التاريخ."
+    )
+
+    expect(tFr("errors.wages.notPiece")).toBe(
+      "Cet ouvrier n'est pas rémunéré à la tâche à cette date."
+    )
+    expect(tAr("errors.wages.notPiece")).toBe(
+      "هذا العامل لا يتقاضى أجراً على القطعة في هذا التاريخ."
+    )
+
+    expect(tFr("errors.wages.contractNotCompleted")).toBe(
+      "Le contrat doit être marqué terminé avant d'effectuer le paiement du solde."
+    )
+    expect(tAr("errors.wages.contractNotCompleted")).toBe(
+      "يجب تحديد العقد كمكتمل قبل دفع الرصيد المتبقي."
+    )
+
+    expect(tFr("errors.wages.contractClosed")).toBe(
+      "Le contrat est fermé et ne peut plus être modifié."
+    )
+    expect(tAr("errors.wages.contractClosed")).toBe(
+      "العقد مغلق ولا يمكن تعديله."
+    )
+
+    expect(tFr("errors.wages.contractHasPayments")).toBe(
+      "Impossible d'annuler un contrat ayant des paiements ou avances non contrepassés."
+    )
+    expect(tAr("errors.wages.contractHasPayments")).toBe(
+      "لا يمكن إلغاء عقد به مدفوعات أو تسبيقات غير ملغاة."
+    )
+
+    expect(tFr("errors.wages.notDraft")).toBe(
+      "Seule une ligne en brouillon peut être modifiée ou approuvée."
+    )
+    expect(tAr("errors.wages.notDraft")).toBe(
+      "يمكن فقط تعديل أو اعتماد السجلات في حالة المسودة."
+    )
+
+    expect(tFr("errors.wages.noRule", { task: "criblage" })).toBe(
+      "Aucune règle de rémunération définie pour la tâche criblage."
+    )
+    expect(tAr("errors.wages.noRule", { task: "غربلة" })).toBe(
+      "لا توجد قاعدة أجور محددة لمهمة غربلة."
+    )
+
+    expect(tFr("errors.production.laborOnPendingRun")).toBe(
+      "L'enregistrement de la main d'œuvre n'est pas autorisé sur un cycle en attente d'approbation."
+    )
+    expect(tAr("errors.production.laborOnPendingRun")).toBe(
+      "لا يمكن تسجيل العمالة في دورة قيد الاعتماد."
     )
   })
 })

@@ -8,6 +8,7 @@ import {
   NotFoundError,
   parseScaled,
   QTY_SCALE,
+  sourceDefaultQuantities,
   ValidationError,
   normalizeSievingRun,
   normalizeMixingRun,
@@ -37,6 +38,7 @@ import { readPolicies } from "../settings/policies.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { postStock, reverseStock } from "../stock/posting.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
+import { cancelLaborForSource, createLaborEntries } from "../wages/labor.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -104,6 +106,19 @@ function validateReason(reason: unknown): string {
     throw new ValidationError({ reason: "errors.field.range" })
   }
   return reason.trim()
+}
+
+function hasLaborInput(labor: unknown): boolean {
+  if (labor === undefined || labor === null) return false
+  if (Array.isArray(labor)) return labor.length > 0
+  if (typeof labor === "object") {
+    const obj = labor as Record<string, unknown>
+    if (Array.isArray(obj.employeeIds) && obj.employeeIds.length > 0) return true
+    if (Array.isArray(obj.perWorker) && obj.perWorker.length > 0) return true
+    if (Array.isArray(obj.workers) && obj.workers.length > 0) return true
+    if (obj.mode === "team" || obj.mode === "per_worker") return true
+  }
+  return false
 }
 
 function parseRunDate(dateStr: string): Date {
@@ -514,6 +529,21 @@ export async function createSievingRun(
 
       await tx.insert(productionRunInputs).values(inputInserts)
 
+      if (hasLaborInput(raw.labor)) {
+        if (!can(ctx.permissions, "wages.record")) {
+          throw new PermissionDeniedError("wages.record")
+        }
+        const defaults = sourceDefaultQuantities("sieving", { inputs: values.inputs })
+        await createLaborEntries(tx, ctx, {
+          task: "sieving",
+          workDate: values.runDate,
+          sourceType: "run",
+          sourceId: createdRun.id,
+          labor: raw.labor,
+          defaultQuantities: defaults,
+        })
+      }
+
       await writeAudit(tx, ctx, {
         action: "production_run.create",
         entityType: "production_runs",
@@ -684,6 +714,15 @@ export async function createMixingRun(
       const shouldPost = !values.isOverConsumption || overConsumptionPolicy === "allow"
       const status: RunStatus = shouldPost ? "posted" : "pending_approval"
 
+      if (hasLaborInput(raw.labor)) {
+        if (!can(ctx.permissions, "wages.record")) {
+          throw new PermissionDeniedError("wages.record")
+        }
+        if (!shouldPost) {
+          throw new ValidationError({ labor: "errors.production.laborOnPendingRun" })
+        }
+      }
+
       const runId = crypto.randomUUID()
       const runDateObj = parseRunDate(values.runDate)
       const number = await nextDocumentNumber(tx, ctx, "run", "RUN-{YYYY}-{#####}", runDateObj)
@@ -760,6 +799,18 @@ export async function createMixingRun(
       }))
 
       await tx.insert(productionRunInputs).values(inputInserts)
+
+      if (hasLaborInput(raw.labor)) {
+        const defaults = sourceDefaultQuantities("mixing", { outputQtyMilli: values.outputQtyMilli })
+        await createLaborEntries(tx, ctx, {
+          task: "mixing",
+          workDate: values.runDate,
+          sourceType: "run",
+          sourceId: createdRun.id,
+          labor: raw.labor,
+          defaultQuantities: defaults,
+        })
+      }
 
       await writeAudit(tx, ctx, {
         action: "production_run.create",
@@ -1007,6 +1058,8 @@ export async function cancelRun(
     }
 
     const now = new Date()
+    await cancelLaborForSource(tx, ctx, "run", run.id, cleanReason)
+
     await tx
       .update(productionRuns)
       .set({

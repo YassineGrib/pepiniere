@@ -1,4 +1,5 @@
 import {
+  contractSettlement,
   isValidIsoDate,
   monthBounds,
   normalizePayment,
@@ -13,18 +14,28 @@ import { and, asc, desc, eq, gte, isNotNull, lte } from "drizzle-orm"
 
 import { writeAudit } from "../audit.ts"
 import type { Db, Tx } from "../client.ts"
-import { employeePayTerms, employees, payrollMonths, wagePayments } from "../schema.ts"
+import {
+  employeePayTerms,
+  employees,
+  payrollMonths,
+  wageContracts,
+  wagePayments,
+} from "../schema.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
+import { getPieceBalance } from "./piece.ts"
 import {
   DATE_ISO_REGEX,
   UUID_REGEX,
   WagesAlreadyReversedError,
+  WagesContractClosedError,
+  WagesContractNotCompletedError,
   WagesInactiveEmployeeError,
   WagesMonthClosedError,
   WagesMonthNotClosedError,
   WagesNotFoundError,
   WagesNotMonthlyError,
+  WagesNotPieceError,
   canViewWagesMoney,
   checkWagesReadPermission,
   getReversedPaymentIds,
@@ -219,6 +230,131 @@ export async function recordPayment(
         }
       }
 
+      if (payment.targetType === "contract") {
+        if (!payment.targetRef || !UUID_REGEX.test(payment.targetRef.trim())) {
+          throw new ValidationError({ targetRef: "errors.field.reference" })
+        }
+        const contractId = payment.targetRef.trim()
+        const [contract] = await tx
+          .select()
+          .from(wageContracts)
+          .where(
+            and(
+              eq(wageContracts.tenantId, ctx.tenantId),
+              eq(wageContracts.id, contractId),
+              eq(wageContracts.employeeId, emp.id)
+            )
+          )
+          .for("update")
+
+        if (!contract) {
+          throw new WagesNotFoundError()
+        }
+
+        if (payment.kind === "advance") {
+          if (contract.status !== "open" && contract.status !== "completed") {
+            throw new WagesContractClosedError()
+          }
+        } else if (payment.kind === "payment") {
+          if (contract.status !== "completed") {
+            throw new WagesContractNotCompletedError()
+          }
+
+          const reversedPaymentIds = await getReversedPaymentIds(tx)
+          const contractPayments = await tx
+            .select({
+              id: wagePayments.id,
+              kind: wagePayments.kind,
+              amount: wagePayments.amount,
+              reversesId: wagePayments.reversesId,
+            })
+            .from(wagePayments)
+            .where(
+              and(
+                eq(wagePayments.tenantId, ctx.tenantId),
+                eq(wagePayments.employeeId, emp.id),
+                eq(wagePayments.targetType, "contract"),
+                eq(wagePayments.targetRef, contract.id)
+              )
+            )
+
+          const nonReversed = contractPayments.filter(
+            (p) => p.reversesId === null && !reversedPaymentIds.has(p.id)
+          )
+
+          let advancesSum = 0n
+          let paidSum = 0n
+          for (const p of nonReversed) {
+            if (p.kind === "advance") advancesSum += p.amount
+            else if (p.kind === "payment") paidSum += p.amount
+          }
+
+          const { net, remaining } = contractSettlement(
+            contract.agreedAmount,
+            advancesSum,
+            paidSum
+          )
+
+          if (payment.amountCentimes > remaining) {
+            throw new ValidationError(
+              { amount: "errors.wages.overpayment" },
+              { remaining: Number(remaining) }
+            )
+          }
+
+          if (paidSum + payment.amountCentimes >= net) {
+            const now = new Date()
+            await tx
+              .update(wageContracts)
+              .set({
+                status: "settled",
+                settledAt: now,
+              })
+              .where(eq(wageContracts.id, contract.id))
+
+            await writeAudit(tx, ctx, {
+              action: "wage_contract.settle",
+              entityType: "wage_contracts",
+              entityId: contract.id,
+              before: auditSnapshot(contract),
+              after: auditSnapshot({
+                ...contract,
+                status: "settled",
+                settledAt: now.toISOString(),
+              }),
+            })
+          }
+        }
+      }
+
+      if (payment.targetType === "piece") {
+        const termRows = await tx
+          .select()
+          .from(employeePayTerms)
+          .where(
+            and(
+              eq(employeePayTerms.tenantId, ctx.tenantId),
+              eq(employeePayTerms.employeeId, emp.id)
+            )
+          )
+          .orderBy(asc(employeePayTerms.effectiveFrom))
+
+        const terms = termsOn(termRows.map(toTerms), payment.payDate)
+        if (!terms || terms.payType !== "piece") {
+          throw new WagesNotPieceError()
+        }
+
+        if (payment.kind === "payment") {
+          const balance = await getPieceBalance(db, ctx, emp.id, tx)
+          if (payment.amountCentimes > balance) {
+            throw new ValidationError(
+              { amount: "errors.wages.overpayment" },
+              { remaining: Number(balance) }
+            )
+          }
+        }
+      }
+
       const [inserted] = await tx
         .insert(wagePayments)
         .values({
@@ -340,6 +476,41 @@ export async function reversePayment(
           .for("update")
         if (monthRow?.status === "closed") {
           throw new WagesMonthClosedError()
+        }
+      }
+
+      if (orig.targetType === "contract" && orig.targetRef) {
+        const [contract] = await tx
+          .select()
+          .from(wageContracts)
+          .where(
+            and(
+              eq(wageContracts.tenantId, ctx.tenantId),
+              eq(wageContracts.id, orig.targetRef)
+            )
+          )
+          .for("update")
+
+        if (contract && orig.kind === "payment" && contract.status === "settled") {
+          await tx
+            .update(wageContracts)
+            .set({
+              status: "completed",
+              settledAt: null,
+            })
+            .where(eq(wageContracts.id, contract.id))
+
+          await writeAudit(tx, ctx, {
+            action: "wage_contract.reopen",
+            entityType: "wage_contracts",
+            entityId: contract.id,
+            before: auditSnapshot(contract),
+            after: auditSnapshot({
+              ...contract,
+              status: "completed",
+              settledAt: null,
+            }),
+          })
         }
       }
 

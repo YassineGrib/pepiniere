@@ -51,6 +51,48 @@ export class WagesTermsOverlapError extends ConflictError {
   }
 }
 
+export class WagesNotContractError extends ConflictError {
+  constructor() {
+    super("errors.wages.notContract")
+  }
+}
+
+export class WagesNotPieceError extends ConflictError {
+  constructor() {
+    super("errors.wages.notPiece")
+  }
+}
+
+export class WagesContractNotCompletedError extends ConflictError {
+  constructor() {
+    super("errors.wages.contractNotCompleted")
+  }
+}
+
+export class WagesContractClosedError extends ConflictError {
+  constructor() {
+    super("errors.wages.contractClosed")
+  }
+}
+
+export class WagesContractHasPaymentsError extends ConflictError {
+  constructor() {
+    super("errors.wages.contractHasPayments")
+  }
+}
+
+export class WagesNotDraftError extends ConflictError {
+  constructor() {
+    super("errors.wages.notDraft")
+  }
+}
+
+export class WagesNoRuleError extends ConflictError {
+  constructor(readonly task: string) {
+    super("errors.wages.noRule")
+  }
+}
+
 export function checkWagesReadPermission(ctx: TenantContext): void {
   if (!can(ctx.permissions, "wages.record") && !can(ctx.permissions, "wages.view")) {
     throw new PermissionDeniedError("wages.view")

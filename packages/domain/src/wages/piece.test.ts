@@ -485,8 +485,8 @@ describe("piece-rate wages & labour", () => {
     test("sieving uses sum of input quantities", () => {
       const source = {
         inputs: [
-          { qtyMilli: 8_000_000n },
-          { qtyMilli: 4_000_000n },
+          { qtyMilli: 8_000_000_000n }, // 8 t in milli-g from stock
+          { qtyMilli: 4_000_000_000n }, // 4 t in milli-g from stock
         ],
       }
       const defaults = sourceDefaultQuantities("sieving", source)
@@ -496,12 +496,25 @@ describe("piece-rate wages & labour", () => {
       expect(defaults.accepted).toBeNull()
     })
 
+    test("sourceDefaultQuantities with a 12 t sieving input → 12 000 000 milli-kg → 4 800 DZD at 400/t", () => {
+      const source = {
+        inputs: [{ qtyMilli: 12_000_000_000n }], // 12 t in milli-g from stock
+      }
+      const defaults = sourceDefaultQuantities("sieving", source)
+      expect(defaults.qtyProducedMilli).toBe(12_000_000n) // 12 000 000 milli-kg
+      const wage = computePieceAmount(
+        { basis: "per_ton", rateCentimes: 40_000n, payOn: "produced" },
+        defaults.qtyProducedMilli
+      )
+      expect(wage).toBe(480_000n) // 4 800 DZD
+    })
+
     test("mixing uses output quantity", () => {
       const source = {
-        outputQtyMilli: 10_000_000n, // 10 t in milli-kg
+        outputQtyMilli: 10_000_000_000n, // 10 t in milli-g from stock
       }
       const defaults = sourceDefaultQuantities("mixing", source)
-      expect(defaults.qtyProducedMilli).toBe(10_000_000n)
+      expect(defaults.qtyProducedMilli).toBe(10_000_000n) // 10 t in milli-kg
       expect(defaults.qtyAcceptedMilli).toBeNull()
     })
 

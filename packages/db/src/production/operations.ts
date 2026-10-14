@@ -7,6 +7,7 @@ import {
   normalizeFilling,
   normalizeSowing,
   QTY_SCALE,
+  sourceDefaultQuantities,
   ConflictError,
   NotFoundError,
   ValidationError,
@@ -29,9 +30,23 @@ import {
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { postStock, reverseStock } from "../stock/posting.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
+import { cancelLaborForSource, createLaborEntries } from "../wages/labor.ts"
 import { BatchInvalidStatusError } from "./batches.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function hasLaborInput(labor: unknown): boolean {
+  if (labor === undefined || labor === null) return false
+  if (Array.isArray(labor)) return labor.length > 0
+  if (typeof labor === "object") {
+    const obj = labor as Record<string, unknown>
+    if (Array.isArray(obj.employeeIds) && obj.employeeIds.length > 0) return true
+    if (Array.isArray(obj.perWorker) && obj.perWorker.length > 0) return true
+    if (Array.isArray(obj.workers) && obj.workers.length > 0) return true
+    if (obj.mode === "team" || obj.mode === "per_worker") return true
+  }
+  return false
+}
 
 function isConstraintViolation(error: unknown, name: string): boolean {
   if (!isUniqueViolation(error)) return false
@@ -276,6 +291,24 @@ export async function addFilling(
 
       if (!inserted) {
         throw new Error("Failed to insert filling operation")
+      }
+
+      if (hasLaborInput(rawInput.labor)) {
+        if (!can(ctx.permissions, "wages.record")) {
+          throw new PermissionDeniedError("wages.record")
+        }
+        const defaults = sourceDefaultQuantities("filling", {
+          goodSachets: values.goodSachets,
+          damagedSachets: values.damagedSachets,
+        })
+        await createLaborEntries(tx, ctx, {
+          task: "filling",
+          workDate: values.opDate,
+          sourceType: "operation",
+          sourceId: opId,
+          labor: rawInput.labor,
+          defaultQuantities: defaults,
+        })
       }
 
       // 6. Automatically move draft or planned batch to in_production
@@ -568,6 +601,23 @@ export async function addSowing(
         throw new Error("Failed to insert sowing operation")
       }
 
+      if (hasLaborInput(rawInput.labor)) {
+        if (!can(ctx.permissions, "wages.record")) {
+          throw new PermissionDeniedError("wages.record")
+        }
+        const defaults = sourceDefaultQuantities("sowing", {
+          sachetsSown: values.sachetsSown,
+        })
+        await createLaborEntries(tx, ctx, {
+          task: "sowing",
+          workDate: values.opDate,
+          sourceType: "operation",
+          sourceId: opId,
+          labor: rawInput.labor,
+          defaultQuantities: defaults,
+        })
+      }
+
       // 7. Update batch status to in_production if draft or planned
       if (batch.status === "draft" || batch.status === "planned") {
         await tx
@@ -774,6 +824,8 @@ export async function cancelOperation(
       cleanReason,
       tx
     )
+
+    await cancelLaborForSource(tx, ctx, "operation", op.id, cleanReason)
 
     // 6. Update operation to cancelled
     const now = new Date()

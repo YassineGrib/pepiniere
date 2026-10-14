@@ -611,22 +611,22 @@ export function sourceDefaultQuantities(
 
   switch (kind) {
     case "sieving": {
-      let sumMilli = 0n
+      let sumMilliG = 0n
       if (Array.isArray(src.inputs)) {
         for (const input of src.inputs) {
           if (typeof input === "object" && input !== null) {
             const inp = input as Record<string, unknown>
             if (typeof inp.qtyMilli === "bigint") {
-              sumMilli += inp.qtyMilli
+              sumMilliG += inp.qtyMilli
             } else if (typeof inp.qtyMilli === "number") {
-              sumMilli += BigInt(inp.qtyMilli)
+              sumMilliG += BigInt(inp.qtyMilli)
             } else if (typeof inp.qtyKg === "number") {
-              sumMilli += BigInt(Math.round(inp.qtyKg * 1000))
+              sumMilliG += BigInt(Math.round(inp.qtyKg * 1000 * 1000))
             } else if (typeof inp.qty === "number") {
-              sumMilli += BigInt(Math.round(inp.qty * 1000))
+              sumMilliG += BigInt(Math.round(inp.qty * 1000 * 1000))
             } else if (typeof inp.qty === "string") {
               try {
-                sumMilli += parseUserQuantity(inp.qty, 3)
+                sumMilliG += parseUserQuantity(inp.qty, 3) * 1000n
               } catch {
                 // Ignore parse errors on source defaults
               }
@@ -634,37 +634,39 @@ export function sourceDefaultQuantities(
           }
         }
       } else if (typeof src.totalInputMilli === "bigint") {
-        sumMilli = src.totalInputMilli
+        sumMilliG = src.totalInputMilli
       }
+      const sumMilliKg = roundHalfAwayFromZero(sumMilliG, 1000n)
       return {
-        qtyProducedMilli: sumMilli,
+        qtyProducedMilli: sumMilliKg,
         qtyAcceptedMilli: null,
-        produced: sumMilli,
+        produced: sumMilliKg,
         accepted: null,
       }
     }
 
     case "mixing": {
-      let outMilli = 0n
+      let outMilliG = 0n
       if (typeof src.outputQtyMilli === "bigint") {
-        outMilli = src.outputQtyMilli
+        outMilliG = src.outputQtyMilli
       } else if (typeof src.outputQtyMilli === "number") {
-        outMilli = BigInt(src.outputQtyMilli)
+        outMilliG = BigInt(src.outputQtyMilli)
       } else if (typeof src.outputQtyKg === "number") {
-        outMilli = BigInt(Math.round(src.outputQtyKg * 1000))
+        outMilliG = BigInt(Math.round(src.outputQtyKg * 1000 * 1000))
       } else if (typeof src.outputQty === "number") {
-        outMilli = BigInt(Math.round(src.outputQty * 1000))
+        outMilliG = BigInt(Math.round(src.outputQty * 1000 * 1000))
       } else if (typeof src.outputQty === "string") {
         try {
-          outMilli = parseUserQuantity(src.outputQty, 3)
+          outMilliG = parseUserQuantity(src.outputQty, 3) * 1000n
         } catch {
           // Ignore parse errors on source defaults
         }
       }
+      const outMilliKg = roundHalfAwayFromZero(outMilliG, 1000n)
       return {
-        qtyProducedMilli: outMilli,
+        qtyProducedMilli: outMilliKg,
         qtyAcceptedMilli: null,
-        produced: outMilli,
+        produced: outMilliKg,
         accepted: null,
       }
     }
