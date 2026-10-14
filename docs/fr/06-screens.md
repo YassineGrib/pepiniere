@@ -13,14 +13,14 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 |---|---|---|---|
 | Public | Connexion, inscription, récupération, 2FA, acceptation d’invitation | Authentification et adhésion à une pépinière | `components/auth/*` |
 | Public | Questionnaire de démarrage | Sections, progression « 3 / 27 », enregistrer et reprendre, appliquer | `leads/new-leads/*` (formulaire par sections) |
-| Vue d’ensemble | Tableau de bord | Sachets remplis aujourd’hui, lots en croissance, tâches d’entretien en retard, alertes stock bas (`low-stock-card`), lots expirant bientôt (`expiring-lots-card`), plants prêts, graphique de production, tâches à venir | `components/dashboard/*` |
+| Vue d’ensemble | Tableau de bord | Sachets remplis aujourd’hui, lots en croissance, tâches d’entretien en retard, alertes stock bas (`low-stock-card`), lots expirant bientôt (`expiring-lots-card`), plants prêts par essence (`ready-seedlings-card`), graphique de production, tâches à venir | `components/dashboard/*` |
 | Production | Liste des lots (`/production/batches`) | Tableau avec filtres par statut et essence, recherche et pagination | `leads/leads-table.tsx` + toolbar + columns |
-| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, annulation | `companies/details/*` + tables dédiées |
+| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, entretien, onglet Germination, onglet Qualité, clôture de lot, annulation | `companies/details/*` + tables dédiées |
 | Production | Liste des campagnes (`/production/runs`) | Tableau des campagnes de criblage/mélange, file d'approbation des surconsommations | `leads/leads-table.tsx` + tabs + badges |
 | Production | Formulaires de campagne (`/production/runs/new-*`) | Formulaires de criblage (entrées, utilisable, déchet) et mélange (recette, taille, pesées réelles) | `leads/new-leads/*` |
 | Entretien | Tâches d'entretien (`/care`), Registre d'entretien (`/care/records`) | Vue des tâches du jour, en retard et à venir, filtrage par zone et lot, dialogue d'enregistrement de l'entretien (eau, matières sorties du stock, ouvriers), historique des registres et annulation | `components/care/*`, `apps/web/src/routes/_admin.care.*` |
-| Qualité (Phase 4b) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
-| Stock | Soldes des matières, lots, journal des mouvements, inventaires, achats (liste, éditeur, dialogue de réception, historique avec annulation), catalogue des fournisseurs | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*` (balances, lots, movements, counts), `components/purchasing/*` (purchases-table, purchase-editor, receive-dialog) |
+| Qualité (Phase 4b) | File d'approbation (`/quality`), comptages et contrôles | File des brouillons à approuver, formulaires de comptage de levée et de contrôle qualité avec liste de vérification des critères et répartition en stock prêt | `activities/*`, `components/quality/*` |
+| Stock et Plants prêts | Soldes matières (`/stock`), lots, mouvements, inventaires, achats, fournisseurs, stock de plants prêts (`/nursery-stock` avec transferts, pertes, ajustements et journal) | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*`, `components/purchasing/*`, `components/nursery-stock/*` |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
@@ -105,6 +105,7 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - Informations de base (numéro, essence, format de sachet, statut, emplacement) avec badge visuel d'état.
   - **Action « Planifier » (`Plan`) :** exécute la vérification de disponibilité des ressources (`availabilityNeeds`) comparant les besoins théoriques calculés (substrat en kg, sachets vides, et semences en grammes selon le profil de graines) aux stocks actuellement disponibles en pépinière. Affiche un tableau récapitulatif où les éventuelles pénuries (`short`) sont surlignées en avertissement sans jamais bloquer l'enregistrement.
   - **Action « Terminer la production » (`Finish production`) :** disponible à l'état `in_production` dès qu'au moins une opération de semis a été enregistrée (`errors.production.noSowing` sinon). Fait basculer le lot à l'état `growing` et propose une date prête estimée dérivée du temps de germination de l'essence.
+  - **Action « Clôturer le lot » (`Close batch`) :** disponible lorsque le lot est à l'état `ready`. Si le stock physique restant est nul (`Σ on_hand = 0`), la clôture s'exécute directement et passe le lot à `closed`. Si le lot possède encore du stock physique en pépinière (`on_hand > 0`), le dialogue exige la confirmation d'une clôture forcée (`force = true`) avec la saisie obligatoire d'une note de réconciliation (≤ 500 caractères) ; la validation apure atomiquement l'intégralité du stock disponible restant en mouvement de perte (`loss` avec le motif `"closing"`) et clôture le lot. Requiert la permission `batch.approve`.
   - **Action « Annuler le lot » (`Cancel batch`) :** ouvre une boîte de dialogue exigeant un motif écrit obligatoire (jusqu'à 200 caractères). Requiert `batch.create` pour un lot en brouillon ou planifié ; requiert `batch.approve` pour un lot déjà démarré (`in_production` ou `growing`) et contre-passe en une seule transaction toutes ses opérations de remplissage et de semis.
 - **Tableau des remplissages (`fillings-table`) :**
   - Liste chronologique des opérations de remplissage : date, nombre de sachets bons et abîmés, matière et emplacement des sachets vides, matière et emplacement du substrat, poids de substrat consommé, et badge de statut (`posted` / `cancelled`).
@@ -120,6 +121,25 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - *Tâches d'entretien du lot :* tableau des tâches générées depuis les programmes d'entretien, avec date d'échéance, type d'intervention, étape du programme et statut (`due`, `late`, `done`, `skipped`, `postponed`).
   - *Actions contextuelles :* bouton « Fait » ouvrant le dialogue de saisie d'entretien pré-rempli (`record-care-dialog`), bouton « Reporter » ouvrant la modale de report (`postponeCareTask`) vers une nouvelle date valide, et bouton « Ignorer » ouvrant la modale d'omission avec motif écrit obligatoire (`skipCareTask`).
   - *Historique des registres :* liste des interventions ayant couvert ce lot, avec date, type, volume d'eau, part calculée du lot (`share_micro` / sachets), matières consommées et ouvriers participants.
+- **Onglet « Germination » (`germination-tab`) :**
+  - *Tableau des comptages :* liste chronologique des comptages de germination avec date (`countDate`), méthode (intégrale ou échantillon avec pourcentage), nombre de sachets inspectés, sachets germés, estimation des plants germés extrapolée pour le lot (`estimated_germinated`), taux de germination (`germination_rate`), badge de statut (`draft`, `approved`), approbateur et notes.
+  - *Dialogue « Nouveau comptage » (`new-germination-dialog`) :* date, méthode (pré-remplie selon `quality.count_method`, avec pourcentage 1..100 modifiable si échantillon), sachets inspectés (> 0), sachets germés (0..inspectés), calcul automatique en direct du taux et de l'estimation pour le lot, notes libres (≤ 500 caractères). Requiert `care.record` ou `quality.approve`.
+  - *Action « Approuver » (`Approve`) :* disponible sur les comptages brouillons. Valide le comptage et fige immédiatement l'estimation et le taux comme chiffres officiels de germination du lot. Requiert `quality.approve`.
+- **Onglet « Qualité » (`quality-tab`) :**
+  - *Tableau des contrôles qualité :* liste des contrôles avec date (`checkDate`), méthode, effectifs (inspectés, sains, faibles, rejetés), estimation saine pour le lot (`estimated_healthy`), résumé des causes de perte, badge de statut (`draft`, `approved`, `cancelled`), approbateur et actions.
+  - *Dialogue « Nouveau contrôle qualité » (`new-quality-dialog`) :*
+    - Date du contrôle et méthode (intégrale ou échantillon avec pourcentage).
+    - Liste de vérification dynamique (`criteriaChecklist`) reprenant les critères de l'essence (`quality_criteria` : âge, hauteur, collet, racines, endurcissement) avec cases à cocher.
+    - Saisie des effectifs physiques : inspectés (> 0), sains, faibles, rejetés (validation arithmétique stricte en direct : `sains + faibles + rejetés = inspectés`).
+    - Tableau dynamique des causes de perte (`losses`) pour les rejetés : sélection de la cause (`disease`, `drought`, `pests`, `damage`, `other`) et quantité associée (contrôle en direct : `Σ pertes ≤ rejetés`).
+    - Calcul automatique en direct de l'estimation saine extrapolée sur les sachets disponibles du lot. Notes libres (≤ 500 caractères).
+    - La création bascule automatiquement le lot de `growing` à `quality_review`. Requiert `care.record` ou `quality.approve`.
+  - *Dialogue d'approbation et de répartition (`approve-quality-dialog`) :*
+    - Accessible sur les contrôles au statut `draft`. Affiche le nombre de plants sains estimés à mettre en stock prêt.
+    - Saisie de la répartition sur 1 à 10 emplacements physiques de la pépinière (`ReadySplitLine`) : sélection de l'emplacement et quantité allouée (> 0).
+    - Contrôle strict d'égalité : la somme des quantités réparties doit égaler exactement le nombre de plants sains estimés (`errors.quality.splitMismatch`).
+    - La validation émet les mouvements de stock `ready_in` vers `nursery_stock` et passe le lot à l'état `ready` (ou le retourne à `growing` si le nombre de plants sains est nul). Requiert `quality.approve`.
+  - *Action « Annuler le contrôle » (`Cancel`) :* ouvre une boîte de dialogue exigeant un motif textuel obligatoire. Passe le contrôle à `cancelled` et rétablit le lot à `growing` s'il n'avait pas d'autre contrôle validé. Requiert `quality.approve`.
 
 ### 3. Liste des campagnes (`/production/runs`) et file d'approbation
 - **Tableau chronologique des campagnes :** liste paginée affichant le numéro séquentiel (`RUN-{YYYY}-{#####}`), le type (`sieving` pour criblage, `mixing` pour mélange), la date d'exécution, la matière et quantité produite en sortie, le badge de statut (`pending_approval`, `posted`, `cancelled`), et un badge d'avertissement en cas de surconsommation d'ingrédients (`over_consumption`).
@@ -274,6 +294,35 @@ Le menu **Entretien** (groupe de navigation `nav.groups.care`) regroupe la gesti
   - Requiert la permission `care.record`.
   - Contre-passe atomiquement le groupe de mouvements de stock (`reverseStock`), annule les écritures de main-d'œuvre liées dans `labor_entries`, et rétablit toutes les tâches associées à l'état `due` (`reopen`).
 
+## Détail du groupe Qualité et Stock de pépinière
+
+Le menu **Qualité et Stock** regroupe la validation des contrôles de germination et de conformité, la mise à disposition des plants sains et la gestion des stocks de plants prêts en pépinière. Il est accessible aux utilisateurs possédant la permission `quality.approve`, `care.record`, `batch.approve` ou `reports.view.agronomy` :
+
+### 1. File d'approbation qualité (`/quality`)
+- **Navigation et vue synthétique :** accessible via l'élément de menu « Contrôles qualité » (`nav.items.quality`, icône `ShieldCheck`). Vue dédiée au responsable qualité isolant l'ensemble des contrôles et comptages en attente de décision managériale.
+- **Onglets :**
+  - *Contrôles en attente (`Pending`) :* liste des contrôles qualité au statut `draft` nécessitant une décision d'approbation ou de rejet. Affiche la date, le lot, l'essence, la méthode d'inspection, les effectifs (inspectés, sains, faibles, rejetés) et l'estimation de plants sains.
+  - *Comptages de germination (`Germination`) :* liste des comptages de germination récents et en attente de validation officielle.
+  - *Historique validé (`History`) :* registre chronologique des contrôles passés (`approved` ou `cancelled`) avec filtre par essence, date et statut.
+- **Actions rapides sur chaque contrôle en attente :**
+  - **« Approuver » (`Approve`) :** ouvre le dialogue de répartition du stock prêt (`approve-quality-dialog`). Affiche le nombre calculé de plants sains estimés et permet de saisir la ventilation sur 1 à 10 emplacements physiques (`nursery_stock`). La validation passe le contrôle à `approved`, émet les mouvements atomiques `ready_in` et passe le lot à `ready`. Requiert `quality.approve`.
+  - **« Rejeter / Annuler » (`Cancel`) :** ouvre une modale exigeant un motif écrit obligatoire. Passe le contrôle à `cancelled` et rétablit le lot à l'état `growing`. Requiert `quality.approve`.
+
+### 2. Stock de pépinière (`/nursery-stock`)
+- **Vue d'ensemble des plants prêts :** tableau synthétique des plants sains disponibles pour chaque lot et chaque essence, ventilé par emplacement physique de pépinière (planches, serres, ombrières).
+- **Colonnes :** lot d'origine (`batch_id`), essence d'arbre (`tree_species`), emplacement physique (`locations`), quantité disponible en stock prêt (`on_hand`), date de mise à disposition et badge de statut du lot (`ready` ou `closed`).
+- **Filtres :** recherche par essence, sélection d'emplacement, filtre par lot et interrupteur pour masquer les lignes dont le solde est nul.
+- **Panneau latéral de mouvement (`nursery-stock-sheet`) :** bouton d'action ouvrant les formulaires de gestion du stock de plants :
+  - **Transfert d'emplacement (`transfer`) :** sélection du lot et de l'emplacement source, sélection de l'emplacement cible (obligatoirement distinct), et quantité transférée (strictement positive et plafonnée au stock disponible sur l'emplacement source, `errors.nurseryStock.insufficient`). Génère deux mouvements liés `transfer_out` et `transfer_in` sous le même groupe atomique. Requiert `batch.approve`.
+  - **Déclaration de perte (`loss`) :** saisie d'une perte physique sur un emplacement donné, avec choix obligatoire d'un motif (`disease`, `culling`, `frost`, `other`, `closing`), note explicative et quantité perdue (plafonnée au stock disponible sur l'emplacement, `errors.nurseryStock.insufficient`). Génère un mouvement `loss`. Requiert `batch.approve`.
+  - **Ajustement d'inventaire (`adjustment`) :** saisie d'un ajustement signé (+ ou −) avec note explicative obligatoire. La diminution ne peut excéder le stock disponible. Génère un mouvement `adjustment_in` ou `adjustment_out`. Requiert `batch.approve`.
+  - **Clôture de lot :** accès direct à l'action de clôture de lot pour les lots à l'état `ready`.
+
+### 3. Registre des mouvements de pépinière (`/nursery-stock/movements`)
+- **Traçabilité en écriture seule (Append-only) :** tableau chronologique immuable répertoriant tous les mouvements physiques ayant affecté le stock de plants prêts (`ready_in`, `transfer_out`, `transfer_in`, `loss`, `adjustment_in`, `adjustment_out`, `sale_out`).
+- **Colonnes :** horodatage, lot, essence, emplacement, type de mouvement, quantité (avec indicateur de signe et code couleur), motif / raison, et auteur de l'opération.
+- **Action de contre-passation (`reverse`) :** bouton sur chaque mouvement actif ouvrant un dialogue avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Émet les mouvements inverses atomiques pour l'ensemble du groupe. L'action est strictement refusée si elle conduit à un stock négatif sur l'un des emplacements concernés (`errors.nurseryStock.insufficient`). Requiert `batch.approve`.
+
 ## Paramètres
 
 Même modèle que le template (`settings-sidebar.tsx` + `settings-content.tsx`), avec la section dans l’URL (`/settings/$section`) :
@@ -302,6 +351,7 @@ Chaque page de catalogue suit le modèle : tableau + barre d’outils + formulai
 
 - **Cartes d'alertes du tableau de bord :**
   - *Tâches d'entretien en retard (`late-care-card`)* : affiche le nombre total de tâches d'entretien en retard (`countLateCareTasks`), regroupées par essence et par zone/emplacement. Alerte visuelle orange/rouge si au moins une tâche est en retard, avec lien direct vers `/care` (onglet « En retard »). Masquée sans permission de lecture de l'entretien (`care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`) ; état vide explicite lorsque toutes les tâches sont à jour.
+  - *Plants prêts à la vente (`ready-seedlings-card`)* : affiche le nombre total de plants sains prêts (`Σ on_hand` de `nursery_stock`), regroupés par essence et par emplacement de pépinière. Alerte ou indicateur visuel de disponibilité avec lien direct vers `/nursery-stock`. Masquée sans permission de lecture de la production ou de la qualité (`batch.create`, `quality.approve` ou `reports.view.production`) ; état vide explicite lorsqu'aucun plant n'est encore prêt.
   - *Stock bas (`low-stock-card`)* : affiche les matières dont le solde total disponible est inférieur au seuil `min_stock`, avec le stock actuel, le seuil d'alerte et un lien rapide vers `/stock?material=...`. Masquée sans permission de lecture du stock ; état vide explicite lorsque tous les stocks sont satisfaisants.
   - *Lots expirant bientôt (`expiring-lots-card`)* : répertorie les lots en stock (`on_hand > 0`) arrivant à péremption sous 30 jours, avec mise en évidence rouge pour les lots périmés. Masquée sans permission de lecture du stock ; état vide explicite en l'absence d'échéance proche.
 - Tous les écrans sont responsives ; les formulaires d’opérations sont conçus pour une utilisation sur mobile sur le terrain.

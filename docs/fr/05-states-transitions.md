@@ -43,18 +43,24 @@ stateDiagram-v2
   in_production --> growing : fin de production après semis (batch.create)
   in_production --> cancelled : annulation avec contre-passation (batch.approve)
   growing --> cancelled : annulation avec contre-passation (batch.approve)
+  growing --> quality_review : premier contrôle qualité initié (care.record / quality.approve)
+  quality_review --> ready : approbation avec plants sains > 0 (quality.approve)
+  quality_review --> growing : approbation avec 0 plant sain (quality.approve)
+  ready --> quality_review : nouveau contrôle qualité complémentaire (care.record / quality.approve)
+  ready --> closed : solde stock prêt nul ou clôture forcée avec motif (batch.approve)
+  closed --> [*]
   cancelled --> [*]
 ```
-
-> [!NOTE]
-> En phase 3a, le cycle s'étend de `draft` jusqu'à `growing`. Les transitions ultérieures (`growing` → `quality_review` → `ready` → `closed`) seront introduites lors de la phase 4 avec les contrôles qualité et les programmes d'entretien.
 
 | État | Signification |
 |---|---|
 | `draft` brouillon | Paramètres du lot librement modifiables (essence, type de sachet, recette indicative, sachets prévus, emplacement, date cible). |
 | `planned` planifié | Vérification de la disponibilité des matières exécutée (substrat, sachets, semences nécessaires vs stock disponible en pépinière ; les ruptures constituent des avertissements visuels non bloquants). Toujours modifiable. |
 | `in_production` en production | Première opération réelle de remplissage validée. Les paramètres d'en-tête sont figés ; le lot reçoit des opérations de remplissage et de semis au fil des jours. |
-| `growing` en croissance | Action « Terminer la production » déclenchée après enregistrement d'au moins une opération de semis. Le lot quitte la phase d'atelier pour entrer dans le suivi de pépinière. |
+| `growing` en croissance | Action « Terminer la production » déclenchée après enregistrement d'au moins une opération de semis. Le lot quitte la phase d'atelier pour entrer dans le suivi de pépinière (soins et entretien). |
+| `quality_review` en contrôle qualité | Un contrôle qualité a été initié sur le lot. Les critères de l'essence sont évalués. Si le contrôle est approuvé avec au moins un plant sain, le lot passe à `ready` ; si aucun plant sain n'est validé, il retourne à `growing`. |
+| `ready` prêt | Au moins un contrôle qualité a été approuvé avec des plants sains (`healthy > 0`), versés dans le stock de plants prêts (`nursery_stock`). Le lot peut recevoir d'autres contrôles qualité successifs (readiness progressive). |
+| `closed` clôturé | Le lot a épuisé la totalité de son stock de plants prêts (`Σ on_hand = 0`), ou a fait l'objet d'une clôture manuelle forcée (`batch.approve`) avec note de réconciliation apurant le reliquat en perte (`loss` pour cause `"closing"`). |
 | `cancelled` annulé | Lot annulé avec motif obligatoire. Si le lot est `draft` ou `planned`, annulation simple. Si le lot est `in_production` ou `growing`, requiert `batch.approve` et contre-passe atomiquement toutes les opérations de remplissage et de semis enregistrées. |
 
 ## Opérations de lot
@@ -190,6 +196,44 @@ stateDiagram-v2
 | `posted` validé | Registre d'entretien validé couvrant 1 à 200 lots en croissance, marquant les tâches associées à `done`, déduisant les matières consommées via `production_out` (`ref_type = 'care_record'`) et créant les écritures de main-d'œuvre (`labor_entries`). |
 | `cancelled` annulé | Registre contre-passé avec motif obligatoire (`cancel_reason`). Inverse le groupe de mouvements de stock, annule les écritures de main-d'œuvre et réinitialise toutes les tâches liées de `done` à `due`. |
 
+## Contrôles de germination et de qualité
+
+### 1. Cycle de vie des comptages de germination (Germination Counts)
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : saisie du comptage (care.record / quality.approve)
+  draft --> approved : approbation par l'agronome (quality.approve)
+  approved --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `draft` brouillon | Comptage de germination saisi, modifiable (sachets inspectés et germés). Non pris en compte comme chiffre officiel du lot. |
+| `approved` validé | Comptage approuvé par un agronome (`quality.approve`). Le dernier comptage approuvé constitue le chiffre officiel de germination du lot (`estimated_germinated` et `germination_rate`). |
+
+### 2. Cycle de vie des contrôles qualité (Quality Checks)
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : création du contrôle (care.record / quality.approve)
+  draft --> approved : approbation avec répartition en stock prêt (quality.approve)
+  draft --> cancelled : annulation avec motif (quality.approve)
+  approved --> [*]
+  cancelled --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `draft` brouillon | Contrôle qualité initié (fait passer le lot à `quality_review`). Critères de l'essence, décomptes (sains, faibles, rejetés) et causes de perte modifiables. |
+| `approved` validé | Contrôle validé par l'agronome (`quality.approve`). Si `healthy > 0`, les plants sains estimés sont versés dans `nursery_stock` (`ready_in`) selon la répartition d'emplacements saisie et le lot devient `ready`. Si `healthy = 0`, aucun mouvement de stock n'est généré et le lot retourne à `growing`. |
+| `cancelled` annulé | Contrôle rejeté ou abandonné avec motif textuel obligatoire. Si le lot n'a jamais reçu d'autre contrôle approuvé, il redevient `growing`. |
+
+### 3. Mouvements de stock de pépinière et clôture
+
+- Le stock de plants prêts (`nursery_stock`) enregistre des mouvements append-only : entrées de plants prêts (`ready_in`), transferts entre emplacements distincts (`transfer_out` / `transfer_in`), pertes déclarées avec motif (`loss`) et ajustements quantitatifs (`adjustment`).
+- Un lot à l'état `ready` peut être clôturé automatiquement lorsque son stock physique disponible est épuisé (`Σ on_hand = 0`), ou manuellement par un responsable (`batch.approve`) avec une note explicative apurant le solde restant en perte (`loss` avec le motif `"closing"`).
+
 ## Commande de vente
 
 ```mermaid
@@ -238,10 +282,22 @@ stateDiagram-v2
 | Lot | draft → planned | Contrôle informatif de disponibilité des ressources (substrat, sachets, semences) | `batch.create` |
 | Lot | draft/planned → in_production | Premier remplissage validé avec au moins un sachet bon ou abîmé > 0 | `batch.create` |
 | Lot | in_production → growing | Action « Terminer la production » ; exige au moins une opération de semis validée sur le lot | `batch.create` |
+| Lot | growing → quality_review | Lancement d'un contrôle qualité sur un lot en croissance | `care.record` ou `quality.approve` |
+| Lot | quality_review → ready | Approbation d'un contrôle qualité avec plants sains estimés > 0 et répartition valide | `quality.approve` |
+| Lot | quality_review → growing | Approbation d'un contrôle qualité avec 0 plant sain (retour en croissance) | `quality.approve` |
+| Lot | ready → quality_review | Lancement d'un contrôle qualité complémentaire sur un lot déjà prêt | `care.record` ou `quality.approve` |
+| Lot | ready → ready | Approbation d'un contrôle qualité complémentaire avec plants sains additionnels | `quality.approve` |
+| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0`) ou clôture forcée avec note apurant le reliquat en perte | `batch.approve` |
 | Lot | draft/planned → cancelled | Annulation d'un lot avant démarrage | `batch.create` |
 | Lot | in_production/growing → cancelled | Motif obligatoire ; contre-passe atomiquement toutes les opérations de remplissage et de semis | `batch.approve` |
 | Opération | création → posted | Remplissage : bons ou abîmés > 0, stock disponible. Semis : sachets semés ≤ remplis disponibles (exempté si ressemis), lot de graines valide | `batch.create` |
 | Opération | posted → cancelled | Motif obligatoire ; contre-passe le groupe de mouvements de stock ; recalcule les totaux du lot | `batch.create` |
+| Comptage germination | création → draft | Saisie des sachets inspectés et germés sur un lot de production | `care.record` ou `quality.approve` |
+| Comptage germination | draft → approved | Validation du comptage figeant le taux et le chiffre officiel de germination du lot | `quality.approve` |
+| Contrôle qualité | création → draft | Saisie des effectifs sains, faibles, rejetés et causes de perte (passe le lot à `quality_review`) | `care.record` ou `quality.approve` |
+| Contrôle qualité | draft → approved | Validation avec répartition des plants sains sur 1 à 10 emplacements ; émet les entrées `ready_in` | `quality.approve` |
+| Contrôle qualité | draft → cancelled | Motif textuel obligatoire ; rétablit le lot à `growing` en l'absence de contrôle préalable validé | `quality.approve` |
+| Stock de plants prêts | mouvement → posted | Transfert (emplacement distinct), perte (motif obligatoire) ou ajustement physique (quantité ≤ solde) | `batch.approve` |
 | Mois de paie | open → closed | Fin de période ; calcul du brut depuis les présences, déduction des avances ciblées et gel dans `payroll_months` | `wages.record` |
 | Mois de paie | closed → reopened | Motif textuel obligatoire consigné dans le journal d'audit ; déverrouille présences et avances pour rectification | `wages.record` |
 | Mois de paie | reopened → closed | Recalcul complet de la paie après corrections et nouveau gel | `wages.record` |
