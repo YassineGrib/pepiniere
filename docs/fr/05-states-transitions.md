@@ -58,10 +58,10 @@ stateDiagram-v2
 | `planned` planifié | Vérification de la disponibilité des matières exécutée (substrat, sachets, semences nécessaires vs stock disponible en pépinière ; les ruptures constituent des avertissements visuels non bloquants). Toujours modifiable. |
 | `in_production` en production | Première opération réelle de remplissage validée. Les paramètres d'en-tête sont figés ; le lot reçoit des opérations de remplissage et de semis au fil des jours. |
 | `growing` en croissance | Action « Terminer la production » déclenchée après enregistrement d'au moins une opération de semis. Le lot quitte la phase d'atelier pour entrer dans le suivi de pépinière (soins et entretien). |
-| `quality_review` en contrôle qualité | Un contrôle qualité a été initié sur le lot. Les critères de l'essence sont évalués. Si le contrôle est approuvé avec au moins un plant sain, le lot passe à `ready` ; si aucun plant sain n'est validé, il retourne à `growing`. |
+| `quality_review` en contrôle qualité | Un contrôle qualité a été initié sur le lot. Les critères de l'essence sont évalués. Si le contrôle est approuvé avec au moins un plant sain (`healthy > 0`), le lot passe à `ready` ; si aucun plant sain n'est validé (`healthy = 0`), le lot ne retourne à `growing` que si aucun autre contrôle qualité en brouillon (`draft`) n'existe sur le lot (s'il reste d'autres brouillons, il demeure en `quality_review`). Sur un lot déjà à l'état `ready`, l'approbation d'un contrôle avec 0 plant sain le maintient à l'état `ready`. |
 | `ready` prêt | Au moins un contrôle qualité a été approuvé avec des plants sains (`healthy > 0`), versés dans le stock de plants prêts (`nursery_stock`). Le lot peut recevoir d'autres contrôles qualité successifs (readiness progressive). |
-| `closed` clôturé | Le lot a épuisé la totalité de son stock de plants prêts (`Σ on_hand = 0`), ou a fait l'objet d'une clôture manuelle forcée (`batch.approve`) avec note de réconciliation apurant le reliquat en perte (`loss` pour cause `"closing"`). |
-| `cancelled` annulé | Lot annulé avec motif obligatoire. Si le lot est `draft` ou `planned`, annulation simple. Si le lot est `in_production` ou `growing`, requiert `batch.approve` et contre-passe atomiquement toutes les opérations de remplissage et de semis enregistrées. |
+| `closed` clôturé | Le lot a épuisé la totalité de son stock de plants prêts (`Σ on_hand = 0` et aucune réservation en cours), ou a fait l'objet d'une clôture manuelle forcée (`batch.approve`) avec note de réconciliation apurant le reliquat en perte (`loss` pour cause `"closing"`). L'état `closed` est strictement terminal (aucune réouverture ni transition ultérieure). La clôture d'un lot annule automatiquement tous ses contrôles qualité et comptages de germination encore en brouillon (`draft`). |
+| `cancelled` annulé | Lot annulé avec motif obligatoire. Si le lot est `draft` ou `planned`, annulation simple. Si le lot est `in_production` ou `growing`, requiert `batch.approve` et contre-passe atomiquement toutes les opérations de remplissage et de semis enregistrées. L'annulation du lot annule automatiquement toutes ses tâches d'entretien en attente ainsi que tous ses contrôles qualité et comptages de germination en brouillon (`draft`). |
 
 ## Opérations de lot
 
@@ -210,7 +210,7 @@ stateDiagram-v2
 | État | Signification |
 |---|---|
 | `draft` brouillon | Comptage de germination saisi, modifiable (sachets inspectés et germés). Non pris en compte comme chiffre officiel du lot. |
-| `approved` validé | Comptage approuvé par un agronome (`quality.approve`). Le dernier comptage approuvé constitue le chiffre officiel de germination du lot (`estimated_germinated` et `germination_rate`). |
+| `approved` validé | Comptage approuvé par un agronome (`quality.approve`). L'approbation exige impérativement que le lot associé soit ouvert et dans l'un des états suivants : `growing`, `quality_review` ou `ready`. Le dernier comptage approuvé constitue le chiffre officiel de germination du lot (`estimated_germinated` et `germination_rate`). |
 
 ### 2. Cycle de vie des contrôles qualité (Quality Checks)
 
@@ -226,13 +226,14 @@ stateDiagram-v2
 | État | Signification |
 |---|---|
 | `draft` brouillon | Contrôle qualité initié (fait passer le lot à `quality_review`). Critères de l'essence, décomptes (sains, faibles, rejetés) et causes de perte modifiables. |
-| `approved` validé | Contrôle validé par l'agronome (`quality.approve`). Si `healthy > 0`, les plants sains estimés sont versés dans `nursery_stock` (`ready_in`) selon la répartition d'emplacements saisie et le lot devient `ready`. Si `healthy = 0`, aucun mouvement de stock n'est généré et le lot retourne à `growing`. |
-| `cancelled` annulé | Contrôle rejeté ou abandonné avec motif textuel obligatoire. Si le lot n'a jamais reçu d'autre contrôle approuvé, il redevient `growing`. |
+| `approved` validé | Contrôle validé par l'agronome (`quality.approve`). L'approbation exige impérativement que le lot de production associé soit ouvert et à l'état `quality_review` ou `ready`. Si `healthy > 0`, les plants sains estimés sont versés dans `nursery_stock` (`ready_in`) selon la répartition d'emplacements saisie et le lot devient ou reste `ready`. Si `healthy = 0`, aucun mouvement de stock n'est généré : sur un lot en `quality_review`, il ne retourne à l'état `growing` que si aucun autre contrôle qualité en brouillon (`draft`) n'existe sur le lot (s'il reste d'autres brouillons, il demeure en `quality_review`) ; sur un lot déjà à l'état `ready`, le lot reste à l'état `ready`. |
+| `cancelled` annulé | Contrôle rejeté ou abandonné avec motif textuel obligatoire. Si le lot était en `quality_review` et qu'aucun autre contrôle brouillon n'existe, il redevient `growing`. |
 
 ### 3. Mouvements de stock de pépinière et clôture
 
 - Le stock de plants prêts (`nursery_stock`) enregistre des mouvements append-only : entrées de plants prêts (`ready_in`), transferts entre emplacements distincts (`transfer_out` / `transfer_in`), pertes déclarées avec motif (`loss`) et ajustements quantitatifs (`adjustment`).
-- Un lot à l'état `ready` peut être clôturé automatiquement lorsque son stock physique disponible est épuisé (`Σ on_hand = 0`), ou manuellement par un responsable (`batch.approve`) avec une note explicative apurant le solde restant en perte (`loss` avec le motif `"closing"`).
+- Un lot à l'état `ready` peut être clôturé automatiquement lorsque son stock physique disponible est épuisé (`Σ on_hand = 0` et aucune réservation active), ou manuellement par un responsable (`batch.approve`) avec une note explicative apurant le solde restant en perte (`loss` avec le motif `"closing"`).
+- La clôture (`closeBatch`) ou l'annulation (`cancelBatch`) d'un lot annule automatiquement tous ses contrôles qualité et comptages de germination encore à l'état brouillon (`draft`). L'état `closed` est strictement terminal : aucune réouverture ni transition ultérieure n'est autorisée.
 
 ## Commande de vente
 
@@ -284,19 +285,19 @@ stateDiagram-v2
 | Lot | in_production → growing | Action « Terminer la production » ; exige au moins une opération de semis validée sur le lot | `batch.create` |
 | Lot | growing → quality_review | Lancement d'un contrôle qualité sur un lot en croissance | `care.record` ou `quality.approve` |
 | Lot | quality_review → ready | Approbation d'un contrôle qualité avec plants sains estimés > 0 et répartition valide | `quality.approve` |
-| Lot | quality_review → growing | Approbation d'un contrôle qualité avec 0 plant sain (retour en croissance) | `quality.approve` |
+| Lot | quality_review → growing | Approbation d'un contrôle qualité avec 0 plant sain, uniquement si aucun autre contrôle brouillon n'existe sur le lot | `quality.approve` |
 | Lot | ready → quality_review | Lancement d'un contrôle qualité complémentaire sur un lot déjà prêt | `care.record` ou `quality.approve` |
-| Lot | ready → ready | Approbation d'un contrôle qualité complémentaire avec plants sains additionnels | `quality.approve` |
-| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0`) ou clôture forcée avec note apurant le reliquat en perte | `batch.approve` |
+| Lot | ready → ready | Approbation d'un contrôle qualité complémentaire avec plants sains additionnels, ou avec 0 plant sain (le lot reste prêt) | `quality.approve` |
+| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0` et réservations = 0) ou clôture forcée avec note apurant le reliquat en perte ; annule automatiquement les contrôles et comptages brouillons ; état terminal | `batch.approve` |
 | Lot | draft/planned → cancelled | Annulation d'un lot avant démarrage | `batch.create` |
-| Lot | in_production/growing → cancelled | Motif obligatoire ; contre-passe atomiquement toutes les opérations de remplissage et de semis | `batch.approve` |
+| Lot | in_production/growing → cancelled | Motif obligatoire ; contre-passe atomiquement toutes les opérations de remplissage et de semis ; annule automatiquement les contrôles et comptages brouillons | `batch.approve` |
 | Opération | création → posted | Remplissage : bons ou abîmés > 0, stock disponible. Semis : sachets semés ≤ remplis disponibles (exempté si ressemis), lot de graines valide | `batch.create` |
 | Opération | posted → cancelled | Motif obligatoire ; contre-passe le groupe de mouvements de stock ; recalcule les totaux du lot | `batch.create` |
 | Comptage germination | création → draft | Saisie des sachets inspectés et germés sur un lot de production | `care.record` ou `quality.approve` |
-| Comptage germination | draft → approved | Validation du comptage figeant le taux et le chiffre officiel de germination du lot | `quality.approve` |
+| Comptage germination | draft → approved | Lot ouvert à l'état growing, quality_review ou ready ; fige le taux et le chiffre officiel de germination du lot | `quality.approve` |
 | Contrôle qualité | création → draft | Saisie des effectifs sains, faibles, rejetés et causes de perte (passe le lot à `quality_review`) | `care.record` ou `quality.approve` |
-| Contrôle qualité | draft → approved | Validation avec répartition des plants sains sur 1 à 10 emplacements ; émet les entrées `ready_in` | `quality.approve` |
-| Contrôle qualité | draft → cancelled | Motif textuel obligatoire ; rétablit le lot à `growing` en l'absence de contrôle préalable validé | `quality.approve` |
+| Contrôle qualité | draft → approved | Lot ouvert à l'état quality_review ou ready ; si sains > 0, répartition sur 1 à 10 emplacements et ready_in (lot devient ou reste ready) ; si 0 sain, retour à growing uniquement si aucun autre brouillon n'existe sur le lot (maintien en ready si le lot était déjà prêt) | `quality.approve` |
+| Contrôle qualité | draft → cancelled | Motif textuel obligatoire ; rétablit le lot à `growing` si en quality_review et en l'absence d'autre contrôle brouillon | `quality.approve` |
 | Stock de plants prêts | mouvement → posted | Transfert (emplacement distinct), perte (motif obligatoire) ou ajustement physique (quantité ≤ solde) | `batch.approve` |
 | Mois de paie | open → closed | Fin de période ; calcul du brut depuis les présences, déduction des avances ciblées et gel dans `payroll_months` | `wages.record` |
 | Mois de paie | closed → reopened | Motif textuel obligatoire consigné dans le journal d'audit ; déverrouille présences et avances pour rectification | `wages.record` |
