@@ -1,6 +1,7 @@
 import {
   Activity,
   ArrowLeftRight,
+  BadgeCheck,
   BarChart3,
   Boxes,
   Calculator,
@@ -18,6 +19,7 @@ import {
   ShoppingCart,
   Sprout,
   Tags,
+  Trees,
   Truck,
   Users,
   Wallet,
@@ -99,7 +101,15 @@ export const navigation: readonly NavGroup[] = [
 
   {
     label: "nav.groups.production",
-    anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+    anyPermission: [
+      "batch.create",
+      "batch.approve",
+      "quality.approve",
+      "care.record",
+      "reports.view.production",
+      "reports.view.agronomy",
+      "reports.view.stock",
+    ],
     items: [
       {
         title: "nav.productionBatches",
@@ -112,6 +122,26 @@ export const navigation: readonly NavGroup[] = [
         url: "/production/runs",
         icon: Layers,
         anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+      },
+      {
+        title: "nav.quality",
+        url: "/quality",
+        icon: BadgeCheck,
+        anyPermission: ["batch.create", "quality.approve", "care.record", "reports.view.agronomy"],
+      },
+      {
+        title: "nav.nurseryStock",
+        url: "/nursery-stock",
+        icon: Trees,
+        anyPermission: [
+          "batch.create",
+          "batch.approve",
+          "quality.approve",
+          "care.record",
+          "reports.view.agronomy",
+          "reports.view.production",
+          "reports.view.stock",
+        ],
       },
     ],
   },

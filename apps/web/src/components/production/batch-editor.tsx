@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
+  Archive,
   ArrowLeft,
   CalendarCheck,
   CheckCircle2,
@@ -51,6 +52,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { BatchCareSection } from "@/components/care/batch-care-section"
+import { BatchGerminationSection } from "@/components/quality/batch-germination-section"
+import { BatchQualitySection } from "@/components/quality/batch-quality-section"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
@@ -73,6 +76,7 @@ import {
   type LaborEntryDetailDto,
   type ProductionFormOptions,
 } from "@/server/production"
+import { CloseBatchDialog } from "./close-batch-dialog"
 import { FillingDialog } from "./filling-dialog"
 import { SowingDialog } from "./sowing-dialog"
 import { processActionResultError } from "./form-errors"
@@ -110,6 +114,9 @@ export function BatchEditor({
   const [laborEntries, setLaborEntries] = useState<LaborEntryDetailDto[]>([])
   const [loading, setLoading] = useState(!isNew)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
+  const [activeTab, setActiveTab] = useState("operations")
+
+  const batchLoadedRef = useRef(false)
 
   // Creation / editing state
   const [speciesId, setSpeciesId] = useState("")
@@ -132,6 +139,7 @@ export function BatchEditor({
   // Dialog states
   const [fillingDialogOpen, setFillingDialogOpen] = useState(false)
   const [sowingDialogOpen, setSowingDialogOpen] = useState(false)
+  const [closeBatchDialogOpen, setCloseBatchDialogOpen] = useState(false)
 
   // Finish production dialog
   const [finishDialogOpen, setFinishDialogOpen] = useState(false)
@@ -156,10 +164,13 @@ export function BatchEditor({
 
   const loadBatch = useCallback(async () => {
     if (isNew) return
-    setLoading(true)
+    if (!batchLoadedRef.current) {
+      setLoading(true)
+    }
     try {
       const res = await getBatchDetail({ data: { id: batchId } })
       const det = res.detail
+      batchLoadedRef.current = true
       setBatch(det)
       setSpeciesId(det.speciesId)
       setSachetTypeId(det.sachetTypeId)
@@ -200,6 +211,10 @@ export function BatchEditor({
       setLoading(false)
     }
   }, [batchId, isNew])
+
+  useEffect(() => {
+    batchLoadedRef.current = false
+  }, [batchId])
 
   useEffect(() => {
     void loadBatch()
@@ -509,6 +524,24 @@ export function BatchEditor({
         return (
           <Badge className="bg-emerald-600 text-white dark:bg-emerald-600 dark:text-white">
             {t("production.batches.statuses.growing")}
+          </Badge>
+        )
+      case "quality_review":
+        return (
+          <Badge className="bg-purple-600 text-white dark:bg-purple-600 dark:text-white">
+            {t("production.batches.statuses.quality_review")}
+          </Badge>
+        )
+      case "ready":
+        return (
+          <Badge className="bg-teal-600 text-white dark:bg-teal-600 dark:text-white">
+            {t("production.batches.statuses.ready")}
+          </Badge>
+        )
+      case "closed":
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t("production.batches.statuses.closed")}
           </Badge>
         )
       case "cancelled":
@@ -874,6 +907,17 @@ export function BatchEditor({
             </Button>
           )}
 
+          {batch.status === "ready" && canApprove && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setCloseBatchDialogOpen(true)}
+            >
+              <Archive className="me-1.5 size-4" />
+              {t("production.batches.actions.close")}
+            </Button>
+          )}
+
           {canCancel && (
             <Button
               size="sm"
@@ -1216,10 +1260,12 @@ export function BatchEditor({
         </Card>
       )}
 
-      <Tabs defaultValue="operations" className="w-full space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <TabsList>
           <TabsTrigger value="operations">{t("production.batches.tabs.operations")}</TabsTrigger>
           <TabsTrigger value="care">{t("production.batches.tabs.care")}</TabsTrigger>
+          <TabsTrigger value="germination">{t("production.batches.tabs.germination")}</TabsTrigger>
+          <TabsTrigger value="quality">{t("production.batches.tabs.quality")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="operations" className="space-y-4">
@@ -1571,6 +1617,26 @@ export function BatchEditor({
             permissions={permissions}
           />
         </TabsContent>
+
+        <TabsContent value="germination" className="space-y-4">
+          <BatchGerminationSection
+            batchId={batch.id}
+            batchNumber={batch.number}
+            status={batch.status}
+            permissions={permissions}
+            onMutated={() => void loadBatch()}
+          />
+        </TabsContent>
+
+        <TabsContent value="quality" className="space-y-4">
+          <BatchQualitySection
+            batchId={batch.id}
+            batchNumber={batch.number}
+            status={batch.status}
+            permissions={permissions}
+            onMutated={() => void loadBatch()}
+          />
+        </TabsContent>
       </Tabs>
 
       {/* Filling Dialog */}
@@ -1840,6 +1906,18 @@ export function BatchEditor({
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Close Batch Dialog */}
+      <CloseBatchDialog
+        open={closeBatchDialogOpen}
+        onOpenChange={setCloseBatchDialogOpen}
+        batchId={batch.id}
+        batchNumber={batch.number}
+        onSuccess={() => {
+          refetchOptions?.()
+          void loadBatch()
+        }}
+      />
     </div>
   )
 }

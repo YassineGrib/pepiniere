@@ -7,6 +7,7 @@ import { DashboardKpi } from "@/components/dashboard/dashboard-kpi"
 import { LowStockCard } from "@/components/dashboard/low-stock-card"
 import { ExpiringLotsCard } from "@/components/dashboard/expiring-lots-card"
 import { LateCareCard } from "@/components/dashboard/late-care-card"
+import { ReadySeedlingsCard } from "@/components/dashboard/ready-seedlings-card"
 
 // -----------------------------------------------------------------------------
 // Lazy loaded components
@@ -102,11 +103,20 @@ function DashboardPage() {
     can(viewer.permissions, "batch.create") ||
     can(viewer.permissions, "reports.view.agronomy")
 
+  const canViewNurseryStock =
+    can(viewer.permissions, "quality.approve") ||
+    can(viewer.permissions, "care.record") ||
+    can(viewer.permissions, "reports.view.agronomy") ||
+    can(viewer.permissions, "reports.view.stock") ||
+    can(viewer.permissions, "reports.view.production") ||
+    can(viewer.permissions, "batch.create") ||
+    can(viewer.permissions, "batch.approve")
+
   return (
     <div className="flex flex-1 flex-col gap-4">
       <DashboardHeader />
 
-      {(canViewStock || canViewCare) && (
+      {(canViewStock || canViewCare || canViewNurseryStock) && (
         <div className="grid grid-cols-12 gap-4">
           {canViewStock && (
             <>
@@ -121,6 +131,11 @@ function DashboardPage() {
           {canViewCare && (
             <div className="col-span-12 xl:col-span-6">
               <LateCareCard />
+            </div>
+          )}
+          {canViewNurseryStock && (
+            <div className="col-span-12 xl:col-span-6">
+              <ReadySeedlingsCard />
             </div>
           )}
         </div>

@@ -14,6 +14,8 @@ import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as AdminCalendarRouteImport } from './routes/_admin.calendar'
 import { Route as AdminDashboardRouteImport } from './routes/_admin.dashboard'
+import { Route as AdminNurseryStockRouteImport } from './routes/_admin.nursery-stock'
+import { Route as AdminQualityRouteImport } from './routes/_admin.quality'
 import { Route as AdminReportsRouteImport } from './routes/_admin.reports'
 import { Route as AdminTeamRouteImport } from './routes/_admin.team'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
@@ -77,6 +79,16 @@ const AdminCalendarRoute = AdminCalendarRouteImport.update({
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNurseryStockRoute = AdminNurseryStockRouteImport.update({
+  id: '/nursery-stock',
+  path: '/nursery-stock',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminQualityRoute = AdminQualityRouteImport.update({
+  id: '/quality',
+  path: '/quality',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
@@ -291,6 +303,8 @@ export interface FileRoutesByFullPath {
   '/platform': typeof PlatformRouteWithChildren
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
+  '/nursery-stock': typeof AdminNurseryStockRoute
+  '/quality': typeof AdminQualityRoute
   '/reports': typeof AdminReportsRoute
   '/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
@@ -337,6 +351,8 @@ export interface FileRoutesByTo {
   '/platform': typeof PlatformRouteWithChildren
   '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
+  '/nursery-stock': typeof AdminNurseryStockRoute
+  '/quality': typeof AdminQualityRoute
   '/reports': typeof AdminReportsRoute
   '/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
@@ -385,6 +401,8 @@ export interface FileRoutesById {
   '/platform': typeof PlatformRouteWithChildren
   '/_admin/calendar': typeof AdminCalendarRoute
   '/_admin/dashboard': typeof AdminDashboardRoute
+  '/_admin/nursery-stock': typeof AdminNurseryStockRoute
+  '/_admin/quality': typeof AdminQualityRoute
   '/_admin/reports': typeof AdminReportsRoute
   '/_admin/team': typeof AdminTeamRoute
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
@@ -433,6 +451,8 @@ export interface FileRouteTypes {
     | '/platform'
     | '/calendar'
     | '/dashboard'
+    | '/nursery-stock'
+    | '/quality'
     | '/reports'
     | '/team'
     | '/auth/accept-invite'
@@ -479,6 +499,8 @@ export interface FileRouteTypes {
     | '/platform'
     | '/calendar'
     | '/dashboard'
+    | '/nursery-stock'
+    | '/quality'
     | '/reports'
     | '/team'
     | '/auth/accept-invite'
@@ -526,6 +548,8 @@ export interface FileRouteTypes {
     | '/platform'
     | '/_admin/calendar'
     | '/_admin/dashboard'
+    | '/_admin/nursery-stock'
+    | '/_admin/quality'
     | '/_admin/reports'
     | '/_admin/team'
     | '/auth/accept-invite'
@@ -620,6 +644,20 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AdminDashboardRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/nursery-stock': {
+      id: '/_admin/nursery-stock'
+      path: '/nursery-stock'
+      fullPath: '/nursery-stock'
+      preLoaderRoute: typeof AdminNurseryStockRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/quality': {
+      id: '/_admin/quality'
+      path: '/quality'
+      fullPath: '/quality'
+      preLoaderRoute: typeof AdminQualityRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/reports': {
@@ -908,6 +946,8 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminCalendarRoute: typeof AdminCalendarRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminNurseryStockRoute: typeof AdminNurseryStockRoute
+  AdminQualityRoute: typeof AdminQualityRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminTeamRoute: typeof AdminTeamRoute
   AdminCareRecordsRoute: typeof AdminCareRecordsRoute
@@ -940,6 +980,8 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminCalendarRoute: AdminCalendarRoute,
   AdminDashboardRoute: AdminDashboardRoute,
+  AdminNurseryStockRoute: AdminNurseryStockRoute,
+  AdminQualityRoute: AdminQualityRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminTeamRoute: AdminTeamRoute,
   AdminCareRecordsRoute: AdminCareRecordsRoute,
