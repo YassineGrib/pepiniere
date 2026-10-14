@@ -21,7 +21,7 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Entretien (Phase 4) | Calendrier d’entretien | Tâches dues et en retard, saisie de l’exécution | `components/calendar/*` |
 | Qualité (Phase 4) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
 | Stock | Soldes des matières, lots, journal des mouvements, inventaires, achats (liste, éditeur, dialogue de réception, historique avec annulation), catalogue des fournisseurs | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*` (balances, lots, movements, counts), `components/purchasing/*` (purchases-table, purchase-editor, receive-dialog) |
-| Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et historique des conditions de rémunération, pointage journalier, clôture et déductions, gestion financière sans suppression | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
+| Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
@@ -108,12 +108,12 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - **Action « Annuler le lot » (`Cancel batch`) :** ouvre une boîte de dialogue exigeant un motif écrit obligatoire (jusqu'à 200 caractères). Requiert `batch.create` pour un lot en brouillon ou planifié ; requiert `batch.approve` pour un lot déjà démarré (`in_production` ou `growing`) et contre-passe en une seule transaction toutes ses opérations de remplissage et de semis.
 - **Tableau des remplissages (`fillings-table`) :**
   - Liste chronologique des opérations de remplissage : date, nombre de sachets bons et abîmés, matière et emplacement des sachets vides, matière et emplacement du substrat, poids de substrat consommé, et badge de statut (`posted` / `cancelled`).
-  - **Dialogue « Ajouter un remplissage » (`add-filling-dialog`) :** date, nombre de sachets bons et abîmés (au moins un > 0), sélection de la matière sachet et de son emplacement, sélection du substrat et de son emplacement, quantité de substrat en kg (pré-calculée par défaut via `bons × fillWeightG`, modifiable manuellement). La validation déduit les matières du stock via `production_out` et fait automatiquement passer un lot `draft` ou `planned` à `in_production`.
-  - **Bouton d'annulation d'opération (`Cancel`) :** ouvre une boîte de dialogue avec motif obligatoire. Contre-passe les mouvements de stock associés et réajuste immédiatement les compteurs du lot.
+  - **Dialogue « Ajouter un remplissage » (`add-filling-dialog`) :** date, nombre de sachets bons et abîmés (au moins un > 0), sélection de la matière sachet et de son emplacement, sélection du substrat et de son emplacement, quantité de substrat en kg (pré-calculée par défaut via `bons × fillWeightG`, modifiable manuellement). La validation déduit les matières du stock via `production_out` et fait automatiquement passer un lot `draft` ou `planned` à `in_production`. Intègre la section Main-d'œuvre (`labor-section`) permettant d'enregistrer les ouvriers participants en mode équipe (répartition égale de la quantité collective avec plus fort reste) ou individuel (produit = bons + abîmés, accepté = bons, prime éventuelle) ; seuls les ouvriers au rendement (`piece`) sont rémunérés (`paid = true`), les autres sont enregistrés à montant nul (`paid = false`). Requiert `wages.record` en plus de `batch.create`.
+  - **Bouton d'annulation d'opération (`Cancel`) :** ouvre une boîte de dialogue avec motif obligatoire. Contre-passe les mouvements de stock associés, annule automatiquement les saisies de travail liées dans la même transaction et réajuste immédiatement les compteurs du lot.
 - **Tableau des semis (`sowings-table`) :**
   - Liste chronologique des opérations de semis : date, lot de semences utilisé, sachets semés, graines par sachet, graines totales, poids en grammes déduit, indicateur de ressemis, et badge de statut.
-  - **Dialogue « Ajouter un semis » (`add-sowing-dialog`) :** date, sélection du lot de semences (affichant le stock disponible et la date de péremption), emplacement des semences, nombre de sachets semés, graines par sachet (pré-rempli selon la fiche semences), calcul dynamique des grammes consommés (via `seedsPerKg` ou saisie manuelle si le profil est absent), et interrupteur « Ressemis » (`resowing`). Le nombre de sachets semés initiaux est strictement plafonné aux sachets remplis disponibles non encore semés (`bons_remplis - déjà_semés`), tandis que le ressemis est exempté de ce plafond.
-  - **Bouton d'annulation d'opération (`Cancel`) :** contre-passe la sortie de semences avec motif obligatoire.
+  - **Dialogue « Ajouter un semis » (`add-sowing-dialog`) :** date, sélection du lot de semences (affichant le stock disponible et la date de péremption), emplacement des semences, nombre de sachets semés, graines par sachet (pré-rempli selon la fiche semences), calcul dynamique des grammes consommés (via `seedsPerKg` ou saisie manuelle si le profil est absent), et interrupteur « Ressemis » (`resowing`). Le nombre de sachets semés initiaux est strictement plafonné aux sachets remplis disponibles non encore semés (`bons_remplis - déjà_semés`), tandis que le ressemis est exempté de ce plafond. Intègre la section Main-d'œuvre (`labor-section`) avec quantité par défaut égale aux sachets semés (rémunéré pour ouvriers au rendement, requiert `wages.record`).
+  - **Bouton d'annulation d'opération (`Cancel`) :** contre-passe la sortie de semences et annule les lignes de travail associées avec motif obligatoire.
 - **Synthèse des matières consommées et valorisation :**
   - Tableau récapitulatif des matières sorties du stock pour le lot. Les colonnes de coût unitaire et de valeur totale ne sont affichées qu'aux utilisateurs disposant de la permission `stock.receive` ou `reports.view.finance`.
 
@@ -129,6 +129,7 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - Produit fini : sélection de la matière cible (terre criblée, obligatoirement distincte des matières d'entrée) et emplacement de stockage cible.
   - Quantité utilisable : poids net tamisé utilisable (strictement inférieur ou égal à la somme des entrées).
   - Calcul dynamique en direct des déchets/pertes (`wasteQty = entrées - utilisable`) affiché à l'écran.
+  - **Section Main-d’œuvre (`labor-section`) :** sélection des ouvriers participants en mode équipe ou par ouvrier, avec quantité par défaut égale au cumul des intrants bruts en kg (`Σ input kg`). Rémunéré pour les ouvriers au rendement (`paid = true`), consigné sans montant pour les autres. Requiert `wages.record`.
 
 ### 5. Formulaire de mélange (`/production/runs/new-mixing`)
 - Formulaire dédié à la préparation en vrac de substrat selon une recette validée :
@@ -137,6 +138,7 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - Pré-remplissage automatique des lignes d'ingrédients au prorata de la taille de gâchée (`expectedQty`). Pour chaque composant, l'utilisateur indique l'emplacement, le lot (optionnel) et ajuste la quantité réellement pesée/consommée (`actualQty`).
   - Détection dynamique et avertissement visuel de surconsommation : si une quantité réelle dépasse la théorie, un badge prévient l'opérateur du comportement configuré (blocage, passage direct ou passage en file d'attente pour approbation).
   - Produit fini : matière de sortie (substrat) et emplacement, avec quantité produite pré-calculée par défaut après déduction de la perte théorique de la recette (`expectedLossPct`), modifiable au besoin.
+  - **Section Main-d’œuvre (`labor-section`) :** sélection des ouvriers participants avec quantité par défaut égale au produit fini utilisable en kg (`output kg`). Si la campagne part en attente d'approbation (`pending_approval` sous surconsommation), la saisie de main-d'œuvre est strictement refusée jusqu'à validation managériale. Requiert `wages.record`.
 
 ### 6. Fiche détaillée d'une campagne (`/production/runs/$id`)
 - Consultation complète de la campagne : en-tête avec statuts et approbateurs, tableau comparatif des matières consommées (quantités attendues vs réelles), et lot généré en sortie.
@@ -179,18 +181,62 @@ Le menu **Main-d’œuvre** (ou **Ouvriers**) regroupe la gestion complète du p
   - **« Payer le net » (`Pay net`) :** bouton ouvrant directement le dialogue d'enregistrement d'un paiement, pré-rempli avec l'ouvrier, le montant net restant dû et le ciblage du mois.
 
 ### 4. Avances et paiements (`/workers/payments`)
-- **Historique financier :** tableau chronologique complet de toutes les opérations financières liées à la main-d'œuvre, avec filtres par ouvrier, par nature (`advance` ou `payment`), par mode de règlement (`cash`, `bank`, `other`) et par période de dates.
+- **Historique financier :** tableau chronologique complet de toutes les opérations financières liées à la main-d'œuvre, avec filtres par ouvrier, par nature (`advance` ou `payment`), par mode de règlement (`cash`, `bank`, `other`), par cible (`month`, `contract`, `piece`) et par période de dates.
 - **Colonnes :** date du versement (`pay_date`), ouvrier, badge de nature (Avance ou Paiement), montant en DZD (masqué sans `wages.view`), mode de règlement, cible (mois 'YYYY-MM', contrat ou pièce), notes, et statut actif ou contre-passé.
-- **Dialogue « Nouvelle avance » (`add-advance-dialog`) :** sélection de l'ouvrier actif, date, montant en DZD (> 0), mode de règlement, ciblage (mois 'YYYY-MM' pour les mensualisés) et note optionnelle. Une avance ne peut cibler qu'un mois encore ouvert.
-- **Dialogue « Nouveau paiement » (`add-payment-dialog`) :** sélection de l'ouvrier actif, date, montant en DZD (> 0), mode de règlement, ciblage du mois clôturé et note optionnelle. Tout paiement ciblant un mois non encore clôturé est strictement refusé (`errors.wages.monthNotClosed`).
-- **Action de contre-passation (`Reverse`) :** bouton sur chaque ligne financière active ouvrant un dialogue de confirmation avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Génère une écriture inverse liée à `reverses_id` et réajuste immédiatement le solde dû et les calculs de clôture.
+- **Dialogue « Nouvelle avance » (`add-advance-dialog`) :**
+  - Sélection de l'ouvrier actif, date de versement, montant en DZD (> 0), mode de règlement, ciblage (`target`) et note optionnelle :
+    - Pour un ouvrier mensualisé : ciblage d'un mois au format `YYYY-MM` encore ouvert.
+    - Pour un ouvrier à la tâche : sélection d'un contrat en cours de l'ouvrier (statut `open` ou `completed`).
+    - Pour un ouvrier au rendement : ciblage direct de la paie à la pièce (`piece`, avec `target_ref = ""`).
+  - Requiert `wages.record`.
+- **Dialogue « Nouveau paiement » (`add-payment-dialog`) :**
+  - Sélection de l'ouvrier actif, date de versement, montant en DZD (> 0), mode de règlement, ciblage (`target`) et note optionnelle :
+    - Pour un mois mensualisé : ciblage d'un mois obligatoirement clôturé (`payroll_months.status = 'closed'`). Tout paiement ciblant un mois non clôturé est refusé (`errors.wages.monthNotClosed`).
+    - Pour un contrat : sélection d'un contrat au statut `completed`. Tout paiement sur un contrat encore ouvert est refusé (`errors.wages.contractNotCompleted`). Le montant ne peut excéder le reste à payer net (`errors.wages.overpayment`).
+    - Pour un travail au rendement : sélection de la modalité `piece`. Le montant ne peut excéder le solde courant approuvé (`errors.wages.overpayment`).
+  - Requiert `wages.record`.
+- **Action de contre-passation (`Reverse`) :** bouton sur chaque ligne financière active ouvrant un dialogue de confirmation avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Génère une écriture inverse liée à `reverses_id` et réajuste immédiatement le solde dû et les calculs de clôture ou de décompte.
 
-### 5. Fiche détaillée de l'ouvrier (`/workers/$id`)
+### 5. Contrats à la tâche (`/workers/contracts` et `/workers/contracts/$id`)
+- **Navigation et vue d'ensemble (`contracts-list`) :** accessible via l'élément de menu « Contrats » (`nav.items.contracts`, icône `FileSignature`). Tableau complet filtrable par ouvrier, par statut (`open`, `completed`, `settled`, `cancelled`) et par alerte d'échéance dépassée (`overdue`).
+- **Colonnes :** numéro/titre de tâche (`description`), ouvrier associé, montant convenu en DZD (masqué sans `wages.view`), date de début, date d'échéance, badge de statut, badge d'alerte « En retard » (`overdue` calculé dynamiquement si `open` et `deadline < aujourd'hui`), total des avances déduites, montant net, montant payé et reste à payer.
+- **Formulaire et éditeur de contrat (`contract-editor`) :**
+  - Création (`/workers/contracts/new` ou dialogue modal) : sélection d'un ouvrier actif dont le type de paie à la date de début est `contract` (`errors.wages.notContract` sinon), description de la tâche (jusqu'à 200 caractères), montant convenu (`agreed_amount > 0` en DZD), date de début, date d'échéance (obligatoirement postérieure ou égale à la date de début), lien contextuel optionnel vers une campagne (`run_id`) ou un lot de production (`batch_id`), et notes libres. Requiert `wages.record`.
+  - Modification : le montant convenu et les informations générales sont modifiables tant que le contrat est à l'état `open` (une note explicative est alors exigée en cas de révision du montant convenu). Verrouillé dès l'achèvement.
+- **Actions sur le contrat :**
+  - **« Marquer achevé » (`Complete`) :** disponible à l'état `open`. Valide l'exécution conforme de la tâche par l'ouvrier, passe le statut à `completed` et calcule le net exigible (`net = convenu − avances`). Si `net ≤ 0`, le contrat passe immédiatement à `settled`.
+  - **« Payer le solde » (`Pay remaining`) :** disponible uniquement à l'état `completed` pour les détenteurs de `wages.record`. Ouvre le dialogue de paiement pré-rempli avec l'ouvrier, la cible contrat et le reliquat exact dû. Tout versement supérieur au reste à payer est bloqué (`errors.wages.overpayment`). Le contrat passe automatiquement à `settled` dès que `paid = net`.
+  - **« Enregistrer une avance » (`Add advance`) :** disponible aux statuts `open` ou `completed`. Ouvre le dialogue d'avance ciblé sur ce contrat.
+  - **« Annuler le contrat » (`Cancel contract`) :** ouvre une boîte de dialogue avec motif obligatoire. Autorisée à l'état `open` ou `completed` à la condition stricte qu'aucun paiement non contre-passé n'ait été émis (`errors.wages.contractHasPayments`). Les avances rattachées sont libérées ou contre-passées.
+
+### 6. Saisies de travail et approbation (`/workers/labor`)
+- **Navigation et vue d'ensemble (`labor-list`) :** accessible via l'élément de menu « Travail au rendement » (`nav.items.labor`, icône `ClipboardList`). Tableau paginé de l'ensemble des pointages de travail à la pièce et des participations de la main-d'œuvre.
+- **Filtres :** par ouvrier, par tâche (`wage_rules.task` : criblage, mélange, remplissage, semis, etc.), par source (`manual`, `sieving`, `mixing`, `filling`, `sowing`), par statut (`draft`, `approved`, `cancelled`) et par période de dates.
+- **Colonnes :** date de travail, ouvrier, tâche exécutée, source opérationnelle (avec lien cliquable vers le lot ou la campagne d'origine), quantité produite, quantité acceptée (si rebuts), règle de rémunération appliquée (base et tarif unitaire figés au moment de la saisie), prime manuelle éventuelle (`bonus`), montant brut calculé en DZD (masqué sans `wages.view`), et badge de statut.
+- **Dialogue « Saisie manuelle de travail » (`labor-dialog`) :**
+  - Permet d'enregistrer des prestations directes hors chaîne de production automatisée (désherbage, irrigation, manutention).
+  - Sélection de l'ouvrier (le type de paie à la date du travail doit être `piece` pour donner lieu à rémunération), sélection de la tâche parmi les règles actives (`wage_rules`), date de travail, quantité produite, quantité acceptée optionnelle, prime éventuelle, et notes.
+  - Si aucune règle de rémunération n'existe pour cette tâche, la saisie est strictement rejetée pour un ouvrier au rendement (`errors.wages.noRule`, avec nom de la tâche en paramètre). Pour un ouvrier d'un autre type, la saisie est consignée avec montant nul et `paid = false`.
+  - À la création, la ligne adopte le statut `draft` si la politique `wages.require_supervisor_approval` est active, ou `approved` directement si la politique est désactivée. Requiert `wages.record`.
+- **Barre d'approbation groupée (`Approve selected`) :**
+  - Sélection multiple de lignes à l'état `draft` et validation groupée d'un clic pour les passer à l'état `approved`. Seules les lignes approuvées sont intégrées dans le calcul du solde dû, le complément journalier garanti (`min_daily`) et les relevés de paie.
+- **Annulation (`Cancel labor entry`) :** bouton sur chaque ligne ouvrant un dialogue avec motif obligatoire. Fait passer la saisie à l'état `cancelled` et réajuste immédiatement le solde de la période.
+
+### 7. Fiche détaillée de l'ouvrier (`/workers/$id`)
 - **En-tête :** identité, coordonnées, type de rémunération actif et badge de statut.
-- **Solde total dû (`balance`) :** encadré financier visible uniquement avec `wages.view`, affichant la somme des montants nets des mois clôturés diminuée de l'ensemble des paiements validés non contre-passés.
-- **Onglet « Conditions de rémunération » :** tableau historique complet des conditions contractuelles (`employee_pay_terms`) avec date d'effet, type et salaire associé.
-- **Onglet « Mois de paie » :** récapitulatif de tous les mois de paie de l'ouvrier avec statut (`closed` / `reopened`), absences, salaire de base, brut, avances déduites, net, montants déjà payés et reliquat.
-- **Onglet « Avances et paiements » :** historique chronologique des versements reçus par l'ouvrier avec badge de statut (actif ou contre-passé).
+- **Solde total dû (`balance`) :** encadré financier visible uniquement avec `wages.view`, affichant la décomposition complète selon le type d'ouvrier :
+  - *Mensualisé :* somme des montants nets des mois clôturés diminuée des paiements validés non contre-passés.
+  - *À la tâche :* somme des montants nets des contrats achevés ou soldés diminuée des paiements reçus.
+  - *Au rendement :* solde courant dynamique cumulant les gains approuvés (`Σ approved amounts`), les compléments au minimum journalier garantis (`top-ups`), diminué de l'ensemble des avances et paiements à la pièce non contre-passés.
+- **Onglet « Conditions de rémunération » :** tableau historique complet des conditions contractuelles (`employee_pay_terms`) avec date d'effet, type (`monthly`, `contract`, `piece`) et salaire/taux associé.
+- **Onglet « Mois de paie » :** récapitulatif de tous les mois de paie de l'ouvrier mensualisé avec statut (`closed` / `reopened`), absences, salaire de base, brut, avances déduites, net, montants déjà payés et reliquat.
+- **Onglet « Contrats » :** tableau des contrats de travail à la tâche attribués à cet ouvrier (`contracts-list` filtrée), avec avancement, montants convenus, statut, avances, paiements et boutons d'action contextuels (marquer achevé, payer le solde).
+- **Onglet « Décompte au rendement » (`piece-statement`) :**
+  - Relevé périodique selon la politique `wages.pay_period` (hebdomadaire du lundi au dimanche, journalier ou mensuel).
+  - Sélecteur de période avec navigation précédente/suivante.
+  - Synthèse du décompte : solde reporté de la période précédente (`carried balance`), détail des prestations et saisies de travail approuvées de la période, compléments automatiques au minimum journalier (`daily top-ups`), total des avances versées sur la période, total des paiements perçus sur la période, et solde net reporté ou restant à payer.
+  - Boutons d'action rapide : « Enregistrer une avance » et « Payer le solde » pré-remplissant automatiquement le dialogue avec le montant restant exigible.
+- **Onglet « Avances et paiements » :** historique chronologique complet des versements reçus par l'ouvrier avec badge de statut (actif ou contre-passé), nature et lien vers l'élément ciblé (mois de paie, contrat ou décompte au rendement).
 
 ## Paramètres
 

@@ -34,8 +34,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `stock.receive` | Gérer le catalogue des fournisseurs, effectuer les actions d'achats, et consulter les coûts et valeurs financières |
 | `stock.adjust` | Ajustements d’inventaire et mouvements exceptionnels |
 | `stock.negative` | Autoriser le passage d’un solde de stock sous zéro (lorsque la politique `stock.allow_negative = with_permission`) |
-| `wages.view` | Consulter les salaires, montants d'avances et de paiements, bruts/nets de clôture et soldes dus aux ouvriers |
-| `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, et enregistrer avances, paiements et contre-passations |
+| `wages.view` | Consulter les salaires, montants d'avances et de paiements, montants convenus des contrats, tarifs et gains au rendement, bruts/nets de clôture, compléments journaliers et soldes dus aux ouvriers |
+| `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, gérer les contrats à la tâche (création, achèvement, paiement), enregistrer et approuver les saisies de travail au rendement, et consigner avances, paiements et contre-passations |
 | `care.schedule` | Créer les plannings et programmes d’entretien (Phase 4) |
 | `care.record` | Saisir l’exécution de l’entretien (Phase 4) |
 | `quality.approve` | Saisir et valider les contrôles qualité (Phase 4) |
@@ -99,15 +99,15 @@ Toutes les opérations du cycle de production sont protégées par les clés de 
 | Consultation (Lots, Campagnes, Opérations) | `batch.create`, `batch.approve` ou `reports.view.production` | Accès au menu Production, liste des lots, fiches de lots, liste des campagnes et détails. |
 | Visibilité des coûts et valeurs de production | `stock.receive` ou `reports.view.finance` | Affichage du coût de revient unitaire calculé (micro-centimes) sur les campagnes et de la valeur des matières consommées. Masqué pour les autres rôles. |
 | Création et modification de lot | `batch.create` | Création d'un nouveau lot de production (`draft`), modification des informations d'en-tête, et lancement de la vérification de disponibilité (`plan`). |
-| Remplissage d'un lot (`filling`) | `batch.create` | Enregistrement d'une opération de remplissage, déduisant les sachets et le substrat via `production_out` et passant le lot à `in_production`. |
-| Semis d'un lot (`sowing`) | `batch.create` | Enregistrement d'un semis ou ressemis, déduisant les graines du lot de semences via `production_out`. |
+| Remplissage d'un lot (`filling`) | `batch.create` | Enregistrement d'une opération de remplissage, déduisant les sachets et le substrat via `production_out` et passant le lot à `in_production`. Si la section main-d'œuvre (`labor`) est renseignée, `wages.record` est exigé en complément. |
+| Semis d'un lot (`sowing`) | `batch.create` | Enregistrement d'un semis ou ressemis, déduisant les graines du lot de semences via `production_out`. Si la section main-d'œuvre (`labor`) est renseignée, `wages.record` est exigé en complément. |
 | Fin de production (`finishProduction`) | `batch.create` | Clôture de l'atelier de production et passage du lot à l'état `growing` (requiert au moins un semis). |
-| Annulation d'une opération de lot | `batch.create` | Contre-passation d'une opération de remplissage ou de semis et réajustement des compteurs du lot. |
+| Annulation d'une opération de lot | `batch.create` | Contre-passation d'une opération de remplissage ou de semis et réajustement des compteurs du lot (annule également ses saisies de travail dans la même transaction). |
 | Annulation d'un lot non démarré | `batch.create` | Annulation d'un lot à l'état `draft` ou `planned`. |
-| Annulation d'un lot démarré | `batch.approve` | Annulation d'un lot à l'état `in_production` ou `growing` avec contre-passation atomique de toutes ses opérations. |
-| Création de campagne de criblage / mélange | `batch.create` | Saisie d'une campagne de criblage ou de mélange, entraînant les mouvements `production_out` et `production_in` (incluant surconsommation sous politique `allow`). |
+| Annulation d'un lot démarré | `batch.approve` | Annulation d'un lot à l'état `in_production` ou `growing` avec contre-passation atomique de toutes ses opérations et saisies de travail. |
+| Création de campagne de criblage / mélange | `batch.create` | Saisie d'une campagne de criblage ou de mélange, entraînant les mouvements `production_out` et `production_in` (incluant surconsommation sous politique `allow`). Si la section main-d'œuvre (`labor`) est renseignée, `wages.record` est exigé en complément. |
 | Approbation / rejet de surconsommation | `batch.approve` | Approbation (avec déduction des stocks à l'état courant) ou rejet d'une campagne de mélange en attente (`pending_approval`). |
-| Annulation d'une campagne | `batch.create` | Contre-passation d'une campagne validée (reversals in puis out) ou annulation d'une campagne en attente. |
+| Annulation d'une campagne | `batch.create` | Contre-passation d'une campagne validée (reversals in puis out, annulant également ses saisies de travail) ou annulation d'une campagne en attente. |
 
 ## Permissions des actions de main-d’œuvre
 
@@ -115,14 +115,17 @@ Toutes les opérations de gestion du personnel et de paie sont protégées par l
 
 | Action de main-d’œuvre | Permission requise | Description |
 |---|---|---|
-| Consultation (Ouvriers, Présences) | `wages.record`, `wages.view` ou `batch.create` | Accès au menu Ouvriers, consultation de la liste du personnel et de la feuille de présence quotidienne (sans affichage des montants). La permission `batch.create` permet aux agents de production de choisir des ouvriers actifs pour les travaux d'atelier. |
-| Visibilité financière (Salaires, Avances, Paiements, Soldes) | `wages.view` | Affichage des salaires mensuels contractuels, montants d'avances et de paiements, montants bruts/nets de clôture, et soldes dus aux ouvriers. Sans cette clé, ces données sont masquées dans l'interface et expurgées (null) des réponses serveur. |
+| Consultation (Ouvriers, Présences, Contrats, Travail au rendement) | `wages.record`, `wages.view` ou `batch.create` | Accès au menu Ouvriers, consultation de la liste du personnel, de la feuille de présence quotidienne, de la liste des contrats et des saisies de travail (sans affichage des montants). La permission `batch.create` permet aux agents de production de choisir des ouvriers actifs pour les travaux d'atelier. |
+| Visibilité financière (Salaires, Contrats, Tarifs, Avances, Paiements, Soldes) | `wages.view` | Affichage des salaires mensuels contractuels, montants convenus de contrats, tarifs unitaires et gains au rendement, montants d'avances et de paiements, compléments journaliers garantis, bruts/nets de clôture, et soldes dus aux ouvriers. Sans cette clé, ces données sont masquées dans l'interface et expurgées (null) des réponses serveur. |
 | Gestion des fiches ouvriers (`employees`) | `wages.record` | Création de nouvelles fiches ouvriers, modification des coordonnées, activation et désactivation. |
 | Gestion des conditions de rémunération (`terms`) | `wages.record` | Saisie de nouvelles conditions de rémunération (`monthly`, `contract`, `piece`) avec date de prise d'effet. |
 | Saisie de la présence quotidienne (`attendance`) | `wages.record` | Enregistrement et modification du pointage journalier (présent, absent, demi-journée) pour les ouvriers mensualisés sur un mois ouvert. |
 | Clôture mensuelle des salaires (`closeMonth`) | `wages.record` | Déclenchement du calcul et de la validation de clôture d'un mois de paie, figeant les montants dans `payroll_months`. |
 | Réouverture d'un mois clôturé (`reopenMonth`) | `wages.record` | Déverrouillage d'un mois de paie clôturé avec saisie obligatoire d'un motif textuel consigné dans le journal d'audit. |
-| Enregistrement d'avances et paiements (`wage_payments`) | `wages.record` | Saisie d'une avance sur un mois ouvert ou d'un paiement de solde sur un mois clôturé. |
+| Gestion des contrats à la tâche (`wage_contracts`) | `wages.record` | Création de contrat pour ouvrier contractuel, modification à l'état ouvert, validation de l'achèvement (`complete`), enregistrement d'avances ciblées, paiement du solde net après achèvement et annulation. |
+| Saisie et gestion du travail au rendement (`labor_entries`) | `wages.record` | Saisie manuelle de prestations au rendement, saisie via la section main-d'œuvre des opérations de production, ajustement en brouillon et annulation. |
+| Approbation des saisies de travail | `wages.record` | Validation groupée des saisies de travail à l'état `draft` sous politique avec approbation pour intégration dans les soldes et décomptes. |
+| Enregistrement d'avances et paiements (`wage_payments`) | `wages.record` | Saisie d'une avance sur un mois ouvert, contrat ou pièce, ou d'un paiement de solde sur un mois clôturé, contrat achevé ou décompte au rendement. |
 | Contre-passation de paiement ou avance (`reversePayment`) | `wages.record` | Annulation d'une écriture financière par émission d'une ligne d'inversion avec motif obligatoire. |
 
 ## Règles de sécurité
@@ -130,9 +133,10 @@ Toutes les opérations de gestion du personnel et de paie sont protégées par l
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Toutes les opérations de modification d'achats (création, modification, commande, annulation, clôture, réception, annulation de réception) et la gestion du catalogue des fournisseurs exigent rigoureusement la permission `stock.receive`, contrôlée au niveau des fonctions serveur.
 - Toutes les écritures de production (création de lot, planification, remplissage, semis, finition, campagnes) exigent `batch.create` ou `batch.approve`.
-- Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
+- L'enregistrement d'une section main-d'œuvre (`labor`) sur un criblage, mélange, remplissage ou semis exige impérativement le cumul des permissions `batch.create` et `wages.record`.
+- Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, contrats à la tâche, saisies et approbations de travail au rendement, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
 - Les données de coût unitaire, de prix d'achat, de frais de transport, de coût de revient de production et de valorisation globale ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; pour tous les autres rôles, ces champs sont expurgés des réponses serveur.
-- Les montants financiers liés aux ouvriers (salaires contractuels, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences et enregistrer des avances sans pouvoir consulter les soldes ni les salaires des ouvriers.
+- Les montants financiers liés aux ouvriers (salaires contractuels, montants convenus de contrats, tarifs unitaires de rendement, gains calculés, compléments journaliers garantis, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences, gérer les contrats et enregistrer les prestations sans pouvoir consulter les montants financiers.
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
 - Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.
 - Le passage en stock négatif exige `stock.negative` lorsque la politique `stock.allow_negative = with_permission` est activée ; chaque mouvement sous zéro est tracé dans le journal d'audit.

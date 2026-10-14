@@ -107,6 +107,48 @@ stateDiagram-v2
 | `active` actif | Écriture financière créée et prise en compte dans les calculs : une avance diminue le net du mois ouvert lors de la clôture ; un paiement diminue le solde dû sur un mois clôturé. |
 | `reversed` contre-passé | L'écriture a fait l'objet d'une contre-passation (`reversePayment`) créant une ligne d'inversion référençant `reverses_id` avec motif obligatoire. L'écriture d'origine n'est plus prise en compte dans les calculs de net ou de solde. Une écriture ne peut être contre-passée qu'une seule fois. |
 
+## Contrats de travail à la tâche (Wage Contracts)
+
+Les contrats à la tâche (`wage_contracts`) encadrent les travaux confiés aux ouvriers sous contrat (`contract`) :
+
+```mermaid
+stateDiagram-v2
+  [*] --> open : Création du contrat (wages.record)
+  open --> completed : Achèvement constaté des travaux (wages.record)
+  completed --> settled : Règlement intégral du net dû (wages.record)
+  open --> cancelled : Annulation sans paiement (wages.record)
+  completed --> cancelled : Annulation sans paiement (wages.record)
+  settled --> [*]
+  cancelled --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `open` ouvert | Contrat actif en cours d'exécution. Le montant convenu est modifiable (avec saisie obligatoire d'une note). Des avances ciblées sur le contrat peuvent être versées. Si la date limite est dépassée (`deadline < aujourd'hui`), le contrat affiche le badge dynamique `overdue` (en retard). |
+| `completed` achevé | Les travaux sont terminés et constatés. Les avances ciblées restent permises. Les paiements de solde net sont désormais autorisés. Le contrat ne peut plus être modifié. |
+| `settled` soldé | Le contrat est intégralement payé (`paiements = montant convenu − avances`). Cet état est atteint automatiquement dès que le reliquat restant dû est nul, ou immédiatement lors de l'achèvement si les avances couvrent déjà le montant convenu (`net ≤ 0`). |
+| `cancelled` annulé | Contrat annulé avec motif obligatoire (`cancel_reason`). Possible depuis `open` ou `completed` uniquement tant qu'aucun paiement non contre-passé ne lui est rattaché (`errors.wages.contractHasPayments`). |
+
+## Saisies de travail au rendement (Labor Entries)
+
+Les saisies de travail (`labor_entries`) tracent les prestations des ouvriers au rendement (`piece`) ou la participation des autres ouvriers :
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : Création sous politique avec approbation (needs_approval)
+  [*] --> approved : Création sans approbation requise (politique inactive)
+  draft --> approved : Approbation par le superviseur (wages.record)
+  draft --> cancelled : Annulation avec motif (wages.record)
+  approved --> cancelled : Annulation avec motif ou annulation de la source (wages.record / batch.create)
+  cancelled --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `draft` brouillon | Saisie enregistrée en attente de validation lorsque la politique `wages.require_supervisor_approval` est active. La saisie est modifiable. Elle n'est pas prise en compte dans le solde dû de l'ouvrier ni dans le calcul du complément au minimum journalier. |
+| `approved` validé | Saisie approuvée par un responsable. Le montant calculé (avec prime éventuelle) est intégré au solde dû de l'ouvrier et pris en compte dans le calcul du complément au minimum journalier (`daily top-up`). |
+| `cancelled` annulé | Saisie annulée avec motif textuel obligatoire (`cancel_reason`). Le montant est déduit du solde dû. L'annulation d'une campagne de production ou d'une opération de lot annule automatiquement toutes ses saisies associées dans la même transaction. |
+
 ## Commande de vente
 
 ```mermaid
@@ -164,5 +206,13 @@ stateDiagram-v2
 | Mois de paie | reopened → closed | Recalcul complet de la paie après corrections et nouveau gel | `wages.record` |
 | Avance / Paiement | création → active | Ouvrier actif ; montant DZD > 0 ; avance sur mois ouvert, paiement sur mois clôturé | `wages.record` |
 | Avance / Paiement | active → reversed | Écriture non encore inversée ; motif obligatoire ; crée la ligne opposée liée à `reverses_id` | `wages.record` |
+| Contrat | création → open | Ouvrier au statut contractuel (`pay_type = 'contract'`), montant convenu > 0, échéance ≥ début | `wages.record` |
+| Contrat | open → completed | Travaux achevés et constatés ; fige le montant convenu et autorise les paiements de solde | `wages.record` |
+| Contrat | completed → settled | Total des paiements = net exigible (automatique dès paiement complet ou achèvement si net ≤ 0) | `wages.record` |
+| Contrat | open/completed → cancelled | Motif obligatoire ; refusé si des paiements non contre-passés existent sur le contrat | `wages.record` |
+| Saisie travail | création → draft | Politique `wages.require_supervisor_approval` active ; tâche avec règle active pour ouvrier au rendement | `wages.record` (ou `batch.create` + `wages.record`) |
+| Saisie travail | création → approved | Politique d'approbation inactive ; montant calculé selon la règle figée et intégré au solde | `wages.record` (ou `batch.create` + `wages.record`) |
+| Saisie travail | draft → approved | Validation par le superviseur (`approveLaborEntries`) ; intègre le montant au solde dû | `wages.record` |
+| Saisie travail | draft/approved → cancelled | Motif obligatoire ou annulation de la source de production ; déduit le montant du solde | `wages.record` ou `batch.create` |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |
