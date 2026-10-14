@@ -764,14 +764,19 @@ export const fr = {
       lossesExceedRejected: "La somme des causes de perte ne peut pas dépasser le nombre de plants rejetés.",
       batchNotGrowing: "Le lot doit être en phase d’élevage ou prêt pour cette opération.",
       splitMismatch: "La répartition par emplacement doit être égale au nombre de plants sains estimés.",
+      healthyExceedsAvailable: "Le nombre de plants sains dépasse les plants disponibles ({available}).",
     },
     nurseryStock: {
       notFound: "Mouvement de stock de pépinière introuvable.",
       alreadyReversed: "Ce mouvement a déjà été contrepassé.",
       insufficient: "Stock de plants prêts insuffisant (disponible : {available})",
+      batchNotReady: "Ce lot n'est pas prêt : aucun mouvement de plants prêts possible.",
+      notReversible: "La sortie de clôture d'un lot ne peut pas être contrepassée.",
+      idempotencyConflict: "Cette opération a déjà été enregistrée avec d'autres valeurs.",
     },
     batch: {
       notEmpty: "Le lot contient encore des plants prêts en stock — une note de réconciliation est obligatoire pour le clôturer.",
+      hasReservations: "Des plants de ce lot sont réservés : libérez les réservations avant la clôture.",
     },
     carePrograms: {
       stepInUse: "Cette étape a déjà des tâches générées — elle ne peut pas être supprimée",
@@ -2392,6 +2397,8 @@ export const fr = {
         germinated: "Sachets germés",
         germinatedPlaceholder: "Ex : 92",
         liveEstimate: "Estimation pour le lot : {count} sachets ({rate} %)",
+        sampleRatio: "{germinated} / {inspected} inspectés sur {sown} semés",
+        fullRatio: "{germinated} / {inspected} sachets inspectés",
         notes: "Notes & observations",
         notesPlaceholder: "Observations éventuelles...",
         submit: "Enregistrer le comptage",

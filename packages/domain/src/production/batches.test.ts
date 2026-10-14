@@ -126,23 +126,14 @@ describe("canBatchTransition", () => {
     }
   )
 
-  test("approve_quality distinguishes healthy > 0 vs healthy = 0", () => {
-    // quality_review: healthy > 0 -> ready; healthy = 0 -> returns to growing
-    expect(canBatchTransition("quality_review", "approve_quality", { healthy: 100 })).toBe(true)
-    expect(canBatchTransition("quality_review", "approve_quality", { healthy: 0 })).toBe(true)
-    expect(canBatchTransition("quality_review", "approve_quality", 50)).toBe(true)
-    expect(canBatchTransition("quality_review", "approve_quality", 0)).toBe(true)
-
-    // ready: healthy > 0 -> remains ready; healthy = 0 -> not permitted (batch stays ready)
-    expect(canBatchTransition("ready", "approve_quality", { healthy: 100 })).toBe(true)
-    expect(canBatchTransition("ready", "approve_quality", { healthy: 0 })).toBe(false)
-    expect(canBatchTransition("ready", "approve_quality", 50)).toBe(true)
-    expect(canBatchTransition("ready", "approve_quality", 0)).toBe(false)
-
-    // other statuses cannot approve_quality regardless of healthy
-    expect(canBatchTransition("growing", "approve_quality", { healthy: 100 })).toBe(false)
-    expect(canBatchTransition("growing", "approve_quality", { healthy: 0 })).toBe(false)
-    expect(canBatchTransition("closed", "approve_quality", { healthy: 100 })).toBe(false)
+  test("approve_quality allowed from quality_review or ready", () => {
+    expect(canBatchTransition("quality_review", "approve_quality")).toBe(true)
+    expect(canBatchTransition("ready", "approve_quality")).toBe(true)
+    expect(canBatchTransition("growing", "approve_quality")).toBe(false)
+    expect(canBatchTransition("draft", "approve_quality")).toBe(false)
+    expect(canBatchTransition("planned", "approve_quality")).toBe(false)
+    expect(canBatchTransition("closed", "approve_quality")).toBe(false)
+    expect(canBatchTransition("cancelled", "approve_quality")).toBe(false)
   })
 
   test("close transitions only from ready", () => {

@@ -39,6 +39,15 @@ import {
 } from "@/server/quality"
 import { SplitReadyDialog } from "./split-ready-dialog"
 
+const KNOWN_LOSS_CAUSES = new Set<string>([
+  "disease",
+  "drought",
+  "pests",
+  "damage",
+  "other",
+  "closing",
+])
+
 export function ApprovalQueuePage({
   permissions = [],
 }: {
@@ -46,7 +55,6 @@ export function ApprovalQueuePage({
 }) {
   const { t, locale } = useI18n()
   const canApprove = can(permissions, "quality.approve")
-  const canRecord = can(permissions, "care.record")
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<MessageKey | null>(null)
@@ -286,11 +294,16 @@ export function ApprovalQueuePage({
                       <TableCell className="max-w-[200px]">
                         <div className="flex flex-wrap gap-1">
                           {row.losses && row.losses.length > 0 ? (
-                            row.losses.map((lc: QualityLossDetailDto, idx: number) => (
-                              <Badge key={idx} variant="outline" className="text-[10px] py-0">
-                                {t(`quality.lossCauses.${lc.cause}` as MessageKey)}: {formatStockNumber(lc.count, locale)}
-                              </Badge>
-                            ))
+                            row.losses.map((lc: QualityLossDetailDto, idx: number) => {
+                              const label = KNOWN_LOSS_CAUSES.has(lc.cause)
+                                ? t(`quality.lossCauses.${lc.cause}` as MessageKey)
+                                : lc.cause
+                              return (
+                                <Badge key={idx} variant="outline" className="text-[10px] py-0">
+                                  {label}: {formatStockNumber(lc.count, locale)}
+                                </Badge>
+                              )
+                            })
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
@@ -311,7 +324,7 @@ export function ApprovalQueuePage({
                               {t("quality.approvalQueue.approve")}
                             </Button>
                           )}
-                          {(canApprove || canRecord) && (
+                          {canApprove && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -430,7 +443,7 @@ export function ApprovalQueuePage({
                               {isPending ? "..." : t("quality.approvalQueue.approve")}
                             </Button>
                           )}
-                          {(canApprove || canRecord) && (
+                          {canApprove && (
                             <Button
                               size="sm"
                               variant="ghost"

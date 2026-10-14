@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
+import { eq } from "drizzle-orm"
 import {
   DEFAULT_ROLES,
   ConflictError,
@@ -7,6 +8,7 @@ import {
 import { createTestDb } from "../client.ts"
 import {
   batchOperations,
+  germinationCounts,
   productionBatches,
   sachetTypes,
   tenants,
@@ -14,6 +16,7 @@ import {
 } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import {
+  QualityBatchNotGrowingError,
   approveGerminationCount,
   cancelGerminationCount,
   createGerminationCount,
@@ -218,4 +221,99 @@ describe("germination repository", () => {
       approveGerminationCount(testDb.db, approverA, created.id)
     ).rejects.toThrow(ConflictError)
   })
+
+  test("approveGerminationCount refused on closed or cancelled batch", async () => {
+    const { batchId } = await seedBatchWithSowing(A.tenantId, 500, "growing")
+
+    const count1 = await createGerminationCount(testDb.db, agronomistA, batchId, {
+      date: "2026-10-20",
+      method: "full",
+      inspected: 500,
+      germinated: 400,
+    })
+
+    // Batch closed in DB
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, batchId))
+    )
+
+    await expect(
+      approveGerminationCount(testDb.db, approverA, count1.id)
+    ).rejects.toBeInstanceOf(QualityBatchNotGrowingError)
+
+    // Batch cancelled in DB
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "cancelled" })
+        .where(eq(productionBatches.id, batchId))
+    )
+
+    await expect(
+      approveGerminationCount(testDb.db, approverA, count1.id)
+    ).rejects.toBeInstanceOf(QualityBatchNotGrowingError)
+  })
+
+  test("listGerminationCounts returns sownSachets", async () => {
+    const { batchId } = await seedBatchWithSowing(A.tenantId, 750, "growing")
+
+    const list = await listGerminationCounts(testDb.db, agronomistA, batchId)
+    expect(list.sownSachets).toBe(750)
+  })
+
+  test("ordering for latest approved germination count follows count_date desc, approved_at desc, created_at desc", async () => {
+    const { batchId } = await seedBatchWithSowing(A.tenantId, 1000, "growing")
+
+    // Insert 2 approved counts directly to test specific timestamps
+    // Count 1: date 2026-10-20, approvedAt 10:00
+    // Count 2: date 2026-10-20, approvedAt 11:00 (more recent approvedAt on same date)
+    await testDb.asAdmin((admin) =>
+      admin
+        .insert(germinationCounts)
+        .values({
+          tenantId: A.tenantId,
+          batchId,
+          countDate: "2026-10-20",
+          method: "full",
+          inspected: 100,
+          germinated: 80,
+          estimatedGerminated: 800,
+          status: "approved",
+          approvedBy: approverA.userId,
+          approvedAt: new Date("2026-10-20T10:00:00Z"),
+          createdAt: new Date("2026-10-20T09:00:00Z"),
+        })
+        .returning()
+    )
+
+    await testDb.asAdmin((admin) =>
+      admin
+        .insert(germinationCounts)
+        .values({
+          tenantId: A.tenantId,
+          batchId,
+          countDate: "2026-10-20",
+          method: "full",
+          inspected: 100,
+          germinated: 85,
+          estimatedGerminated: 850,
+          status: "approved",
+          approvedBy: approverA.userId,
+          approvedAt: new Date("2026-10-20T11:00:00Z"),
+          createdAt: new Date("2026-10-20T08:00:00Z"),
+        })
+        .returning()
+    )
+
+    const list = await listGerminationCounts(testDb.db, agronomistA, batchId)
+    // Latest approved should be c2 (approvedAt 11:00 > 10:00) with figure 850
+    expect(list.germinatedFigure).toBe(850)
+
+    const batch = await getBatch(testDb.db, agronomistA, batchId)
+    expect(batch.counts.germinated).toBe(850)
+  })
 })
+

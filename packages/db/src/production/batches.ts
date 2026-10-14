@@ -28,6 +28,7 @@ import {
   nurseryStockMovements,
   productionBatches,
   productionRuns,
+  qualityChecks,
   sachetTypes,
   seedProfiles,
   soilRecipes,
@@ -44,6 +45,15 @@ import { cancelLaborForSource } from "../wages/labor.ts"
 import { generateCareSchedules, withTx } from "../care/schedules.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export class BatchHasReservationsError extends ConflictError {
+  readonly fieldErrors: Record<string, string> = {
+    batch: "errors.batch.hasReservations",
+  }
+  constructor() {
+    super("errors.batch.hasReservations")
+  }
+}
 
 export class BatchInvalidStatusError extends ConflictError {
   readonly fieldErrors: Record<string, string> = {
@@ -798,6 +808,44 @@ export async function cancelBatch(
         )
       )
 
+    // Automatically cancel any draft quality checks of this batch
+    await tx
+      .update(qualityChecks)
+      .set({
+        status: "cancelled",
+        cancelReason: "batch cancelled",
+      })
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.batchId, batch.id),
+          eq(qualityChecks.status, "draft")
+        )
+      )
+
+    // Automatically cancel any draft germination counts of this batch
+    const draftGerms = await tx
+      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, batch.id),
+          eq(germinationCounts.status, "draft")
+        )
+      )
+
+    for (const g of draftGerms) {
+      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch cancelled]` : `[Annulé: batch cancelled]`
+      await tx
+        .update(germinationCounts)
+        .set({
+          status: "cancelled",
+          notes: updatedNotes,
+        })
+        .where(eq(germinationCounts.id, g.id))
+    }
+
     await tx
       .update(productionBatches)
       .set({
@@ -1172,6 +1220,11 @@ export async function closeBatch(
       .for("update")
 
     const totalOnHand = stockRows.reduce((sum, r) => sum + r.onHand, 0)
+    const totalReserved = stockRows.reduce((sum, r) => sum + r.reserved, 0)
+
+    if (totalReserved > 0) {
+      throw new BatchHasReservationsError()
+    }
 
     if (totalOnHand > 0) {
       if (!options?.force) {
@@ -1215,6 +1268,44 @@ export async function closeBatch(
             .where(eq(nurseryStock.id, r.id))
         }
       }
+    }
+
+    // Automatically cancel any draft quality checks of this batch
+    await tx
+      .update(qualityChecks)
+      .set({
+        status: "cancelled",
+        cancelReason: "batch closed",
+      })
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.batchId, batch.id),
+          eq(qualityChecks.status, "draft")
+        )
+      )
+
+    // Automatically cancel any draft germination counts of this batch
+    const draftGerms = await tx
+      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, batch.id),
+          eq(germinationCounts.status, "draft")
+        )
+      )
+
+    for (const g of draftGerms) {
+      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch closed]` : `[Annulé: batch closed]`
+      await tx
+        .update(germinationCounts)
+        .set({
+          status: "cancelled",
+          notes: updatedNotes,
+        })
+        .where(eq(germinationCounts.id, g.id))
     }
 
     const now = new Date()

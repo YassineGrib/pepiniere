@@ -164,6 +164,14 @@ export function normalizeNurseryLine(
   const source = input as Record<string, unknown>
   const fieldErrors: Record<string, string> = {}
 
+  if (
+    !kind ||
+    typeof kind !== "string" ||
+    !(NURSERY_LINE_KINDS as readonly string[]).includes(kind)
+  ) {
+    fieldErrors.kind = "errors.field.choice"
+  }
+
   // 1. batchId: required UUID
   let batchId = ""
   if (isBlank(source.batchId)) {

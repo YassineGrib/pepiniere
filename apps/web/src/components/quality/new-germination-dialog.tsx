@@ -313,8 +313,15 @@ export function NewGerminationDialog({
               </div>
               <p className="text-muted-foreground text-[11px]">
                 {method === "sample"
-                  ? `${parsedGerminated} / ${parsedInspected} inspectés sur ${formatStockNumber(sownSachets || (options?.sownSachets ?? 0), locale)} semés`
-                  : `${parsedGerminated} / ${parsedInspected} sachets inspectés`}
+                  ? t("quality.germination.dialog.sampleRatio", {
+                      germinated: formatStockNumber(parsedGerminated, locale),
+                      inspected: formatStockNumber(parsedInspected, locale),
+                      sown: formatStockNumber(sownSachets || (options?.sownSachets ?? 0), locale),
+                    })
+                  : t("quality.germination.dialog.fullRatio", {
+                      germinated: formatStockNumber(parsedGerminated, locale),
+                      inspected: formatStockNumber(parsedInspected, locale),
+                    })}
               </p>
             </div>
           )}

@@ -518,4 +518,262 @@ describe("quality checks repository", () => {
     expect(list[0]?.losses.length).toBe(1)
     expect(list[0]?.losses[0]?.cause).toBe("drought")
   })
+
+  test("approving a check on a closed batch is refused", async () => {
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    const check = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "full",
+      inspected: 100,
+      healthy: 90,
+      weak: 10,
+      rejected: 0,
+    })
+
+    // Batch closed in DB
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, setup.batchId))
+    )
+
+    await expect(
+      approveQualityCheck(testDb.db, approverA, check.id, [
+        { locationId: setup.locationAId, qty: 90 },
+      ])
+    ).rejects.toMatchObject({
+      fieldErrors: { batchId: "errors.quality.batchNotGrowing" },
+    })
+  })
+
+  test("approving a check on a cancelled batch is refused", async () => {
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    const check = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "full",
+      inspected: 100,
+      healthy: 90,
+      weak: 10,
+      rejected: 0,
+    })
+
+    // Batch cancelled in DB
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "cancelled" })
+        .where(eq(productionBatches.id, setup.batchId))
+    )
+
+    await expect(
+      approveQualityCheck(testDb.db, approverA, check.id, [
+        { locationId: setup.locationAId, qty: 90 },
+      ])
+    ).rejects.toMatchObject({
+      fieldErrors: { batchId: "errors.quality.batchNotGrowing" },
+    })
+  })
+
+  test("zero healthy approval on a ready batch keeps it ready", async () => {
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    const check1 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "full",
+      inspected: 100,
+      healthy: 80,
+      weak: 15,
+      rejected: 5,
+    })
+
+    const approved1 = await approveQualityCheck(testDb.db, approverA, check1.id, [
+      { locationId: setup.locationAId, qty: 80 },
+    ])
+    expect(approved1.batchStatus).toBe("ready")
+
+    const batchAfterFirst = await getBatch(testDb.db, approverA, setup.batchId)
+    expect(batchAfterFirst.status).toBe("ready")
+
+    const check2 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-26",
+      method: "full",
+      inspected: 100,
+      healthy: 0,
+      weak: 70,
+      rejected: 30,
+      losses: [{ cause: "disease", count: 30 }],
+    })
+
+    const check3 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-27",
+      method: "full",
+      inspected: 100,
+      healthy: 50,
+      weak: 30,
+      rejected: 20,
+    })
+
+    const approved2 = await approveQualityCheck(testDb.db, approverA, check2.id, [])
+    expect(approved2.batchStatus).toBe("ready")
+
+    const batchAfterSecond = await getBatch(testDb.db, approverA, setup.batchId)
+    expect(batchAfterSecond.status).toBe("ready")
+
+    const balances = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(nurseryStock)
+        .where(
+          and(
+            eq(nurseryStock.tenantId, A.tenantId),
+            eq(nurseryStock.batchId, setup.batchId)
+          )
+        )
+    )
+    const totalReady = balances.reduce((sum, b) => sum + b.onHand, 0)
+    expect(totalReady).toBe(80)
+
+    await cancelQualityCheck(testDb.db, approverA, check3.id, "Annulation check 3")
+
+    const batchFinal = await getBatch(testDb.db, approverA, setup.batchId)
+    expect(batchFinal.status).toBe("ready")
+  })
+
+  test("second check only extrapolates over the remaining plants", async () => {
+    // 920 available (from latest approved germination count of 920 on 1000 sown)
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    const germ = await createGerminationCount(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-20",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      germinated: 92,
+    })
+    await approveGerminationCount(testDb.db, approverA, germ.id)
+
+    // Check 1: sample 85/100 -> 85 * 920 / 100 = 782 ready
+    const check1 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      healthy: 85,
+      weak: 10,
+      rejected: 5,
+    })
+    expect(check1.estimatedHealthy).toBe(782)
+
+    await approveQualityCheck(testDb.db, approverA, check1.id, [
+      { locationId: setup.locationAId, qty: 782 },
+    ])
+
+    // Remaining available: 920 - 782 = 138
+    // Check 2: sample 80/100 on remaining 138 -> 80 * 138 / 100 = 110.4 -> 110 ready
+    const check2 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-26",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      healthy: 80,
+      weak: 15,
+      rejected: 5,
+    })
+    expect(check2.estimatedHealthy).toBe(110)
+
+    await approveQualityCheck(testDb.db, approverA, check2.id, [
+      { locationId: setup.locationBId, qty: 110 },
+    ])
+
+    // Total ready = 782 + 110 = 892 <= 920
+    const [balA] = await testDb.asAdmin((admin) =>
+      admin
+        .select({ onHand: nurseryStock.onHand })
+        .from(nurseryStock)
+        .where(
+          and(
+            eq(nurseryStock.tenantId, A.tenantId),
+            eq(nurseryStock.batchId, setup.batchId),
+            eq(nurseryStock.locationId, setup.locationAId)
+          )
+        )
+    )
+    const [balB] = await testDb.asAdmin((admin) =>
+      admin
+        .select({ onHand: nurseryStock.onHand })
+        .from(nurseryStock)
+        .where(
+          and(
+            eq(nurseryStock.tenantId, A.tenantId),
+            eq(nurseryStock.batchId, setup.batchId),
+            eq(nurseryStock.locationId, setup.locationBId)
+          )
+        )
+    )
+    expect((balA?.onHand ?? 0) + (balB?.onHand ?? 0)).toBe(892)
+  })
+
+  test("full method healthy exceeding available sachets is refused", async () => {
+    const setup = await seedBatchSetup(A.tenantId, 100, "growing")
+
+    // Sown is 100, so available is 100
+    await expect(
+      createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+        date: "2026-10-25",
+        method: "full",
+        inspected: 150,
+        healthy: 120, // 120 > 100 available
+        weak: 20,
+        rejected: 10,
+      })
+    ).rejects.toMatchObject({
+      fieldErrors: { healthy: "errors.quality.healthyExceedsAvailable" },
+    })
+  })
+
+  test("approval uses the current germination figure", async () => {
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    // Check created when sown = 1000 (no approved germination count yet)
+    // Sample 100 inspected, 90 healthy -> estimatedHealthy at creation = 900
+    const check = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      healthy: 90,
+      weak: 10,
+      rejected: 0,
+    })
+    expect(check.estimatedHealthy).toBe(900)
+
+    // Now a germination count is recorded and approved with estimated = 800
+    const germ = await createGerminationCount(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-24",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      germinated: 80,
+    })
+    await approveGerminationCount(testDb.db, approverA, germ.id)
+
+    // Approving the check recomputes estimatedHealthy: 90 * 800 / 100 = 720
+    // Split must sum to 720, not the old 900
+    await expect(
+      approveQualityCheck(testDb.db, approverA, check.id, [
+        { locationId: setup.locationAId, qty: 900 },
+      ])
+    ).rejects.toMatchObject({
+      fieldErrors: { split: "errors.quality.splitMismatch" },
+    })
+
+    const approved = await approveQualityCheck(testDb.db, approverA, check.id, [
+      { locationId: setup.locationAId, qty: 720 },
+    ])
+    expect(approved.check.estimatedHealthy).toBe(720)
+  })
 })
+

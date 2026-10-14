@@ -41,6 +41,7 @@ export type NurseryStockRow = {
   id: string
   batchId: string
   batchNumber: string
+  batchStatus: string
   speciesId: string
   speciesNameAr: string
   speciesNameFr: string
@@ -76,6 +77,7 @@ export async function listNurseryStock(
         id: nurseryStock.id,
         batchId: nurseryStock.batchId,
         batchNumber: productionBatches.number,
+        batchStatus: productionBatches.status,
         speciesId: productionBatches.speciesId,
         speciesNameAr: treeSpecies.nameAr,
         speciesNameFr: treeSpecies.nameFr,
@@ -95,6 +97,7 @@ export async function listNurseryStock(
       id: r.id,
       batchId: r.batchId,
       batchNumber: r.batchNumber,
+      batchStatus: r.batchStatus,
       speciesId: r.speciesId,
       speciesNameAr: r.speciesNameAr,
       speciesNameFr: r.speciesNameFr,

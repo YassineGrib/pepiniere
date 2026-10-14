@@ -304,13 +304,13 @@ describe("quality checks domain rules", () => {
       ).toBe(false)
     })
 
-    test("ready -> ready on later checks with healthy > 0", () => {
+    test("ready -> ready on later checks", () => {
       expect(
         canBatchQualityTransition("ready", "approve_quality", { healthy: 50 })
       ).toBe(true)
       expect(
         canBatchQualityTransition("ready", "approve_quality", { healthy: 0 })
-      ).toBe(false)
+      ).toBe(true)
     })
 
     test("ready -> closed on close", () => {

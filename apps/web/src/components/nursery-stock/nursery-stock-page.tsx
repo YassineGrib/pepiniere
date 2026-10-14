@@ -54,6 +54,15 @@ import { LossDialog } from "./loss-dialog"
 import { ReverseDialog } from "./reverse-dialog"
 import { TransferDialog } from "./transfer-dialog"
 
+const KNOWN_LOSS_CAUSES = new Set<string>([
+  "disease",
+  "drought",
+  "pests",
+  "damage",
+  "other",
+  "closing",
+])
+
 export function NurseryStockPage({
   permissions = [],
 }: {
@@ -97,8 +106,8 @@ export function NurseryStockPage({
       const res = await getNurseryStockOptionsFn()
       setLocations(res.locations.map((l: { id: string; name: string }) => ({ id: l.id, name: l.name })))
       setSpecies(res.species.map((s: { id: string; nameFr: string; nameAr: string }) => ({ id: s.id, nameFr: s.nameFr, nameAr: s.nameAr })))
-    } catch {
-      // Options fallback
+    } catch (err) {
+      setStockError(rejectionKey(err) as MessageKey)
     }
   }, [])
 
@@ -318,91 +327,99 @@ export function NurseryStockPage({
                 <div className="p-8 text-center text-sm text-muted-foreground animate-pulse">
                   ...
                 </div>
-              ) : stockRows.length === 0 ? (
-                <div className="p-8 text-center text-sm text-muted-foreground">
-                  {t("nurseryStock.emptyStock")}
-                </div>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("nurseryStock.columns.species")}</TableHead>
-                      <TableHead>{t("nurseryStock.columns.batch")}</TableHead>
-                      <TableHead>{t("nurseryStock.columns.location")}</TableHead>
-                      <TableHead className="text-end">{t("nurseryStock.columns.onHand")}</TableHead>
-                      <TableHead className="text-end">{t("nurseryStock.columns.reserved")}</TableHead>
-                      <TableHead className="text-end">{t("nurseryStock.columns.available")}</TableHead>
-                      <TableHead className="text-end"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {stockRows.map((row) => {
-                      const speciesName = locale === "ar" ? row.speciesNameAr : row.speciesNameFr
-                      return (
-                        <TableRow key={row.id}>
-                          <TableCell className="font-medium">{speciesName}</TableCell>
-                          <TableCell>
-                            <Link
-                              to="/production/batches/$id"
-                              params={{ id: row.batchId }}
-                              className={buttonVariants({ variant: "link", size: "sm" })}
-                            >
-                              <span className="font-mono font-semibold">{row.batchNumber}</span>
-                            </Link>
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {row.locationName}
-                          </TableCell>
-                          <TableCell className="text-end font-mono">
-                            {formatStockNumber(row.onHand, locale)}
-                          </TableCell>
-                          <TableCell className="text-end font-mono text-amber-600">
-                            {formatStockNumber(row.reserved, locale)}
-                          </TableCell>
-                          <TableCell className="text-end font-mono font-semibold text-emerald-600">
-                            {formatStockNumber(row.available, locale)}
-                          </TableCell>
-                          <TableCell className="text-end whitespace-nowrap">
-                            {canApprove && (
-                              <div className="flex items-center justify-end gap-1">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2 text-xs"
-                                  disabled={row.available <= 0}
-                                  onClick={() => setTransferTarget(row)}
-                                >
-                                  <ArrowRightLeft className="me-1 size-3" />
-                                  {t("nurseryStock.actions.transfer")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
-                                  disabled={row.available <= 0}
-                                  onClick={() => setLossTarget(row)}
-                                >
-                                  <AlertOctagon className="me-1 size-3" />
-                                  {t("nurseryStock.actions.loss")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-xs"
-                                  onClick={() => setAdjustTarget(row)}
-                                >
-                                  <Sliders className="me-1 size-3" />
-                                  {t("nurseryStock.actions.adjustment")}
-                                </Button>
-                              </div>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              )}
+              ) : (() => {
+                const visibleStockRows = stockRows.filter(
+                  (row) => !(row.onHand === 0 && row.batchStatus === "closed")
+                )
+                if (visibleStockRows.length === 0) {
+                  return (
+                    <div className="p-8 text-center text-sm text-muted-foreground">
+                      {t("nurseryStock.emptyStock")}
+                    </div>
+                  )
+                }
+                return (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("nurseryStock.columns.species")}</TableHead>
+                        <TableHead>{t("nurseryStock.columns.batch")}</TableHead>
+                        <TableHead>{t("nurseryStock.columns.location")}</TableHead>
+                        <TableHead className="text-end">{t("nurseryStock.columns.onHand")}</TableHead>
+                        <TableHead className="text-end">{t("nurseryStock.columns.reserved")}</TableHead>
+                        <TableHead className="text-end">{t("nurseryStock.columns.available")}</TableHead>
+                        <TableHead className="text-end"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleStockRows.map((row) => {
+                        const speciesName = locale === "ar" ? row.speciesNameAr : row.speciesNameFr
+                        return (
+                          <TableRow key={row.id}>
+                            <TableCell className="font-medium">{speciesName}</TableCell>
+                            <TableCell>
+                              <Link
+                                to="/production/batches/$id"
+                                params={{ id: row.batchId }}
+                                className={buttonVariants({ variant: "link", size: "sm" })}
+                              >
+                                <span className="font-mono font-semibold">{row.batchNumber}</span>
+                              </Link>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {row.locationName}
+                            </TableCell>
+                            <TableCell className="text-end font-mono">
+                              {formatStockNumber(row.onHand, locale)}
+                            </TableCell>
+                            <TableCell className="text-end font-mono text-amber-600">
+                              {formatStockNumber(row.reserved, locale)}
+                            </TableCell>
+                            <TableCell className="text-end font-mono font-semibold text-emerald-600">
+                              {formatStockNumber(row.available, locale)}
+                            </TableCell>
+                            <TableCell className="text-end whitespace-nowrap">
+                              {canApprove && row.batchStatus === "ready" && (
+                                <div className="flex items-center justify-end gap-1">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs"
+                                    disabled={row.available <= 0}
+                                    onClick={() => setTransferTarget(row)}
+                                  >
+                                    <ArrowRightLeft className="me-1 size-3" />
+                                    {t("nurseryStock.actions.transfer")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                    disabled={row.available <= 0}
+                                    onClick={() => setLossTarget(row)}
+                                  >
+                                    <AlertOctagon className="me-1 size-3" />
+                                    {t("nurseryStock.actions.loss")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() => setAdjustTarget(row)}
+                                  >
+                                    <Sliders className="me-1 size-3" />
+                                    {t("nurseryStock.actions.adjustment")}
+                                  </Button>
+                                </div>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                )
+              })()}
             </CardContent>
           </Card>
         </TabsContent>
@@ -529,11 +546,20 @@ export function NurseryStockPage({
                         const isPositive = row.qty > 0
                         const isReversed = reversedIds.has(row.id)
                         const isReversal = row.type === "reversal" || Boolean(row.reversesId)
+                        const isClosing = row.refType === "batch" || row.reason === "closing"
                         const canReverse =
                           canApprove &&
-                          row.type !== "closing" &&
+                          !isClosing &&
                           !isReversal &&
                           !isReversed
+
+                        const displayReason = (() => {
+                          if (!row.reason) return "—"
+                          if (row.type === "loss" && KNOWN_LOSS_CAUSES.has(row.reason)) {
+                            return t(`quality.lossCauses.${row.reason}` as MessageKey)
+                          }
+                          return row.reason
+                        })()
 
                         return (
                           <TableRow
@@ -568,7 +594,7 @@ export function NurseryStockPage({
                               {isPositive ? `+${formatStockNumber(row.qty, locale)}` : formatStockNumber(row.qty, locale)}
                             </TableCell>
                             <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
-                              {row.reason ? (t(`quality.lossCauses.${row.reason}` as MessageKey) || row.reason) : "—"}
+                              {displayReason}
                             </TableCell>
                             <TableCell>
                               {isReversed && (

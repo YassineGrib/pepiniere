@@ -8,6 +8,8 @@ import {
   type LossCause,
   type QualityCriteriaSnapshot,
   type ReadySplitLine,
+  canBatchTransition,
+  type BatchStatus,
   NotFoundError,
   ValidationError,
 } from "@workspace/domain"
@@ -35,6 +37,15 @@ import {
   QualityNotFoundError,
   checkQualityReadPermission,
 } from "./germination.ts"
+
+export class QualityHealthyExceedsAvailableError extends ValidationError {
+  readonly fieldErrors: Record<string, string> = {
+    healthy: "errors.quality.healthyExceedsAvailable",
+  }
+  constructor() {
+    super({ healthy: "errors.quality.healthyExceedsAvailable" })
+  }
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -69,7 +80,8 @@ export type QualityCheckDetail = {
 async function getAvailableSachetsForBatch(
   tx: Tx,
   tenantId: string,
-  batchId: string
+  batchId: string,
+  excludeCheckId?: string
 ): Promise<number> {
   const [latestApprovedGerm] = await tx
     .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
@@ -88,28 +100,51 @@ async function getAvailableSachetsForBatch(
     )
     .limit(1)
 
+  let baseSachets: number
   if (
     latestApprovedGerm &&
     latestApprovedGerm.estimatedGerminated !== null &&
     latestApprovedGerm.estimatedGerminated !== undefined
   ) {
-    return latestApprovedGerm.estimatedGerminated
+    baseSachets = latestApprovedGerm.estimatedGerminated
+  } else {
+    const sowingOps = await tx
+      .select({ sachetsSown: batchOperations.sachetsSown })
+      .from(batchOperations)
+      .where(
+        and(
+          eq(batchOperations.tenantId, tenantId),
+          eq(batchOperations.batchId, batchId),
+          eq(batchOperations.type, "sowing"),
+          eq(batchOperations.status, "posted"),
+          eq(batchOperations.resowing, false)
+        )
+      )
+
+    baseSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
   }
 
-  const sowingOps = await tx
-    .select({ sachetsSown: batchOperations.sachetsSown })
-    .from(batchOperations)
-    .where(
-      and(
-        eq(batchOperations.tenantId, tenantId),
-        eq(batchOperations.batchId, batchId),
-        eq(batchOperations.type, "sowing"),
-        eq(batchOperations.status, "posted"),
-        eq(batchOperations.resowing, false)
-      )
-    )
+  const checkConditions = [
+    eq(qualityChecks.tenantId, tenantId),
+    eq(qualityChecks.batchId, batchId),
+    eq(qualityChecks.status, "approved"),
+  ]
+  if (excludeCheckId) {
+    checkConditions.push(ne(qualityChecks.id, excludeCheckId))
+  }
 
-  return sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
+  const approvedChecks = await tx
+    .select({ estimatedHealthy: qualityChecks.estimatedHealthy })
+    .from(qualityChecks)
+    .where(and(...checkConditions))
+
+  const sumApprovedHealthy = approvedChecks.reduce(
+    (sum, c) => sum + (c.estimatedHealthy ?? 0),
+    0
+  )
+
+  const available = baseSachets - sumApprovedHealthy
+  return Math.max(0, available)
 }
 
 async function getSpeciesCriteriaSnapshot(
@@ -185,7 +220,7 @@ export async function createQualityCheck(
       batch.speciesId
     )
 
-    // 3. Determine available sachets (latest approved germination estimate, else sown sachets)
+    // 3. Determine available sachets (latest approved germination estimate, else sown sachets minus approved healthy)
     const availableSachets = await getAvailableSachetsForBatch(
       tx,
       ctx.tenantId,
@@ -199,6 +234,10 @@ export async function createQualityCheck(
       criteriaSnapshot,
       policies["quality.count_method"]
     )
+
+    if (values.method === "full" && values.healthy > availableSachets) {
+      throw new ValidationError({ healthy: "errors.quality.healthyExceedsAvailable" })
+    }
 
     // 5. Estimate healthy seedlings
     const estimatedHealthy = estimateHealthy({
@@ -324,14 +363,53 @@ export async function updateQualityCheck(
   }
 
   return withTx(db, ctx, null, async (tx) => {
-    // 1. Lock quality check row FOR UPDATE
+    // 1. Read check row WITHOUT lock to obtain batchId
+    const [checkInfo] = await tx
+      .select({
+        id: qualityChecks.id,
+        batchId: qualityChecks.batchId,
+        status: qualityChecks.status,
+      })
+      .from(qualityChecks)
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.id, id.trim())
+        )
+      )
+
+    if (!checkInfo) {
+      throw new QualityNotFoundError()
+    }
+
+    if (checkInfo.status !== "draft") {
+      throw new QualityNotDraftError()
+    }
+
+    // 2. Lock batch row FOR UPDATE
+    const [batch] = await tx
+      .select()
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, checkInfo.batchId)
+        )
+      )
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    // 3. Lock check row FOR UPDATE and re-verify status
     const [check] = await tx
       .select()
       .from(qualityChecks)
       .where(
         and(
           eq(qualityChecks.tenantId, ctx.tenantId),
-          eq(qualityChecks.id, id.trim())
+          eq(qualityChecks.id, checkInfo.id)
         )
       )
       .for("update")
@@ -344,22 +422,6 @@ export async function updateQualityCheck(
       throw new QualityNotDraftError()
     }
 
-    // 2. Lock batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(
-        and(
-          eq(productionBatches.tenantId, ctx.tenantId),
-          eq(productionBatches.id, check.batchId)
-        )
-      )
-      .for("update")
-
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
-    }
-
     const criteriaSnapshot = await getSpeciesCriteriaSnapshot(
       tx,
       ctx.tenantId,
@@ -369,7 +431,8 @@ export async function updateQualityCheck(
     const availableSachets = await getAvailableSachetsForBatch(
       tx,
       ctx.tenantId,
-      batch.id
+      batch.id,
+      check.id
     )
 
     const policies = await readPolicies(tx)
@@ -378,6 +441,10 @@ export async function updateQualityCheck(
       criteriaSnapshot,
       policies["quality.count_method"]
     )
+
+    if (values.method === "full" && values.healthy > availableSachets) {
+      throw new ValidationError({ healthy: "errors.quality.healthyExceedsAvailable" })
+    }
 
     const estimatedHealthy = estimateHealthy({
       method: values.method,
@@ -496,14 +563,57 @@ export async function approveQualityCheck(
   }
 
   return withTx(db, ctx, "quality.approve", async (tx) => {
-    // 1. Lock quality check row FOR UPDATE
+    // 1. Read check row WITHOUT lock to obtain batchId
+    const [checkInfo] = await tx
+      .select({
+        id: qualityChecks.id,
+        batchId: qualityChecks.batchId,
+        status: qualityChecks.status,
+      })
+      .from(qualityChecks)
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.id, id.trim())
+        )
+      )
+
+    if (!checkInfo) {
+      throw new QualityNotFoundError()
+    }
+
+    if (checkInfo.status !== "draft") {
+      throw new QualityNotDraftError()
+    }
+
+    // 2. Lock batch row FOR UPDATE
+    const [batch] = await tx
+      .select()
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, checkInfo.batchId)
+        )
+      )
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    if (!canBatchTransition(batch.status as BatchStatus, "approve_quality")) {
+      throw new QualityBatchNotGrowingError()
+    }
+
+    // 3. Lock quality check row FOR UPDATE and re-verify status
     const [check] = await tx
       .select()
       .from(qualityChecks)
       .where(
         and(
           eq(qualityChecks.tenantId, ctx.tenantId),
-          eq(qualityChecks.id, id.trim())
+          eq(qualityChecks.id, checkInfo.id)
         )
       )
       .for("update")
@@ -516,34 +626,50 @@ export async function approveQualityCheck(
       throw new QualityNotDraftError()
     }
 
-    // 2. Lock batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(
-        and(
-          eq(productionBatches.tenantId, ctx.tenantId),
-          eq(productionBatches.id, check.batchId)
-        )
-      )
-      .for("update")
+    // 4. Recompute available sachets and estimated healthy under batch lock
+    const availableSachets = await getAvailableSachetsForBatch(
+      tx,
+      ctx.tenantId,
+      batch.id,
+      check.id
+    )
 
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
+    if (check.method === "full" && check.healthy > availableSachets) {
+      throw new ValidationError({ healthy: "errors.quality.healthyExceedsAvailable" })
     }
 
-    const estimatedHealthy = check.estimatedHealthy ?? 0
+    const estimatedHealthy = estimateHealthy({
+      method: check.method as "full" | "sample",
+      inspected: check.inspected,
+      healthy: check.healthy,
+      availableSachets,
+    })
+
     const now = new Date()
 
     if (estimatedHealthy === 0) {
-      // Healthy estimate 0 -> batch back to growing (if quality_review), no stock posted
+      // Healthy estimate 0 -> batch back to growing only when in quality_review and no other open check
       let nextBatchStatus = batch.status
       if (batch.status === "quality_review") {
-        nextBatchStatus = "growing"
-        await tx
-          .update(productionBatches)
-          .set({ status: "growing" })
-          .where(eq(productionBatches.id, batch.id))
+        const otherDrafts = await tx
+          .select({ id: qualityChecks.id })
+          .from(qualityChecks)
+          .where(
+            and(
+              eq(qualityChecks.tenantId, ctx.tenantId),
+              eq(qualityChecks.batchId, batch.id),
+              eq(qualityChecks.status, "draft"),
+              ne(qualityChecks.id, check.id)
+            )
+          )
+
+        if (otherDrafts.length === 0) {
+          nextBatchStatus = "growing"
+          await tx
+            .update(productionBatches)
+            .set({ status: "growing" })
+            .where(eq(productionBatches.id, batch.id))
+        }
       }
 
       const [approvedCheck] = await tx
@@ -552,6 +678,7 @@ export async function approveQualityCheck(
           status: "approved",
           approvedBy: ctx.userId,
           approvedAt: now,
+          estimatedHealthy: 0,
         })
         .where(eq(qualityChecks.id, check.id))
         .returning()
@@ -721,6 +848,7 @@ export async function approveQualityCheck(
         status: "approved",
         approvedBy: ctx.userId,
         approvedAt: now,
+        estimatedHealthy,
       })
       .where(eq(qualityChecks.id, check.id))
       .returning()
@@ -807,14 +935,53 @@ export async function cancelQualityCheck(
   }
 
   return withTx(db, ctx, "quality.approve", async (tx) => {
-    // 1. Lock check FOR UPDATE
+    // 1. Read check row WITHOUT lock to obtain batchId
+    const [checkInfo] = await tx
+      .select({
+        id: qualityChecks.id,
+        batchId: qualityChecks.batchId,
+        status: qualityChecks.status,
+      })
+      .from(qualityChecks)
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.id, id.trim())
+        )
+      )
+
+    if (!checkInfo) {
+      throw new QualityNotFoundError()
+    }
+
+    if (checkInfo.status !== "draft") {
+      throw new QualityNotDraftError()
+    }
+
+    // 2. Lock batch row FOR UPDATE
+    const [batch] = await tx
+      .select()
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, checkInfo.batchId)
+        )
+      )
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    // 3. Lock check row FOR UPDATE and re-verify status
     const [check] = await tx
       .select()
       .from(qualityChecks)
       .where(
         and(
           eq(qualityChecks.tenantId, ctx.tenantId),
-          eq(qualityChecks.id, id.trim())
+          eq(qualityChecks.id, checkInfo.id)
         )
       )
       .for("update")
@@ -827,23 +994,7 @@ export async function cancelQualityCheck(
       throw new QualityNotDraftError()
     }
 
-    // 2. Lock batch row FOR UPDATE
-    const [batch] = await tx
-      .select()
-      .from(productionBatches)
-      .where(
-        and(
-          eq(productionBatches.tenantId, ctx.tenantId),
-          eq(productionBatches.id, check.batchId)
-        )
-      )
-      .for("update")
-
-    if (!batch) {
-      throw new NotFoundError("errors.production.notFound")
-    }
-
-    // 3. Batch back to growing when it was quality_review and no other open check
+    // 4. Batch back to growing when it was quality_review and no other open check
     if (batch.status === "quality_review") {
       const otherDrafts = await tx
         .select({ id: qualityChecks.id })

@@ -46,14 +46,13 @@ function isBlank(value: unknown): boolean {
  * - cancel: from draft, planned, in_production, growing
  * - edit: from draft or planned
  * - start_quality: from growing (moves to quality_review)
- * - approve_quality: from quality_review or ready when healthy > 0 (moves to ready);
- *   from quality_review when healthy = 0 (moves back to growing)
+ * - approve_quality: allowed from quality_review or ready, whatever the healthy count
+ *   (healthy 0 on quality_review → back to growing when no other draft; on ready the batch stays ready)
  * - close: from ready (moves to closed)
  */
 export function canBatchTransition(
   from: BatchStatus,
-  action: BatchAction,
-  context?: { healthy?: number } | number
+  action: BatchAction
 ): boolean {
   switch (action) {
     case "plan":
@@ -73,16 +72,8 @@ export function canBatchTransition(
       return from === "draft" || from === "planned"
     case "start_quality":
       return from === "growing"
-    case "approve_quality": {
-      const healthy = typeof context === "number" ? context : context?.healthy
-      if (healthy !== undefined) {
-        if (healthy > 0) {
-          return from === "quality_review" || from === "ready"
-        }
-        return from === "quality_review"
-      }
+    case "approve_quality":
       return from === "quality_review" || from === "ready"
-    }
     case "close":
       return from === "ready"
     default:

@@ -39,6 +39,15 @@ import {
 import { NewQualityDialog } from "./new-quality-dialog"
 import { SplitReadyDialog } from "./split-ready-dialog"
 
+const KNOWN_LOSS_CAUSES = new Set<string>([
+  "disease",
+  "drought",
+  "pests",
+  "damage",
+  "other",
+  "closing",
+])
+
 export function BatchQualitySection({
   batchId,
   batchNumber,
@@ -220,11 +229,16 @@ export function BatchQualitySection({
                   <TableCell className="text-xs">
                     {c.losses.length > 0 ? (
                       <div className="flex flex-wrap gap-1 max-w-[200px]">
-                        {c.losses.map((l, i) => (
-                          <Badge key={i} variant="outline" className="text-[10px]">
-                            {t(`quality.lossCauses.${l.cause}` as MessageKey)} ({l.count})
-                          </Badge>
-                        ))}
+                        {c.losses.map((l, i) => {
+                          const label = KNOWN_LOSS_CAUSES.has(l.cause)
+                            ? t(`quality.lossCauses.${l.cause}` as MessageKey)
+                            : l.cause
+                          return (
+                            <Badge key={i} variant="outline" className="text-[10px]">
+                              {label} ({formatStockNumber(l.count, locale)})
+                            </Badge>
+                          )
+                        })}
                       </div>
                     ) : (
                       "—"

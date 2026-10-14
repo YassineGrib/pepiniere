@@ -763,14 +763,19 @@ export const ar = {
       lossesExceedRejected: "مجموع أسباب الفقدان لا يمكن أن يتجاوز الشتلات المرفوضة.",
       batchNotGrowing: "يجب أن تكون الدفعة في مرحلة التربية أو الجاهزية لهذه العملية.",
       splitMismatch: "توزيع المواقع يجب أن يساوي عدد الشتلات السليمة المقدرة.",
+      healthyExceedsAvailable: "يتجاوز عدد الشتلات السليمة الشتلات المتاحة ({available}).",
     },
     nurseryStock: {
       notFound: "حركة مخزون المشتل غير موجودة.",
       alreadyReversed: "تم إلغاء هذه الحركة بالفعل.",
       insufficient: "مخزون الشتلات الجاهزة غير كافٍ (المتاح: {available})",
+      batchNotReady: "هذه الدفعة ليست جاهزة: لا يمكن تسجيل حركة للشتلات الجاهزة.",
+      notReversible: "لا يمكن عكس حركة إخراج إغلاق الدفعة.",
+      idempotencyConflict: "تم تسجيل هذه العملية مسبقاً بقيم مختلفة.",
     },
     batch: {
       notEmpty: "تحتوي الدفعة على شتلات جاهزة في المخزون — يلزم بيان تسوية لإغلاقها.",
+      hasReservations: "توجد شتلات محجوزة من هذه الدفعة: يرجى تحرير الحجوزات قبل الإغلاق.",
     },
     carePrograms: {
       stepInUse: "تم إنشاء مهام بالفعل لهذه الخطوة — لا يمكن حذفها.",
@@ -2391,6 +2396,8 @@ export const ar = {
         germinated: "الأكياس النابتة",
         germinatedPlaceholder: "مثال: 92",
         liveEstimate: "التقدير للدفعة: {count} كيس ({rate} %)",
+        sampleRatio: "{germinated} / {inspected} تم فحصها من أصل {sown} مبذورة",
+        fullRatio: "{germinated} / {inspected} أكياس تم فحصها",
         notes: "ملاحظات",
         notesPlaceholder: "ملاحظات إضافية...",
         submit: "حفظ العد",

@@ -219,9 +219,13 @@ export async function approveGerminationCount(
   }
 
   return withTx(db, ctx, "quality.approve", async (tx) => {
-    // 1. Lock germination count row FOR UPDATE
-    const [count] = await tx
-      .select()
+    // 1. Read count row WITHOUT lock to obtain batchId
+    const [countInfo] = await tx
+      .select({
+        id: germinationCounts.id,
+        batchId: germinationCounts.batchId,
+        status: germinationCounts.status,
+      })
       .from(germinationCounts)
       .where(
         and(
@@ -229,13 +233,12 @@ export async function approveGerminationCount(
           eq(germinationCounts.id, id.trim())
         )
       )
-      .for("update")
 
-    if (!count) {
+    if (!countInfo) {
       throw new NotFoundError("errors.quality.notFound")
     }
 
-    if (count.status !== "draft") {
+    if (countInfo.status !== "draft") {
       throw new QualityNotDraftError()
     }
 
@@ -246,13 +249,42 @@ export async function approveGerminationCount(
       .where(
         and(
           eq(productionBatches.tenantId, ctx.tenantId),
-          eq(productionBatches.id, count.batchId)
+          eq(productionBatches.id, countInfo.batchId)
         )
       )
       .for("update")
 
     if (!batch) {
       throw new NotFoundError("errors.production.notFound")
+    }
+
+    // Refuse unless batch status is growing, quality_review or ready
+    if (
+      batch.status !== "growing" &&
+      batch.status !== "quality_review" &&
+      batch.status !== "ready"
+    ) {
+      throw new QualityBatchNotGrowingError()
+    }
+
+    // 3. Lock germination count row FOR UPDATE and re-verify status
+    const [count] = await tx
+      .select()
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.id, countInfo.id)
+        )
+      )
+      .for("update")
+
+    if (!count) {
+      throw new NotFoundError("errors.quality.notFound")
+    }
+
+    if (count.status !== "draft") {
+      throw new QualityNotDraftError()
     }
 
     const now = new Date()
@@ -312,13 +344,53 @@ export async function cancelGerminationCount(
   }
 
   return withTx(db, ctx, "quality.approve", async (tx) => {
+    // 1. Read count row WITHOUT lock to obtain batchId
+    const [countInfo] = await tx
+      .select({
+        id: germinationCounts.id,
+        batchId: germinationCounts.batchId,
+        status: germinationCounts.status,
+      })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.id, id.trim())
+        )
+      )
+
+    if (!countInfo) {
+      throw new NotFoundError("errors.quality.notFound")
+    }
+
+    if (countInfo.status !== "draft") {
+      throw new QualityNotDraftError()
+    }
+
+    // 2. Lock batch row FOR UPDATE
+    const [batch] = await tx
+      .select({ id: productionBatches.id })
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, countInfo.batchId)
+        )
+      )
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    // 3. Lock germination count row FOR UPDATE and re-verify status
     const [count] = await tx
       .select()
       .from(germinationCounts)
       .where(
         and(
           eq(germinationCounts.tenantId, ctx.tenantId),
-          eq(germinationCounts.id, id.trim())
+          eq(germinationCounts.id, countInfo.id)
         )
       )
       .for("update")
@@ -375,6 +447,7 @@ export type GerminationCountItem = {
 
 export type GerminationCountsList = GerminationCountItem[] & {
   germinatedFigure: number | null
+  sownSachets: number
 }
 
 export async function listGerminationCounts(
@@ -403,6 +476,22 @@ export async function listGerminationCounts(
       throw new NotFoundError("errors.production.notFound")
     }
 
+    // Compute sownSachets = Σ posted non-resowing sowings
+    const sowingOps = await tx
+      .select({ sachetsSown: batchOperations.sachetsSown })
+      .from(batchOperations)
+      .where(
+        and(
+          eq(batchOperations.tenantId, ctx.tenantId),
+          eq(batchOperations.batchId, batch.id),
+          eq(batchOperations.type, "sowing"),
+          eq(batchOperations.status, "posted"),
+          eq(batchOperations.resowing, false)
+        )
+      )
+
+    const sownSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
+
     const rows = await tx
       .select()
       .from(germinationCounts)
@@ -414,8 +503,8 @@ export async function listGerminationCounts(
       )
       .orderBy(
         desc(germinationCounts.countDate),
-        desc(germinationCounts.createdAt),
-        desc(germinationCounts.id)
+        desc(germinationCounts.approvedAt),
+        desc(germinationCounts.createdAt)
       )
 
     const items: GerminationCountItem[] = rows.map((r) => ({
@@ -435,11 +524,27 @@ export async function listGerminationCounts(
       createdBy: r.createdBy,
     }))
 
-    // The batch's germinated figure = latest approved count's estimate
-    const latestApproved = items.find((r) => r.status === "approved")
+    // Latest approved count using count_date desc, approved_at desc, created_at desc
+    const [latestApproved] = await tx
+      .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, batch.id),
+          eq(germinationCounts.status, "approved")
+        )
+      )
+      .orderBy(
+        desc(germinationCounts.countDate),
+        desc(germinationCounts.approvedAt),
+        desc(germinationCounts.createdAt)
+      )
+      .limit(1)
+
     const germinatedFigure = latestApproved?.estimatedGerminated ?? null
 
-    const result = Object.assign(items, { germinatedFigure })
+    const result = Object.assign(items, { germinatedFigure, sownSachets })
     return result
   })
 }

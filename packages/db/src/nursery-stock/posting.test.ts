@@ -20,6 +20,10 @@ import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import {
   postNurseryStock,
   reverseNurseryMovement,
+  NurseryStockBatchNotReadyError,
+  NurseryStockNotReversibleError,
+  NurseryStockAlreadyReversedError,
+  NurseryStockIdempotencyConflictError,
 } from "./posting.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
@@ -346,9 +350,7 @@ describe("nursery stock posting", () => {
     // Cannot reverse again -> already reversed error
     await expect(
       reverseNurseryMovement(testDb.db, approverA, firstMvId, "Second reversal")
-    ).rejects.toMatchObject({
-      fieldErrors: { movementId: "errors.nurseryStock.alreadyReversed" },
-    })
+    ).rejects.toBeInstanceOf(NurseryStockAlreadyReversedError)
   })
 
   test("reversal refused when ready stock was used", async () => {
@@ -509,5 +511,223 @@ describe("nursery stock posting", () => {
       })
     ).rejects.toThrow(PermissionDeniedError)
   })
+
+  test("ready stock moves refused on a closed batch", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Update batch to closed
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, setup.batchId))
+    )
+
+    await expect(
+      postNurseryStock(testDb.db, approverA, {
+        kind: "loss",
+        idempotencyKey: "closed-batch-loss",
+        batchId: setup.batchId,
+        locationId: locA.id,
+        qty: 50,
+        reason: "disease",
+      })
+    ).rejects.toBeInstanceOf(NurseryStockBatchNotReadyError)
+  })
+
+  test("adjustment refused on a growing batch", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Update batch to growing
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "growing" })
+        .where(eq(productionBatches.id, setup.batchId))
+    )
+
+    await expect(
+      postNurseryStock(testDb.db, approverA, {
+        kind: "adjustment",
+        idempotencyKey: "growing-batch-adj",
+        batchId: setup.batchId,
+        locationId: locA.id,
+        qty: 10,
+        reason: "inventaire physique",
+      })
+    ).rejects.toBeInstanceOf(NurseryStockBatchNotReadyError)
+  })
+
+  test("reversal refused on a closed batch", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Post a loss while ready
+    const lossResult = await postNurseryStock(testDb.db, approverA, {
+      kind: "loss",
+      idempotencyKey: "loss-to-reverse",
+      batchId: setup.batchId,
+      locationId: locA.id,
+      qty: 50,
+      reason: "disease",
+    })
+    const lossMvId = lossResult.movementIds[0]
+    if (!lossMvId) throw new Error("No movement id")
+
+    // Close the batch
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, setup.batchId))
+    )
+
+    // Reversal should be refused because batch is closed
+    await expect(
+      reverseNurseryMovement(testDb.db, approverA, lossMvId, "Annulation de perte")
+    ).rejects.toBeInstanceOf(NurseryStockBatchNotReadyError)
+  })
+
+  test("closing write-off cannot be reversed", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Insert a closing loss movement (refType = "batch")
+    const [closingLoss] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(nurseryStockMovements)
+        .values({
+          tenantId: A.tenantId,
+          groupId: crypto.randomUUID(),
+          batchId: setup.batchId,
+          locationId: locA.id,
+          type: "loss",
+          qty: -500,
+          reason: "closing",
+          refType: "batch",
+          refId: setup.batchId,
+          postedAt: new Date(),
+          createdBy: approverA.userId,
+        })
+        .returning()
+    )
+    if (!closingLoss) throw new Error("No closingLoss")
+
+    await expect(
+      reverseNurseryMovement(testDb.db, approverA, closingLoss.id, "Annulation clôture")
+    ).rejects.toBeInstanceOf(NurseryStockNotReversibleError)
+  })
+
+  test("reversal checks available = on_hand - reserved", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Post an adjustment +100
+    const adjResult = await postNurseryStock(testDb.db, approverA, {
+      kind: "adjustment",
+      idempotencyKey: "adj-to-rev",
+      batchId: setup.batchId,
+      locationId: locA.id,
+      qty: 100,
+      reason: "recomptage",
+    })
+    const adjMvId = adjResult.movementIds[0]
+    if (!adjMvId) throw new Error("No adjMvId")
+
+    // onHand is now 600. Reserve 550. Available is 600 - 550 = 50.
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(nurseryStock)
+        .set({ reserved: 550 })
+        .where(
+          and(
+            eq(nurseryStock.tenantId, A.tenantId),
+            eq(nurseryStock.batchId, setup.batchId),
+            eq(nurseryStock.locationId, locA.id)
+          )
+        )
+    )
+
+    // Reversing the +100 requires deducting 100, but only 50 available!
+    let revErr: unknown = null
+    try {
+      await reverseNurseryMovement(testDb.db, approverA, adjMvId, "Annuler ajustement")
+    } catch (err) {
+      revErr = err
+    }
+    expect(revErr).toBeInstanceOf(ValidationError)
+    const valErr = revErr as ValidationError
+    expect(valErr.fieldErrors.qty).toBe("errors.nurseryStock.insufficient")
+    expect(valErr.params?.available).toBe(50)
+  })
+
+  test("nursery stock post rejects unknown kind", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    await expect(
+      postNurseryStock(testDb.db, approverA, {
+        kind: "invalid_kind" as any,
+        idempotencyKey: "bad-kind-key",
+        batchId: setup.batchId,
+        locationId: locA.id,
+        qty: 10,
+      })
+    ).rejects.toMatchObject({
+      fieldErrors: { kind: "errors.field.choice" },
+    })
+  })
+
+  test("idempotency conflict with different payload throws error", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Post first request
+    const first = await postNurseryStock(testDb.db, approverA, {
+      kind: "loss",
+      idempotencyKey: "conflict-key-1",
+      batchId: setup.batchId,
+      locationId: locA.id,
+      qty: 50,
+      reason: "drought",
+    })
+    expect(first.replayed).toBe(false)
+
+    // Second request with SAME key but DIFFERENT qty
+    await expect(
+      postNurseryStock(testDb.db, approverA, {
+        kind: "loss",
+        idempotencyKey: "conflict-key-1",
+        batchId: setup.batchId,
+        locationId: locA.id,
+        qty: 100, // Differs from 50
+        reason: "drought",
+      })
+    ).rejects.toThrow(NurseryStockIdempotencyConflictError)
+  })
 })
+
 

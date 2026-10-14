@@ -425,9 +425,6 @@ export function canBatchQualityTransition(
     case "quality_review":
       return from === "growing"
     case "approve_quality":
-      if (healthy !== undefined && healthy <= 0) {
-        return from === "quality_review"
-      }
       return from === "quality_review" || from === "ready"
     case "ready":
       if (healthy !== undefined && healthy <= 0) {

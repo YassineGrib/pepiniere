@@ -8,6 +8,8 @@ import {
   batchOperations,
   cancelGerminationCount,
   cancelQualityCheck,
+  checkNurseryStockReadPermission,
+  checkQualityReadPermission,
   closeBatch,
   createGerminationCount,
   createQualityCheck,
@@ -108,7 +110,9 @@ export type QualityBatchOptionsDto = {
   }[]
 }
 
-export type NurseryStockRowDto = NurseryStockRow
+export type NurseryStockRowDto = NurseryStockRow & {
+  batchStatus: string
+}
 
 export type NurseryMovementRowDto = Omit<NurseryMovementRow, "postedAt" | "createdAt"> & {
   postedAt: string
@@ -228,121 +232,129 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .validator((input: unknown) => getQualityBatchOptionsInput.parse(input))
   .handler(async ({ context, data }): Promise<QualityBatchOptionsDto> => {
-    return runAsTenant(context.appDb, context.tenant, null, async (tx) => {
-      // 1. Fetch batch row
-      const [batch] = await tx
-        .select({
-          id: productionBatches.id,
-          number: productionBatches.number,
-          speciesId: productionBatches.speciesId,
-          status: productionBatches.status,
-          speciesNameAr: treeSpecies.nameAr,
-          speciesNameFr: treeSpecies.nameFr,
-        })
-        .from(productionBatches)
-        .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
-        .where(
-          and(
-            eq(productionBatches.tenantId, context.tenant.tenantId),
-            eq(productionBatches.id, data.batchId)
+    try {
+      checkQualityReadPermission(context.tenant)
+      return await runAsTenant(context.appDb, context.tenant, null, async (tx) => {
+        // 1. Fetch batch row
+        const [batch] = await tx
+          .select({
+            id: productionBatches.id,
+            number: productionBatches.number,
+            speciesId: productionBatches.speciesId,
+            status: productionBatches.status,
+            speciesNameAr: treeSpecies.nameAr,
+            speciesNameFr: treeSpecies.nameFr,
+          })
+          .from(productionBatches)
+          .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
+          .where(
+            and(
+              eq(productionBatches.tenantId, context.tenant.tenantId),
+              eq(productionBatches.id, data.batchId)
+            )
           )
-        )
 
-      if (!batch) {
-        throw new Error("errors.production.notFound")
+        if (!batch) {
+          throw new Error("errors.production.notFound")
+        }
+
+        // 2. Compute sownSachets
+        const sowingOps = await tx
+          .select({ sachetsSown: batchOperations.sachetsSown })
+          .from(batchOperations)
+          .where(
+            and(
+              eq(batchOperations.tenantId, context.tenant.tenantId),
+              eq(batchOperations.batchId, batch.id),
+              eq(batchOperations.type, "sowing"),
+              eq(batchOperations.status, "posted"),
+              eq(batchOperations.resowing, false)
+            )
+          )
+
+        const sownSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
+
+        // 3. Latest approved germination estimate
+        const [latestGerm] = await tx
+          .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
+          .from(germinationCounts)
+          .where(
+            and(
+              eq(germinationCounts.tenantId, context.tenant.tenantId),
+              eq(germinationCounts.batchId, batch.id),
+              eq(germinationCounts.status, "approved")
+            )
+          )
+          .orderBy(desc(germinationCounts.countDate), desc(germinationCounts.approvedAt))
+          .limit(1)
+
+        const germinatedFigure = latestGerm?.estimatedGerminated ?? null
+        const availableSachets = germinatedFigure ?? sownSachets
+
+        // 4. Criteria snapshot
+        const [critRow] = await tx
+          .select()
+          .from(qualityCriteria)
+          .where(
+            and(
+              eq(qualityCriteria.tenantId, context.tenant.tenantId),
+              eq(qualityCriteria.speciesId, batch.speciesId)
+            )
+          )
+
+        const criteriaSnapshot: QualityCriteriaSnapshot | null = critRow
+          ? {
+              speciesId: critRow.speciesId,
+              minAgeDays: critRow.minAgeDays,
+              minHeightCm: critRow.minHeightCm != null ? Number(critRow.minHeightCm) : null,
+              minStemMm: critRow.minStemMm != null ? Number(critRow.minStemMm) : null,
+              rootCriteria: critRow.rootCriteria,
+              hardeningDays: critRow.hardeningDays,
+            }
+          : null
+
+        // 5. Policy
+        const policies = await readPolicies(tx)
+        const policy = resolveCountMethodPolicy(policies["quality.count_method"])
+
+        // 6. Active locations
+        const locRows = await tx
+          .select({
+            id: stockLocations.id,
+            name: stockLocations.name,
+            type: stockLocations.type,
+          })
+          .from(stockLocations)
+          .where(
+            and(
+              eq(stockLocations.tenantId, context.tenant.tenantId),
+              eq(stockLocations.active, true)
+            )
+          )
+          .orderBy(stockLocations.name)
+
+        return {
+          batchId: batch.id,
+          batchNumber: batch.number,
+          speciesId: batch.speciesId,
+          speciesName: `${batch.speciesNameFr} (${batch.speciesNameAr})`,
+          speciesNameAr: batch.speciesNameAr,
+          speciesNameFr: batch.speciesNameFr,
+          status: batch.status,
+          sownSachets,
+          availableSachets,
+          germinatedFigure,
+          criteriaSnapshot,
+          policy,
+          locations: locRows,
+        }
+      })
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
       }
-
-      // 2. Compute sownSachets
-      const sowingOps = await tx
-        .select({ sachetsSown: batchOperations.sachetsSown })
-        .from(batchOperations)
-        .where(
-          and(
-            eq(batchOperations.tenantId, context.tenant.tenantId),
-            eq(batchOperations.batchId, batch.id),
-            eq(batchOperations.type, "sowing"),
-            eq(batchOperations.status, "posted"),
-            eq(batchOperations.resowing, false)
-          )
-        )
-
-      const sownSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
-
-      // 3. Latest approved germination estimate
-      const [latestGerm] = await tx
-        .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
-        .from(germinationCounts)
-        .where(
-          and(
-            eq(germinationCounts.tenantId, context.tenant.tenantId),
-            eq(germinationCounts.batchId, batch.id),
-            eq(germinationCounts.status, "approved")
-          )
-        )
-        .orderBy(desc(germinationCounts.countDate), desc(germinationCounts.approvedAt))
-        .limit(1)
-
-      const germinatedFigure = latestGerm?.estimatedGerminated ?? null
-      const availableSachets = germinatedFigure ?? sownSachets
-
-      // 4. Criteria snapshot
-      const [critRow] = await tx
-        .select()
-        .from(qualityCriteria)
-        .where(
-          and(
-            eq(qualityCriteria.tenantId, context.tenant.tenantId),
-            eq(qualityCriteria.speciesId, batch.speciesId)
-          )
-        )
-
-      const criteriaSnapshot: QualityCriteriaSnapshot | null = critRow
-        ? {
-            speciesId: critRow.speciesId,
-            minAgeDays: critRow.minAgeDays,
-            minHeightCm: critRow.minHeightCm != null ? Number(critRow.minHeightCm) : null,
-            minStemMm: critRow.minStemMm != null ? Number(critRow.minStemMm) : null,
-            rootCriteria: critRow.rootCriteria,
-            hardeningDays: critRow.hardeningDays,
-          }
-        : null
-
-      // 5. Policy
-      const policies = await readPolicies(tx)
-      const policy = resolveCountMethodPolicy(policies["quality.count_method"])
-
-      // 6. Active locations
-      const locRows = await tx
-        .select({
-          id: stockLocations.id,
-          name: stockLocations.name,
-          type: stockLocations.type,
-        })
-        .from(stockLocations)
-        .where(
-          and(
-            eq(stockLocations.tenantId, context.tenant.tenantId),
-            eq(stockLocations.active, true)
-          )
-        )
-        .orderBy(stockLocations.name)
-
-      return {
-        batchId: batch.id,
-        batchNumber: batch.number,
-        speciesId: batch.speciesId,
-        speciesName: `${batch.speciesNameFr} (${batch.speciesNameAr})`,
-        speciesNameAr: batch.speciesNameAr,
-        speciesNameFr: batch.speciesNameFr,
-        status: batch.status,
-        sownSachets,
-        availableSachets,
-        germinatedFigure,
-        criteriaSnapshot,
-        policy,
-        locations: locRows,
-      }
-    })
+      throw error
+    }
   })
 
 // -----------------------------------------------------------------------------
@@ -360,21 +372,7 @@ export const listGerminationCountsFn = createServerFn({ method: "GET" })
     try {
       const list = await listGerminationCounts(context.appDb, context.tenant, data.batchId)
       const items = list.map(toGerminationCountItemDto)
-
-      // Query sownSachets
-      const sownOps = await context.appDb
-        .select({ sachetsSown: batchOperations.sachetsSown })
-        .from(batchOperations)
-        .where(
-          and(
-            eq(batchOperations.tenantId, context.tenant.tenantId),
-            eq(batchOperations.batchId, data.batchId),
-            eq(batchOperations.type, "sowing"),
-            eq(batchOperations.status, "posted"),
-            eq(batchOperations.resowing, false)
-          )
-        )
-      const sownSachets = sownOps.reduce((sum, o) => sum + (o.sachetsSown ?? 0), 0)
+      const sownSachets = (list as unknown as { sownSachets?: number }).sownSachets ?? 0
 
       return {
         items,
@@ -736,9 +734,9 @@ export const listApprovalQueueFn = createServerFn({ method: "GET" })
 const listNurseryStockInput = z.object({
   filter: z
     .object({
-      speciesId: z.string().optional(),
-      locationId: z.string().optional(),
-      batchId: z.string().optional(),
+      speciesId: z.string().uuid().optional(),
+      locationId: z.string().uuid().optional(),
+      batchId: z.string().uuid().optional(),
     })
     .optional(),
 })
@@ -748,7 +746,7 @@ export const listNurseryStockFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => listNurseryStockInput.parse(input))
   .handler(async ({ context, data }): Promise<NurseryStockRowDto[]> => {
     try {
-      return await listNurseryStock(context.appDb, context.tenant, data.filter)
+      return (await listNurseryStock(context.appDb, context.tenant, data.filter)) as unknown as NurseryStockRowDto[]
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
         throw new Error("errors.permission")
@@ -760,8 +758,8 @@ export const listNurseryStockFn = createServerFn({ method: "GET" })
 const listNurseryMovementsInput = z.object({
   filter: z
     .object({
-      batchId: z.string().optional(),
-      locationId: z.string().optional(),
+      batchId: z.string().uuid().optional(),
+      locationId: z.string().uuid().optional(),
       type: z.string().optional(),
       fromDate: z.string().optional(),
       toDate: z.string().optional(),
@@ -787,7 +785,7 @@ export const listNurseryMovementsFn = createServerFn({ method: "GET" })
 const postNurseryStockInput = z.union([
   z.object({
     request: z.object({
-      kind: z.string(),
+      kind: z.enum(["transfer", "loss", "adjustment"]),
       idempotencyKey: z.string().min(1).max(100),
       batchId: z.string().uuid(),
       locationId: z.string().uuid(),
@@ -797,8 +795,8 @@ const postNurseryStockInput = z.union([
     }),
   }),
   z.object({
-    kind: z.string().optional(),
-    type: z.string().optional(),
+    kind: z.enum(["transfer", "loss", "adjustment"]).optional(),
+    type: z.enum(["transfer", "loss", "adjustment"]).optional(),
     idempotencyKey: z.string().min(1).max(100),
     batchId: z.string().uuid(),
     locationId: z.string().uuid(),
@@ -858,94 +856,110 @@ export const getNurseryStockOptionsFn = createServerFn({ method: "GET" })
     locations: { id: string; name: string }[]
     species: { id: string; nameFr: string; nameAr: string }[]
   }> => {
-    return runAsTenant(context.appDb, context.tenant, null, async (tx) => {
-      const locRows = await tx
-        .select({
-          id: stockLocations.id,
-          name: stockLocations.name,
-        })
-        .from(stockLocations)
-        .where(
-          and(
-            eq(stockLocations.tenantId, context.tenant.tenantId),
-            eq(stockLocations.active, true)
+    try {
+      checkNurseryStockReadPermission(context.tenant)
+      return await runAsTenant(context.appDb, context.tenant, null, async (tx) => {
+        const locRows = await tx
+          .select({
+            id: stockLocations.id,
+            name: stockLocations.name,
+          })
+          .from(stockLocations)
+          .where(
+            and(
+              eq(stockLocations.tenantId, context.tenant.tenantId),
+              eq(stockLocations.active, true)
+            )
           )
-        )
-        .orderBy(stockLocations.name)
+          .orderBy(stockLocations.name)
 
-      const speciesRows = await tx
-        .select({
-          id: treeSpecies.id,
-          nameFr: treeSpecies.nameFr,
-          nameAr: treeSpecies.nameAr,
-        })
-        .from(treeSpecies)
-        .where(
-          and(
-            eq(treeSpecies.tenantId, context.tenant.tenantId),
-            eq(treeSpecies.active, true)
+        const speciesRows = await tx
+          .select({
+            id: treeSpecies.id,
+            nameFr: treeSpecies.nameFr,
+            nameAr: treeSpecies.nameAr,
+          })
+          .from(treeSpecies)
+          .where(
+            and(
+              eq(treeSpecies.tenantId, context.tenant.tenantId),
+              eq(treeSpecies.active, true)
+            )
           )
-        )
-        .orderBy(treeSpecies.nameFr)
+          .orderBy(treeSpecies.nameFr)
 
-      return {
-        locations: locRows,
-        species: speciesRows,
+        return {
+          locations: locRows,
+          species: speciesRows,
+        }
+      })
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
       }
-    })
+      throw error
+    }
   })
 
 export const getReadyStockSummaryFn = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .handler(async ({ context }): Promise<ReadyStockSummaryResultDto> => {
-    return runAsTenant(context.appDb, context.tenant, null, async (tx) => {
-      const rows = await tx
-        .select({
-          speciesId: productionBatches.speciesId,
-          speciesNameAr: treeSpecies.nameAr,
-          speciesNameFr: treeSpecies.nameFr,
-          onHand: nurseryStock.onHand,
-          reserved: nurseryStock.reserved,
-        })
-        .from(nurseryStock)
-        .innerJoin(productionBatches, eq(nurseryStock.batchId, productionBatches.id))
-        .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
-        .where(eq(nurseryStock.tenantId, context.tenant.tenantId))
+    try {
+      checkNurseryStockReadPermission(context.tenant)
+      return await runAsTenant(context.appDb, context.tenant, null, async (tx) => {
+        const rows = await tx
+          .select({
+            speciesId: productionBatches.speciesId,
+            speciesNameAr: treeSpecies.nameAr,
+            speciesNameFr: treeSpecies.nameFr,
+            onHand: nurseryStock.onHand,
+            reserved: nurseryStock.reserved,
+          })
+          .from(nurseryStock)
+          .innerJoin(productionBatches, eq(nurseryStock.batchId, productionBatches.id))
+          .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
+          .where(eq(nurseryStock.tenantId, context.tenant.tenantId))
 
-      const map = new Map<string, ReadyStockSpeciesSummaryDto>()
-      let grandTotalOnHand = 0
-      let grandTotalAvailable = 0
+        const map = new Map<string, ReadyStockSpeciesSummaryDto>()
+        let grandTotalOnHand = 0
+        let grandTotalAvailable = 0
 
-      for (const r of rows) {
-        let item = map.get(r.speciesId)
-        if (!item) {
-          item = {
-            speciesId: r.speciesId,
-            speciesNameAr: r.speciesNameAr,
-            speciesNameFr: r.speciesNameFr,
-            totalOnHand: 0,
-            totalReserved: 0,
-            totalAvailable: 0,
+        for (const r of rows) {
+          let item = map.get(r.speciesId)
+          if (!item) {
+            item = {
+              speciesId: r.speciesId,
+              speciesNameAr: r.speciesNameAr,
+              speciesNameFr: r.speciesNameFr,
+              totalOnHand: 0,
+              totalReserved: 0,
+              totalAvailable: 0,
+            }
+            map.set(r.speciesId, item)
           }
-          map.set(r.speciesId, item)
+          item.totalOnHand += r.onHand
+          item.totalReserved += r.reserved
+          item.totalAvailable += (r.onHand - r.reserved)
+          grandTotalOnHand += r.onHand
+          grandTotalAvailable += (r.onHand - r.reserved)
         }
-        item.totalOnHand += r.onHand
-        item.totalReserved += r.reserved
-        item.totalAvailable += (r.onHand - r.reserved)
-        grandTotalOnHand += r.onHand
-        grandTotalAvailable += (r.onHand - r.reserved)
-      }
 
-      const items = Array.from(map.values())
-        .filter((i) => i.totalOnHand > 0)
-        .sort((a, b) => b.totalOnHand - a.totalOnHand)
+        const items = Array.from(map.values())
+          .filter((i) => i.totalOnHand > 0)
+          .sort((a, b) => b.totalOnHand - a.totalOnHand)
 
-      return {
-        items,
-        grandTotalOnHand,
-        grandTotalAvailable,
+        return {
+          items,
+          grandTotalOnHand,
+          grandTotalAvailable,
+        }
+      })
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
       }
-    })
+      throw error
+    }
   })
 
 // -----------------------------------------------------------------------------
@@ -961,9 +975,9 @@ export const getBatchNurseryStockFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => getBatchNurseryStockInput.parse(input))
   .handler(async ({ context, data }): Promise<NurseryStockRowDto[]> => {
     try {
-      return await listNurseryStock(context.appDb, context.tenant, {
+      return (await listNurseryStock(context.appDb, context.tenant, {
         batchId: data.batchId,
-      })
+      })) as unknown as NurseryStockRowDto[]
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
         throw new Error("errors.permission")

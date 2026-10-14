@@ -137,6 +137,7 @@ describe("nursery stock reads", () => {
   expect(rowA?.onHand).toBe(500)
   expect(rowA?.reserved).toBe(0)
   expect(rowA?.available).toBe(500)
+  expect(rowA?.batchStatus).toBe("ready")
 
   const rowB = allStock.find((r) => r.locationId === locBId)
   expect(rowB?.onHand).toBe(350)
