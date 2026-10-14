@@ -11,7 +11,9 @@ import {
   FileSignature,
   Layers,
   LayoutDashboard,
+  ListChecks,
   type LucideIcon,
+  NotebookPen,
   Settings,
   ShoppingCart,
   Sprout,
@@ -110,6 +112,25 @@ export const navigation: readonly NavGroup[] = [
         url: "/production/runs",
         icon: Layers,
         anyPermission: ["batch.create", "batch.approve", "reports.view.production"],
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.care",
+    anyPermission: ["care.schedule", "care.record", "batch.create", "reports.view.agronomy"],
+    items: [
+      {
+        title: "nav.careTasks",
+        url: "/care",
+        icon: ListChecks,
+        anyPermission: ["care.schedule", "care.record", "batch.create", "reports.view.agronomy"],
+      },
+      {
+        title: "nav.careRecords",
+        url: "/care/records",
+        icon: NotebookPen,
+        anyPermission: ["care.schedule", "care.record", "batch.create", "reports.view.agronomy"],
       },
     ],
   },

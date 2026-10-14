@@ -6,6 +6,7 @@ import { DashboardHeader } from "@/components/dashboard/dashboard-header"
 import { DashboardKpi } from "@/components/dashboard/dashboard-kpi"
 import { LowStockCard } from "@/components/dashboard/low-stock-card"
 import { ExpiringLotsCard } from "@/components/dashboard/expiring-lots-card"
+import { LateCareCard } from "@/components/dashboard/late-care-card"
 
 // -----------------------------------------------------------------------------
 // Lazy loaded components
@@ -95,18 +96,32 @@ function DashboardPage() {
     can(viewer.permissions, "stock.adjust") ||
     can(viewer.permissions, "reports.view.stock")
 
+  const canViewCare =
+    can(viewer.permissions, "care.schedule") ||
+    can(viewer.permissions, "care.record") ||
+    can(viewer.permissions, "batch.create")
+
   return (
     <div className="flex flex-1 flex-col gap-4">
       <DashboardHeader />
 
-      {canViewStock && (
+      {(canViewStock || canViewCare) && (
         <div className="grid grid-cols-12 gap-4">
-          <div className="col-span-12 xl:col-span-6">
-            <LowStockCard />
-          </div>
-          <div className="col-span-12 xl:col-span-6">
-            <ExpiringLotsCard />
-          </div>
+          {canViewStock && (
+            <>
+              <div className="col-span-12 xl:col-span-6">
+                <LowStockCard />
+              </div>
+              <div className="col-span-12 xl:col-span-6">
+                <ExpiringLotsCard />
+              </div>
+            </>
+          )}
+          {canViewCare && (
+            <div className="col-span-12 xl:col-span-6">
+              <LateCareCard />
+            </div>
+          )}
         </div>
       )}
 

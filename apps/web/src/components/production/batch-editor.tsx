@@ -39,10 +39,18 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui/components/tabs"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { can, type BatchStatus, type LaborStatus } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
+
+import { BatchCareSection } from "@/components/care/batch-care-section"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
@@ -1208,8 +1216,15 @@ export function BatchEditor({
         </Card>
       )}
 
-      {/* Production Progress Counts */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <Tabs defaultValue="operations" className="w-full space-y-4">
+        <TabsList>
+          <TabsTrigger value="operations">{t("production.batches.tabs.operations")}</TabsTrigger>
+          <TabsTrigger value="care">{t("production.batches.tabs.care")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="operations" className="space-y-4">
+          {/* Production Progress Counts */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Card className="p-4">
           <span className="text-xs text-muted-foreground block">
             {t("production.batches.counts.filledGood")}
@@ -1546,6 +1561,16 @@ export function BatchEditor({
           </Table>
         )}
       </Card>
+        </TabsContent>
+
+        <TabsContent value="care" className="space-y-4">
+          <BatchCareSection
+            batchId={batch.id}
+            batchNumber={batch.number}
+            permissions={permissions}
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Filling Dialog */}
       <FillingDialog
