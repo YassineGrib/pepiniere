@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm"
 
 import {
   DEFAULT_ROLES,
+  NotFoundError,
   ValidationError,
 } from "@workspace/domain"
 
@@ -27,6 +28,7 @@ import {
   approveQualityCheck,
   cancelQualityCheck,
   createQualityCheck,
+  getQualityAvailability,
   listQualityChecks,
 } from "./checks.ts"
 import { getBatch } from "../production/batches.ts"
@@ -774,6 +776,76 @@ describe("quality checks repository", () => {
       { locationId: setup.locationAId, qty: 720 },
     ])
     expect(approved.check.estimatedHealthy).toBe(720)
+  })
+
+  test("availability subtracts approved checks", async () => {
+    // 1000 sown, germination sample 92/100 approved → availableSachets 920, alreadyReady 0;
+    // check1 sample 85/100 approved with split 782 → availableSachets 138, alreadyReady 782.
+    const setup = await seedBatchSetup(A.tenantId, 1000, "growing")
+
+    // Germination: sample 100 inspected / 92 germinated -> 920
+    const germ = await createGerminationCount(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-20",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      germinated: 92,
+    })
+    expect(germ.estimatedGerminated).toBe(920)
+
+    // Approve germination count so batch figure is 920
+    await approveGerminationCount(testDb.db, approverA, germ.id)
+
+    // 1000 sown, germination approved -> availableSachets 920, alreadyReady 0
+    const avail1 = await getQualityAvailability(testDb.db, agronomistA, setup.batchId)
+    expect(avail1.sownSachets).toBe(1000)
+    expect(avail1.germinatedFigure).toBe(920)
+    expect(avail1.alreadyReady).toBe(0)
+    expect(avail1.availableSachets).toBe(920)
+
+    // Quality check1: sample 100 inspected, 85 healthy / 10 weak / 5 rejected on 920 available -> 782
+    const check1 = await createQualityCheck(testDb.db, agronomistA, setup.batchId, {
+      date: "2026-10-25",
+      method: "sample",
+      samplePct: 10,
+      inspected: 100,
+      healthy: 85,
+      weak: 10,
+      rejected: 5,
+      losses: [
+        { cause: "disease", count: 3 },
+        { cause: "drought", count: 2 },
+      ],
+      criteria: {
+        minAgeDays: true,
+        minHeightCm: true,
+        minStemMm: true,
+      },
+    })
+    expect(check1.estimatedHealthy).toBe(782)
+
+    // Approve check1 with split 782
+    const approved = await approveQualityCheck(testDb.db, approverA, check1.id, [
+      { locationId: setup.locationAId, qty: 782 },
+    ])
+    expect(approved.check.status).toBe("approved")
+    expect(approved.check.estimatedHealthy).toBe(782)
+
+    // check1 approved with split 782 -> availableSachets 138, alreadyReady 782
+    const avail2 = await getQualityAvailability(testDb.db, agronomistA, setup.batchId)
+    expect(avail2.sownSachets).toBe(1000)
+    expect(avail2.germinatedFigure).toBe(920)
+    expect(avail2.alreadyReady).toBe(782)
+    expect(avail2.availableSachets).toBe(138)
+
+    // UUID validation and not found checks
+    await expect(
+      getQualityAvailability(testDb.db, agronomistA, "invalid-uuid")
+    ).rejects.toThrow(NotFoundError)
+
+    await expect(
+      getQualityAvailability(testDb.db, agronomistA, crypto.randomUUID())
+    ).rejects.toThrow(NotFoundError)
   })
 })
 

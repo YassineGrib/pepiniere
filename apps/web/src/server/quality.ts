@@ -5,7 +5,6 @@ import { z } from "zod"
 import {
   approveGerminationCount,
   approveQualityCheck,
-  batchOperations,
   cancelGerminationCount,
   cancelQualityCheck,
   checkNurseryStockReadPermission,
@@ -14,6 +13,7 @@ import {
   createGerminationCount,
   createQualityCheck,
   germinationCounts,
+  getQualityAvailability,
   listGerminationCounts,
   listNurseryMovements,
   listNurseryStock,
@@ -258,40 +258,10 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
           throw new Error("errors.production.notFound")
         }
 
-        // 2. Compute sownSachets
-        const sowingOps = await tx
-          .select({ sachetsSown: batchOperations.sachetsSown })
-          .from(batchOperations)
-          .where(
-            and(
-              eq(batchOperations.tenantId, context.tenant.tenantId),
-              eq(batchOperations.batchId, batch.id),
-              eq(batchOperations.type, "sowing"),
-              eq(batchOperations.status, "posted"),
-              eq(batchOperations.resowing, false)
-            )
-          )
+        // 2. Compute quality availability
+        const availability = await getQualityAvailability(tx, context.tenant, batch.id)
 
-        const sownSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
-
-        // 3. Latest approved germination estimate
-        const [latestGerm] = await tx
-          .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
-          .from(germinationCounts)
-          .where(
-            and(
-              eq(germinationCounts.tenantId, context.tenant.tenantId),
-              eq(germinationCounts.batchId, batch.id),
-              eq(germinationCounts.status, "approved")
-            )
-          )
-          .orderBy(desc(germinationCounts.countDate), desc(germinationCounts.approvedAt))
-          .limit(1)
-
-        const germinatedFigure = latestGerm?.estimatedGerminated ?? null
-        const availableSachets = germinatedFigure ?? sownSachets
-
-        // 4. Criteria snapshot
+        // 3. Criteria snapshot
         const [critRow] = await tx
           .select()
           .from(qualityCriteria)
@@ -313,11 +283,11 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
             }
           : null
 
-        // 5. Policy
+        // 4. Policy
         const policies = await readPolicies(tx)
         const policy = resolveCountMethodPolicy(policies["quality.count_method"])
 
-        // 6. Active locations
+        // 5. Active locations
         const locRows = await tx
           .select({
             id: stockLocations.id,
@@ -341,9 +311,9 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
           speciesNameAr: batch.speciesNameAr,
           speciesNameFr: batch.speciesNameFr,
           status: batch.status,
-          sownSachets,
-          availableSachets,
-          germinatedFigure,
+          sownSachets: availability.sownSachets,
+          availableSachets: availability.availableSachets,
+          germinatedFigure: availability.germinatedFigure,
           criteriaSnapshot,
           policy,
           locations: locRows,

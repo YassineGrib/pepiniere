@@ -77,12 +77,34 @@ export type QualityCheckDetail = {
   createdBy: string | null
 }
 
+export type QualityAvailability = {
+  sownSachets: number
+  germinatedFigure: number | null
+  alreadyReady: number
+  availableSachets: number
+}
+
 async function getAvailableSachetsForBatch(
   tx: Tx,
   tenantId: string,
   batchId: string,
   excludeCheckId?: string
-): Promise<number> {
+): Promise<QualityAvailability> {
+  const sowingOps = await tx
+    .select({ sachetsSown: batchOperations.sachetsSown })
+    .from(batchOperations)
+    .where(
+      and(
+        eq(batchOperations.tenantId, tenantId),
+        eq(batchOperations.batchId, batchId),
+        eq(batchOperations.type, "sowing"),
+        eq(batchOperations.status, "posted"),
+        eq(batchOperations.resowing, false)
+      )
+    )
+
+  const sownSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
+
   const [latestApprovedGerm] = await tx
     .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
     .from(germinationCounts)
@@ -100,29 +122,14 @@ async function getAvailableSachetsForBatch(
     )
     .limit(1)
 
-  let baseSachets: number
-  if (
+  const germinatedFigure =
     latestApprovedGerm &&
     latestApprovedGerm.estimatedGerminated !== null &&
     latestApprovedGerm.estimatedGerminated !== undefined
-  ) {
-    baseSachets = latestApprovedGerm.estimatedGerminated
-  } else {
-    const sowingOps = await tx
-      .select({ sachetsSown: batchOperations.sachetsSown })
-      .from(batchOperations)
-      .where(
-        and(
-          eq(batchOperations.tenantId, tenantId),
-          eq(batchOperations.batchId, batchId),
-          eq(batchOperations.type, "sowing"),
-          eq(batchOperations.status, "posted"),
-          eq(batchOperations.resowing, false)
-        )
-      )
+      ? latestApprovedGerm.estimatedGerminated
+      : null
 
-    baseSachets = sowingOps.reduce((sum, op) => sum + (op.sachetsSown ?? 0), 0)
-  }
+  const baseSachets = germinatedFigure ?? sownSachets
 
   const checkConditions = [
     eq(qualityChecks.tenantId, tenantId),
@@ -138,13 +145,20 @@ async function getAvailableSachetsForBatch(
     .from(qualityChecks)
     .where(and(...checkConditions))
 
-  const sumApprovedHealthy = approvedChecks.reduce(
+  const alreadyReady = approvedChecks.reduce(
     (sum, c) => sum + (c.estimatedHealthy ?? 0),
     0
   )
 
-  const available = baseSachets - sumApprovedHealthy
-  return Math.max(0, available)
+  const available = baseSachets - alreadyReady
+  const availableSachets = Math.max(0, available)
+
+  return {
+    sownSachets,
+    germinatedFigure,
+    alreadyReady,
+    availableSachets,
+  }
 }
 
 async function getSpeciesCriteriaSnapshot(
@@ -221,7 +235,7 @@ export async function createQualityCheck(
     )
 
     // 3. Determine available sachets (latest approved germination estimate, else sown sachets minus approved healthy)
-    const availableSachets = await getAvailableSachetsForBatch(
+    const { availableSachets } = await getAvailableSachetsForBatch(
       tx,
       ctx.tenantId,
       batch.id
@@ -428,7 +442,7 @@ export async function updateQualityCheck(
       batch.speciesId
     )
 
-    const availableSachets = await getAvailableSachetsForBatch(
+    const { availableSachets } = await getAvailableSachetsForBatch(
       tx,
       ctx.tenantId,
       batch.id,
@@ -627,7 +641,7 @@ export async function approveQualityCheck(
     }
 
     // 4. Recompute available sachets and estimated healthy under batch lock
-    const availableSachets = await getAvailableSachetsForBatch(
+    const { availableSachets } = await getAvailableSachetsForBatch(
       tx,
       ctx.tenantId,
       batch.id,
@@ -1134,5 +1148,40 @@ export async function listQualityChecks(
         createdBy: c.createdBy,
       }
     })
+  })
+}
+
+export async function getQualityAvailability(
+  db: Db | Tx,
+  ctx: TenantContext,
+  batchId: string
+): Promise<{
+  sownSachets: number
+  germinatedFigure: number | null
+  alreadyReady: number
+  availableSachets: number
+}> {
+  checkQualityReadPermission(ctx)
+
+  if (!UUID_REGEX.test(batchId.trim())) {
+    throw new NotFoundError("errors.production.notFound")
+  }
+
+  return withTx(db, ctx, null, async (tx) => {
+    const [batch] = await tx
+      .select({ id: productionBatches.id })
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, batchId.trim())
+        )
+      )
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    return getAvailableSachetsForBatch(tx, ctx.tenantId, batch.id)
   })
 }
