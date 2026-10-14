@@ -149,6 +149,47 @@ stateDiagram-v2
 | `approved` معتمد | إدخال معتمد من المشرف. يُدمج المبلغ المحسوب (مع المكافأة) في الرصيد المستحق للعامل ويُؤخذ في الاعتبار عند احتساب التكملة التعويضية للحد الأدنى اليومي (`daily top-up`). |
 | `cancelled` ملغى | إدخال ملغى بسبب نصي إلزامي (`cancel_reason`). يُسقط المبلغ من الرصيد المستحق. وإلغاء تشغيل الإنتاج أو عملية الدفعة يلغي تلقائيًا جميع إدخالات العمل المرتبطة بهما في نفس المعاملة. |
 
+## مهام الرعاية (Care Schedules)
+
+```mermaid
+stateDiagram-v2
+  [*] --> due : توليد تلقائي (إنهاء الإنتاج أو إعادة البذر)
+  due --> done : إنجاز عبر سجل الرعاية (care.record)
+  due --> postponed : تأجيل إلى تاريخ لاحق (care.schedule)
+  due --> skipped : تجاهل مع سبب إلزامي (care.schedule)
+  postponed --> done : إنجاز عبر سجل الرعاية (care.record)
+  postponed --> postponed : تأجيل جديد للموعد (care.schedule)
+  postponed --> skipped : تجاهل مع سبب إلزامي (care.schedule)
+  due --> cancelled : إلغاء الدفعة الأصلية (batch.approve)
+  postponed --> cancelled : إلغاء الدفعة الأصلية (batch.approve)
+  done --> due : إلغاء سجل الرعاية المرتبط (care.record)
+  done --> [*]
+  skipped --> [*]
+  cancelled --> [*]
+```
+
+| الحالة | المعنى |
+|---|---|
+| `due` مستحقة | مهمة رعاية مولدة بانتظار التنفيذ. وإذا انقضى تاريخ استحقاقها (`due_date < اليوم` بتوقيت الجزائر)، تظهر بحالة متأخرة (`late`). |
+| `done` منجزة | مهمة نُفذت وأُغلقت عند اعتماد سجل رعاية (`care_records`). يُسجّل فيها معرّف السجل (`care_record_id`). |
+| `skipped` متجاهلة | مهمة تم تجاوزها بقرار المشرف مع إدخال سبب إلزامي (`skip_reason`، مثل رطوبة التربة أو الأحوال الجوية). |
+| `postponed` مؤجلة | مهمة أُرجئت إلى تاريخ لاحق (`postponed_to`). ويأخذ تاريخ الاستحقاق الفعلي `due_date` قيمة تاريخ التأجيل. ويمكن تأجيلها مجددًا. |
+| `cancelled` ملغاة | مهمة أُلغيت تلقائيًا عند إلغاء دفعة الإنتاج الأصلية الحاضنة لها. |
+
+## سجلات الرعاية (Care Records)
+
+```mermaid
+stateDiagram-v2
+  [*] --> posted : إدخال واعتماد فوري (care.record)
+  posted --> cancelled : إلغاء مع سبب إلزامي (care.record)
+  cancelled --> [*]
+```
+
+| الحالة | المعنى |
+|---|---|
+| `posted` معتمد | سجل رعاية معتمد يغطي من 1 إلى 200 دفعة نامية، وينقل المهام المحددة إلى `done`، ويخصم المواد المستهلكة بحركة `production_out` (`ref_type = 'care_record'`) ويُنشئ قيود العمل (`labor_entries`). |
+| `cancelled` ملغى | سجل معكوس بسبب إلزامي (`cancel_reason`). يعكس مجموعة حركات المخزون، ويلغي قيود العمل، ويعيد جميع المهام المرتبطة به من `done` إلى `due`. |
+
 ## طلب البيع
 
 ```mermaid
@@ -214,5 +255,12 @@ stateDiagram-v2
 | إدخال عمل | إنشاء ← approved | سياسة الاعتماد معطلة؛ احتساب المبلغ وفق لقطة القاعدة وتضمينه في الرصيد | `wages.record` (أو `batch.create` + `wages.record`) |
 | إدخال عمل | draft ← approved | اعتماد المشرف (`approveLaborEntries`)؛ يدرج المبلغ في الرصيد المستحق | `wages.record` |
 | إدخال عمل | draft/approved ← cancelled | سبب إلزامي أو إلغاء العملية المصدرية؛ يخصم المبلغ من الرصيد | `wages.record` أو `batch.create` |
+| مهمة رعاية | due / postponed ← done | اعتماد سجل رعاية يغطي الدفعة والمهمة | `care.record` |
+| مهمة رعاية | due / postponed ← postponed | تاريخ تأجيل صالح (`postponed_to`)؛ وتحديث `due_date` | `care.schedule` |
+| مهمة رعاية | due / postponed ← skipped | سبب نصي إلزامي (`skip_reason`) | `care.schedule` |
+| مهمة رعاية | due / postponed ← cancelled | إلغاء دفعة الإنتاج الأصلية النامية | `batch.approve` |
+| مهمة رعاية | done ← due | إلغاء سجل الرعاية المرتبط الذي أغلق المهمة | `care.record` |
+| سجل رعاية | إنشاء ← posted | 1 إلى 200 دفعة نامية، وتوفر المخزون، وعمال صالحون، ومفتاح عدم تكرار | `care.record` |
+| سجل رعاية | posted ← cancelled | سبب نصي إلزامي؛ عكس المخزون وإلغاء قيود العمل وإعادة فتح المهام إلى `due` | `care.record` |
 | طلب بيع | draft ← confirmed | الكمية ≤ المتاح بعد الحجوزات | `sales.create` |
 | تسليم | prepared ← dispatched | الكمية ≤ المتبقي في الطلب المؤكد | `delivery.approve` |

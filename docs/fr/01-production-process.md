@@ -57,7 +57,7 @@ Le cycle de production ne s'exécute pas comme une séquence fermée par lot :
 | 03 | Préparation du mélange (Campagne en vrac) | Terre criblée, sable, amendements selon recette | Substrat en stock (kg) | Recette approuvée, quantités réelles pesées, perte, coût unitaire résultant | Responsable production |
 | 04 | Remplissage des sachets (Opération de lot) | Substrat + sachets vides du stock | Sachets remplis dans le lot | Nombre de sachets bons et abîmés, substrat consommé, emplacement | Responsable production |
 | 05 | Semis direct (Opération de lot) | Sachets remplis + lot de semences | Sachets semés dans le lot | Lot de semences, sachets semés, graines par sachet, grammes sortis, ressemis | Responsable production |
-| 06 | Entretien et suivi (Phase 4) | Eau, engrais, traitements, travail | Lot en croissance | Arrosage, fertilisation, traitement, désherbage, observations | Agronome |
+| 06 | Entretien agronomique (Phase 4a) | Eau, engrais, traitements, travail | Lot en croissance | Arrosage, fertilisation, traitement, désherbage, cernage des racines | Agronome / Ouvrier |
 | 07 | Germination et contrôle qualité (Phase 4) | Lot en croissance | Comptages germés/sains/faibles/rejetés | Méthode de comptage, résultats, causes, photos, responsable | Agronome |
 | 08 | Tri et mise en vente (Phase 4) | Plants sains | Stock de plants prêts | Quantité validée, emplacement, statut de vente | Responsable production |
 
@@ -70,7 +70,8 @@ Le cycle de production ne s'exécute pas comme une séquence fermée par lot :
 - **Semis :** le semis s'effectue directement dans les sachets remplis et cible obligatoirement un **lot de semences** précis (`seed_lot_id`). Les graines sont converties en grammes selon le profil semences de l'essence (`seedsPerKg`). Les sachets semés ne peuvent excéder les sachets remplis disponibles.
 - **Ressemis :** si des graines n'ont pas levé, une nouvelle opération de semis marquée `resowing = true` consomme de nouvelles semences du lot sans exiger de nouveaux sachets et sans être bloquée par le plafond de remplissage.
 - **Fin de production :** dès qu'au moins une opération de semis est enregistrée, le lot quitte la phase de production pour devenir un lot `growing` (en croissance).
-- **Entretien, qualité et tri :** les étapes 06 à 08 font partie du cycle aval géré en phase 4.
+- **Entretien agronomique (Phase 4a) :** dès qu'un lot entre en croissance (`growing`) ou reçoit un ressemis, ses tâches d'entretien (`care_schedules`) sont automatiquement générées depuis les programmes actifs de l'essence ou généraux. Les tâches sont réparties en aujourd'hui (`today`), en retard (`late`, selon la date en Algérie) et à venir (`upcoming` sur 7 jours). L'exécution est enregistrée via un registre d'entretien (`care_records`) pouvant couvrir un ou plusieurs lots d'une zone (emplacement). L'arrosage permet la saisie optionnelle du volume d'eau en litres (avec 3 décimales). Les engrais et traitements sont déduits du stock via un mouvement `production_out` lié au registre. Les ouvriers participants sont consignés et rémunérés selon les règles de salaire (`wage_rules`) de la tâche (irrigation, traitement, désherbage, etc.).
+- **Germination, qualité et tri (Phase 4b) :** les étapes 07 et 08 (comptages de germination, contrôles qualité et mise en stock de vente) complètent le cycle aval.
 
 ## Règles opérationnelles
 
@@ -79,6 +80,7 @@ Le cycle de production ne s'exécute pas comme une séquence fermée par lot :
 - **Gestion des ressemis :** les sachets non germés peuvent être ressemés ; l'opération porte l'indicateur « ressemis », ce qui évite de fausser le compte des sachets physiques du lot.
 - **Immuabilité et annulation par contre-passation :** aucune écriture validée n'est supprimée directement. L'annulation d'une campagne ou d'une opération génère des mouvements de stock opposés au coût figé d'origine. Si le stock généré a déjà été consommé en aval, l'annulation est bloquée jusqu'à résolution de la dépendance.
 - **Comptages distincts :** la traçabilité maintient des compteurs étanches : sachets remplis bons vs abîmés → sachets semés initiaux → ressemis → plants en croissance.
+- **Idempotence et mutualisation de l'entretien :** la génération des tâches d'entretien est strictement idempotente par lot, étape de programme et date d'échéance. Un registre d'entretien peut mutualiser l'intervention sur toute une zone regroupant plusieurs lots en croissance ; la consommation des matières et les charges de main-d'œuvre sont réparties proportionnellement au nombre de sachets semés de chaque lot.
 
 ## Comparaison avec le cycle type des pépinières forestières
 

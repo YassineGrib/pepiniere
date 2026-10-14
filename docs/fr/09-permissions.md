@@ -36,8 +36,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `stock.negative` | Autoriser le passage d’un solde de stock sous zéro (lorsque la politique `stock.allow_negative = with_permission`) |
 | `wages.view` | Consulter les salaires, montants d'avances et de paiements, montants convenus des contrats, tarifs et gains au rendement, bruts/nets de clôture, compléments journaliers et soldes dus aux ouvriers |
 | `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, gérer les contrats à la tâche (création, achèvement, paiement), enregistrer et approuver les saisies de travail au rendement, et consigner avances, paiements et contre-passations |
-| `care.schedule` | Créer les plannings et programmes d’entretien (Phase 4) |
-| `care.record` | Saisir l’exécution de l’entretien (Phase 4) |
+| `care.schedule` | Consulter les plannings d'entretien, reporter ou ignorer une tâche, et gérer les programmes d'entretien |
+| `care.record` | Enregistrer une intervention d'entretien agronomique (avec matières et main-d'œuvre) et annuler un registre d'entretien |
 | `quality.approve` | Saisir et valider les contrôles qualité (Phase 4) |
 | `pricing.manage` | Gérer prix et coûts |
 | `sales.create` | Créer et confirmer les commandes (Phase 5) |
@@ -59,7 +59,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Dépassement en stock négatif (exceptionnel) | Oui | Non | Non | Non | Non | Non | Non | Non |
 | Saisie ouvriers, présences et salaires (wages.record) | Oui | Non | Non | Oui | Non | Oui | Non | Non |
 | Consultation des montants et salaires (wages.view) | Oui | Non | Non | Sur délégation | Non | Oui | Non | Non |
-| Planification et saisie de l’entretien (Phase 4) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
+| Plannings et report d'entretien (care.schedule) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
+| Enregistrement et annulation des soins (care.record) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
 | Validation qualité (Phase 4) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
 | Gestion des prix et coûts | Oui | Lecture | Lecture | Non | Lecture | Oui | Sur délégation | Non |
 | Création des commandes (Phase 5) | Oui | Lecture | Non | Non | Non | Lecture | Oui | Lecture |
@@ -128,12 +129,28 @@ Toutes les opérations de gestion du personnel et de paie sont protégées par l
 | Enregistrement d'avances et paiements (`wage_payments`) | `wages.record` | Saisie d'une avance sur un mois ouvert, contrat ou pièce, ou d'un paiement de solde sur un mois clôturé, contrat achevé ou décompte au rendement. |
 | Contre-passation de paiement ou avance (`reversePayment`) | `wages.record` | Annulation d'une écriture financière par émission d'une ligne d'inversion avec motif obligatoire. |
 
+## Permissions des actions d'entretien agronomique
+
+Toutes les opérations d'entretien agronomique et de suivi des cultures sont protégées par les clés de permission suivantes, contrôlées côté serveur :
+
+| Action d'entretien | Permission requise | Description |
+|---|---|---|
+| Consultation (Tâches, Registres, Alertes retard) | `care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy` | Accès au menu Entretien (`/care`), consultation des listes de tâches (Aujourd'hui, En retard, À venir), du registre historique (`/care/records`), de l'onglet Entretien de la fiche lot, et de l'indicateur d'alerte sur le tableau de bord. |
+| Génération automatique du calendrier d'entretien | Automatique via `batch.create` | Déclenchée automatiquement lors de l'achèvement de la production (`finishProduction`) ou lors d'un ressemis validé sur un lot en croissance. Ne requiert pas de permission distincte. |
+| Report d'une tâche d'entretien (`postpone`) | `care.schedule` | Déplacement de la date d'échéance d'une tâche `due` ou `postponed` vers une date ultérieure (supérieure ou égale à la date du jour en Algérie). |
+| Omission / Saut d'une tâche d'entretien (`skip`) | `care.schedule` | Abandon motivé d'une tâche avec saisie obligatoire d'un motif textuel consigné dans le journal d'audit. |
+| Enregistrement d'un soin (`recordCare`) | `care.record` | Saisie d'une intervention sur 1 à 200 lots en croissance (avec volume d'eau optionnel, consommation de matières via `production_out`, et clôture des tâches associées). Si la section main-d'œuvre (`labor`) est renseignée, la permission `wages.record` est exigée en complément. |
+| Annulation d'un registre d'entretien (`cancelCareRecord`) | `care.record` | Contre-passation atomique du registre : inversion des sorties de stock de matières, annulation des saisies de travail ouvriers, et réouverture des tâches associées (`done → due`). Motif obligatoire consigné en audit. |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Toutes les opérations de modification d'achats (création, modification, commande, annulation, clôture, réception, annulation de réception) et la gestion du catalogue des fournisseurs exigent rigoureusement la permission `stock.receive`, contrôlée au niveau des fonctions serveur.
 - Toutes les écritures de production (création de lot, planification, remplissage, semis, finition, campagnes) exigent `batch.create` ou `batch.approve`.
 - L'enregistrement d'une section main-d'œuvre (`labor`) sur un criblage, mélange, remplissage ou semis exige impérativement le cumul des permissions `batch.create` et `wages.record`.
+- Toutes les opérations de modification de calendrier d'entretien (report et omission de tâches) exigent la permission `care.schedule`.
+- L'enregistrement d'une intervention de soin ou l'annulation d'un registre d'entretien exige la permission `care.record`, contrôlée au niveau des fonctions serveur. Si l'enregistrement comporte une section main-d'œuvre (`labor`), les permissions `care.record` et `wages.record` doivent être impérativement cumulées.
+- La consultation des tâches et registres d'entretien est accessible avec `care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`.
 - Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, contrats à la tâche, saisies et approbations de travail au rendement, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
 - Les données de coût unitaire, de prix d'achat, de frais de transport, de coût de revient de production et de valorisation globale ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; pour tous les autres rôles, ces champs sont expurgés des réponses serveur.
 - Les montants financiers liés aux ouvriers (salaires contractuels, montants convenus de contrats, tarifs unitaires de rendement, gains calculés, compléments journaliers garantis, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences, gérer les contrats et enregistrer les prestations sans pouvoir consulter les montants financiers.

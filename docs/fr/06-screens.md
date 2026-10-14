@@ -18,8 +18,8 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, annulation | `companies/details/*` + tables dédiées |
 | Production | Liste des campagnes (`/production/runs`) | Tableau des campagnes de criblage/mélange, file d'approbation des surconsommations | `leads/leads-table.tsx` + tabs + badges |
 | Production | Formulaires de campagne (`/production/runs/new-*`) | Formulaires de criblage (entrées, utilisable, déchet) et mélange (recette, taille, pesées réelles) | `leads/new-leads/*` |
-| Entretien (Phase 4) | Calendrier d’entretien | Tâches dues et en retard, saisie de l’exécution | `components/calendar/*` |
-| Qualité (Phase 4) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
+| Entretien | Tâches d'entretien (`/care`), Registre d'entretien (`/care/records`) | Vue des tâches du jour, en retard et à venir, filtrage par zone et lot, dialogue d'enregistrement de l'entretien (eau, matières sorties du stock, ouvriers), historique des registres et annulation | `components/care/*`, `apps/web/src/routes/_admin.care.*` |
+| Qualité (Phase 4b) | Contrôles qualité | Liste + formulaire de saisie + photos | `activities/*` |
 | Stock | Soldes des matières, lots, journal des mouvements, inventaires, achats (liste, éditeur, dialogue de réception, historique avec annulation), catalogue des fournisseurs | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*` (balances, lots, movements, counts), `components/purchasing/*` (purchases-table, purchase-editor, receive-dialog) |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
@@ -116,6 +116,10 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
   - **Bouton d'annulation d'opération (`Cancel`) :** contre-passe la sortie de semences et annule les lignes de travail associées avec motif obligatoire.
 - **Synthèse des matières consommées et valorisation :**
   - Tableau récapitulatif des matières sorties du stock pour le lot. Les colonnes de coût unitaire et de valeur totale ne sont affichées qu'aux utilisateurs disposant de la permission `stock.receive` ou `reports.view.finance`.
+- **Onglet « Entretien » (`care-tab`) :**
+  - *Tâches d'entretien du lot :* tableau des tâches générées depuis les programmes d'entretien, avec date d'échéance, type d'intervention, étape du programme et statut (`due`, `late`, `done`, `skipped`, `postponed`).
+  - *Actions contextuelles :* bouton « Fait » ouvrant le dialogue de saisie d'entretien pré-rempli (`record-care-dialog`), bouton « Reporter » ouvrant la modale de report (`postponeCareTask`) vers une nouvelle date valide, et bouton « Ignorer » ouvrant la modale d'omission avec motif écrit obligatoire (`skipCareTask`).
+  - *Historique des registres :* liste des interventions ayant couvert ce lot, avec date, type, volume d'eau, part calculée du lot (`share_micro` / sachets), matières consommées et ouvriers participants.
 
 ### 3. Liste des campagnes (`/production/runs`) et file d'approbation
 - **Tableau chronologique des campagnes :** liste paginée affichant le numéro séquentiel (`RUN-{YYYY}-{#####}`), le type (`sieving` pour criblage, `mixing` pour mélange), la date d'exécution, la matière et quantité produite en sortie, le badge de statut (`pending_approval`, `posted`, `cancelled`), et un badge d'avertissement en cas de surconsommation d'ingrédients (`over_consumption`).
@@ -238,6 +242,38 @@ Le menu **Main-d’œuvre** (ou **Ouvriers**) regroupe la gestion complète du p
   - Boutons d'action rapide : « Enregistrer une avance » et « Payer le solde » pré-remplissant automatiquement le dialogue avec le montant restant exigible.
 - **Onglet « Avances et paiements » :** historique chronologique complet des versements reçus par l'ouvrier avec badge de statut (actif ou contre-passé), nature et lien vers l'élément ciblé (mois de paie, contrat ou décompte au rendement).
 
+## Détail du groupe Entretien
+
+Le menu **Entretien** (groupe de navigation `nav.groups.care`) regroupe la gestion complète du calendrier des interventions agronomiques, le suivi des retards et le registre des soins apportés aux lots de plants. Accessible aux utilisateurs possédant la permission `care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy` :
+
+### 1. Tâches d'entretien (`/care`)
+- **Navigation et vue synthétique :** accessible via l'élément de menu « Tâches » (`nav.items.careTasks`, icône `ListChecks`). Tableau paginé et groupé affichant l'ensemble des tâches d'entretien planifiées dans la pépinière.
+- **Onglets temporels :**
+  - *Aujourd'hui (`Today`) :* tâches dont la date d'échéance coïncide avec le jour courant selon le fuseau horaire d'Algérie (`due_date = todayInAlgeria()`).
+  - *En retard (`Late`) :* tâches aux statuts `due` ou `postponed` dont la date d'échéance est antérieure à aujourd'hui (`due_date < todayInAlgeria()`). Badge d'alerte rouge et affichage prioritaire.
+  - *À venir (`Upcoming`) :* tâches programmées pour les 7 prochains jours calendaires (`due_date > aujourd'hui` et `≤ aujourd'hui + 7 jours`).
+- **Filtres et regroupements :** filtres combinables par lot de plants (`batchId`), par emplacement/zone de culture (`locationId`) et par type d'intervention (`irrigation`, `fertilization`, `treatment`, `weeding`, `root_pruning`). Les tâches sont visuellement regroupées par zone (emplacement) et par lot pour organiser rationnellement les tournées d'entretien sur le terrain.
+- **Actions rapides sur chaque tâche :**
+  - **« Fait » (`Done`) :** ouvre le dialogue d'enregistrement d'entretien (`record-care-dialog`) avec la tâche, son lot et son type pré-sélectionnés.
+  - **« Reporter » (`Postpone`) :** ouvre une modale de report demandant une nouvelle date d'échéance valide (`postponeCareTask`, requiert `care.schedule`). Met à jour `due_date` et renseigne `postponed_to`.
+  - **« Ignorer » (`Skip`) :** ouvre une modale d'omission avec saisie obligatoire d'un motif explicatif (`skipCareTask`, requiert `care.schedule`, consignant `skip_reason`).
+- **Bouton d'action principal :** bouton « Enregistrer un entretien » ouvrant le dialogue de saisie pour consigner une intervention sur un lot ou une zone entière.
+
+### 2. Registre des entretiens (`/care/records`) et dialogue de saisie
+- **Navigation et historique :** accessible via l'élément de menu « Registre » (`nav.items.careRecords`, icône `NotebookPen`). Tableau chronologique des registres d'entretien validés affichant la date d'intervention (`record_date`), le type d'entretien, le nombre et la liste des lots couverts, le volume d'eau en litres, les matières consommées, les ouvriers mobilisés, le badge de statut (`posted` / `cancelled`) et l'auteur.
+- **Dialogue d'enregistrement d'entretien (`record-care-dialog`) :**
+  - *Type et date :* choix du type d'entretien (`irrigation`, `fertilization`, `treatment`, `weeding`, `root_pruning`) et date de réalisation (initialisée par défaut à la date du jour en Algérie).
+  - *Sélection des lots et couverture de zone :* sélection de 1 à 200 lots en croissance (`growing`). Bouton d'assistance « Toute la zone » permettant de sélectionner en un clic l'intégralité des lots en croissance d'un emplacement donné (arrosage ou traitement général d'une serre ou planche).
+  - *Tâches associées :* liste à cocher des tâches dues ou reportées correspondant aux lots et au type choisis (marquées automatiquement `done` à la validation). L'enregistrement libre sans tâche planifiée préalable est également autorisé.
+  - *Volume d'eau :* saisie optionnelle de la quantité d'eau consommée en litres (`waterLitres ≥ 0`, jusqu'à 3 décimales).
+  - *Lignes de matières consommées :* tableau de sortie de stock (engrais, produits phytosanitaires) réutilisant les composants et contrôles du stock (matière active, emplacement de stockage, sélection du lot ou déduction FIFO, quantité et unité compatible). Les matières sont sorties en une transaction sous la forme d'un groupe atomique `production_out` lié au registre (`ref_type = 'care_record'`).
+  - *Section Main-d’œuvre (`LaborSection`) :* sélection des ouvriers participants en mode équipe (répartition égale de la quantité collective avec plus fort reste) ou individuel. Mappe automatiquement le type d'entretien vers la tâche de salaire correspondante (`irrigation → irrigation`, `fertilization → treatment`, `treatment → treatment`, `weeding → weeding`, `root_pruning → misc`). Calcule la rémunération des ouvriers au rendement (`piece`) selon la règle active ; consigne les autres ouvriers avec `paid = false`.
+  - *Notes et idempotence :* champ de notes libres (jusqu'à 500 caractères) et clé d'idempotence unique (`idempotency_key`, jusqu'à 100 caractères).
+- **Annulation d'un registre (`Cancel care record`) :**
+  - Bouton d'annulation sur chaque registre validé ouvrant une boîte de dialogue exigeant un motif écrit obligatoire (`cancel_reason`).
+  - Requiert la permission `care.record`.
+  - Contre-passe atomiquement le groupe de mouvements de stock (`reverseStock`), annule les écritures de main-d'œuvre liées dans `labor_entries`, et rétablit toutes les tâches associées à l'état `due` (`reopen`).
+
 ## Paramètres
 
 Même modèle que le template (`settings-sidebar.tsx` + `settings-content.tsx`), avec la section dans l’URL (`/settings/$section`) :
@@ -265,6 +301,7 @@ Chaque page de catalogue suit le modèle : tableau + barre d’outils + formulai
 ## Remarques générales
 
 - **Cartes d'alertes du tableau de bord :**
+  - *Tâches d'entretien en retard (`late-care-card`)* : affiche le nombre total de tâches d'entretien en retard (`countLateCareTasks`), regroupées par essence et par zone/emplacement. Alerte visuelle orange/rouge si au moins une tâche est en retard, avec lien direct vers `/care` (onglet « En retard »). Masquée sans permission de lecture de l'entretien (`care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`) ; état vide explicite lorsque toutes les tâches sont à jour.
   - *Stock bas (`low-stock-card`)* : affiche les matières dont le solde total disponible est inférieur au seuil `min_stock`, avec le stock actuel, le seuil d'alerte et un lien rapide vers `/stock?material=...`. Masquée sans permission de lecture du stock ; état vide explicite lorsque tous les stocks sont satisfaisants.
   - *Lots expirant bientôt (`expiring-lots-card`)* : répertorie les lots en stock (`on_hand > 0`) arrivant à péremption sous 30 jours, avec mise en évidence rouge pour les lots périmés. Masquée sans permission de lecture du stock ; état vide explicite en l'absence d'échéance proche.
 - Tous les écrans sont responsives ; les formulaires d’opérations sont conçus pour une utilisation sur mobile sur le terrain.

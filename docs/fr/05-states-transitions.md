@@ -149,6 +149,47 @@ stateDiagram-v2
 | `approved` validé | Saisie approuvée par un responsable. Le montant calculé (avec prime éventuelle) est intégré au solde dû de l'ouvrier et pris en compte dans le calcul du complément au minimum journalier (`daily top-up`). |
 | `cancelled` annulé | Saisie annulée avec motif textuel obligatoire (`cancel_reason`). Le montant est déduit du solde dû. L'annulation d'une campagne de production ou d'une opération de lot annule automatiquement toutes ses saisies associées dans la même transaction. |
 
+## Tâches d'entretien (Care Schedules)
+
+```mermaid
+stateDiagram-v2
+  [*] --> due : génération automatique (fin de production ou ressemis)
+  due --> done : exécution via registre d'entretien (care.record)
+  due --> postponed : report à une date ultérieure (care.schedule)
+  due --> skipped : omission avec motif obligatoire (care.schedule)
+  postponed --> done : exécution via registre d'entretien (care.record)
+  postponed --> postponed : nouveau report d'échéance (care.schedule)
+  postponed --> skipped : omission avec motif obligatoire (care.schedule)
+  due --> cancelled : annulation du lot parent (batch.approve)
+  postponed --> cancelled : annulation du lot parent (batch.approve)
+  done --> due : annulation du registre d'entretien lié (care.record)
+  done --> [*]
+  skipped --> [*]
+  cancelled --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `due` due | Tâche d'entretien générée en attente d'exécution. Si sa date d'échéance est passée (`due_date < aujourd'hui` en Algérie), elle s'affiche comme en retard (`late`). |
+| `done` exécutée | Tâche réalisée et clôturée lors de la validation d'un registre d'entretien (`care_records`). Consigne l'identifiant du registre (`care_record_id`). |
+| `skipped` ignorée | Tâche omise par un responsable avec saisie obligatoire d'un motif (`skip_reason`, ex. sol déjà humide ou intempéries). |
+| `postponed` reportée | Tâche décalée à une date ultérieure (`postponed_to`). La date d'échéance active `due_date` prend la valeur de report. Peut faire l'objet de reports successifs. |
+| `cancelled` annulée | Tâche annulée automatiquement lors de l'annulation du lot de production parent. |
+
+## Registres d'entretien (Care Records)
+
+```mermaid
+stateDiagram-v2
+  [*] --> posted : saisie et validation immédiate (care.record)
+  posted --> cancelled : annulation avec motif obligatoire (care.record)
+  cancelled --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `posted` validé | Registre d'entretien validé couvrant 1 à 200 lots en croissance, marquant les tâches associées à `done`, déduisant les matières consommées via `production_out` (`ref_type = 'care_record'`) et créant les écritures de main-d'œuvre (`labor_entries`). |
+| `cancelled` annulé | Registre contre-passé avec motif obligatoire (`cancel_reason`). Inverse le groupe de mouvements de stock, annule les écritures de main-d'œuvre et réinitialise toutes les tâches liées de `done` à `due`. |
+
 ## Commande de vente
 
 ```mermaid
@@ -214,5 +255,12 @@ stateDiagram-v2
 | Saisie travail | création → approved | Politique d'approbation inactive ; montant calculé selon la règle figée et intégré au solde | `wages.record` (ou `batch.create` + `wages.record`) |
 | Saisie travail | draft → approved | Validation par le superviseur (`approveLaborEntries`) ; intègre le montant au solde dû | `wages.record` |
 | Saisie travail | draft/approved → cancelled | Motif obligatoire ou annulation de la source de production ; déduit le montant du solde | `wages.record` ou `batch.create` |
+| Tâche d'entretien | due / postponed → done | Registre d'entretien validé couvrant le lot et la tâche | `care.record` |
+| Tâche d'entretien | due / postponed → postponed | Date de report valide (`postponed_to`) ; met à jour `due_date` | `care.schedule` |
+| Tâche d'entretien | due / postponed → skipped | Motif textuel obligatoire (`skip_reason`) | `care.schedule` |
+| Tâche d'entretien | due / postponed → cancelled | Annulation du lot de production parent en croissance | `batch.approve` |
+| Tâche d'entretien | done → due | Annulation du registre d'entretien lié ayant clôturé la tâche | `care.record` |
+| Registre d'entretien | création → posted | 1 à 200 lots en croissance, stock disponible, ouvriers valides, clé d'idempotence | `care.record` |
+| Registre d'entretien | posted → cancelled | Motif textuel obligatoire ; contre-passe le stock, annule la main-d'œuvre et réouvre les tâches à `due` | `care.record` |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |
