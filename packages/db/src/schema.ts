@@ -1109,3 +1109,95 @@ export const wagePayments = pgTable(
       .where(sql`request_id is not null`),
   ]
 )
+
+export const wageContracts = pgTable(
+  "wage_contracts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    description: text("description").notNull(),
+    agreedAmount: money("agreed_amount").notNull(),
+    startDate: date("start_date").notNull(),
+    deadline: date("deadline").notNull(),
+    runId: uuid("run_id").references(() => productionRuns.id),
+    batchId: uuid("batch_id").references(() => productionBatches.id),
+    status: text("status").notNull().default("open"),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    settledAt: timestamp("settled_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("wage_contracts_tenant_employee").on(t.tenantId, t.employeeId),
+    check(
+      "wage_contracts_amount_check",
+      sql`${t.agreedAmount} > 0`
+    ),
+    check(
+      "wage_contracts_dates_check",
+      sql`${t.deadline} >= ${t.startDate}`
+    ),
+    check(
+      "wage_contracts_link_check",
+      sql`${t.runId} is null or ${t.batchId} is null`
+    ),
+    check(
+      "wage_contracts_status_check",
+      sql`${t.status} in ('open', 'completed', 'settled', 'cancelled')`
+    ),
+  ]
+)
+
+export const laborEntries = pgTable(
+  "labor_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    workDate: date("work_date").notNull(),
+    task: text("task").notNull(),
+    sourceType: text("source_type").notNull(),
+    sourceId: uuid("source_id"),
+    qtyProduced: stockQty("qty_produced").notNull(),
+    qtyAccepted: stockQty("qty_accepted"),
+    basis: text("basis"),
+    rate: money("rate"),
+    payOn: text("pay_on"),
+    dailyTarget: stockQty("daily_target"),
+    minDaily: money("min_daily"),
+    amount: money("amount").notNull().default(sql`0`),
+    bonus: money("bonus").notNull().default(sql`0`),
+    paid: boolean("paid").notNull().default(true),
+    status: text("status").notNull().default("draft"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("labor_entries_tenant_employee_work_date").on(t.tenantId, t.employeeId, t.workDate),
+    index("labor_entries_tenant_source").on(t.tenantId, t.sourceType, t.sourceId),
+    check(
+      "labor_entries_task_check",
+      sql`${t.task} in ('sieving', 'mixing', 'filling', 'sowing', 'irrigation', 'treatment', 'weeding', 'sorting', 'misc')`
+    ),
+    check(
+      "labor_entries_source_type_check",
+      sql`${t.sourceType} in ('run', 'operation', 'manual')`
+    ),
+    check(
+      "labor_entries_status_check",
+      sql`${t.status} in ('draft', 'approved', 'cancelled')`
+    ),
+  ]
+)
