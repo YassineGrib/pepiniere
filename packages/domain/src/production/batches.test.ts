@@ -27,7 +27,7 @@ const RECIPE_UUID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 const LOC_UUID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 
 describe("canBatchTransition", () => {
-  // Expected transition matrix: status x action -> boolean
+  // Expected transition matrix: status x action -> boolean (default without healthy context)
   const expectedMatrix: Record<BatchStatus, Record<BatchAction, boolean>> = {
     draft: {
       plan: true,
@@ -35,6 +35,9 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: true,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
     },
     planned: {
       plan: false,
@@ -42,6 +45,9 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: true,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
     },
     in_production: {
       plan: false,
@@ -49,6 +55,9 @@ describe("canBatchTransition", () => {
       finish: true,
       cancel: true,
       edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
     },
     growing: {
       plan: false,
@@ -56,6 +65,39 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: false,
+      start_quality: true,
+      approve_quality: false,
+      close: false,
+    },
+    quality_review: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: true,
+      close: false,
+    },
+    ready: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: true,
+      close: true,
+    },
+    closed: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
     },
     cancelled: {
       plan: false,
@@ -63,6 +105,9 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: false,
       edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
     },
   }
 
@@ -80,6 +125,33 @@ describe("canBatchTransition", () => {
       expect(canBatchTransition(status, action)).toBe(expected)
     }
   )
+
+  test("approve_quality distinguishes healthy > 0 vs healthy = 0", () => {
+    // quality_review: healthy > 0 -> ready; healthy = 0 -> returns to growing
+    expect(canBatchTransition("quality_review", "approve_quality", { healthy: 100 })).toBe(true)
+    expect(canBatchTransition("quality_review", "approve_quality", { healthy: 0 })).toBe(true)
+    expect(canBatchTransition("quality_review", "approve_quality", 50)).toBe(true)
+    expect(canBatchTransition("quality_review", "approve_quality", 0)).toBe(true)
+
+    // ready: healthy > 0 -> remains ready; healthy = 0 -> not permitted (batch stays ready)
+    expect(canBatchTransition("ready", "approve_quality", { healthy: 100 })).toBe(true)
+    expect(canBatchTransition("ready", "approve_quality", { healthy: 0 })).toBe(false)
+    expect(canBatchTransition("ready", "approve_quality", 50)).toBe(true)
+    expect(canBatchTransition("ready", "approve_quality", 0)).toBe(false)
+
+    // other statuses cannot approve_quality regardless of healthy
+    expect(canBatchTransition("growing", "approve_quality", { healthy: 100 })).toBe(false)
+    expect(canBatchTransition("growing", "approve_quality", { healthy: 0 })).toBe(false)
+    expect(canBatchTransition("closed", "approve_quality", { healthy: 100 })).toBe(false)
+  })
+
+  test("close transitions only from ready", () => {
+    expect(canBatchTransition("ready", "close")).toBe(true)
+    expect(canBatchTransition("growing", "close")).toBe(false)
+    expect(canBatchTransition("quality_review", "close")).toBe(false)
+    expect(canBatchTransition("closed", "close")).toBe(false)
+    expect(canBatchTransition("draft", "close")).toBe(false)
+  })
 })
 
 describe("normalizeBatch", () => {

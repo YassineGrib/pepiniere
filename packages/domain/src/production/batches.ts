@@ -7,6 +7,9 @@ export const BATCH_STATUSES = [
   "planned",
   "in_production",
   "growing",
+  "quality_review",
+  "ready",
+  "closed",
   "cancelled",
 ] as const
 export type BatchStatus = (typeof BATCH_STATUSES)[number]
@@ -17,6 +20,9 @@ export const BATCH_ACTIONS = [
   "finish",
   "cancel",
   "edit",
+  "start_quality",
+  "approve_quality",
+  "close",
 ] as const
 export type BatchAction = (typeof BATCH_ACTIONS)[number]
 
@@ -39,10 +45,15 @@ function isBlank(value: unknown): boolean {
  * - finish: from in_production
  * - cancel: from draft, planned, in_production, growing
  * - edit: from draft or planned
+ * - start_quality: from growing (moves to quality_review)
+ * - approve_quality: from quality_review or ready when healthy > 0 (moves to ready);
+ *   from quality_review when healthy = 0 (moves back to growing)
+ * - close: from ready (moves to closed)
  */
 export function canBatchTransition(
   from: BatchStatus,
-  action: BatchAction
+  action: BatchAction,
+  context?: { healthy?: number } | number
 ): boolean {
   switch (action) {
     case "plan":
@@ -60,6 +71,20 @@ export function canBatchTransition(
       )
     case "edit":
       return from === "draft" || from === "planned"
+    case "start_quality":
+      return from === "growing"
+    case "approve_quality": {
+      const healthy = typeof context === "number" ? context : context?.healthy
+      if (healthy !== undefined) {
+        if (healthy > 0) {
+          return from === "quality_review" || from === "ready"
+        }
+        return from === "quality_review"
+      }
+      return from === "quality_review" || from === "ready"
+    }
+    case "close":
+      return from === "ready"
     default:
       return false
   }
