@@ -30,6 +30,7 @@ const CONTROLS: Record<PolicyKey, Control> = {
   "production.base_unit_of_output": { kind: "select", options: ["healthy_seedling", "sown_sachet", "ready_seedling"] },
   "wages.pay_period": { kind: "select", options: ["weekly", "daily", "monthly"] },
   "wages.require_supervisor_approval": { kind: "switch" },
+  "wages.daily_rate_divisor": { kind: "select", options: ["fixed_30", "calendar_days"] },
   "quality.count_method": { kind: "countMethod" },
   "sales.reserve_on": { kind: "select", options: ["confirmation", "manual"] },
   "sales.returns_go_to": { kind: "select", options: ["quality_review", "stock"] },
@@ -51,7 +52,7 @@ const GROUPS: { key: MessageKey; icon: LucideIcon; policies: PolicyKey[] }[] = [
     icon: Factory,
     policies: ["production.over_consumption", "production.base_unit_of_output"],
   },
-  { key: "settings.policyGroups.wages", icon: Users, policies: ["wages.pay_period", "wages.require_supervisor_approval"] },
+  { key: "settings.policyGroups.wages", icon: Users, policies: ["wages.pay_period", "wages.require_supervisor_approval", "wages.daily_rate_divisor"] },
   { key: "settings.policyGroups.quality", icon: ShieldCheck, policies: ["quality.count_method"] },
   { key: "settings.policyGroups.sales", icon: ShoppingCart, policies: ["sales.reserve_on", "sales.returns_go_to"] },
   {
