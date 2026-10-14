@@ -35,6 +35,8 @@ function getWagesErrorKeys(): string[] {
     "errors.wages.alreadyReversed",
     "errors.wages.inactiveEmployee",
     "errors.wages.termsOverlap",
+    "errors.wages.overpayment",
+    "errors.wages.termsLocked",
   ])
 
   const dirUrls = [
@@ -209,5 +211,44 @@ describe("wages labels, pay types, attendance statuses, payment kinds/methods/ta
       expect(typeof frVal).toBe("string")
       expect(frVal.trim().length).toBeGreaterThan(0)
     }
+  })
+
+  it("covers payroll closed success message, placeholders, payment statuses, and overpayment formatting", () => {
+    // payroll closed message
+    expect(tFr("wages.payroll.closed")).toBe("Mois clôturé avec succès.")
+    expect(tAr("wages.payroll.closed")).toBe("تم إقفال الشهر بنجاح.")
+
+    // placeholders
+    expect(tFr("wages.payments.amountPlaceholder")).toBe("Ex : 5 000")
+    expect(tAr("wages.payments.amountPlaceholder")).toBe("مثال: 5 000")
+    expect(tFr("wages.termsDialog.salaryPlaceholder")).toBe("Ex : 35 000")
+    expect(tAr("wages.termsDialog.salaryPlaceholder")).toBe("مثال: 35 000")
+
+    // payment statuses
+    const paymentStatuses = ["valid", "reversed", "reversal"] as const
+    for (const status of paymentStatuses) {
+      const key = `wages.payments.statuses.${status}` as MessageKey
+      expect(tAr(key)).toBeDefined()
+      expect(tAr(key).trim().length).toBeGreaterThan(0)
+      expect(tFr(key)).toBeDefined()
+      expect(tFr(key).trim().length).toBeGreaterThan(0)
+    }
+    expect(tFr("wages.payments.statuses.valid")).toBe("Valide")
+    expect(tFr("wages.payments.statuses.reversed")).toBe("Contrepassé")
+    expect(tFr("wages.payments.statuses.reversal")).toBe("Contrepassation")
+
+    // overpayment and termsLocked errors
+    expect(tFr("errors.wages.overpayment", { remaining: "5 000 DA" })).toBe(
+      "Montant supérieur au reste à payer (5 000 DA)"
+    )
+    expect(tAr("errors.wages.overpayment", { remaining: "5 000 دج" })).toBe(
+      "المبلغ أكبر من المتبقي للدفع (5 000 دج)"
+    )
+    expect(tFr("errors.wages.termsLocked")).toBe(
+      "Ces conditions changent un mois qui a déjà des pointages, avances ou une clôture — choisissez le 1er d’un mois sans activité"
+    )
+    expect(tAr("errors.wages.termsLocked")).toBe(
+      "تعدل هذه الشروط شهراً يحتوي بالفعل على تسجيلات حضور أو تسبيقات أو إقفال — اختر اليوم الأول من شهر دون نشاط"
+    )
   })
 })

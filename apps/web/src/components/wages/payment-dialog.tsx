@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -23,12 +23,14 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import {
   PAYMENT_KINDS,
   PAYMENT_METHODS,
+  todayInAlgeria,
   type PaymentKind,
   type PaymentMethod,
 } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
+import { formatStockPrice } from "@/components/stock/quantity-format"
 import { callAction } from "@/lib/call-action"
 import {
   getEmployees,
@@ -69,25 +71,34 @@ export function PaymentDialog({
   prefilledAmountDzd?: string
   onSuccess: (payment: WagePaymentDetailDto) => void
 }) {
-  const { t } = useI18n()
-  const today = new Date().toISOString().slice(0, 10)
-  const currentMonth = today.slice(0, 7)
+  const { t, locale } = useI18n()
+  const today = todayInAlgeria()
 
   const [employees, setEmployees] = useState<EmployeeListItemDto[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+
+  const [requestId, setRequestId] = useState("")
+  const prevOpenRef = useRef(false)
 
   const [employeeId, setEmployeeId] = useState(prefilledWorkerId ?? "")
   const [kind, setKind] = useState<PaymentKind>(prefilledKind ?? "advance")
   const [payDate, setPayDate] = useState(today)
   const [amountDzd, setAmountDzd] = useState(prefilledAmountDzd ?? "")
   const [method, setMethod] = useState<PaymentMethod | "">("")
-  const [targetRef, setTargetRef] = useState(prefilledMonth ?? currentMonth)
+  const [targetRef, setTargetRef] = useState(prefilledMonth ?? "")
   const [note, setNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [errorState, setErrorState] = useState<FormErrorState>({
     fieldErrors: {},
     bannerError: null,
   })
+
+  useEffect(() => {
+    if (open && !prevOpenRef.current) {
+      setRequestId(crypto.randomUUID())
+    }
+    prevOpenRef.current = open
+  }, [open])
 
   useEffect(() => {
     if (open) {
@@ -100,7 +111,7 @@ export function PaymentDialog({
       setPayDate(today)
       setAmountDzd(prefilledAmountDzd ?? "")
       setMethod("")
-      setTargetRef(prefilledMonth ?? currentMonth)
+      setTargetRef(prefilledMonth ?? "")
       setNote("")
       setErrorState({ fieldErrors: {}, bannerError: null })
 
@@ -115,7 +126,7 @@ export function PaymentDialog({
           })
       }
     }
-  }, [open, prefilledWorkerId, prefilledKind, prefilledMonth, prefilledAmountDzd, today, currentMonth])
+  }, [open, prefilledWorkerId, prefilledKind, prefilledMonth, prefilledAmountDzd, today])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -126,6 +137,7 @@ export function PaymentDialog({
       recordPaymentFn({
         data: {
           input: {
+            requestId,
             employeeId: employeeId.trim(),
             payDate: payDate.trim(),
             kind,
@@ -145,9 +157,17 @@ export function PaymentDialog({
       onOpenChange(false)
       onSuccess(result.data)
     } else {
+      const errorParams = { ...result.error.params }
+      if (errorParams.remaining !== undefined) {
+        const raw = String(errorParams.remaining).trim()
+        if (/^-?\d+$/.test(raw)) {
+          errorParams.remaining = formatStockPrice(BigInt(raw), locale)
+        }
+      }
+
       setErrorState(
         processActionResultError(
-          result.error,
+          { ...result.error, params: errorParams },
           (f) => PAYMENT_RENDERED_FIELDS.has(f),
           (k, p) => t(k, p)
         )
@@ -299,16 +319,16 @@ export function PaymentDialog({
                     fieldErrors: { ...prev.fieldErrors, amountDzd: "", amount: "" },
                   }))
                 }}
-                placeholder="Ex: 5 000"
+                placeholder={t("wages.payments.amountPlaceholder")}
               />
               {errorState.fieldErrors.amountDzd && (
                 <p className="text-xs text-destructive">
-                  {t(errorState.fieldErrors.amountDzd as MessageKey)}
+                  {t(errorState.fieldErrors.amountDzd as MessageKey, errorState.errorParams)}
                 </p>
               )}
               {errorState.fieldErrors.amount && (
                 <p className="text-xs text-destructive">
-                  {t(errorState.fieldErrors.amount as MessageKey)}
+                  {t(errorState.fieldErrors.amount as MessageKey, errorState.errorParams)}
                 </p>
               )}
             </div>

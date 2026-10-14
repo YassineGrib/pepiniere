@@ -5,10 +5,12 @@ import { normalizePayment, settlement } from "./payments.ts"
 
 describe("payments", () => {
   const validUuid = "a1b2c3d4-e5f6-4a1b-8c2d-3e4f5a6b7c8d"
+  const validReqId = "f1e2d3c4-b5a6-4f1e-8d2c-3b4a5f6e7d8c"
 
   test("normalizePayment validates a complete valid payment", () => {
     const payment = normalizePayment({
       employeeId: validUuid,
+      requestId: validReqId,
       payDate: "2026-10-15",
       kind: "advance",
       method: "cash",
@@ -20,6 +22,7 @@ describe("payments", () => {
 
     expect(payment).toEqual({
       employeeId: validUuid,
+      requestId: validReqId,
       payDate: "2026-10-15",
       kind: "advance",
       method: "cash",
@@ -33,6 +36,7 @@ describe("payments", () => {
   test("normalizePayment accepts amount as number or bigint", () => {
     const paymentNum = normalizePayment({
       employeeId: validUuid,
+      requestId: validReqId,
       payDate: "2026-10-31",
       kind: "payment",
       method: "bank",
@@ -45,6 +49,7 @@ describe("payments", () => {
 
     const paymentBigInt = normalizePayment({
       employeeId: validUuid,
+      requestId: validReqId,
       payDate: "2026-10-31",
       kind: "payment",
       method: "other",
@@ -60,6 +65,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: "not-a-uuid",
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -76,6 +82,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: "",
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -90,10 +97,46 @@ describe("payments", () => {
     )
   })
 
+  test("normalizePayment validates requestId as uuid", () => {
+    expect(() =>
+      normalizePayment({
+        employeeId: validUuid,
+        payDate: "2026-10-15",
+        kind: "advance",
+        method: "cash",
+        amount: "1000",
+        targetType: "month",
+        targetRef: "2026-10",
+      })
+    ).toThrowError(
+      expect.objectContaining({
+        fieldErrors: expect.objectContaining({ requestId: "errors.field.required" }),
+      })
+    )
+
+    expect(() =>
+      normalizePayment({
+        employeeId: validUuid,
+        requestId: "invalid-uuid",
+        payDate: "2026-10-15",
+        kind: "advance",
+        method: "cash",
+        amount: "1000",
+        targetType: "month",
+        targetRef: "2026-10",
+      })
+    ).toThrowError(
+      expect.objectContaining({
+        fieldErrors: expect.objectContaining({ requestId: "errors.field.reference" }),
+      })
+    )
+  })
+
   test("normalizePayment validates payDate ISO date", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "invalid-date",
         kind: "advance",
         method: "cash",
@@ -112,6 +155,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -128,6 +172,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -144,6 +189,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -163,6 +209,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -179,6 +226,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",
@@ -197,6 +245,7 @@ describe("payments", () => {
     expect(() =>
       normalizePayment({
         employeeId: validUuid,
+        requestId: validReqId,
         payDate: "2026-10-15",
         kind: "advance",
         method: "cash",

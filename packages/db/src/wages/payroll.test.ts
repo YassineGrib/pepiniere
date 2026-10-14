@@ -1,11 +1,11 @@
-import { DEFAULT_ROLES } from "@workspace/domain"
+import { DEFAULT_ROLES, ValidationError } from "@workspace/domain"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import { createTestDb } from "../client.ts"
 import { tenantPolicies, tenants } from "../schema.ts"
 import type { TenantContext } from "../tenant.ts"
 import { setAttendance } from "./attendance.ts"
-import { addPayTerms, createEmployee } from "./employees.ts"
+import { addPayTerms, createEmployee, setEmployeeActive } from "./employees.ts"
 import { closeMonth, previewMonth, reopenMonth } from "./payroll.ts"
 import { recordPayment } from "./payments.ts"
 import { WagesMonthClosedError } from "./shared.ts"
@@ -68,6 +68,7 @@ describe("payroll repository", () => {
 
     // Advances for Worker 1: 2 000 DZD + 3 000 DZD
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker1.id,
       payDate: "2026-05-10",
       kind: "advance",
@@ -77,6 +78,7 @@ describe("payroll repository", () => {
       targetRef: "2026-05",
     })
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker1.id,
       payDate: "2026-05-20",
       kind: "advance",
@@ -215,5 +217,116 @@ describe("payroll repository", () => {
       { employeeId: worker.id, absentHalfDays: 2 },
     ])
     expect(reclosed[0]?.gross).toBe(2900000n) // 1 day absent = 1 000 DZD deducted
+  })
+
+  test("worker hired on the 15th is paid for the days worked", async () => {
+    // R3: 30 000 DZD, effective 2026-10-15, divisor fixed_30: 14 days absent -> 30 000 - 14 000 = 16 000
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Mid-month Worker",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-10-15",
+      },
+    })
+
+    // Preview October 2026: 14 pre-hire days = 28 absent half-days
+    const preview = await previewMonth(testDb.db, A, "2026-10")
+    const p = preview.find((row) => row.employeeId === worker.id)
+    expect(p).toBeDefined()
+    expect(p?.absentHalfDays).toBe(28)
+    expect(p?.monthlySalary).toBe(3000000n)
+    expect(p?.gross).toBe(1600000n) // 16 000 DZD
+    expect(p?.net).toBe(1600000n)
+    expect(p?.remaining).toBe(1600000n)
+
+    // Close month with absentHalfDays: null derives 28 half-days from server
+    const closed = await closeMonth(testDb.db, A, "2026-10", [
+      { employeeId: worker.id, absentHalfDays: null },
+    ])
+    const c = closed.find((row) => row.employeeId === worker.id)
+    expect(c).toBeDefined()
+    expect(c?.absentHalfDays).toBe(28)
+    expect(c?.gross).toBe(1600000n)
+    expect(c?.net).toBe(1600000n)
+  })
+
+  test("closeMonth absentHalfDays null derives from sheet and pre-hire absences", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Sheet Derivation",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Set 1 day absent (2 half-days) on sheet
+    await setAttendance(testDb.db, A, "2026-05-04", [
+      { employeeId: worker.id, status: "absent" },
+    ])
+
+    // closeMonth with absentHalfDays: null automatically picks 2 half-days
+    const closed = await closeMonth(testDb.db, A, "2026-05", [
+      { employeeId: worker.id, absentHalfDays: null },
+    ])
+    expect(closed[0]?.absentHalfDays).toBe(2)
+    expect(closed[0]?.gross).toBe(2900000n) // 30 000 - 1 000 (2 half-days = 1 full day absent)
+  })
+
+  test("closeMonth validates absentHalfDays and employeeId", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Validation Test",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Invalid employeeId
+    await expect(
+      closeMonth(testDb.db, A, "2026-05", [
+        { employeeId: "not-a-uuid", absentHalfDays: 0 },
+      ])
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    // Negative absentHalfDays
+    await expect(
+      closeMonth(testDb.db, A, "2026-05", [
+        { employeeId: worker.id, absentHalfDays: -1 },
+      ])
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    // Absent half days exceeding 2 * daysInMonth (May has 31 days -> 62 max)
+    await expect(
+      closeMonth(testDb.db, A, "2026-05", [
+        { employeeId: worker.id, absentHalfDays: 63 },
+      ])
+    ).rejects.toBeInstanceOf(ValidationError)
+  })
+
+  test("previewMonth and closeMonth include qualifying inactive workers", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Inactive Included",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Deactivate worker
+    await setEmployeeActive(testDb.db, A, worker.id, false)
+
+    // Preview still includes the worker because terms were monthly on last day
+    const preview = await previewMonth(testDb.db, A, "2026-05")
+    expect(preview.some((p) => p.employeeId === worker.id)).toBe(true)
+
+    // Close month works for inactive worker
+    const closed = await closeMonth(testDb.db, A, "2026-05", [
+      { employeeId: worker.id, absentHalfDays: 0 },
+    ])
+    expect(closed.some((c) => c.employeeId === worker.id)).toBe(true)
   })
 })

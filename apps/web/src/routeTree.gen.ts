@@ -33,6 +33,11 @@ import { Route as AdminStockIndexRouteImport } from './routes/_admin.stock.index
 import { Route as AdminStockLotsRouteImport } from './routes/_admin.stock.lots'
 import { Route as AdminStockMovementsRouteImport } from './routes/_admin.stock.movements'
 import { Route as AdminStockSuppliersRouteImport } from './routes/_admin.stock.suppliers'
+import { Route as AdminWorkersIndexRouteImport } from './routes/_admin.workers.index'
+import { Route as AdminWorkersIdRouteImport } from './routes/_admin.workers.$id'
+import { Route as AdminWorkersAttendanceRouteImport } from './routes/_admin.workers.attendance'
+import { Route as AdminWorkersPaymentsRouteImport } from './routes/_admin.workers.payments'
+import { Route as AdminWorkersPayrollRouteImport } from './routes/_admin.workers.payroll'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
 import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
@@ -164,6 +169,31 @@ const AdminStockSuppliersRoute = AdminStockSuppliersRouteImport.update({
   path: '/stock/suppliers',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWorkersIndexRoute = AdminWorkersIndexRouteImport.update({
+  id: '/workers/',
+  path: '/workers/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWorkersIdRoute = AdminWorkersIdRouteImport.update({
+  id: '/workers/$id',
+  path: '/workers/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWorkersAttendanceRoute = AdminWorkersAttendanceRouteImport.update({
+  id: '/workers/attendance',
+  path: '/workers/attendance',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWorkersPaymentsRoute = AdminWorkersPaymentsRouteImport.update({
+  id: '/workers/payments',
+  path: '/workers/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWorkersPayrollRoute = AdminWorkersPayrollRouteImport.update({
+  id: '/workers/payroll',
+  path: '/workers/payroll',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -246,11 +276,16 @@ export interface FileRoutesByFullPath {
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
   '/stock/suppliers': typeof AdminStockSuppliersRoute
+  '/workers/$id': typeof AdminWorkersIdRoute
+  '/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/workers/payments': typeof AdminWorkersPaymentsRoute
+  '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities/': typeof AdminActivitiesIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
+  '/workers/': typeof AdminWorkersIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
   '/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
@@ -282,11 +317,16 @@ export interface FileRoutesByTo {
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
   '/stock/suppliers': typeof AdminStockSuppliersRoute
+  '/workers/$id': typeof AdminWorkersIdRoute
+  '/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/workers/payments': typeof AdminWorkersPaymentsRoute
+  '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities': typeof AdminActivitiesIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
+  '/workers': typeof AdminWorkersIndexRoute
   '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
   '/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
@@ -320,11 +360,16 @@ export interface FileRoutesById {
   '/_admin/stock/lots': typeof AdminStockLotsRoute
   '/_admin/stock/movements': typeof AdminStockMovementsRoute
   '/_admin/stock/suppliers': typeof AdminStockSuppliersRoute
+  '/_admin/workers/$id': typeof AdminWorkersIdRoute
+  '/_admin/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/_admin/workers/payments': typeof AdminWorkersPaymentsRoute
+  '/_admin/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
+  '/_admin/workers/': typeof AdminWorkersIndexRoute
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
   '/_admin/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/_admin/production/runs/$id': typeof AdminProductionRunsIdRoute
@@ -358,11 +403,16 @@ export interface FileRouteTypes {
     | '/stock/lots'
     | '/stock/movements'
     | '/stock/suppliers'
+    | '/workers/$id'
+    | '/workers/attendance'
+    | '/workers/payments'
+    | '/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities/'
     | '/settings/'
     | '/stock/'
+    | '/workers/'
     | '/platform/questionnaire/'
     | '/production/batches/$id'
     | '/production/runs/$id'
@@ -394,11 +444,16 @@ export interface FileRouteTypes {
     | '/stock/lots'
     | '/stock/movements'
     | '/stock/suppliers'
+    | '/workers/$id'
+    | '/workers/attendance'
+    | '/workers/payments'
+    | '/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities'
     | '/settings'
     | '/stock'
+    | '/workers'
     | '/platform/questionnaire'
     | '/production/batches/$id'
     | '/production/runs/$id'
@@ -431,11 +486,16 @@ export interface FileRouteTypes {
     | '/_admin/stock/lots'
     | '/_admin/stock/movements'
     | '/_admin/stock/suppliers'
+    | '/_admin/workers/$id'
+    | '/_admin/workers/attendance'
+    | '/_admin/workers/payments'
+    | '/_admin/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/_admin/activities/'
     | '/_admin/settings/'
     | '/_admin/stock/'
+    | '/_admin/workers/'
     | '/platform/questionnaire/'
     | '/_admin/production/batches/$id'
     | '/_admin/production/runs/$id'
@@ -634,6 +694,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStockSuppliersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/workers/': {
+      id: '/_admin/workers/'
+      path: '/workers'
+      fullPath: '/workers/'
+      preLoaderRoute: typeof AdminWorkersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/workers/$id': {
+      id: '/_admin/workers/$id'
+      path: '/workers/$id'
+      fullPath: '/workers/$id'
+      preLoaderRoute: typeof AdminWorkersIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/workers/attendance': {
+      id: '/_admin/workers/attendance'
+      path: '/workers/attendance'
+      fullPath: '/workers/attendance'
+      preLoaderRoute: typeof AdminWorkersAttendanceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/workers/payments': {
+      id: '/_admin/workers/payments'
+      path: '/workers/payments'
+      fullPath: '/workers/payments'
+      preLoaderRoute: typeof AdminWorkersPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/workers/payroll': {
+      id: '/_admin/workers/payroll'
+      path: '/workers/payroll'
+      fullPath: '/workers/payroll'
+      preLoaderRoute: typeof AdminWorkersPayrollRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -723,9 +818,14 @@ interface AdminRouteChildren {
   AdminStockLotsRoute: typeof AdminStockLotsRoute
   AdminStockMovementsRoute: typeof AdminStockMovementsRoute
   AdminStockSuppliersRoute: typeof AdminStockSuppliersRoute
+  AdminWorkersIdRoute: typeof AdminWorkersIdRoute
+  AdminWorkersAttendanceRoute: typeof AdminWorkersAttendanceRoute
+  AdminWorkersPaymentsRoute: typeof AdminWorkersPaymentsRoute
+  AdminWorkersPayrollRoute: typeof AdminWorkersPayrollRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
+  AdminWorkersIndexRoute: typeof AdminWorkersIndexRoute
   AdminProductionBatchesIdRoute: typeof AdminProductionBatchesIdRoute
   AdminProductionRunsIdRoute: typeof AdminProductionRunsIdRoute
   AdminStockCountsIdRoute: typeof AdminStockCountsIdRoute
@@ -745,9 +845,14 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStockLotsRoute: AdminStockLotsRoute,
   AdminStockMovementsRoute: AdminStockMovementsRoute,
   AdminStockSuppliersRoute: AdminStockSuppliersRoute,
+  AdminWorkersIdRoute: AdminWorkersIdRoute,
+  AdminWorkersAttendanceRoute: AdminWorkersAttendanceRoute,
+  AdminWorkersPaymentsRoute: AdminWorkersPaymentsRoute,
+  AdminWorkersPayrollRoute: AdminWorkersPayrollRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
+  AdminWorkersIndexRoute: AdminWorkersIndexRoute,
   AdminProductionBatchesIdRoute: AdminProductionBatchesIdRoute,
   AdminProductionRunsIdRoute: AdminProductionRunsIdRoute,
   AdminStockCountsIdRoute: AdminStockCountsIdRoute,

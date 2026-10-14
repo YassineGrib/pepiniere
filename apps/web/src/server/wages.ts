@@ -58,6 +58,7 @@ export type EmployeeListItemDto = {
   monthlySalary: string | null
   effectiveFrom: string | null
   createdAt: string
+  balance: string | null
 }
 
 export type PayTermRowDto = {
@@ -166,14 +167,22 @@ export type WagePaymentDetailDto = {
 const toBigIntStr = (val: bigint | null | undefined): string | null =>
   val !== null && val !== undefined ? val.toString() : null
 
+const toCentimesStr = (val: string | bigint | null | undefined): string | null => {
+  if (val === null || val === undefined) return null
+  return typeof val === "bigint" ? val.toString() : String(val)
+}
+
 const toDateStr = (val: Date | null | undefined): string | null =>
   val ? val.toISOString() : null
 
-function mapEmployeeListItem(item: EmployeeListItem): EmployeeListItemDto {
+function mapEmployeeListItem(
+  item: EmployeeListItem & { balance?: string | bigint | null }
+): EmployeeListItemDto {
   return {
     ...item,
     monthlySalary: toBigIntStr(item.monthlySalary),
     createdAt: item.createdAt.toISOString(),
+    balance: toCentimesStr(item.balance),
   }
 }
 
@@ -429,7 +438,7 @@ const closeMonthInput = z.object({
   rows: z.array(
     z.object({
       employeeId: z.string(),
-      absentHalfDays: z.number(),
+      absentHalfDays: z.number().nullable(),
     })
   ),
 })
@@ -493,6 +502,7 @@ export const getWagePayments = createServerFn({ method: "GET" })
 const recordPaymentInput = z.object({
   input: z
     .object({
+      requestId: z.string().optional(),
       employeeId: z.string().optional(),
       payDate: z.string().optional(),
       kind: z.enum(PAYMENT_KINDS).optional(),

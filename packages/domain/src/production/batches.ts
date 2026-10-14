@@ -1,3 +1,4 @@
+import { isValidIsoDate } from "../dates.ts"
 import { ValidationError } from "../errors.ts"
 import { roundHalfAwayFromZero } from "../stock/scaled.ts"
 
@@ -20,28 +21,12 @@ export const BATCH_ACTIONS = [
 export type BatchAction = (typeof BATCH_ACTIONS)[number]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/
 
 function isBlank(value: unknown): boolean {
   return (
     value === undefined ||
     value === null ||
     (typeof value === "string" && value.trim() === "")
-  )
-}
-
-export function isValidIsoDate(value: string): boolean {
-  if (!DATE_ISO.test(value)) return false
-  const [yearStr, monthStr, dayStr] = value.split("-")
-  const year = Number(yearStr)
-  const month = Number(monthStr)
-  const day = Number(dayStr)
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
   )
 }
 

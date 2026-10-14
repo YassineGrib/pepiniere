@@ -206,6 +206,9 @@ export function WorkersList({
                   <TableHead className="text-right rtl:text-left">
                     {t("wages.workers.columns.salary")}
                   </TableHead>
+                  <TableHead className="text-right rtl:text-left">
+                    {t("wages.workers.columns.balance")}
+                  </TableHead>
                   <TableHead>{t("wages.workers.columns.status")}</TableHead>
                   <TableHead className="text-right rtl:text-left">
                     {t("wages.workers.columns.actions")}
@@ -241,6 +244,9 @@ export function WorkersList({
                       {worker.payType === "monthly"
                         ? formatStockPrice(worker.monthlySalary, locale)
                         : "—"}
+                    </TableCell>
+                    <TableCell className="text-right rtl:text-left font-mono">
+                      {formatStockPrice(worker.balance, locale)}
                     </TableCell>
                     <TableCell>
                       {worker.active ? (

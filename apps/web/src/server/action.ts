@@ -24,7 +24,10 @@ export async function action<T>(run: () => Promise<T>): Promise<ActionResult<T>>
         },
       }
     }
-    if (error instanceof DomainError) return { ok: false, error: { key: error.key } }
+    if (error instanceof DomainError) {
+      const params = (error as unknown as { params?: Record<string, string | number> }).params
+      return { ok: false, error: { key: error.key, ...(params ? { params } : {}) } }
+    }
     if (error instanceof PermissionDeniedError) return { ok: false, error: { key: "errors.permission" } }
     // Log the kind of failure only: driver errors embed SQL text and parameters.
     const cause = (error as { cause?: { code?: string } }).cause

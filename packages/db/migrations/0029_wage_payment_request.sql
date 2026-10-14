@@ -1,0 +1,2 @@
+ALTER TABLE "wage_payments" ADD COLUMN "request_id" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "wage_payments_request" ON "wage_payments" USING btree ("tenant_id","request_id") WHERE request_id is not null;

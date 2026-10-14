@@ -46,6 +46,7 @@ export function PaymentsList({
 
   const [payments, setPayments] = useState<WagePaymentDetailDto[]>([])
   const [employees, setEmployees] = useState<EmployeeListItemDto[]>([])
+  const [employeesError, setEmployeesError] = useState<MessageKey | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
 
@@ -62,13 +63,20 @@ export function PaymentsList({
   const [reverseDialogOpen, setReverseDialogOpen] = useState(false)
   const [reversePaymentId, setReversePaymentId] = useState("")
 
-  useEffect(() => {
+  const fetchEmployees = useCallback(() => {
+    setEmployeesError(null)
     getEmployees()
-      .then((res) => setEmployees(res.rows))
-      .catch(() => {
-        // Handled silently or non-blocking for filter dropdown
+      .then((res) => {
+        setEmployees(res.rows)
+      })
+      .catch((err) => {
+        setEmployeesError(rejectionKey(err) as MessageKey)
       })
   }, [])
+
+  useEffect(() => {
+    fetchEmployees()
+  }, [fetchEmployees])
 
   const fetchPayments = useCallback(() => {
     setLoading(true)
@@ -172,6 +180,27 @@ export function PaymentsList({
 
       {/* Filter Bar */}
       <Card className="p-4 space-y-4">
+        {employeesError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{t(employeesError)}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={fetchEmployees}
+              className="gap-2 shrink-0 border-destructive/30 hover:bg-destructive/10"
+            >
+              <RotateCcw className="size-3.5" />
+              {t("stock.actions.retry")}
+            </Button>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <Select value={employeeIdFilter} onValueChange={(val) => setEmployeeIdFilter(val ?? "all")}>
             <SelectTrigger>
@@ -273,6 +302,17 @@ export function PaymentsList({
                 {payments.map((p) => {
                   const isCancelled = p.isReversed
                   const isReversal = p.isReversal
+                  const rawCentimes = (() => {
+                    if (p.amount === null || p.amount === undefined) {
+                      return null
+                    }
+                    try {
+                      const b = BigInt(p.amount)
+                      return isReversal && b > 0n ? -b : b
+                    } catch {
+                      return p.amount
+                    }
+                  })()
 
                   return (
                     <TableRow
@@ -298,7 +338,7 @@ export function PaymentsList({
                           isCancelled ? "line-through text-muted-foreground" : "font-semibold"
                         }`}
                       >
-                        {formatStockPrice(p.amount, locale)}
+                        {rawCentimes !== null ? formatStockPrice(rawCentimes, locale) : "—"}
                       </TableCell>
 
                       <TableCell className="whitespace-nowrap">
@@ -318,15 +358,15 @@ export function PaymentsList({
                       <TableCell className="whitespace-nowrap">
                         {isCancelled ? (
                           <Badge variant="destructive">
-                            {t("wages.workerDetail.reversedBadge")}
+                            {t("wages.payments.statuses.reversed")}
                           </Badge>
                         ) : isReversal ? (
                           <Badge variant="outline">
-                            {t("wages.workerDetail.reversalBadge")}
+                            {t("wages.payments.statuses.reversal")}
                           </Badge>
                         ) : (
                           <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600">
-                            {t("wages.workers.active")}
+                            {t("wages.payments.statuses.valid")}
                           </Badge>
                         )}
                       </TableCell>

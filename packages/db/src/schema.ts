@@ -1072,6 +1072,7 @@ export const wagePayments = pgTable(
     employeeId: uuid("employee_id")
       .notNull()
       .references(() => employees.id),
+    requestId: uuid("request_id"),
     payDate: date("pay_date").notNull(),
     kind: text("kind").notNull(),
     amount: money("amount").notNull(),
@@ -1103,5 +1104,8 @@ export const wagePayments = pgTable(
     uniqueIndex("wage_payments_reverses")
       .on(t.reversesId)
       .where(sql`reverses_id is not null`),
+    uniqueIndex("wage_payments_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
   ]
 )

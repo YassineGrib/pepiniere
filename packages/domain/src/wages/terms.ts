@@ -1,31 +1,15 @@
+import { isValidIsoDate } from "../dates.ts"
 import { ValidationError } from "../errors.ts"
 import { parseDZD } from "../money.ts"
 
 export const PAY_TYPES = ["monthly", "contract", "piece"] as const
 export type PayType = (typeof PAY_TYPES)[number]
 
-const DATE_ISO = /^\d{4}-\d{2}-\d{2}$/
-
 function isBlank(value: unknown): boolean {
   return (
     value === undefined ||
     value === null ||
     (typeof value === "string" && value.trim() === "")
-  )
-}
-
-function isValidIsoDate(value: string): boolean {
-  if (!DATE_ISO.test(value)) return false
-  const [yearStr, monthStr, dayStr] = value.split("-")
-  const year = Number(yearStr)
-  const month = Number(monthStr)
-  const day = Number(dayStr)
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
   )
 }
 

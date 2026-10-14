@@ -1,11 +1,11 @@
-import { DEFAULT_ROLES } from "@workspace/domain"
+import { DEFAULT_ROLES, ValidationError } from "@workspace/domain"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import { createTestDb } from "../client.ts"
 import { tenants } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import { getAttendanceSheet, setAttendance } from "./attendance.ts"
-import { createEmployee } from "./employees.ts"
+import { createEmployee, setEmployeeActive } from "./employees.ts"
 import { closeMonth, reopenMonth } from "./payroll.ts"
 import { WagesMonthClosedError, WagesNotMonthlyError } from "./shared.ts"
 
@@ -120,5 +120,46 @@ describe("attendance repository", () => {
     ])
     const row = updatedSheet.rows.find((r) => r.employeeId === worker.id)
     expect(row?.status).toBe("present")
+  })
+
+  test("setAttendance accepts inactive workers that are listed", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Inactive Attendance",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Deactivate worker
+    await setEmployeeActive(testDb.db, A, worker.id, false)
+
+    // Setting attendance for deactivated worker who was monthly on date succeeds
+    const sheet = await setAttendance(testDb.db, A, "2026-05-10", [
+      { employeeId: worker.id, status: "absent" },
+    ])
+    const row = sheet.rows.find((r) => r.employeeId === worker.id)
+    expect(row?.status).toBe("absent")
+
+    // The inactive worker with attendance is now listed on the sheet
+    const retrievedSheet = await getAttendanceSheet(testDb.db, A, "2026-05-10")
+    expect(retrievedSheet.rows.some((r) => r.employeeId === worker.id)).toBe(true)
+  })
+
+  test("attendance functions validate input dates and employee ids", async () => {
+    await expect(
+      getAttendanceSheet(testDb.db, A, "not-a-date")
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    await expect(
+      setAttendance(testDb.db, A, "invalid-date", [])
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    await expect(
+      setAttendance(testDb.db, A, "2026-05-10", [
+        { employeeId: "not-a-uuid", status: "present" },
+      ])
+    ).rejects.toBeInstanceOf(ValidationError)
   })
 })

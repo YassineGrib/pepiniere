@@ -1,7 +1,9 @@
 import {
+  isValidIsoDate,
   monthBounds,
   normalizePayment,
   termsOn,
+  todayInAlgeria,
   ValidationError,
   type PaymentKind,
   type PaymentMethod,
@@ -15,6 +17,7 @@ import { employeePayTerms, employees, payrollMonths, wagePayments } from "../sch
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import {
+  DATE_ISO_REGEX,
   UUID_REGEX,
   WagesAlreadyReversedError,
   WagesInactiveEmployeeError,
@@ -24,6 +27,7 @@ import {
   WagesNotMonthlyError,
   canViewWagesMoney,
   checkWagesReadPermission,
+  getReversedPaymentIds,
   toTerms,
 } from "./shared.ts"
 
@@ -38,6 +42,7 @@ export type WagePaymentDetail = {
   id: string
   employeeId: string
   employeeName: string
+  requestId: string | null
   payDate: string
   kind: PaymentKind
   amount: bigint | null
@@ -82,6 +87,7 @@ async function getPaymentDetail(
     id: row.payment.id,
     employeeId: row.payment.employeeId,
     employeeName: row.employeeName,
+    requestId: row.payment.requestId,
     payDate: row.payment.payDate,
     kind: row.payment.kind as PaymentKind,
     amount: moneyVisible ? row.payment.amount : null,
@@ -102,90 +108,170 @@ export async function recordPayment(
   ctx: TenantContext,
   input: unknown
 ): Promise<WagePaymentDetail> {
-  return runAsTenant(db, ctx, "wages.record", async (tx) => {
-    const payment = normalizePayment(input)
+  const payment = normalizePayment(input)
 
-    const [emp] = await tx
-      .select()
-      .from(employees)
-      .where(eq(employees.id, payment.employeeId))
-      .for("update")
-
-    if (!emp) {
-      throw new WagesNotFoundError()
-    }
-
-    if (!emp.active) {
-      throw new WagesInactiveEmployeeError()
-    }
-
-    if (payment.targetType === "month") {
-      const month = payment.targetRef ?? ""
-      const { to } = monthBounds(month)
-
-      const termRows = await tx
-        .select()
-        .from(employeePayTerms)
-        .where(eq(employeePayTerms.employeeId, emp.id))
-        .orderBy(asc(employeePayTerms.effectiveFrom))
-
-      const terms = termsOn(termRows.map(toTerms), to)
-      if (!terms || terms.payType !== "monthly") {
-        throw new WagesNotMonthlyError()
-      }
-
-      const [monthRow] = await tx
-        .select()
-        .from(payrollMonths)
+  try {
+    return await runAsTenant(db, ctx, "wages.record", async (tx) => {
+      const [existingByRequest] = await tx
+        .select({ id: wagePayments.id })
+        .from(wagePayments)
         .where(
           and(
-            eq(payrollMonths.employeeId, emp.id),
-            eq(payrollMonths.month, month)
+            eq(wagePayments.tenantId, ctx.tenantId),
+            eq(wagePayments.requestId, payment.requestId)
           )
         )
+      if (existingByRequest) {
+        return getPaymentDetail(tx, ctx, existingByRequest.id)
+      }
 
-      const isClosed = monthRow?.status === "closed"
+      const [emp] = await tx
+        .select()
+        .from(employees)
+        .where(eq(employees.id, payment.employeeId))
+        .for("update")
 
-      if (payment.kind === "advance") {
-        if (isClosed) {
-          throw new WagesMonthClosedError()
+      if (!emp) {
+        throw new WagesNotFoundError()
+      }
+
+      const [lockedExisting] = await tx
+        .select({ id: wagePayments.id })
+        .from(wagePayments)
+        .where(
+          and(
+            eq(wagePayments.tenantId, ctx.tenantId),
+            eq(wagePayments.requestId, payment.requestId)
+          )
+        )
+      if (lockedExisting) {
+        return getPaymentDetail(tx, ctx, lockedExisting.id)
+      }
+
+      if (!emp.active && payment.kind !== "payment") {
+        throw new WagesInactiveEmployeeError()
+      }
+
+      if (payment.targetType === "month") {
+        const month = payment.targetRef ?? ""
+        const { to } = monthBounds(month)
+
+        const termRows = await tx
+          .select()
+          .from(employeePayTerms)
+          .where(eq(employeePayTerms.employeeId, emp.id))
+          .orderBy(asc(employeePayTerms.effectiveFrom))
+
+        const terms = termsOn(termRows.map(toTerms), to)
+        if (!terms || terms.payType !== "monthly") {
+          throw new WagesNotMonthlyError()
         }
-      } else if (payment.kind === "payment") {
-        if (!isClosed) {
-          throw new WagesMonthNotClosedError()
+
+        const [monthRow] = await tx
+          .select()
+          .from(payrollMonths)
+          .where(
+            and(
+              eq(payrollMonths.employeeId, emp.id),
+              eq(payrollMonths.month, month)
+            )
+          )
+
+        const isClosed = monthRow?.status === "closed"
+
+        if (payment.kind === "advance") {
+          if (isClosed) {
+            throw new WagesMonthClosedError()
+          }
+        } else if (payment.kind === "payment") {
+          if (!isClosed || !monthRow) {
+            throw new WagesMonthNotClosedError()
+          }
+
+          const reversedPaymentIds = await getReversedPaymentIds(tx)
+          const monthPayments = await tx
+            .select({
+              id: wagePayments.id,
+              amount: wagePayments.amount,
+              reversesId: wagePayments.reversesId,
+            })
+            .from(wagePayments)
+            .where(
+              and(
+                eq(wagePayments.employeeId, emp.id),
+                eq(wagePayments.kind, "payment"),
+                eq(wagePayments.targetType, "month"),
+                eq(wagePayments.targetRef, month)
+              )
+            )
+
+          const paid = monthPayments
+            .filter((p) => p.reversesId === null && !reversedPaymentIds.has(p.id))
+            .reduce((sum, p) => sum + p.amount, 0n)
+
+          const remaining = monthRow.net - paid
+          if (payment.amountCentimes > remaining) {
+            throw new ValidationError(
+              { amount: "errors.wages.overpayment" },
+              { remaining: Number(remaining) }
+            )
+          }
         }
       }
-    }
 
-    const [inserted] = await tx
-      .insert(wagePayments)
-      .values({
-        tenantId: ctx.tenantId,
-        employeeId: payment.employeeId,
-        payDate: payment.payDate,
-        kind: payment.kind,
-        amount: payment.amountCentimes,
-        method: payment.method,
-        targetType: payment.targetType,
-        targetRef: payment.targetRef,
-        note: payment.note,
-        createdBy: ctx.userId,
+      const [inserted] = await tx
+        .insert(wagePayments)
+        .values({
+          tenantId: ctx.tenantId,
+          employeeId: payment.employeeId,
+          requestId: payment.requestId,
+          payDate: payment.payDate,
+          kind: payment.kind,
+          amount: payment.amountCentimes,
+          method: payment.method,
+          targetType: payment.targetType,
+          targetRef: payment.targetRef,
+          note: payment.note,
+          createdBy: ctx.userId,
+        })
+        .returning()
+
+      if (!inserted) {
+        throw new Error("Failed to insert wage payment")
+      }
+
+      await writeAudit(tx, ctx, {
+        action: "wage_payment.create",
+        entityType: "wage_payments",
+        entityId: inserted.id,
+        after: auditSnapshot(inserted),
       })
-      .returning()
 
-    if (!inserted) {
-      throw new Error("Failed to insert wage payment")
-    }
-
-    await writeAudit(tx, ctx, {
-      action: "wage_payment.create",
-      entityType: "wage_payments",
-      entityId: inserted.id,
-      after: auditSnapshot(inserted),
+      return getPaymentDetail(tx, ctx, inserted.id)
     })
-
-    return getPaymentDetail(tx, ctx, inserted.id)
-  })
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      const existing = await runAsTenant(db, ctx, null, async (tx) => {
+        const [row] = await tx
+          .select({ id: wagePayments.id })
+          .from(wagePayments)
+          .where(
+            and(
+              eq(wagePayments.tenantId, ctx.tenantId),
+              eq(wagePayments.requestId, payment.requestId)
+            )
+          )
+        if (row) {
+          return getPaymentDetail(tx, ctx, row.id)
+        }
+        return null
+      })
+      if (existing) {
+        return existing
+      }
+    }
+    throw err
+  }
 }
 
 export async function reversePayment(
@@ -214,6 +300,16 @@ export async function reversePayment(
         .where(eq(wagePayments.id, id.trim()))
 
       if (!orig) {
+        throw new WagesNotFoundError()
+      }
+
+      const [emp] = await tx
+        .select()
+        .from(employees)
+        .where(eq(employees.id, orig.employeeId))
+        .for("update")
+
+      if (!emp) {
         throw new WagesNotFoundError()
       }
 
@@ -247,7 +343,7 @@ export async function reversePayment(
         }
       }
 
-      const today = new Date().toISOString().slice(0, 10)
+      const today = todayInAlgeria()
       const [reversalRow] = await tx
         .insert(wagePayments)
         .values({
@@ -295,15 +391,48 @@ export async function listPayments(
     checkWagesReadPermission(ctx)
     const moneyVisible = canViewWagesMoney(ctx)
 
+    const fieldErrors: Record<string, string> = {}
+    let cleanEmployeeId: string | undefined
+    let cleanFrom: string | undefined
+    let cleanTo: string | undefined
+
+    if (filter?.employeeId !== undefined) {
+      const str = String(filter.employeeId).trim()
+      if (!UUID_REGEX.test(str)) {
+        fieldErrors.employeeId = "errors.field.reference"
+      } else {
+        cleanEmployeeId = str
+      }
+    }
+    if (filter?.from !== undefined) {
+      const str = String(filter.from).trim()
+      if (!DATE_ISO_REGEX.test(str) || !isValidIsoDate(str)) {
+        fieldErrors.from = "errors.field.date"
+      } else {
+        cleanFrom = str
+      }
+    }
+    if (filter?.to !== undefined) {
+      const str = String(filter.to).trim()
+      if (!DATE_ISO_REGEX.test(str) || !isValidIsoDate(str)) {
+        fieldErrors.to = "errors.field.date"
+      } else {
+        cleanTo = str
+      }
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      throw new ValidationError(fieldErrors)
+    }
+
     const conditions = []
-    if (filter?.employeeId) {
-      conditions.push(eq(wagePayments.employeeId, filter.employeeId))
+    if (cleanEmployeeId) {
+      conditions.push(eq(wagePayments.employeeId, cleanEmployeeId))
     }
-    if (filter?.from) {
-      conditions.push(gte(wagePayments.payDate, filter.from))
+    if (cleanFrom) {
+      conditions.push(gte(wagePayments.payDate, cleanFrom))
     }
-    if (filter?.to) {
-      conditions.push(lte(wagePayments.payDate, filter.to))
+    if (cleanTo) {
+      conditions.push(lte(wagePayments.payDate, cleanTo))
     }
     if (filter?.kind) {
       conditions.push(eq(wagePayments.kind, filter.kind))
@@ -339,6 +468,7 @@ export async function listPayments(
       id: r.payment.id,
       employeeId: r.payment.employeeId,
       employeeName: r.employeeName,
+      requestId: r.payment.requestId,
       payDate: r.payment.payDate,
       kind: r.payment.kind as PaymentKind,
       amount: moneyVisible ? r.payment.amount : null,

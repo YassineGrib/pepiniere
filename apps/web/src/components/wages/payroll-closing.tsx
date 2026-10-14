@@ -29,12 +29,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can } from "@workspace/domain"
+import {
+  can,
+  currentMonthInAlgeria,
+  divisorFor,
+  monthlySalary,
+  settlement,
+} from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber, formatStockPrice } from "@/components/stock/quantity-format"
 import { callAction, rejectionKey } from "@/lib/call-action"
+import { getPolicies } from "@/server/settings"
 import {
   closeMonthFn,
   getPayrollPreview,
@@ -43,6 +50,79 @@ import {
 import { PaymentDialog } from "./payment-dialog"
 import { ReopenDialog } from "./reopen-dialog"
 
+function parseOverrideDays(raw: string | undefined): {
+  isValid: boolean
+  halfDays: number | null
+  errorKey?: MessageKey
+} {
+  if (raw === undefined || raw.trim() === "") {
+    return { isValid: true, halfDays: null }
+  }
+  const normalized = raw.trim().replace(",", ".")
+  if (!/^\d+(\.\d+)?$/.test(normalized)) {
+    return { isValid: false, halfDays: null, errorKey: "errors.field.number" }
+  }
+  const num = Number(normalized)
+  if (!Number.isFinite(num) || num < 0) {
+    return { isValid: false, halfDays: null, errorKey: "errors.field.range" }
+  }
+  const doubled = num * 2
+  if (Math.abs(doubled - Math.round(doubled)) > 1e-5) {
+    return { isValid: false, halfDays: null, errorKey: "errors.field.range" }
+  }
+  return { isValid: true, halfDays: Math.round(doubled) }
+}
+
+function computeRowAmounts(
+  row: PayrollMonthPreviewItemDto,
+  overrideRaw: string | undefined,
+  policy: "fixed_30" | "calendar_days",
+  targetMonth: string
+) {
+  const isClosed = row.status === "closed"
+  const parsed = parseOverrideDays(overrideRaw)
+  const effectiveHalfDays =
+    !isClosed && parsed.isValid && parsed.halfDays !== null
+      ? parsed.halfDays
+      : row.absentHalfDays
+
+  if (isClosed || !row.monthlySalary) {
+    return {
+      gross: row.gross,
+      net: row.net,
+      remaining: row.remaining,
+      effectiveHalfDays,
+      parsed,
+    }
+  }
+
+  try {
+    const salaryCentimes = BigInt(row.monthlySalary)
+    const advancesCentimes = row.advances ? BigInt(row.advances) : 0n
+    const paidCentimes = row.paid ? BigInt(row.paid) : 0n
+    const divisor = divisorFor(policy, targetMonth)
+    const computedGross = monthlySalary(salaryCentimes, effectiveHalfDays, divisor)
+    const computedNet = settlement(computedGross, advancesCentimes)
+    const computedRemaining = computedNet - paidCentimes
+
+    return {
+      gross: computedGross.toString(),
+      net: computedNet.toString(),
+      remaining: computedRemaining.toString(),
+      effectiveHalfDays,
+      parsed,
+    }
+  } catch {
+    return {
+      gross: row.gross,
+      net: row.net,
+      remaining: row.remaining,
+      effectiveHalfDays,
+      parsed,
+    }
+  }
+}
+
 export function PayrollClosing({
   permissions = [],
 }: {
@@ -50,11 +130,12 @@ export function PayrollClosing({
 }) {
   const { t, locale } = useI18n()
   const canRecord = can(permissions, "wages.record")
-  const currentMonth = new Date().toISOString().slice(0, 7)
+  const currentMonth = currentMonthInAlgeria()
 
   const [month, setMonth] = useState(currentMonth)
   const [rows, setRows] = useState<PayrollMonthPreviewItemDto[]>([])
-  const [overrideDays, setOverrideDays] = useState<Record<string, number>>({})
+  const [overrideDays, setOverrideDays] = useState<Record<string, string>>({})
+  const [dailyRatePolicy, setDailyRatePolicy] = useState<"fixed_30" | "calendar_days">("fixed_30")
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
 
@@ -74,6 +155,18 @@ export function PayrollClosing({
   const [reopenWorkerId, setReopenWorkerId] = useState("")
   const [reopenWorkerName, setReopenWorkerName] = useState("")
 
+  useEffect(() => {
+    getPolicies()
+      .then((p) => {
+        if (p["wages.daily_rate_divisor"]) {
+          setDailyRatePolicy(p["wages.daily_rate_divisor"])
+        }
+      })
+      .catch(() => {
+        // Fallback to default
+      })
+  }, [])
+
   const fetchPreview = useCallback((targetMonth: string) => {
     setLoading(true)
     setLoadError(null)
@@ -83,11 +176,7 @@ export function PayrollClosing({
     getPayrollPreview({ data: { month: targetMonth } })
       .then((res) => {
         setRows(res.rows)
-        const initialOverrides: Record<string, number> = {}
-        for (const r of res.rows) {
-          initialOverrides[r.employeeId] = r.absentHalfDays / 2
-        }
-        setOverrideDays(initialOverrides)
+        setOverrideDays({})
         setLoading(false)
       })
       .catch((err) => {
@@ -101,9 +190,7 @@ export function PayrollClosing({
   }, [month, fetchPreview])
 
   const handleOverrideChange = (employeeId: string, value: string) => {
-    const num = parseFloat(value.replace(",", "."))
-    const valid = !isNaN(num) && num >= 0 ? num : 0
-    setOverrideDays((prev) => ({ ...prev, [employeeId]: valid }))
+    setOverrideDays((prev) => ({ ...prev, [employeeId]: value }))
   }
 
   const displayedRows = useMemo(() => {
@@ -119,18 +206,23 @@ export function PayrollClosing({
     () => displayedRows.filter((r) => r.status !== "closed"),
     [displayedRows]
   )
-  const canClose = canRecord && openOrReopenedRows.length > 0
+
+  const hasAnyInvalidOverride = useMemo(
+    () => openOrReopenedRows.some((r) => !parseOverrideDays(overrideDays[r.employeeId]).isValid),
+    [openOrReopenedRows, overrideDays]
+  )
+
+  const canClose = canRecord && openOrReopenedRows.length > 0 && !hasAnyInvalidOverride
 
   const handleConfirmClose = async () => {
     setClosing(true)
     setCloseError(null)
 
     const payloadRows = openOrReopenedRows.map((r) => {
-      const days = overrideDays[r.employeeId] ?? r.absentHalfDays / 2
-      const absentHalfDays = Math.round(days * 2)
+      const parsed = parseOverrideDays(overrideDays[r.employeeId])
       return {
         employeeId: r.employeeId,
-        absentHalfDays,
+        absentHalfDays: parsed.halfDays,
       }
     })
 
@@ -226,7 +318,7 @@ export function PayrollClosing({
           className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-400"
         >
           <CheckCircle2 className="size-4 shrink-0" />
-          <span>{t("wages.attendance.saved")}</span>
+          <span>{t("wages.payroll.closed")}</span>
         </div>
       )}
 
@@ -277,8 +369,8 @@ export function PayrollClosing({
               <TableBody>
                 {displayedRows.map((row) => {
                   const isClosed = row.status === "closed"
-                  const daysVal = overrideDays[row.employeeId] ?? row.absentHalfDays / 2
-                  const centimes = row.remaining ? BigInt(row.remaining) : 0n
+                  const computed = computeRowAmounts(row, overrideDays[row.employeeId], dailyRatePolicy, month)
+                  const centimes = computed.remaining ? BigInt(computed.remaining) : 0n
                   const hasRemaining = centimes > 0n
 
                   return (
@@ -293,23 +385,32 @@ export function PayrollClosing({
                         })}
                       </TableCell>
 
-                      <TableCell className="text-center w-28">
+                      <TableCell className="text-center w-28 align-top">
                         {isClosed ? (
                           <span className="font-mono">
                             {t("wages.payroll.days", {
-                              days: formatStockNumber(daysVal, locale),
+                              days: formatStockNumber(row.absentHalfDays / 2, locale),
                             })}
                           </span>
                         ) : (
-                          <Input
-                            type="number"
-                            step="0.5"
-                            min="0"
-                            value={daysVal}
-                            onChange={(e) => handleOverrideChange(row.employeeId, e.target.value)}
-                            disabled={!canRecord}
-                            className="w-20 mx-auto text-center font-mono h-8"
-                          />
+                          <div className="flex flex-col items-center">
+                            <Input
+                              type="text"
+                              inputMode="decimal"
+                              value={overrideDays[row.employeeId] ?? ""}
+                              onChange={(e) => handleOverrideChange(row.employeeId, e.target.value)}
+                              disabled={!canRecord}
+                              placeholder="—"
+                              className={`w-20 text-center font-mono h-8 ${
+                                !computed.parsed.isValid ? "border-destructive ring-destructive" : ""
+                              }`}
+                            />
+                            {!computed.parsed.isValid && computed.parsed.errorKey && (
+                              <p className="text-[10px] text-destructive mt-1 whitespace-nowrap">
+                                {t(computed.parsed.errorKey)}
+                              </p>
+                            )}
+                          </div>
                         )}
                       </TableCell>
 
@@ -318,7 +419,7 @@ export function PayrollClosing({
                       </TableCell>
 
                       <TableCell className="text-right rtl:text-left font-mono">
-                        {formatStockPrice(row.gross, locale)}
+                        {formatStockPrice(computed.gross, locale)}
                       </TableCell>
 
                       <TableCell className="text-right rtl:text-left font-mono">
@@ -326,7 +427,7 @@ export function PayrollClosing({
                       </TableCell>
 
                       <TableCell className="text-right rtl:text-left font-mono font-medium">
-                        {formatStockPrice(row.net, locale)}
+                        {formatStockPrice(computed.net, locale)}
                       </TableCell>
 
                       <TableCell className="text-right rtl:text-left font-mono">
@@ -334,7 +435,7 @@ export function PayrollClosing({
                       </TableCell>
 
                       <TableCell className="text-right rtl:text-left font-mono font-bold">
-                        {formatStockPrice(row.remaining, locale)}
+                        {formatStockPrice(computed.remaining, locale)}
                       </TableCell>
 
                       <TableCell>
@@ -410,7 +511,7 @@ export function PayrollClosing({
 
           <div className="max-h-60 overflow-y-auto rounded-md border p-3 space-y-2">
             {openOrReopenedRows.map((row) => {
-              const days = overrideDays[row.employeeId] ?? row.absentHalfDays / 2
+              const computed = computeRowAmounts(row, overrideDays[row.employeeId], dailyRatePolicy, month)
               return (
                 <div
                   key={row.employeeId}
@@ -419,9 +520,11 @@ export function PayrollClosing({
                   <span className="font-medium">{row.employeeName}</span>
                   <div className="text-right font-mono">
                     <span className="text-xs text-muted-foreground mr-2 rtl:mr-0 rtl:ml-2">
-                      ({t("wages.payroll.days", { days: formatStockNumber(days, locale) })})
+                      ({t("wages.payroll.days", {
+                        days: formatStockNumber(computed.effectiveHalfDays / 2, locale),
+                      })})
                     </span>
-                    <span>{formatStockPrice(row.net, locale)}</span>
+                    <span>{formatStockPrice(computed.net, locale)}</span>
                   </div>
                 </div>
               )

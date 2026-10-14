@@ -39,6 +39,7 @@ function isValidIsoDate(value: string): boolean {
 
 export type PaymentInput = {
   employeeId?: unknown
+  requestId?: unknown
   payDate?: unknown
   kind?: unknown
   method?: unknown
@@ -51,6 +52,7 @@ export type PaymentInput = {
 
 export type NormalizedPayment = {
   employeeId: string
+  requestId: string
   payDate: string
   kind: PaymentKind
   method: PaymentMethod
@@ -87,6 +89,18 @@ export function normalizePayment(input: unknown): NormalizedPayment {
       fieldErrors.employeeId = "errors.field.reference"
     } else {
       employeeId = str
+    }
+  }
+
+  let requestId = ""
+  if (isBlank(source.requestId)) {
+    fieldErrors.requestId = "errors.field.required"
+  } else {
+    const str = String(source.requestId).trim()
+    if (!UUID.test(str)) {
+      fieldErrors.requestId = "errors.field.reference"
+    } else {
+      requestId = str
     }
   }
 
@@ -203,6 +217,7 @@ export function normalizePayment(input: unknown): NormalizedPayment {
 
   return {
     employeeId,
+    requestId,
     payDate,
     kind,
     method,

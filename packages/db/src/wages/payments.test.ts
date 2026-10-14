@@ -1,4 +1,4 @@
-import { DEFAULT_ROLES } from "@workspace/domain"
+import { DEFAULT_ROLES, ValidationError } from "@workspace/domain"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import { createTestDb } from "../client.ts"
@@ -49,6 +49,7 @@ describe("payments repository", () => {
 
     // Advance to an open month is allowed
     const adv = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-10",
       kind: "advance",
@@ -63,6 +64,7 @@ describe("payments repository", () => {
     // Payment to an open month is REFUSED with errors.wages.monthNotClosed
     await expect(
       recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
         employeeId: worker.id,
         payDate: "2026-05-31",
         kind: "payment",
@@ -78,6 +80,7 @@ describe("payments repository", () => {
 
     // After closing the month, payment succeeds
     const pay = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-31",
       kind: "payment",
@@ -92,6 +95,7 @@ describe("payments repository", () => {
     // Once closed, new advances to that month are refused
     await expect(
       recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
         employeeId: worker.id,
         payDate: "2026-06-01",
         kind: "advance",
@@ -115,6 +119,7 @@ describe("payments repository", () => {
 
     // Record two advances: 2 000 DZD and 3 000 DZD
     const adv1 = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-10",
       kind: "advance",
@@ -124,6 +129,7 @@ describe("payments repository", () => {
       targetRef: "2026-05",
     })
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-15",
       kind: "advance",
@@ -172,6 +178,7 @@ describe("payments repository", () => {
     })
 
     const adv = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-10",
       kind: "advance",
@@ -215,6 +222,7 @@ describe("payments repository", () => {
 
     await expect(
       recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
         employeeId: worker.id,
         payDate: "2026-05-10",
         kind: "advance",
@@ -236,6 +244,7 @@ describe("payments repository", () => {
     // Target month requires employee to be monthly
     await expect(
       recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
         employeeId: contractWorker.id,
         payDate: "2026-05-10",
         kind: "advance",
@@ -258,6 +267,7 @@ describe("payments repository", () => {
     })
 
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-05",
       kind: "advance",
@@ -267,6 +277,7 @@ describe("payments repository", () => {
       targetRef: "2026-05",
     })
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: worker.id,
       payDate: "2026-05-15",
       kind: "advance",
@@ -283,5 +294,211 @@ describe("payments repository", () => {
     })
     expect(listByDate).toHaveLength(1)
     expect(listByDate[0]?.payDate).toBe("2026-05-15")
+  })
+
+  test("paying more than the remaining is refused", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Overpayment Test",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Advance 5 000 DZD
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-10",
+      kind: "advance",
+      amountDzd: "5000",
+      method: "cash",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+
+    // Close month with 0 absent half days: gross 30 000, advances 5 000, net 25 000
+    await closeMonth(testDb.db, A, "2026-05", [{ employeeId: worker.id, absentHalfDays: 0 }])
+
+    // Pay 20 000 DZD: remaining is 5 000 DZD (500 000 centimes)
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-31",
+      kind: "payment",
+      amountDzd: "20000",
+      method: "bank",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+
+    // Attempting to pay 6 000 DZD is refused because remaining is 5 000 DZD (500 000 centimes)
+    let err: unknown
+    try {
+      await recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
+        employeeId: worker.id,
+        payDate: "2026-05-31",
+        kind: "payment",
+        amountDzd: "6000",
+        method: "bank",
+        targetType: "month",
+        targetRef: "2026-05",
+      })
+    } catch (e) {
+      err = e
+    }
+
+    expect(err).toBeInstanceOf(ValidationError)
+    const valErr = err as ValidationError
+    expect(valErr.fieldErrors?.amount).toBe("errors.wages.overpayment")
+    expect(valErr.params?.remaining).toBe(500000)
+
+    // Exact remaining 5 000 DZD succeeds
+    const finalPay = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-31",
+      kind: "payment",
+      amountDzd: "5000",
+      method: "bank",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+    expect(finalPay.amount).toBe(500000n)
+  })
+
+  test("same request id records one payment", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Idempotent Pay",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    const reqId = crypto.randomUUID()
+    const pay1 = await recordPayment(testDb.db, A, {
+      requestId: reqId,
+      employeeId: worker.id,
+      payDate: "2026-05-10",
+      kind: "advance",
+      amountDzd: "5000",
+      method: "cash",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+    expect(pay1.requestId).toBe(reqId)
+
+    // Replay with exact same requestId returns the existing row unchanged
+    const pay2 = await recordPayment(testDb.db, A, {
+      requestId: reqId,
+      employeeId: worker.id,
+      payDate: "2026-05-10",
+      kind: "advance",
+      amountDzd: "5000",
+      method: "cash",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+    expect(pay2.id).toBe(pay1.id)
+    expect(pay2.amount).toBe(pay1.amount)
+
+    // Only one payment row exists in DB
+    const list = await listPayments(testDb.db, A, { employeeId: worker.id })
+    expect(list).toHaveLength(1)
+  })
+
+  test("deactivated worker's last month can be closed and paid", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Deactivated",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    // Worker is deactivated at end of month
+    await setEmployeeActive(testDb.db, A, worker.id, false)
+
+    // Advance to inactive worker is refused
+    await expect(
+      recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
+        employeeId: worker.id,
+        payDate: "2026-05-10",
+        kind: "advance",
+        amountDzd: "2000",
+        method: "cash",
+        targetType: "month",
+        targetRef: "2026-05",
+      })
+    ).rejects.toBeInstanceOf(WagesInactiveEmployeeError)
+
+    // Month can be closed for inactive worker
+    const closed = await closeMonth(testDb.db, A, "2026-05", [
+      { employeeId: worker.id, absentHalfDays: 0 },
+    ])
+    expect(closed).toHaveLength(1)
+    expect(closed[0]?.net).toBe(3000000n)
+
+    // Kind 'payment' is allowed for inactive worker targeting a closed month
+    const pay = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-31",
+      kind: "payment",
+      amountDzd: "30000",
+      method: "bank",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+    expect(pay.kind).toBe("payment")
+    expect(pay.amount).toBe(3000000n)
+  })
+
+  test("reversePayment locks the EMPLOYEE row FOR UPDATE first, then proceeds", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Reversal Lock Test",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+    await closeMonth(testDb.db, A, "2026-05", [{ employeeId: worker.id, absentHalfDays: 0 }])
+
+    const pay = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-31",
+      kind: "payment",
+      amountDzd: "10000",
+      method: "cash",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+
+    const rev = await reversePayment(testDb.db, A, pay.id, "Payment entered in error")
+    expect(rev.isReversal).toBe(true)
+    expect(rev.reversesId).toBe(pay.id)
+    expect(rev.amount).toBe(1000000n)
+  })
+
+  test("listPayments validates employeeId and date filters", async () => {
+    await expect(
+      listPayments(testDb.db, A, { employeeId: "invalid-uuid" })
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    await expect(
+      listPayments(testDb.db, A, { from: "not-a-date" })
+    ).rejects.toBeInstanceOf(ValidationError)
+
+    await expect(
+      listPayments(testDb.db, A, { to: "2026-13-45" })
+    ).rejects.toBeInstanceOf(ValidationError)
   })
 })

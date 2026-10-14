@@ -204,6 +204,13 @@
       "when": 1791936168232,
       "tag": "0028_wages_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1791942781377,
+      "tag": "0029_wage_payment_request",
+      "breakpoints": true
     }
   ]
 }

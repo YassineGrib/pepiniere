@@ -1,4 +1,5 @@
 import {
+  isValidIsoDate,
   termsOn,
   type AttendanceStatus,
   ValidationError,
@@ -13,6 +14,7 @@ import { auditSnapshot } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import {
   DATE_ISO_REGEX,
+  UUID_REGEX,
   WagesMonthClosedError,
   WagesNotFoundError,
   WagesNotMonthlyError,
@@ -45,13 +47,12 @@ async function getAttendanceSheetInternal(
 ): Promise<AttendanceSheet> {
   const month = date.slice(0, 7)
 
-  const activeEmps = await tx
+  const allEmps = await tx
     .select()
     .from(employees)
-    .where(eq(employees.active, true))
     .orderBy(asc(sql`lower(${employees.name})`))
 
-  if (activeEmps.length === 0) {
+  if (allEmps.length === 0) {
     return {
       date,
       month,
@@ -60,7 +61,7 @@ async function getAttendanceSheetInternal(
     }
   }
 
-  const empIds = activeEmps.map((e) => e.id)
+  const empIds = allEmps.map((e) => e.id)
   const termRows = await tx
     .select()
     .from(employeePayTerms)
@@ -77,10 +78,22 @@ async function getAttendanceSheetInternal(
     list.push(toTerms(t))
   }
 
-  const monthlyWorkers = activeEmps.filter((emp) => {
+  const attRows = await tx
+    .select()
+    .from(attendance)
+    .where(eq(attendance.date, date))
+
+  const attMap = new Map<string, AttendanceStatus>()
+  for (const a of attRows) {
+    attMap.set(a.employeeId, a.status as AttendanceStatus)
+  }
+
+  const monthlyWorkers = allEmps.filter((emp) => {
     const terms = termsByEmp.get(emp.id) ?? []
     const current = termsOn(terms, date)
-    return current?.payType === "monthly"
+    const hasAttOnDate = attMap.has(emp.id)
+    if (hasAttOnDate) return true
+    return emp.active && current?.payType === "monthly"
   })
 
   if (monthlyWorkers.length === 0) {
@@ -93,16 +106,6 @@ async function getAttendanceSheetInternal(
   }
 
   const monthlyEmpIds = monthlyWorkers.map((w) => w.id)
-
-  const attRows = await tx
-    .select()
-    .from(attendance)
-    .where(and(inArray(attendance.employeeId, monthlyEmpIds), eq(attendance.date, date)))
-
-  const attMap = new Map<string, AttendanceStatus>()
-  for (const a of attRows) {
-    attMap.set(a.employeeId, a.status as AttendanceStatus)
-  }
 
   const closedRows = await tx
     .select({ employeeId: payrollMonths.employeeId, status: payrollMonths.status })
@@ -149,10 +152,11 @@ export async function getAttendanceSheet(
 ): Promise<AttendanceSheet> {
   return runAsTenant(db, ctx, null, async (tx) => {
     checkWagesReadPermission(ctx)
-    if (!DATE_ISO_REGEX.test(date.trim())) {
+    const cleanDate = date.trim()
+    if (!DATE_ISO_REGEX.test(cleanDate) || !isValidIsoDate(cleanDate)) {
       throw new ValidationError({ date: "errors.field.date" })
     }
-    return getAttendanceSheetInternal(tx, ctx, date.trim())
+    return getAttendanceSheetInternal(tx, ctx, cleanDate)
   })
 }
 
@@ -164,7 +168,7 @@ export async function setAttendance(
 ): Promise<AttendanceSheet> {
   return runAsTenant(db, ctx, "wages.record", async (tx) => {
     const cleanDate = date.trim()
-    if (!DATE_ISO_REGEX.test(cleanDate)) {
+    if (!DATE_ISO_REGEX.test(cleanDate) || !isValidIsoDate(cleanDate)) {
       throw new ValidationError({ date: "errors.field.date" })
     }
     const month = cleanDate.slice(0, 7)
@@ -174,12 +178,15 @@ export async function setAttendance(
     }
 
     for (const [idx, r] of rows.entries()) {
+      if (!r.employeeId || typeof r.employeeId !== "string" || !UUID_REGEX.test(r.employeeId.trim())) {
+        throw new ValidationError({ [`rows.${idx}.employeeId`]: "errors.field.reference" })
+      }
       if (!isValidAttendanceStatus(r.status)) {
         throw new ValidationError({ [`rows.${idx}.status`]: "errors.field.choice" })
       }
     }
 
-    const uniqueEmpIds = Array.from(new Set(rows.map((r) => r.employeeId)))
+    const uniqueEmpIds = Array.from(new Set(rows.map((r) => r.employeeId.trim())))
 
     const empRows = await tx
       .select()
@@ -210,7 +217,7 @@ export async function setAttendance(
     for (const emp of empRows) {
       const terms = termsByEmp.get(emp.id) ?? []
       const current = termsOn(terms, cleanDate)
-      if (!emp.active || !current || current.payType !== "monthly") {
+      if (!current || current.payType !== "monthly") {
         throw new WagesNotMonthlyError()
       }
     }
@@ -231,11 +238,12 @@ export async function setAttendance(
     }
 
     for (const row of rows) {
+      const cleanEmpId = row.employeeId.trim()
       await tx
         .insert(attendance)
         .values({
           tenantId: ctx.tenantId,
-          employeeId: row.employeeId,
+          employeeId: cleanEmpId,
           date: cleanDate,
           status: row.status as AttendanceStatus,
           createdBy: ctx.userId,

@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, type AttendanceStatus } from "@workspace/domain"
+import { can, todayInAlgeria, type AttendanceStatus } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -32,7 +32,7 @@ export function AttendanceSheet({
 }) {
   const { t } = useI18n()
   const canRecord = can(permissions, "wages.record")
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [date, setDate] = useState(today)
   const [rows, setRows] = useState<AttendanceSheetItemDto[]>([])
@@ -80,6 +80,9 @@ export function AttendanceSheet({
   }
 
   const handleSave = async () => {
+    const openRows = rows.filter((r) => !r.monthClosed)
+    if (openRows.length === 0) return
+
     setSaving(true)
     setSaveSuccess(false)
     setSaveError(null)
@@ -88,7 +91,7 @@ export function AttendanceSheet({
       setAttendanceFn({
         data: {
           date,
-          rows: rows.map((r) => ({
+          rows: openRows.map((r) => ({
             employeeId: r.employeeId,
             status: r.status,
           })),
@@ -136,7 +139,6 @@ export function AttendanceSheet({
     )
   }
 
-  const anyClosed = rows.some((r) => r.monthClosed)
   const allClosed = rows.length > 0 && rows.every((r) => r.monthClosed)
 
   return (
@@ -176,7 +178,7 @@ export function AttendanceSheet({
         </div>
       </div>
 
-      {anyClosed && (
+      {allClosed && (
         <div
           role="note"
           className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-400"

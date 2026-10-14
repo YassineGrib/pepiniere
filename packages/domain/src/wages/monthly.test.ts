@@ -2,10 +2,13 @@ import { describe, expect, test } from "vitest"
 
 import {
   absentHalfDaysFrom,
+  currentMonthInAlgeria,
   divisorFor,
   monthBounds,
   monthlySalary,
+  preHireAbsentHalfDays,
   settlement,
+  todayInAlgeria,
 } from "./monthly.ts"
 
 describe("monthly wages", () => {
@@ -81,5 +84,45 @@ describe("monthly wages", () => {
     expect(settlement(2_000_000n, 2_500_000n)).toBe(-500_000n)
     expect(settlement(2_000_000n, 2_000_000n)).toBe(0n)
     expect(settlement(2_000_000n, 1_000_000n)).toBe(1_000_000n)
+  })
+
+  test("preHireAbsentHalfDays computes absences for mid-month hires", () => {
+    // Hired on the 15th of October 2026: days 1..14 = 14 days absent = 28 half-days
+    expect(preHireAbsentHalfDays("2026-10-15", "2026-10")).toBe(28)
+
+    // Hired on the 1st of the month: 0 days absent
+    expect(preHireAbsentHalfDays("2026-10-01", "2026-10")).toBe(0)
+
+    // Hired in a previous month (e.g. 2026-09-15): 0 days absent for October
+    expect(preHireAbsentHalfDays("2026-09-15", "2026-10")).toBe(0)
+
+    // Hired in a future month (e.g. 2026-11-01): 0 days absent for October
+    expect(preHireAbsentHalfDays("2026-11-01", "2026-10")).toBe(0)
+
+    // Null or undefined effectiveFrom: 0 days absent
+    expect(preHireAbsentHalfDays(null, "2026-10")).toBe(0)
+    expect(preHireAbsentHalfDays(undefined, "2026-10")).toBe(0)
+  })
+
+  test("todayInAlgeria and currentMonthInAlgeria work correctly around midnight UTC", () => {
+    // 23:30 UTC on 2026-10-14 is 00:30 UTC+1 on 2026-10-15 in Algeria
+    const beforeMidnightUtc = new Date("2026-10-14T23:30:00.000Z")
+    expect(todayInAlgeria(beforeMidnightUtc)).toBe("2026-10-15")
+    expect(currentMonthInAlgeria(beforeMidnightUtc)).toBe("2026-10")
+
+    // 00:30 UTC on 2026-10-15 is 01:30 UTC+1 on 2026-10-15 in Algeria
+    const afterMidnightUtc = new Date("2026-10-15T00:30:00.000Z")
+    expect(todayInAlgeria(afterMidnightUtc)).toBe("2026-10-15")
+    expect(currentMonthInAlgeria(afterMidnightUtc)).toBe("2026-10")
+
+    // Month rollover at midnight UTC: 23:45 UTC on 2026-10-31 is 00:45 on 2026-11-01 in Algeria
+    const monthRolloverUtc = new Date("2026-10-31T23:45:00.000Z")
+    expect(todayInAlgeria(monthRolloverUtc)).toBe("2026-11-01")
+    expect(currentMonthInAlgeria(monthRolloverUtc)).toBe("2026-11")
+
+    // Year rollover at midnight UTC: 23:59 UTC on 2026-12-31 is 00:59 on 2027-01-01 in Algeria
+    const yearRolloverUtc = new Date("2026-12-31T23:59:00.000Z")
+    expect(todayInAlgeria(yearRolloverUtc)).toBe("2027-01-01")
+    expect(currentMonthInAlgeria(yearRolloverUtc)).toBe("2027-01")
   })
 })

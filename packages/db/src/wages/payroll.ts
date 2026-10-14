@@ -3,6 +3,7 @@ import {
   divisorFor,
   monthBounds,
   monthlySalary,
+  preHireAbsentHalfDays,
   settlement,
   termsOn,
   ValidationError,
@@ -78,35 +79,16 @@ export async function previewMonth(
     const divisorPolicy = policies["wages.daily_rate_divisor"]
     const divisor = divisorFor(divisorPolicy, cleanMonth)
 
-    const activeEmps = await tx
+    const activeCandidateEmps = await tx
       .select()
       .from(employees)
-      .where(eq(employees.active, true))
       .orderBy(asc(sql`lower(${employees.name})`))
 
-    const closedRows = await tx
-      .select()
-      .from(payrollMonths)
-      .where(eq(payrollMonths.month, cleanMonth))
-
-    const closedByEmpId = new Map(closedRows.map((r) => [r.employeeId, r]))
-
-    const closedEmpIds = closedRows.map((r) => r.employeeId)
-    const missingEmpIds = closedEmpIds.filter((id) => !activeEmps.some((e) => e.id === id))
-    const extraEmps =
-      missingEmpIds.length > 0
-        ? await tx
-            .select()
-            .from(employees)
-            .where(inArray(employees.id, missingEmpIds))
-        : []
-
-    const allCandidateEmps = [...activeEmps, ...extraEmps]
-    if (allCandidateEmps.length === 0) {
+    if (activeCandidateEmps.length === 0) {
       return []
     }
 
-    const allCandidateIds = allCandidateEmps.map((e) => e.id)
+    const allCandidateIds = activeCandidateEmps.map((e) => e.id)
     const termRows = await tx
       .select()
       .from(employeePayTerms)
@@ -123,25 +105,19 @@ export async function previewMonth(
       list.push(toTerms(t))
     }
 
-    const monthlyWorkers = allCandidateEmps.filter((emp) => {
-      if (closedByEmpId.has(emp.id)) return true
-      const terms = termsByEmp.get(emp.id) ?? []
-      const current = termsOn(terms, to)
-      return current?.payType === "monthly"
-    })
+    const closedRows = await tx
+      .select()
+      .from(payrollMonths)
+      .where(eq(payrollMonths.month, cleanMonth))
 
-    if (monthlyWorkers.length === 0) {
-      return []
-    }
-
-    const targetEmpIds = monthlyWorkers.map((w) => w.id)
+    const closedByEmpId = new Map(closedRows.map((r) => [r.employeeId, r]))
 
     const attRows = await tx
       .select({ employeeId: attendance.employeeId, status: attendance.status })
       .from(attendance)
       .where(
         and(
-          inArray(attendance.employeeId, targetEmpIds),
+          inArray(attendance.employeeId, allCandidateIds),
           gte(attendance.date, from),
           lte(attendance.date, to)
         )
@@ -162,7 +138,7 @@ export async function previewMonth(
       .from(wagePayments)
       .where(
         and(
-          inArray(wagePayments.employeeId, targetEmpIds),
+          inArray(wagePayments.employeeId, allCandidateIds),
           eq(wagePayments.targetType, "month"),
           eq(wagePayments.targetRef, cleanMonth)
         )
@@ -183,6 +159,20 @@ export async function previewMonth(
         const cur = activePaymentsByEmp.get(p.employeeId) ?? 0n
         activePaymentsByEmp.set(p.employeeId, cur + p.amount)
       }
+    }
+
+    const monthlyWorkers = activeCandidateEmps.filter((emp) => {
+      if (closedByEmpId.has(emp.id)) return true
+      const terms = termsByEmp.get(emp.id) ?? []
+      const current = termsOn(terms, to)
+      const isMonthlyOnLastDay = current?.payType === "monthly"
+      const hasAttendance = (attByEmp.get(emp.id)?.length ?? 0) > 0
+      const hasAdvances = (activeAdvancesByEmp.get(emp.id) ?? 0n) > 0n
+      return isMonthlyOnLastDay || hasAttendance || hasAdvances
+    })
+
+    if (monthlyWorkers.length === 0) {
+      return []
     }
 
     const results: PayrollMonthPreviewItem[] = []
@@ -211,7 +201,13 @@ export async function previewMonth(
         })
       } else {
         const empAtt = attByEmp.get(emp.id) ?? []
-        const absentHalfDays = absentHalfDaysFrom(empAtt)
+        const sheetAbsentHalfDays = absentHalfDaysFrom(empAtt)
+        const monthlyTerms = empTerms
+          .filter((t) => t.payType === "monthly")
+          .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+        const firstMonthlyEffective = monthlyTerms[0]?.effectiveFrom
+        const preHire = preHireAbsentHalfDays(firstMonthlyEffective, cleanMonth)
+        const absentHalfDays = sheetAbsentHalfDays + preHire
         const salaryCentimes = termOnLastDay?.monthlySalaryCentimes ?? 0n
         const gross = monthlySalary(salaryCentimes, absentHalfDays, divisor)
         const advances = activeAdvancesByEmp.get(emp.id) ?? 0n
@@ -239,11 +235,16 @@ export async function previewMonth(
   })
 }
 
+export type CloseMonthRowInput = {
+  employeeId: string
+  absentHalfDays: number | null
+}
+
 export async function closeMonth(
   db: Db,
   ctx: TenantContext,
   month: string,
-  rows: ReadonlyArray<{ employeeId: string; absentHalfDays: number }>
+  rows: ReadonlyArray<CloseMonthRowInput>
 ): Promise<PayrollMonthClosedItem[]> {
   return runAsTenant(db, ctx, "wages.record", async (tx) => {
     const cleanMonth = month.trim()
@@ -255,19 +256,27 @@ export async function closeMonth(
       return []
     }
 
-    const { to } = monthBounds(cleanMonth)
+    const { from, to } = monthBounds(cleanMonth)
+    const daysInMonth = Number(to.split("-")[2])
+    const maxHalfDays = 2 * daysInMonth
 
     for (const [idx, r] of rows.entries()) {
-      if (
-        typeof r.absentHalfDays !== "number" ||
-        !Number.isInteger(r.absentHalfDays) ||
-        r.absentHalfDays < 0
-      ) {
-        throw new ValidationError({ [`rows.${idx}.absentHalfDays`]: "errors.field.range" })
+      if (!r.employeeId || typeof r.employeeId !== "string" || !UUID_REGEX.test(r.employeeId.trim())) {
+        throw new ValidationError({ [`rows.${idx}.employeeId`]: "errors.field.reference" })
+      }
+      if (r.absentHalfDays !== null) {
+        if (
+          typeof r.absentHalfDays !== "number" ||
+          !Number.isInteger(r.absentHalfDays) ||
+          r.absentHalfDays < 0 ||
+          r.absentHalfDays > maxHalfDays
+        ) {
+          throw new ValidationError({ [`rows.${idx}.absentHalfDays`]: "errors.field.range" })
+        }
       }
     }
 
-    const uniqueEmpIds = Array.from(new Set(rows.map((r) => r.employeeId)))
+    const uniqueEmpIds = Array.from(new Set(rows.map((r) => r.employeeId.trim())))
     if (uniqueEmpIds.length !== rows.length) {
       throw new ValidationError({ employeeId: "errors.field.duplicate" })
     }
@@ -315,16 +324,6 @@ export async function closeMonth(
       list.push(toTerms(t))
     }
 
-    const empMap = new Map(empRows.map((e) => [e.id, e]))
-    for (const empId of uniqueEmpIds) {
-      const emp = empMap.get(empId)
-      const terms = termsByEmp.get(empId) ?? []
-      const current = termsOn(terms, to)
-      if (!emp || !emp.active || !current || current.payType !== "monthly") {
-        throw new WagesNotMonthlyError()
-      }
-    }
-
     const rawPayments = await tx
       .select()
       .from(wagePayments)
@@ -348,6 +347,42 @@ export async function closeMonth(
       advancesByEmp.set(a.employeeId, cur + a.amount)
     }
 
+    const attRows = await tx
+      .select({ employeeId: attendance.employeeId, status: attendance.status })
+      .from(attendance)
+      .where(
+        and(
+          inArray(attendance.employeeId, uniqueEmpIds),
+          gte(attendance.date, from),
+          lte(attendance.date, to)
+        )
+      )
+
+    const attByEmp = new Map<string, typeof attRows>()
+    for (const a of attRows) {
+      let list = attByEmp.get(a.employeeId)
+      if (!list) {
+        list = []
+        attByEmp.set(a.employeeId, list)
+      }
+      list.push(a)
+    }
+
+    const empMap = new Map(empRows.map((e) => [e.id, e]))
+    for (const empId of uniqueEmpIds) {
+      const emp = empMap.get(empId)
+      const terms = termsByEmp.get(empId) ?? []
+      const current = termsOn(terms, to)
+      const isMonthlyOnLastDay = current?.payType === "monthly"
+      const hasAdvances = (advancesByEmp.get(empId) ?? 0n) > 0n
+      const hasAttendance = (attByEmp.get(empId)?.length ?? 0) > 0
+      const hasPayroll = existingPayrollMonths.some((p) => p.employeeId === empId)
+
+      if (!emp || (!isMonthlyOnLastDay && !hasAdvances && !hasAttendance && !hasPayroll)) {
+        throw new WagesNotMonthlyError()
+      }
+    }
+
     const policies = await readPolicies(tx)
     const divisorPolicy = policies["wages.daily_rate_divisor"]
     const divisor = divisorFor(divisorPolicy, cleanMonth)
@@ -357,20 +392,36 @@ export async function closeMonth(
     const closedResults: PayrollMonthClosedItem[] = []
 
     for (const r of rows) {
-      const terms = termsByEmp.get(r.employeeId) ?? []
+      const cleanEmpId = r.employeeId.trim()
+      const terms = termsByEmp.get(cleanEmpId) ?? []
       const termOnLastDay = termsOn(terms, to)
       const salaryCentimes = termOnLastDay?.monthlySalaryCentimes ?? 0n
-      const gross = monthlySalary(salaryCentimes, r.absentHalfDays, divisor)
-      const advances = advancesByEmp.get(r.employeeId) ?? 0n
+
+      let absentHalfDays: number
+      if (r.absentHalfDays === null) {
+        const empAtt = attByEmp.get(cleanEmpId) ?? []
+        const sheetAbsent = absentHalfDaysFrom(empAtt)
+        const monthlyTerms = terms
+          .filter((t) => t.payType === "monthly")
+          .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+        const firstMonthlyEffective = monthlyTerms[0]?.effectiveFrom
+        const preHire = preHireAbsentHalfDays(firstMonthlyEffective, cleanMonth)
+        absentHalfDays = sheetAbsent + preHire
+      } else {
+        absentHalfDays = r.absentHalfDays
+      }
+
+      const gross = monthlySalary(salaryCentimes, absentHalfDays, divisor)
+      const advances = advancesByEmp.get(cleanEmpId) ?? 0n
       const net = settlement(gross, advances)
 
       const [saved] = await tx
         .insert(payrollMonths)
         .values({
           tenantId: ctx.tenantId,
-          employeeId: r.employeeId,
+          employeeId: cleanEmpId,
           month: cleanMonth,
-          absentHalfDays: r.absentHalfDays,
+          absentHalfDays,
           monthlySalary: salaryCentimes,
           gross,
           advances,
@@ -382,7 +433,7 @@ export async function closeMonth(
         .onConflictDoUpdate({
           target: [payrollMonths.employeeId, payrollMonths.month],
           set: {
-            absentHalfDays: r.absentHalfDays,
+            absentHalfDays,
             monthlySalary: salaryCentimes,
             gross,
             advances,

@@ -1,19 +1,22 @@
 import {
   ConflictError,
   absentHalfDaysFrom,
+  currentMonthInAlgeria,
   divisorFor,
   monthBounds,
   monthlySalary,
   normalizeEmployee,
   normalizeTerms,
+  preHireAbsentHalfDays,
   settlement,
   termsOn,
+  todayInAlgeria,
   type PayType,
   type PaymentKind,
   type PaymentMethod,
   type PaymentTarget,
 } from "@workspace/domain"
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm"
 
 import { writeAudit } from "../audit.ts"
 import type { Db, Tx } from "../client.ts"
@@ -73,6 +76,7 @@ export type EmployeeMonthSummary = {
 export type EmployeePaymentSummary = {
   id: string
   employeeId: string
+  requestId: string | null
   payDate: string
   kind: PaymentKind
   amount: bigint | null
@@ -101,8 +105,10 @@ export type EmployeeDetail = {
 
 function getLast12Months(refDate: Date = new Date()): string[] {
   const result: string[] = []
-  let year = refDate.getUTCFullYear()
-  let month = refDate.getUTCMonth() + 1
+  const curMonth = currentMonthInAlgeria(refDate)
+  const [yearStr, monthStr] = curMonth.split("-")
+  let year = Number(yearStr)
+  let month = Number(monthStr)
   for (let i = 0; i < 12; i++) {
     result.push(`${year}-${String(month).padStart(2, "0")}`)
     month--
@@ -155,6 +161,7 @@ async function getEmployeeDetailInternal(
   const payments: EmployeePaymentSummary[] = rawPayments.map((p) => ({
     id: p.id,
     employeeId: p.employeeId,
+    requestId: p.requestId,
     payDate: p.payDate,
     kind: p.kind as PaymentKind,
     amount: moneyVisible ? p.amount : null,
@@ -235,11 +242,16 @@ async function getEmployeeDetailInternal(
           .where(
             and(
               eq(attendance.employeeId, emp.id),
-              sql`${attendance.date} >= ${from}`,
-              sql`${attendance.date} <= ${to}`
+              gte(attendance.date, from),
+              lte(attendance.date, to)
             )
           )
-        const absentHalfDays = absentHalfDaysFrom(attRows)
+        const sheetAbsentHalfDays = absentHalfDaysFrom(attRows)
+        const monthlyTerms = domainTerms
+          .filter((t) => t.payType === "monthly")
+          .sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))
+        const firstMonthlyEffective = monthlyTerms[0]?.effectiveFrom
+        const absentHalfDays = sheetAbsentHalfDays + preHireAbsentHalfDays(firstMonthlyEffective, month)
         const salaryCentimes = termOnLastDay.monthlySalaryCentimes ?? 0n
         const divisor = divisorFor(divisorPolicy, month)
         const gross = monthlySalary(salaryCentimes, absentHalfDays, divisor)
@@ -293,7 +305,7 @@ export async function listEmployees(
   return runAsTenant(db, ctx, null, async (tx) => {
     checkWagesReadPermission(ctx)
     const moneyVisible = canViewWagesMoney(ctx)
-    const onDate = filter?.onDate ?? new Date().toISOString().slice(0, 10)
+    const onDate = filter?.onDate ?? todayInAlgeria()
 
     const conditions = []
     if (filter?.active !== undefined) {
@@ -596,6 +608,87 @@ export async function addPayTerms(
 
     if (existing) {
       throw new WagesTermsOverlapError()
+    }
+
+    const effectiveMonth = termsData.effectiveFrom.slice(0, 7)
+    const [closedMonth] = await tx
+      .select({ id: payrollMonths.id })
+      .from(payrollMonths)
+      .where(
+        and(
+          eq(payrollMonths.employeeId, empRow.id),
+          eq(payrollMonths.month, effectiveMonth),
+          eq(payrollMonths.status, "closed")
+        )
+      )
+      .limit(1)
+
+    if (closedMonth) {
+      throw new ConflictError("errors.wages.termsLocked")
+    }
+
+    if (termsData.payType !== "monthly") {
+      const termRows = await tx
+        .select()
+        .from(employeePayTerms)
+        .where(eq(employeePayTerms.employeeId, empRow.id))
+        .orderBy(asc(employeePayTerms.effectiveFrom))
+
+      const domainTerms = termRows.map(toTerms)
+      const { from, to } = monthBounds(effectiveMonth)
+      const onEffective = termsOn(domainTerms, termsData.effectiveFrom)
+      const onLastDay = termsOn(domainTerms, to)
+      const wasMonthly = onEffective?.payType === "monthly" || onLastDay?.payType === "monthly"
+
+      if (wasMonthly) {
+        const [payrollRow] = await tx
+          .select({ id: payrollMonths.id })
+          .from(payrollMonths)
+          .where(
+            and(
+              eq(payrollMonths.employeeId, empRow.id),
+              eq(payrollMonths.month, effectiveMonth)
+            )
+          )
+          .limit(1)
+
+        if (payrollRow) {
+          throw new ConflictError("errors.wages.termsLocked")
+        }
+
+        const [attRow] = await tx
+          .select({ id: attendance.id })
+          .from(attendance)
+          .where(
+            and(
+              eq(attendance.employeeId, empRow.id),
+              gte(attendance.date, from),
+              lte(attendance.date, to)
+            )
+          )
+          .limit(1)
+
+        if (attRow) {
+          throw new ConflictError("errors.wages.termsLocked")
+        }
+
+        const [advRow] = await tx
+          .select({ id: wagePayments.id })
+          .from(wagePayments)
+          .where(
+            and(
+              eq(wagePayments.employeeId, empRow.id),
+              eq(wagePayments.kind, "advance"),
+              eq(wagePayments.targetType, "month"),
+              eq(wagePayments.targetRef, effectiveMonth)
+            )
+          )
+          .limit(1)
+
+        if (advRow) {
+          throw new ConflictError("errors.wages.termsLocked")
+        }
+      }
     }
 
     let termRow: typeof employeePayTerms.$inferSelect | undefined

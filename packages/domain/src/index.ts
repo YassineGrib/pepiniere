@@ -3,6 +3,7 @@ export * from "./money.ts"
 export * from "./policies.ts"
 export * from "./permissions.ts"
 export * from "./errors.ts"
+export * from "./dates.ts"
 export * from "./sachet-types.ts"
 export * from "./catalogs/index.ts"
 export * from "./recipes.ts"
@@ -12,4 +13,5 @@ export * from "./stock/index.ts"
 export * from "./purchasing/index.ts"
 export * from "./production/index.ts"
 export * from "./wages/index.ts"
+
 

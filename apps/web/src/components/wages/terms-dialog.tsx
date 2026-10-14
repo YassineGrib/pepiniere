@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { PAY_TYPES, type PayType } from "@workspace/domain"
+import { PAY_TYPES, todayInAlgeria, type PayType } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -41,7 +41,7 @@ export function TermsDialog({
   onSuccess: (newTerm: PayTermRowDto) => void
 }) {
   const { t } = useI18n()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [payType, setPayType] = useState<PayType | "">("")
   const [monthlySalary, setMonthlySalary] = useState("")
@@ -172,7 +172,7 @@ export function TermsDialog({
                     fieldErrors: { ...prev.fieldErrors, monthlySalaryDzd: "", monthlySalary: "" },
                   }))
                 }}
-                placeholder="Ex: 35 000"
+                placeholder={t("wages.termsDialog.salaryPlaceholder")}
               />
               {errorState.fieldErrors.monthlySalaryDzd && (
                 <p className="text-xs text-destructive">

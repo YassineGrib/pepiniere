@@ -35,7 +35,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, PAY_TYPES, type PayType, type PaymentKind } from "@workspace/domain"
+import { can, PAY_TYPES, todayInAlgeria, type PayType, type PaymentKind } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -75,7 +75,7 @@ export function WorkerEditor({
   const navigate = useNavigate()
   const isNew = workerId === "new"
   const canRecord = can(permissions, "wages.record")
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [detail, setDetail] = useState<EmployeeDetailDto | null>(null)
   const [loading, setLoading] = useState(!isNew)
@@ -439,7 +439,7 @@ export function WorkerEditor({
                           fieldErrors: { ...prev.fieldErrors, monthlySalaryDzd: "", monthlySalary: "" },
                         }))
                       }}
-                      placeholder="Ex: 35 000"
+                      placeholder={t("wages.termsDialog.salaryPlaceholder")}
                     />
                     {errorState.fieldErrors.monthlySalaryDzd && (
                       <p className="text-xs text-destructive">
@@ -722,6 +722,17 @@ export function WorkerEditor({
                     {detail.payments.map((p) => {
                       const isCancelled = p.isReversed
                       const isReversal = Boolean(p.reversesId)
+                      const rawCentimes = (() => {
+                        if (p.amount === null || p.amount === undefined) {
+                          return null
+                        }
+                        try {
+                          const b = BigInt(p.amount)
+                          return isReversal && b > 0n ? -b : b
+                        } catch {
+                          return p.amount
+                        }
+                      })()
                       return (
                         <TableRow
                           key={p.id}
@@ -740,7 +751,7 @@ export function WorkerEditor({
                               isCancelled ? "line-through text-muted-foreground" : "font-medium"
                             }`}
                           >
-                            {formatStockPrice(p.amount, locale)}
+                            {rawCentimes !== null ? formatStockPrice(rawCentimes, locale) : "—"}
                           </TableCell>
                           <TableCell>
                             {t(`wages.paymentMethods.${p.method}` as MessageKey)}
@@ -754,15 +765,15 @@ export function WorkerEditor({
                           <TableCell>
                             {isCancelled ? (
                               <Badge variant="destructive">
-                                {t("wages.workerDetail.reversedBadge")}
+                                {t("wages.payments.statuses.reversed")}
                               </Badge>
                             ) : isReversal ? (
                               <Badge variant="outline">
-                                {t("wages.workerDetail.reversalBadge")}
+                                {t("wages.payments.statuses.reversal")}
                               </Badge>
                             ) : (
                               <Badge variant="secondary" className="bg-emerald-500/10 text-emerald-600">
-                                {t("wages.workers.active")}
+                                {t("wages.payments.statuses.valid")}
                               </Badge>
                             )}
                           </TableCell>

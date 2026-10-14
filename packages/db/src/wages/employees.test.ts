@@ -1,9 +1,10 @@
-import { DEFAULT_ROLES } from "@workspace/domain"
+import { ConflictError, DEFAULT_ROLES } from "@workspace/domain"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import { createTestDb } from "../client.ts"
 import { tenants } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
+import { setAttendance } from "./attendance.ts"
 import {
   addPayTerms,
   createEmployee,
@@ -175,6 +176,7 @@ describe("employees repository", () => {
     await closeMonth(testDb.db, A, "2026-05", [{ employeeId: emp.id, absentHalfDays: 0 }])
 
     await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       employeeId: emp.id,
       payDate: "2026-06-01",
       kind: "payment",
@@ -219,5 +221,86 @@ describe("employees repository", () => {
         terms: { payType: "contract", effectiveFrom: "2026-01-01" },
       })
     ).rejects.toBeInstanceOf(PermissionDeniedError)
+  })
+
+  test("addPayTerms refuses new terms whose pay type is not monthly when month has activity", async () => {
+    // Case 1: worker with an advance
+    const worker1 = await createEmployee(testDb.db, A, {
+      name: "Worker Terms Advance Locked",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker1.id,
+      payDate: "2026-05-10",
+      kind: "advance",
+      amountDzd: "5000",
+      method: "cash",
+      targetType: "month",
+      targetRef: "2026-05",
+    })
+
+    // Changing to contract in May 2026 is refused
+    await expect(
+      addPayTerms(testDb.db, A, worker1.id, {
+        payType: "contract",
+        effectiveFrom: "2026-05-15",
+      })
+    ).rejects.toBeInstanceOf(ConflictError)
+
+    // Case 2: worker with attendance
+    const worker2 = await createEmployee(testDb.db, A, {
+      name: "Worker Terms Attendance Locked",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+    await setAttendance(testDb.db, A, "2026-05-08", [
+      { employeeId: worker2.id, status: "present" },
+    ])
+
+    // Changing to contract in May 2026 is refused
+    await expect(
+      addPayTerms(testDb.db, A, worker2.id, {
+        payType: "contract",
+        effectiveFrom: "2026-05-15",
+      })
+    ).rejects.toBeInstanceOf(ConflictError)
+  })
+
+  test("addPayTerms refuses terms whose effective_from falls inside a closed month", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Worker Closed Month Terms",
+      terms: {
+        payType: "monthly",
+        monthlySalaryDzd: "30000",
+        effectiveFrom: "2026-05-01",
+      },
+    })
+
+    await closeMonth(testDb.db, A, "2026-05", [{ employeeId: worker.id, absentHalfDays: 0 }])
+
+    // Adding any terms (even monthly) inside the closed month is refused
+    await expect(
+      addPayTerms(testDb.db, A, worker.id, {
+        payType: "monthly",
+        monthlySalaryDzd: "35000",
+        effectiveFrom: "2026-05-20",
+      })
+    ).rejects.toBeInstanceOf(ConflictError)
+
+    // Adding terms in next (open) month succeeds
+    const updated = await addPayTerms(testDb.db, A, worker.id, {
+      payType: "monthly",
+      monthlySalaryDzd: "35000",
+      effectiveFrom: "2026-06-01",
+    })
+    expect(updated.monthlySalary).toBe(3500000n)
   })
 })
