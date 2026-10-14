@@ -1197,7 +1197,7 @@ export const laborEntries = pgTable(
     ),
     check(
       "labor_entries_source_type_check",
-      sql`${t.sourceType} in ('run', 'operation', 'manual')`
+      sql`${t.sourceType} in ('run', 'operation', 'manual', 'care')`
     ),
     check(
       "labor_entries_status_check",
@@ -1212,3 +1212,99 @@ export const laborEntries = pgTable(
     ),
   ]
 )
+
+/*
+ * Care tables (spec §5, §6, Phase 4a).
+ * Care records, care schedules (tasks generated from care programs), and affected batch shares.
+ */
+
+export const careRecords = pgTable(
+  "care_records",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    recordDate: date("record_date").notNull(),
+    type: text("type").notNull(),
+    waterLitres: stockQty("water_litres"),
+    movementGroupId: uuid("movement_group_id"),
+    status: text("status").notNull().default("posted"),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    idempotencyKey: text("idempotency_key"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("care_records_idempotency").on(t.tenantId, t.idempotencyKey),
+    check(
+      "care_records_type_check",
+      sql`${t.type} in ('irrigation', 'fertilization', 'treatment', 'weeding', 'root_pruning')`
+    ),
+    check(
+      "care_records_status_check",
+      sql`${t.status} in ('posted', 'cancelled')`
+    ),
+    check(
+      "care_records_water_litres_check",
+      sql`${t.waterLitres} is null or ${t.waterLitres} >= 0`
+    ),
+  ]
+)
+
+export const careSchedules = pgTable(
+  "care_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    programId: uuid("program_id")
+      .notNull()
+      .references(() => carePrograms.id),
+    stepId: uuid("step_id")
+      .notNull()
+      .references(() => careProgramSteps.id),
+    type: text("type").notNull(),
+    dueDate: date("due_date").notNull(),
+    status: text("status").notNull().default("due"),
+    postponedTo: date("postponed_to"),
+    skipReason: text("skip_reason"),
+    careRecordId: uuid("care_record_id").references(() => careRecords.id),
+    resowing: boolean("resowing").notNull().default(false),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("care_schedules_key").on(t.tenantId, t.batchId, t.stepId, t.dueDate),
+    index("care_schedules_tenant_status_due_date").on(t.tenantId, t.status, t.dueDate),
+    check(
+      "care_schedules_type_check",
+      sql`${t.type} in ('irrigation', 'fertilization', 'treatment', 'weeding', 'root_pruning')`
+    ),
+    check(
+      "care_schedules_status_check",
+      sql`${t.status} in ('due', 'done', 'skipped', 'postponed', 'cancelled')`
+    ),
+  ]
+)
+
+export const careRecordBatches = pgTable(
+  "care_record_batches",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    careRecordId: uuid("care_record_id")
+      .notNull()
+      .references(() => careRecords.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    sachets: integer("sachets").notNull(),
+    shareMicro: bigint("share_micro", { mode: "bigint" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("care_record_batches_key").on(t.careRecordId, t.batchId),
+  ]
+)
+
