@@ -219,6 +219,11 @@ export const fr = {
           help: "Le travail saisi n’entre dans les salaires qu’après validation.",
           options: { true: "Oui", false: "Non" },
         },
+        daily_rate_divisor: {
+          label: "Calcul du salaire journalier",
+          help: "Diviseur utilisé pour déduire les jours d’absence du salaire mensuel.",
+          options: { fixed_30: "Salaire mensuel ÷ 30", calendar_days: "Salaire mensuel ÷ jours du mois" },
+        },
       },
       quality: {
         count_method: {
@@ -687,6 +692,15 @@ export const fr = {
       numberTaken: "Ce numéro de lot ou de cycle est déjà utilisé.",
       fillingInUse: "Ce remplissage est déjà utilisé par des semis — annulez d’abord les semis",
       lastSowing: "Impossible d’annuler le dernier semis d’un lot en élevage",
+    },
+    wages: {
+      notFound: "Ouvrier, bulletin ou paiement introuvable.",
+      notMonthly: "Cet ouvrier n'est pas rémunéré au salaire mensuel.",
+      monthClosed: "Le mois est clôturé et ne peut plus être modifié.",
+      monthNotClosed: "Le mois n'est pas encore clôturé.",
+      alreadyReversed: "Ce paiement a déjà été contrepassé.",
+      inactiveEmployee: "Cet ouvrier est inactif.",
+      termsOverlap: "Les conditions salariales se chevauchent avec une date effective existante.",
     },
     policy: {
       invalid: "Valeur invalide pour cette politique.",

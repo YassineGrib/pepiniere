@@ -11,3 +11,5 @@ export * from "./questionnaire/index.ts"
 export * from "./stock/index.ts"
 export * from "./purchasing/index.ts"
 export * from "./production/index.ts"
+export * from "./wages/index.ts"
+

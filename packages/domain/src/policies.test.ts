@@ -13,6 +13,7 @@ describe("policies", () => {
       "production.base_unit_of_output": "healthy_seedling",
       "wages.pay_period": "weekly",
       "wages.require_supervisor_approval": true,
+      "wages.daily_rate_divisor": "fixed_30",
       "quality.count_method": { method: "full" },
       "sales.reserve_on": "confirmation",
       "sales.returns_go_to": "quality_review",
@@ -21,7 +22,7 @@ describe("policies", () => {
       "locale.default_language": "ar",
       "display.weight_unit": "ton",
     })
-    expect(Object.keys(POLICY_DEFINITIONS)).toHaveLength(15)
+    expect(Object.keys(POLICY_DEFINITIONS)).toHaveLength(16)
   })
 
   test("stored valid value overrides the default", () => {
@@ -59,6 +60,12 @@ describe("policies", () => {
   test("boolean policies reject non-booleans", () => {
     expect(validatePolicyValue("wages.require_supervisor_approval", "yes")).toBe(false)
     expect(validatePolicyValue("wages.require_supervisor_approval", false)).toBe(true)
+  })
+
+  test("wages daily rate divisor accepts fixed_30 or calendar_days", () => {
+    expect(validatePolicyValue("wages.daily_rate_divisor", "fixed_30")).toBe(true)
+    expect(validatePolicyValue("wages.daily_rate_divisor", "calendar_days")).toBe(true)
+    expect(validatePolicyValue("wages.daily_rate_divisor", "other")).toBe(false)
   })
 })
 
