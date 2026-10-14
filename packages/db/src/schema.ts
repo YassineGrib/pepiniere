@@ -960,5 +960,148 @@ export const batchOperations = pgTable(
   ]
 )
 
+/*
+ * Wages & labor tables (spec §9, phase 3b-1).
+ * Workers catalog, pay terms history, daily attendance, payroll month closing, and wage payments.
+ */
 
+export const employees = pgTable(
+  "employees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    notes: text("notes"),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("employees_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`),
+  ]
+)
 
+export const employeePayTerms = pgTable(
+  "employee_pay_terms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    payType: text("pay_type").notNull(),
+    monthlySalary: money("monthly_salary"),
+    effectiveFrom: date("effective_from").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("employee_pay_terms_key").on(t.employeeId, t.effectiveFrom),
+    check(
+      "employee_pay_terms_type_check",
+      sql`${t.payType} in ('monthly', 'contract', 'piece')`
+    ),
+    check(
+      "employee_pay_terms_salary_check",
+      sql`${t.payType} <> 'monthly' or (${t.monthlySalary} is not null and ${t.monthlySalary} > 0)`
+    ),
+  ]
+)
+
+export const attendance = pgTable(
+  "attendance",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    date: date("date").notNull(),
+    status: text("status").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("attendance_key").on(t.employeeId, t.date),
+    check(
+      "attendance_status_check",
+      sql`${t.status} in ('present', 'absent', 'half_absent')`
+    ),
+  ]
+)
+
+export const payrollMonths = pgTable(
+  "payroll_months",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    month: text("month").notNull(),
+    absentHalfDays: integer("absent_half_days").notNull().default(0),
+    monthlySalary: money("monthly_salary").notNull(),
+    gross: money("gross").notNull(),
+    advances: money("advances").notNull().default(sql`0`),
+    net: money("net").notNull(),
+    status: text("status").notNull().default("closed"),
+    closedBy: text("closed_by"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("payroll_months_key").on(t.employeeId, t.month),
+    check(
+      "payroll_months_status_check",
+      sql`${t.status} in ('closed', 'reopened')`
+    ),
+    check(
+      "payroll_months_month_check",
+      sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`
+    ),
+  ]
+)
+
+export const wagePayments = pgTable(
+  "wage_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    employeeId: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    payDate: date("pay_date").notNull(),
+    kind: text("kind").notNull(),
+    amount: money("amount").notNull(),
+    method: text("method").notNull(),
+    targetType: text("target_type").notNull(),
+    targetRef: text("target_ref"),
+    note: text("note"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => wagePayments.id),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    check(
+      "wage_payments_kind_check",
+      sql`${t.kind} in ('advance', 'payment')`
+    ),
+    check(
+      "wage_payments_method_check",
+      sql`${t.method} in ('cash', 'bank', 'other')`
+    ),
+    check(
+      "wage_payments_target_check",
+      sql`${t.targetType} in ('month', 'contract', 'piece')`
+    ),
+    check(
+      "wage_payments_amount_check",
+      sql`${t.amount} > 0`
+    ),
+    uniqueIndex("wage_payments_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+  ]
+)

@@ -190,6 +190,20 @@
       "when": 1791929529614,
       "tag": "0026_production_idempotency",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1791936166418,
+      "tag": "0027_wages",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1791936168232,
+      "tag": "0028_wages_rls",
+      "breakpoints": true
     }
   ]
 }
