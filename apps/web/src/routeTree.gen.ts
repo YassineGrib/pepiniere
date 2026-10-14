@@ -27,6 +27,8 @@ import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as OnboardingNurseryRouteImport } from './routes/onboarding.nursery'
 import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding.questionnaire'
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
+import { Route as AdminCareIndexRouteImport } from './routes/_admin.care.index'
+import { Route as AdminCareRecordsRouteImport } from './routes/_admin.care.records'
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
 import { Route as AdminStockIndexRouteImport } from './routes/_admin.stock.index'
@@ -140,6 +142,16 @@ const OnboardingQuestionnaireRoute = OnboardingQuestionnaireRouteImport.update({
 const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
   id: '/activities/',
   path: '/activities/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCareIndexRoute = AdminCareIndexRouteImport.update({
+  id: '/care/',
+  path: '/care/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCareRecordsRoute = AdminCareRecordsRouteImport.update({
+  id: '/care/records',
+  path: '/care/records',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
@@ -291,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
+  '/care/records': typeof AdminCareRecordsRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -303,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities/': typeof AdminActivitiesIndexRoute
+  '/care/': typeof AdminCareIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
   '/workers/': typeof AdminWorkersIndexRoute
@@ -335,6 +349,7 @@ export interface FileRoutesByTo {
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
+  '/care/records': typeof AdminCareRecordsRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -347,6 +362,7 @@ export interface FileRoutesByTo {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/activities': typeof AdminActivitiesIndexRoute
+  '/care': typeof AdminCareIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
   '/workers': typeof AdminWorkersIndexRoute
@@ -381,6 +397,7 @@ export interface FileRoutesById {
   '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
+  '/_admin/care/records': typeof AdminCareRecordsRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/_admin/stock/lots': typeof AdminStockLotsRoute
   '/_admin/stock/movements': typeof AdminStockMovementsRoute
@@ -393,6 +410,7 @@ export interface FileRoutesById {
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
+  '/_admin/care/': typeof AdminCareIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
   '/_admin/workers/': typeof AdminWorkersIndexRoute
@@ -427,6 +445,7 @@ export interface FileRouteTypes {
     | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
+    | '/care/records'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -439,6 +458,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities/'
+    | '/care/'
     | '/settings/'
     | '/stock/'
     | '/workers/'
@@ -471,6 +491,7 @@ export interface FileRouteTypes {
     | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
+    | '/care/records'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -483,6 +504,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/activities'
+    | '/care'
     | '/settings'
     | '/stock'
     | '/workers'
@@ -516,6 +538,7 @@ export interface FileRouteTypes {
     | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
+    | '/_admin/care/records'
     | '/_admin/settings/$section'
     | '/_admin/stock/lots'
     | '/_admin/stock/movements'
@@ -528,6 +551,7 @@ export interface FileRouteTypes {
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
     | '/_admin/activities/'
+    | '/_admin/care/'
     | '/_admin/settings/'
     | '/_admin/stock/'
     | '/_admin/workers/'
@@ -687,6 +711,20 @@ declare module '@tanstack/react-router' {
       path: '/activities'
       fullPath: '/activities/'
       preLoaderRoute: typeof AdminActivitiesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/care/': {
+      id: '/_admin/care/'
+      path: '/care'
+      fullPath: '/care/'
+      preLoaderRoute: typeof AdminCareIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/care/records': {
+      id: '/_admin/care/records'
+      path: '/care/records'
+      fullPath: '/care/records'
+      preLoaderRoute: typeof AdminCareRecordsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/settings/': {
@@ -872,6 +910,7 @@ interface AdminRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminTeamRoute: typeof AdminTeamRoute
+  AdminCareRecordsRoute: typeof AdminCareRecordsRoute
   AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
   AdminStockLotsRoute: typeof AdminStockLotsRoute
   AdminStockMovementsRoute: typeof AdminStockMovementsRoute
@@ -882,6 +921,7 @@ interface AdminRouteChildren {
   AdminWorkersPaymentsRoute: typeof AdminWorkersPaymentsRoute
   AdminWorkersPayrollRoute: typeof AdminWorkersPayrollRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
+  AdminCareIndexRoute: typeof AdminCareIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
   AdminWorkersIndexRoute: typeof AdminWorkersIndexRoute
@@ -902,6 +942,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminTeamRoute: AdminTeamRoute,
+  AdminCareRecordsRoute: AdminCareRecordsRoute,
   AdminSettingsSectionRoute: AdminSettingsSectionRoute,
   AdminStockLotsRoute: AdminStockLotsRoute,
   AdminStockMovementsRoute: AdminStockMovementsRoute,
@@ -912,6 +953,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminWorkersPaymentsRoute: AdminWorkersPaymentsRoute,
   AdminWorkersPayrollRoute: AdminWorkersPayrollRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
+  AdminCareIndexRoute: AdminCareIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
   AdminWorkersIndexRoute: AdminWorkersIndexRoute,
