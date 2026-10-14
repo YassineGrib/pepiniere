@@ -14,13 +14,8 @@ import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm"
 
 import { writeAudit } from "../audit.ts"
 import type { Db, Tx } from "../client.ts"
-import {
-  employeePayTerms,
-  employees,
-  laborEntries,
-  wageRules,
-} from "../schema.ts"
-import { auditSnapshot } from "../settings/audit-snapshot.ts"
+import { employeePayTerms, employees, laborEntries, wageRules } from "../schema.ts"
+import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { readPolicies } from "../settings/policies.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import {
@@ -51,6 +46,7 @@ export type CreateLaborEntriesParams = {
   workDate: string
   sourceType: "run" | "operation" | "manual"
   sourceId: string | null
+  requestId?: string | null
   labor: unknown
   defaultQuantities?: {
     qtyProducedMilli?: bigint
@@ -76,6 +72,7 @@ export type LaborEntryDetail = {
   id: string
   employeeId: string
   employeeName: string
+  requestId: string | null
   workDate: string
   task: string
   sourceType: string
@@ -140,41 +137,6 @@ export async function createLaborEntries(
     laborInput = {
       mode: "team",
       employeeIds: laborInput,
-    }
-  }
-
-  // If team mode and teamQty is not set, apply defaultQuantities from source
-  if (
-    typeof laborInput === "object" &&
-    laborInput !== null &&
-    !Array.isArray(laborInput) &&
-    params.defaultQuantities
-  ) {
-    const obj = laborInput as Record<string, unknown>
-    const isTeam =
-      obj.mode === "team" ||
-      ("employeeIds" in obj && !("perWorker" in obj || "workers" in obj))
-    const producedMilli =
-      params.defaultQuantities.qtyProducedMilli ?? params.defaultQuantities.produced
-    const acceptedMilli =
-      params.defaultQuantities.qtyAcceptedMilli !== undefined
-        ? params.defaultQuantities.qtyAcceptedMilli
-        : (params.defaultQuantities.accepted ?? null)
-
-    if (isTeam && producedMilli !== undefined) {
-      const needsTeamQty =
-        obj.teamQty === undefined || obj.teamQty === null || obj.teamQty === ""
-      const needsTeamAccepted =
-        acceptedMilli !== null &&
-        (obj.teamAccepted === undefined || obj.teamAccepted === null || obj.teamAccepted === "")
-
-      if (needsTeamQty || needsTeamAccepted) {
-        laborInput = {
-          ...obj,
-          ...(needsTeamQty ? { teamQty: formatDefaultQty(producedMilli) } : {}),
-          ...(needsTeamAccepted ? { teamAccepted: formatDefaultQty(acceptedMilli) } : {}),
-        }
-      }
     }
   }
 
@@ -247,10 +209,8 @@ export async function createLaborEntries(
     }
   }
 
-  const normalized = normalizeLaborInput(laborInput, employeeMap)
-
   // Check if any worker is piece rate
-  const hasPieceWorker = normalized.workers.some((w) => w.payType === "piece")
+  const hasPieceWorker = Array.from(employeeMap.values()).some((w) => w.payType === "piece")
   let wageRuleRow: typeof wageRules.$inferSelect | null = null
 
   if (hasPieceWorker) {
@@ -270,6 +230,54 @@ export async function createLaborEntries(
     }
     wageRuleRow = rule
   }
+
+  // R2: Default quantities only when the rule basis matches the source unit:
+  // sieving/mixing defaults only for per_ton rules,
+  // filling/sowing only for per_bag;
+  // otherwise a missing teamQty -> ValidationError({ teamQty: "errors.field.required" })
+  // (for non-piece workers record the source default when available regardless of basis, amount 0).
+  const canApplyDefaults =
+    !hasPieceWorker ||
+    (wageRuleRow !== null &&
+      (((params.task === "sieving" || params.task === "mixing") && wageRuleRow.basis === "per_ton") ||
+        ((params.task === "filling" || params.task === "sowing") && wageRuleRow.basis === "per_bag")))
+
+  if (
+    canApplyDefaults &&
+    typeof laborInput === "object" &&
+    laborInput !== null &&
+    !Array.isArray(laborInput) &&
+    params.defaultQuantities
+  ) {
+    const obj = laborInput as Record<string, unknown>
+    const isTeam =
+      obj.mode === "team" ||
+      ("employeeIds" in obj && !("perWorker" in obj || "workers" in obj))
+    const producedMilli =
+      params.defaultQuantities.qtyProducedMilli ?? params.defaultQuantities.produced
+    const acceptedMilli =
+      params.defaultQuantities.qtyAcceptedMilli !== undefined
+        ? params.defaultQuantities.qtyAcceptedMilli
+        : (params.defaultQuantities.accepted ?? null)
+
+    if (isTeam && producedMilli !== undefined) {
+      const needsTeamQty =
+        obj.teamQty === undefined || obj.teamQty === null || obj.teamQty === ""
+      const needsTeamAccepted =
+        acceptedMilli !== null &&
+        (obj.teamAccepted === undefined || obj.teamAccepted === null || obj.teamAccepted === "")
+
+      if (needsTeamQty || needsTeamAccepted) {
+        laborInput = {
+          ...obj,
+          ...(needsTeamQty ? { teamQty: formatDefaultQty(producedMilli) } : {}),
+          ...(needsTeamAccepted ? { teamAccepted: formatDefaultQty(acceptedMilli) } : {}),
+        }
+      }
+    }
+  }
+
+  const normalized = normalizeLaborInput(laborInput, employeeMap)
 
   const policies = await readPolicies(tx)
   const requireApproval = policies["wages.require_supervisor_approval"]
@@ -307,6 +315,7 @@ export async function createLaborEntries(
     return {
       tenantId: ctx.tenantId,
       employeeId: worker.employeeId,
+      requestId: params.requestId ?? null,
       workDate: params.workDate,
       task: params.task,
       sourceType: params.sourceType,
@@ -362,6 +371,7 @@ export async function createLaborEntries(
     id: entry.id,
     employeeId: entry.employeeId,
     employeeName: empNameMap.get(entry.employeeId) ?? "",
+    requestId: entry.requestId,
     workDate: entry.workDate,
     task: entry.task,
     sourceType: entry.sourceType,
@@ -395,20 +405,63 @@ export async function createManualLabor(
     throw new ValidationError({ form: "errors.validation" })
   }
   const raw = input as Record<string, unknown>
+  const requestId = typeof raw.requestId === "string" ? raw.requestId.trim().toLowerCase() : ""
+  if (!requestId) {
+    throw new ValidationError({ requestId: "errors.field.required" })
+  }
+  if (!UUID_REGEX.test(requestId)) {
+    throw new ValidationError({ requestId: "errors.field.reference" })
+  }
+
   const task = typeof raw.task === "string" ? raw.task.trim() : ""
   const workDate = typeof raw.workDate === "string" ? raw.workDate.trim() : ""
 
   const laborPayload = raw.labor !== undefined ? raw.labor : input
 
-  return runAsTenant(db, ctx, "wages.record", async (tx) => {
-    return createLaborEntries(tx, ctx, {
-      task,
-      workDate,
-      sourceType: "manual",
-      sourceId: null,
-      labor: laborPayload,
+  try {
+    return await runAsTenant(db, ctx, "wages.record", async (tx) => {
+      const existing = await tx
+        .select({ id: laborEntries.id })
+        .from(laborEntries)
+        .where(
+          and(
+            eq(laborEntries.tenantId, ctx.tenantId),
+            eq(laborEntries.requestId, requestId)
+          )
+        )
+      if (existing.length > 0) {
+        return Promise.all(existing.map((e) => getLaborEntryDetail(tx, ctx, e.id)))
+      }
+
+      return createLaborEntries(tx, ctx, {
+        task,
+        workDate,
+        sourceType: "manual",
+        sourceId: null,
+        requestId,
+        labor: laborPayload,
+      })
     })
-  })
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      return runAsTenant(db, ctx, null, async (tx) => {
+        const existing = await tx
+          .select({ id: laborEntries.id })
+          .from(laborEntries)
+          .where(
+            and(
+              eq(laborEntries.tenantId, ctx.tenantId),
+              eq(laborEntries.requestId, requestId)
+            )
+          )
+        if (existing.length > 0) {
+          return Promise.all(existing.map((e) => getLaborEntryDetail(tx, ctx, e.id)))
+        }
+        throw err
+      })
+    }
+    throw err
+  }
 }
 
 export async function updateLaborEntry(
@@ -443,7 +496,7 @@ export async function updateLaborEntry(
 
     const fieldErrors: Record<string, string> = {}
 
-    if (input.qtyProduced !== undefined) {
+    if ("qtyProduced" in input && input.qtyProduced !== undefined) {
       if (typeof input.qtyProduced === "string" || typeof input.qtyProduced === "number") {
         try {
           newProducedMilli = parseUserQuantity(String(input.qtyProduced), 3)
@@ -458,13 +511,13 @@ export async function updateLaborEntry(
       }
     }
 
-    if (input.qtyAccepted !== undefined) {
+    if ("qtyAccepted" in input && input.qtyAccepted !== undefined) {
       if (input.qtyAccepted === null || input.qtyAccepted === "") {
         newAcceptedMilli = null
       } else {
         try {
           newAcceptedMilli = parseUserQuantity(String(input.qtyAccepted), 3)
-          if (newAcceptedMilli < 0n || newAcceptedMilli > newProducedMilli) {
+          if (newAcceptedMilli < 0n) {
             fieldErrors.qtyAccepted = "errors.field.range"
           }
         } catch {
@@ -473,9 +526,14 @@ export async function updateLaborEntry(
       }
     }
 
-    const rawBonus = input.bonusDzd ?? input.bonus
-    if (rawBonus !== undefined) {
-      if (typeof rawBonus === "bigint") {
+    const hasBonusDzd = "bonusDzd" in input && input.bonusDzd !== undefined
+    const hasBonus = "bonus" in input && input.bonus !== undefined
+
+    if (hasBonusDzd || hasBonus) {
+      const rawBonus = hasBonusDzd ? input.bonusDzd : input.bonus
+      if (rawBonus === null || rawBonus === "") {
+        newBonusCentimes = 0n
+      } else if (typeof rawBonus === "bigint") {
         if (rawBonus < 0n) fieldErrors.bonus = "errors.field.range"
         else newBonusCentimes = rawBonus
       } else if (typeof rawBonus === "number") {
@@ -489,10 +547,12 @@ export async function updateLaborEntry(
         } catch {
           fieldErrors.bonus = "errors.field.money"
         }
+      } else {
+        fieldErrors.bonus = "errors.field.money"
       }
     }
 
-    if (input.notes !== undefined) {
+    if ("notes" in input && input.notes !== undefined) {
       if (input.notes === null || input.notes === "") {
         newNotes = null
       } else {
@@ -503,6 +563,11 @@ export async function updateLaborEntry(
           newNotes = str
         }
       }
+    }
+
+    // R5: after merging the changes, re-check accepted <= produced (errors.field.range on qtyAccepted)
+    if (newAcceptedMilli !== null && newAcceptedMilli > newProducedMilli) {
+      fieldErrors.qtyAccepted = "errors.field.range"
     }
 
     if (Object.keys(fieldErrors).length > 0) {
@@ -631,6 +696,22 @@ export async function cancelLaborEntry(
   }
 
   return runAsTenant(db, ctx, "wages.record", async (tx) => {
+    const [entryInfo] = await tx
+      .select({ id: laborEntries.id, employeeId: laborEntries.employeeId })
+      .from(laborEntries)
+      .where(and(eq(laborEntries.tenantId, ctx.tenantId), eq(laborEntries.id, id.trim())))
+
+    if (!entryInfo) {
+      throw new WagesNotFoundError()
+    }
+
+    // R9 Lock order: lock affected employee row FOR UPDATE before locking labor row
+    await tx
+      .select({ id: employees.id })
+      .from(employees)
+      .where(and(eq(employees.tenantId, ctx.tenantId), eq(employees.id, entryInfo.employeeId)))
+      .for("update")
+
     const [entry] = await tx
       .select()
       .from(laborEntries)
@@ -678,6 +759,30 @@ export async function cancelLaborForSource(
   reason: string
 ): Promise<void> {
   const cleanReason = reason.trim()
+  const matching = await tx
+    .select({ id: laborEntries.id, employeeId: laborEntries.employeeId })
+    .from(laborEntries)
+    .where(
+      and(
+        eq(laborEntries.tenantId, ctx.tenantId),
+        eq(laborEntries.sourceType, sourceType),
+        eq(laborEntries.sourceId, sourceId),
+        ne(laborEntries.status, "cancelled")
+      )
+    )
+
+  if (matching.length === 0) return
+
+  const sortedEmpIds = Array.from(new Set(matching.map((e) => e.employeeId))).sort()
+
+  // R9 Lock order: lock affected employee rows (sorted ids) FOR UPDATE before locking labor rows
+  await tx
+    .select({ id: employees.id })
+    .from(employees)
+    .where(and(eq(employees.tenantId, ctx.tenantId), inArray(employees.id, sortedEmpIds)))
+    .orderBy(asc(employees.id))
+    .for("update")
+
   const entries = await tx
     .select()
     .from(laborEntries)
@@ -689,6 +794,7 @@ export async function cancelLaborForSource(
         ne(laborEntries.status, "cancelled")
       )
     )
+    .orderBy(asc(laborEntries.id))
     .for("update")
 
   if (entries.length === 0) return
@@ -747,6 +853,7 @@ export async function getLaborEntryDetail(
     id: row.entry.id,
     employeeId: row.entry.employeeId,
     employeeName: row.employeeName,
+    requestId: row.entry.requestId,
     workDate: row.entry.workDate,
     task: row.entry.task,
     sourceType: row.entry.sourceType,
@@ -839,6 +946,7 @@ export async function listLaborEntries(
       id: r.entry.id,
       employeeId: r.entry.employeeId,
       employeeName: r.employeeName,
+      requestId: r.entry.requestId,
       workDate: r.entry.workDate,
       task: r.entry.task,
       sourceType: r.entry.sourceType,
@@ -860,6 +968,44 @@ export async function listLaborEntries(
       notes: r.entry.notes,
       createdAt: r.entry.createdAt,
       createdBy: r.entry.createdBy,
+    }))
+  })
+}
+
+export type ActiveWageRuleItem = {
+  id: string
+  task: string
+  basis: string
+  rate: bigint | null
+  payOn: string
+  dailyTarget: string | null
+  minDaily: bigint | null
+  bonusRule: string | null
+}
+
+export async function listActiveWageRules(
+  db: Db,
+  ctx: TenantContext
+): Promise<ActiveWageRuleItem[]> {
+  return runAsTenant(db, ctx, null, async (tx) => {
+    checkWagesReadPermission(ctx)
+    const moneyVisible = canViewWagesMoney(ctx)
+
+    const rows = await tx
+      .select()
+      .from(wageRules)
+      .where(and(eq(wageRules.tenantId, ctx.tenantId), eq(wageRules.active, true)))
+      .orderBy(asc(wageRules.task))
+
+    return rows.map((r) => ({
+      id: r.id,
+      task: r.task,
+      basis: r.basis,
+      rate: moneyVisible ? r.rate : null,
+      payOn: r.payOn,
+      dailyTarget: r.dailyTarget !== null ? String(r.dailyTarget) : null,
+      minDaily: moneyVisible ? r.minDaily : null,
+      bonusRule: r.bonusRule,
     }))
   })
 }

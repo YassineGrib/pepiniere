@@ -426,14 +426,92 @@ export async function listPieceBalances(
       termsByEmp.set(t.employeeId, list)
     }
 
+    // Set-based query for all approved labor entries for tenant
+    const allEntries = await tx
+      .select({
+        employeeId: laborEntries.employeeId,
+        workDate: laborEntries.workDate,
+        amount: laborEntries.amount,
+        minDaily: laborEntries.minDaily,
+        status: laborEntries.status,
+      })
+      .from(laborEntries)
+      .where(
+        and(
+          eq(laborEntries.tenantId, ctx.tenantId),
+          eq(laborEntries.status, "approved")
+        )
+      )
+
+    const entriesByEmp = new Map<string, typeof allEntries>()
+    for (const e of allEntries) {
+      const list = entriesByEmp.get(e.employeeId) ?? []
+      list.push(e)
+      entriesByEmp.set(e.employeeId, list)
+    }
+
+    // Set-based query for reversed payment IDs and all piece payments for tenant
+    const reversedIds = await getReversedPaymentIds(tx)
+    const allPayments = await tx
+      .select({
+        id: wagePayments.id,
+        employeeId: wagePayments.employeeId,
+        kind: wagePayments.kind,
+        amount: wagePayments.amount,
+        reversesId: wagePayments.reversesId,
+      })
+      .from(wagePayments)
+      .where(
+        and(
+          eq(wagePayments.tenantId, ctx.tenantId),
+          eq(wagePayments.targetType, "piece")
+        )
+      )
+
+    const paymentsByEmp = new Map<string, { advances: bigint; payments: bigint }>()
+    for (const p of allPayments) {
+      if (p.reversesId !== null || reversedIds.has(p.id)) {
+        continue
+      }
+      const existing = paymentsByEmp.get(p.employeeId) ?? { advances: 0n, payments: 0n }
+      if (p.kind === "advance") {
+        existing.advances += p.amount
+      } else if (p.kind === "payment") {
+        existing.payments += p.amount
+      }
+      paymentsByEmp.set(p.employeeId, existing)
+    }
+
     const today = todayInAlgeria()
     const result: PieceBalanceItem[] = []
 
     for (const emp of allEmployees) {
       const terms = termsByEmp.get(emp.id) ?? []
       const eff = termsOn(terms.map(toTerms), today)
+
+      const empEntries = entriesByEmp.get(emp.id) ?? []
+      let earnings = 0n
+      for (const e of empEntries) {
+        earnings += e.amount
+      }
+      const topUpsTotal = dailyTopUps(
+        empEntries.map((e) => ({
+          workDate: e.workDate,
+          amount: e.amount,
+          minDaily: e.minDaily,
+          status: e.status,
+        }))
+      ).total
+
+      const payData = paymentsByEmp.get(emp.id) ?? { advances: 0n, payments: 0n }
+      const balance = pieceBalance({
+        earnings,
+        topUps: topUpsTotal,
+        advances: payData.advances,
+        payments: payData.payments,
+      })
+
       // If current terms are piece, or has piece balance, include
-      const balance = await calculatePieceBalance(tx, ctx, emp.id)
       if (eff?.payType === "piece" || balance !== 0n) {
         result.push({
           employeeId: emp.id,

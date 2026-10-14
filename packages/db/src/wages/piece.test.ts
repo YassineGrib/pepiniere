@@ -6,10 +6,11 @@ import { createTestDb } from "../client.ts"
 import { wageRules, tenants } from "../schema.ts"
 import type { TenantContext } from "../tenant.ts"
 import { createContract, getContract } from "./contracts.ts"
-import { createEmployee } from "./employees.ts"
+import { addPayTerms, createEmployee } from "./employees.ts"
 import { approveLaborEntries, createManualLabor, getLaborEntry, listLaborEntries } from "./labor.ts"
 import { recordPayment } from "./payments.ts"
 import { getPieceBalance, getPieceStatement, listPieceBalances } from "./piece.ts"
+import { WagesNotPieceError } from "./shared.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
@@ -68,6 +69,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const sievingEntries = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "sieving",
       workDate: "2026-05-10",
       perWorker: [
@@ -88,6 +90,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const fillingEntries = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "filling",
       workDate: "2026-05-10",
       perWorker: [
@@ -117,6 +120,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const irrEntries = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "irrigation",
       workDate: "2026-05-10",
       employeeIds: [irr1.id, irr2.id, irr3.id],
@@ -154,6 +158,7 @@ describe("piece-rate repository and wage calculations", () => {
 
     // Day 1: 6 hours = 600 DZD earned
     const [eDay1] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "misc",
       workDate: "2026-05-11", // Monday
       perWorker: [{ employeeId: worker.id, qtyProduced: "6" }],
@@ -163,6 +168,7 @@ describe("piece-rate repository and wage calculations", () => {
 
     // Day 2: 12 hours = 1 200 DZD earned
     const [eDay2] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "misc",
       workDate: "2026-05-12", // Tuesday
       perWorker: [{ employeeId: worker.id, qtyProduced: "12" }],
@@ -172,6 +178,7 @@ describe("piece-rate repository and wage calculations", () => {
 
     // Day 3: 5 hours = 500 DZD earned, but stays in draft
     const [eDay3] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "misc",
       workDate: "2026-05-13", // Wednesday (draft)
       perWorker: [{ employeeId: worker.id, qtyProduced: "5" }],
@@ -208,6 +215,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "sorting",
       workDate: "2026-05-15",
       perWorker: [{ employeeId: worker.id, qtyProduced: "100" }],
@@ -238,6 +246,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "weeding",
       workDate: "2026-05-10",
       perWorker: [{ employeeId: worker.id, qtyProduced: "1" }],
@@ -307,6 +316,7 @@ describe("piece-rate repository and wage calculations", () => {
     })
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "treatment",
       workDate: "2026-05-10",
       perWorker: [{ employeeId: pieceWorker.id, qtyProduced: "2" }],
@@ -357,4 +367,131 @@ describe("piece-rate repository and wage calculations", () => {
     expect(hiddenContract.net).toBeNull()
     expect(hiddenContract.remaining).toBeNull()
   })
+
+  test("R8: worker switched piece -> monthly with 5 000 owed can be paid 5 000", async () => {
+    await seedRule("weeding", "per_day", 500_000n, "produced") // 5 000 DZD
+
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Switched Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    // Earns 5 000 DZD piece wage
+    const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      task: "weeding",
+      workDate: "2026-05-10",
+      perWorker: [{ employeeId: worker.id, qtyProduced: "1" }],
+    })
+    if (!entry) throw new Error("Missing entry")
+    await approveLaborEntries(testDb.db, A, [entry.id])
+
+    const balanceBefore = await getPieceBalance(testDb.db, A, worker.id)
+    expect(balanceBefore).toBe(500_000n) // 5 000 DZD
+
+    // Switch worker terms to monthly starting June 1st
+    await addPayTerms(testDb.db, A, worker.id, {
+      payType: "monthly",
+      monthlySalaryDzd: "30000",
+      effectiveFrom: "2026-06-01",
+    })
+
+    // On June 5th, piece advance is refused because worker is monthly on payDate
+    await expect(
+      recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
+        employeeId: worker.id,
+        payDate: "2026-06-05",
+        kind: "advance",
+        amountDzd: "1000",
+        method: "cash",
+        targetType: "piece",
+      })
+    ).rejects.toBeInstanceOf(WagesNotPieceError)
+
+    // Overpayment guard: paying 5 001 is refused
+    await expect(
+      recordPayment(testDb.db, A, {
+        requestId: crypto.randomUUID(),
+        employeeId: worker.id,
+        payDate: "2026-06-05",
+        kind: "payment",
+        amountDzd: "5001",
+        method: "bank",
+        targetType: "piece",
+      })
+    ).rejects.toMatchObject({
+      fieldErrors: { amount: "errors.wages.overpayment" },
+    })
+
+    // Piece payment of 5 000 DZD succeeds even though worker is currently monthly!
+    const payment = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-06-05",
+      kind: "payment",
+      amountDzd: "5000",
+      method: "bank",
+      targetType: "piece",
+    })
+    expect(payment.amount).toBe(500_000n)
+
+    const balanceAfter = await getPieceBalance(testDb.db, A, worker.id)
+    expect(balanceAfter).toBe(0n)
+  })
+
+  test("R12: listPieceBalances computes all employees balances with set-based queries", async () => {
+    await seedRule("treatment", "per_hour", 20_000n, "produced") // 200 DZD/h
+
+    const w1 = await createEmployee(testDb.db, A, {
+      name: "Set Worker 1",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+    const w2 = await createEmployee(testDb.db, A, {
+      name: "Set Worker 2",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+    const w3 = await createEmployee(testDb.db, A, {
+      name: "Set Worker 3 (Monthly)",
+      terms: { payType: "monthly", monthlySalaryDzd: "30000", effectiveFrom: "2026-05-01" },
+    })
+
+    // Worker 1 works 5h -> 1 000 DZD (100 000 centimes)
+    const [e1] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      task: "treatment",
+      workDate: "2026-05-10",
+      perWorker: [{ employeeId: w1.id, qtyProduced: "5" }],
+    })
+    if (!e1) throw new Error("Missing e1")
+    await approveLaborEntries(testDb.db, A, [e1.id])
+
+    // Advance 400 DZD to worker 1
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: w1.id,
+      payDate: "2026-05-12",
+      kind: "advance",
+      amountDzd: "400",
+      method: "cash",
+      targetType: "piece",
+    })
+
+    // Worker 2 has 0 balance but is piece worker -> included with balance 0
+    // Worker 3 is monthly with 0 piece balance -> not included
+
+    const balances = await listPieceBalances(testDb.db, A)
+    const b1 = balances.find((b) => b.employeeId === w1.id)
+    const b2 = balances.find((b) => b.employeeId === w2.id)
+    const b3 = balances.find((b) => b.employeeId === w3.id)
+
+    expect(b1).toBeDefined()
+    expect(b1?.balance).toBe(60_000n) // 1 000 - 400 = 600 DZD (60 000 centimes)
+
+    expect(b2).toBeDefined()
+    expect(b2?.balance).toBe(0n)
+
+    expect(b3).toBeUndefined()
+  })
 })
+

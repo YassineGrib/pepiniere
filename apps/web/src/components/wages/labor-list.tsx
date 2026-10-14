@@ -148,6 +148,8 @@ export function LaborList({
   >([])
   const [manualSubmitting, setManualSubmitting] = useState(false)
   const [manualError, setManualError] = useState<string | null>(null)
+  const [manualRequestId, setManualRequestId] = useState<string>("")
+  const [manualFieldErrors, setManualFieldErrors] = useState<Record<string, string>>({})
 
   // Balances Tab State
   const [balances, setBalances] = useState<PieceBalanceItemDto[]>([])
@@ -308,9 +310,9 @@ export function LaborList({
           id: editItem.id,
           input: {
             qtyProduced: editQtyProduced.trim() || undefined,
-            qtyAccepted: editQtyAccepted.trim() || undefined,
-            bonusDzd: editBonusDzd.trim() || undefined,
-            notes: editNotes.trim() || undefined,
+            qtyAccepted: editQtyAccepted.trim() ? editQtyAccepted.trim() : null,
+            bonusDzd: editBonusDzd.trim() ? editBonusDzd.trim() : null,
+            notes: editNotes.trim() ? editNotes.trim() : null,
           },
         },
       })
@@ -359,6 +361,8 @@ export function LaborList({
   }
 
   const openManualEntry = () => {
+    setManualRequestId(crypto.randomUUID())
+    setManualFieldErrors({})
     setManualTask("")
     setManualDate(today)
     setManualMode("team")
@@ -381,8 +385,39 @@ export function LaborList({
   }
 
   const removeManualWorker = (id: string) => {
+    const idx = manualWorkers.indexOf(id)
     setManualWorkers((prev) => prev.filter((i) => i !== id))
     setManualPerWorker((prev) => prev.filter((w) => w.employeeId !== id))
+    setManualFieldErrors((prev) => {
+      const next: Record<string, string> = {}
+      for (const [key, val] of Object.entries(prev)) {
+        if (
+          key === `employeeIds.${idx}` ||
+          key === `perWorker.${idx}` ||
+          key.startsWith(`perWorker.${idx}.`)
+        ) {
+          continue
+        }
+        const empMatch = key.match(/^employeeIds\.(\d+)$/)
+        if (empMatch && empMatch[1]) {
+          const num = parseInt(empMatch[1], 10)
+          if (num > idx) {
+            next[`employeeIds.${num - 1}`] = val
+            continue
+          }
+        }
+        const pwMatch = key.match(/^perWorker\.(\d+)(\..+)?$/)
+        if (pwMatch && pwMatch[1]) {
+          const num = parseInt(pwMatch[1], 10)
+          if (num > idx) {
+            next[`perWorker.${num - 1}${pwMatch[2] ?? ""}`] = val
+            continue
+          }
+        }
+        next[key] = val
+      }
+      return next
+    })
   }
 
   const updateManualPerWorkerLine = (
@@ -396,19 +431,34 @@ export function LaborList({
 
   const handleManualSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    const fieldErrs: Record<string, string> = {}
     if (!manualTask) {
-      setManualError(t("errors.field.required"))
-      return
+      fieldErrs.task = "errors.field.required"
     }
     if (manualWorkers.length === 0) {
+      fieldErrs.employeeIds = "errors.field.required"
+    }
+    if (manualMode === "team" && !manualTeamQty.trim()) {
+      fieldErrs.teamQty = "errors.field.required"
+    }
+
+    if (Object.keys(fieldErrs).length > 0) {
+      setManualFieldErrors(fieldErrs)
       setManualError(t("errors.field.required"))
       return
     }
 
     setManualSubmitting(true)
     setManualError(null)
+    setManualFieldErrors({})
+
+    const reqId = manualRequestId || crypto.randomUUID()
+    if (!manualRequestId) {
+      setManualRequestId(reqId)
+    }
 
     const payload: Record<string, unknown> = {
+      requestId: reqId,
       task: manualTask,
       workDate: manualDate,
       mode: manualMode,
@@ -418,6 +468,7 @@ export function LaborList({
       payload.employeeIds = manualWorkers
       payload.teamQty = manualTeamQty.trim() || undefined
       payload.teamAccepted = manualTeamAccepted.trim() || undefined
+      payload.teamBonus = manualTeamBonus.trim() || undefined
       payload.teamBonusDzd = manualTeamBonus.trim() || undefined
     } else {
       payload.perWorker = manualPerWorker.map((w) => ({
@@ -431,8 +482,8 @@ export function LaborList({
     const res = await callAction(() =>
       createManualLaborFn({
         data: {
-          input: payload,
-          idempotencyKey: crypto.randomUUID(),
+          input: payload as any,
+          idempotencyKey: reqId,
         },
       })
     )
@@ -440,9 +491,14 @@ export function LaborList({
     setManualSubmitting(false)
     if (res.ok) {
       setManualOpen(false)
+      setManualRequestId("")
+      setManualFieldErrors({})
       void loadEntries()
     } else {
       setManualError(t(res.error.key as MessageKey))
+      if (res.error.fieldErrors) {
+        setManualFieldErrors(res.error.fieldErrors)
+      }
     }
   }
 
@@ -625,7 +681,7 @@ export function LaborList({
               {/* From Date */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {t("wages.piece.period")} (du)
+                  {t("wages.payments.filterFrom")}
                 </label>
                 <Input
                   type="date"
@@ -637,7 +693,7 @@ export function LaborList({
               {/* To Date */}
               <div className="space-y-1">
                 <label className="text-xs font-medium text-muted-foreground">
-                  {t("wages.piece.period")} (au)
+                  {t("wages.payments.filterTo")}
                 </label>
                 <Input
                   type="date"
@@ -978,7 +1034,7 @@ export function LaborList({
                 <Label htmlFor="edit-bonus">{t("wages.labor.editDialog.bonus")}</Label>
                 <Input
                   id="edit-bonus"
-                  placeholder="ex. 500"
+                  placeholder={t("wages.labor.editDialog.bonusPlaceholder")}
                   value={editBonusDzd}
                   onChange={(e) => setEditBonusDzd(e.target.value)}
                 />
@@ -1065,7 +1121,19 @@ export function LaborList({
       </Dialog>
 
       {/* Manual Entry Dialog */}
-      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+      <Dialog
+        open={manualOpen}
+        onOpenChange={(open) => {
+          setManualOpen(open)
+          if (open && !manualRequestId) {
+            setManualRequestId(crypto.randomUUID())
+          }
+          if (!open) {
+            setManualRequestId("")
+            setManualFieldErrors({})
+          }
+        }}
+      >
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <form onSubmit={handleManualSubmit} className="space-y-4">
             <DialogHeader>
@@ -1073,13 +1141,23 @@ export function LaborList({
               <DialogDescription>{t("wages.labor.manualDialog.description")}</DialogDescription>
             </DialogHeader>
 
-            {manualError && (
+            {(manualError || Object.keys(manualFieldErrors).length > 0) && (
               <div
                 role="alert"
-                className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+                className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
               >
-                <AlertCircle className="size-4 shrink-0" />
-                <span>{manualError}</span>
+                {manualError && (
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>{manualError}</span>
+                  </div>
+                )}
+                {Object.entries(manualFieldErrors).map(([field, errKey]) => (
+                  <div key={field} className="text-xs text-destructive ps-6">
+                    <span className="font-semibold">{field}: </span>
+                    {t(errKey as MessageKey) || errKey}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -1090,7 +1168,13 @@ export function LaborList({
                   {t("wages.labor.manualDialog.task")}
                   <span className="text-destructive"> *</span>
                 </Label>
-                <Select value={manualTask} onValueChange={(val) => setManualTask(val ? String(val) : "")}>
+                <Select
+                  value={manualTask}
+                  onValueChange={(val) => {
+                    setManualTask(val ? String(val) : "")
+                    setManualFieldErrors((prev) => ({ ...prev, task: "" }))
+                  }}
+                >
                   <SelectTrigger id="manual-task">
                     <SelectValue placeholder={t("wages.labor.manualDialog.taskPlaceholder")}>
                       {manualTask ? t(`wages.tasks.${manualTask}` as MessageKey) : undefined}
@@ -1104,6 +1188,11 @@ export function LaborList({
                     ))}
                   </SelectContent>
                 </Select>
+                {manualFieldErrors.task && (
+                  <p className="text-xs text-destructive">
+                    {t(manualFieldErrors.task as MessageKey) || manualFieldErrors.task}
+                  </p>
+                )}
               </div>
 
               {/* Date */}
@@ -1116,8 +1205,16 @@ export function LaborList({
                   id="manual-date"
                   type="date"
                   value={manualDate}
-                  onChange={(e) => setManualDate(e.target.value)}
+                  onChange={(e) => {
+                    setManualDate(e.target.value)
+                    setManualFieldErrors((prev) => ({ ...prev, workDate: "" }))
+                  }}
                 />
+                {manualFieldErrors.workDate && (
+                  <p className="text-xs text-destructive">
+                    {t(manualFieldErrors.workDate as MessageKey) || manualFieldErrors.workDate}
+                  </p>
+                )}
               </div>
 
               {/* Mode switch */}
@@ -1154,7 +1251,10 @@ export function LaborList({
                 <Select
                   value=""
                   onValueChange={(val) => {
-                    if (val) addManualWorker(val)
+                    if (val) {
+                      addManualWorker(val)
+                      setManualFieldErrors((prev) => ({ ...prev, employeeIds: "" }))
+                    }
                   }}
                 >
                   <SelectTrigger id="manual-worker-select">
@@ -1170,6 +1270,11 @@ export function LaborList({
                       ))}
                   </SelectContent>
                 </Select>
+                {manualFieldErrors.employeeIds && (
+                  <p className="text-xs text-destructive">
+                    {t(manualFieldErrors.employeeIds as MessageKey) || manualFieldErrors.employeeIds}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1184,10 +1289,18 @@ export function LaborList({
                     </Label>
                     <Input
                       id="manual-team-qty"
-                      placeholder="ex. 1000"
+                      placeholder={t("wages.labor.manualDialog.teamQtyPlaceholder")}
                       value={manualTeamQty}
-                      onChange={(e) => setManualTeamQty(e.target.value)}
+                      onChange={(e) => {
+                        setManualTeamQty(e.target.value)
+                        setManualFieldErrors((prev) => ({ ...prev, teamQty: "" }))
+                      }}
                     />
+                    {manualFieldErrors.teamQty && (
+                      <p className="text-xs text-destructive">
+                        {t(manualFieldErrors.teamQty as MessageKey) || manualFieldErrors.teamQty}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="manual-team-acc">
@@ -1195,10 +1308,18 @@ export function LaborList({
                     </Label>
                     <Input
                       id="manual-team-acc"
-                      placeholder="ex. 950"
+                      placeholder={t("wages.labor.manualDialog.teamAcceptedPlaceholder")}
                       value={manualTeamAccepted}
-                      onChange={(e) => setManualTeamAccepted(e.target.value)}
+                      onChange={(e) => {
+                        setManualTeamAccepted(e.target.value)
+                        setManualFieldErrors((prev) => ({ ...prev, teamAccepted: "" }))
+                      }}
                     />
+                    {manualFieldErrors.teamAccepted && (
+                      <p className="text-xs text-destructive">
+                        {t(manualFieldErrors.teamAccepted as MessageKey) || manualFieldErrors.teamAccepted}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="manual-team-bonus">
@@ -1206,29 +1327,48 @@ export function LaborList({
                     </Label>
                     <Input
                       id="manual-team-bonus"
-                      placeholder="ex. 500"
+                      placeholder={t("wages.labor.manualDialog.teamBonusPlaceholder")}
                       value={manualTeamBonus}
-                      onChange={(e) => setManualTeamBonus(e.target.value)}
+                      onChange={(e) => {
+                        setManualTeamBonus(e.target.value)
+                        setManualFieldErrors((prev) => ({ ...prev, teamBonus: "", teamBonusDzd: "" }))
+                      }}
                     />
+                    {(manualFieldErrors.teamBonus || manualFieldErrors.teamBonusDzd) && (
+                      <p className="text-xs text-destructive">
+                        {t((manualFieldErrors.teamBonus ?? manualFieldErrors.teamBonusDzd) as MessageKey)}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
-                  {manualWorkers.map((id) => {
+                  {manualWorkers.map((id, idx) => {
                     const emp = employees.find((e) => e.id === id)
+                    const err = manualFieldErrors[`employeeIds.${idx}`]
                     return (
-                      <Badge key={id} variant="secondary" className="gap-1 pe-1">
-                        <span>{emp?.name ?? id}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="size-4 p-0 hover:bg-transparent"
-                          onClick={() => removeManualWorker(id)}
+                      <div key={id} className="flex flex-col gap-0.5">
+                        <Badge
+                          variant="secondary"
+                          className={`gap-1 pe-1 ${err ? "border-destructive text-destructive" : ""}`}
                         >
-                          <XCircle className="size-3" />
-                        </Button>
-                      </Badge>
+                          <span>{emp?.name ?? id}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-4 p-0 hover:bg-transparent"
+                            onClick={() => removeManualWorker(id)}
+                          >
+                            <XCircle className="size-3" />
+                          </Button>
+                        </Badge>
+                        {err && (
+                          <span className="text-[10px] text-destructive ps-1">
+                            {t(err as MessageKey) || err}
+                          </span>
+                        )}
+                      </div>
                     )
                   })}
                 </div>
@@ -1238,12 +1378,20 @@ export function LaborList({
             {/* Per Worker Mode inputs */}
             {manualMode === "per_worker" && manualPerWorker.length > 0 && (
               <div className="space-y-2">
-                {manualPerWorker.map((w) => {
+                {manualPerWorker.map((w, idx) => {
                   const emp = employees.find((e) => e.id === w.employeeId)
+                  const rowErr =
+                    manualFieldErrors[`perWorker.${idx}`] ||
+                    manualFieldErrors[`perWorker.${idx}.employeeId`]
+                  const qtyErr = manualFieldErrors[`perWorker.${idx}.qtyProduced`]
+                  const accErr = manualFieldErrors[`perWorker.${idx}.qtyAccepted`]
+                  const bonusErr =
+                    manualFieldErrors[`perWorker.${idx}.bonusDzd`] ||
+                    manualFieldErrors[`perWorker.${idx}.bonus`]
                   return (
                     <div
                       key={w.employeeId}
-                      className="p-3 bg-muted/20 border rounded-lg space-y-2"
+                      className={`p-3 bg-muted/20 border rounded-lg space-y-2 ${rowErr ? "border-destructive" : ""}`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-sm">{emp?.name ?? w.employeeId}</span>
@@ -1257,6 +1405,9 @@ export function LaborList({
                           <Trash2 className="size-3.5" />
                         </Button>
                       </div>
+                      {rowErr && (
+                        <p className="text-xs text-destructive">{t(rowErr as MessageKey) || rowErr}</p>
+                      )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <div className="space-y-1">
@@ -1265,42 +1416,70 @@ export function LaborList({
                             <span className="text-destructive"> *</span>
                           </Label>
                           <Input
-                            placeholder="ex. 300"
+                            placeholder={t("wages.labor.manualDialog.workerQtyPlaceholder")}
                             value={w.qtyProduced}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               updateManualPerWorkerLine(w.employeeId, {
                                 qtyProduced: e.target.value,
                               })
-                            }
+                              setManualFieldErrors((prev) => ({
+                                ...prev,
+                                [`perWorker.${idx}.qtyProduced`]: "",
+                              }))
+                            }}
                           />
+                          {qtyErr && (
+                            <p className="text-[10px] text-destructive">
+                              {t(qtyErr as MessageKey) || qtyErr}
+                            </p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">
                             {t("wages.labor.manualDialog.workerAccepted")}
                           </Label>
                           <Input
-                            placeholder="ex. 290"
+                            placeholder={t("wages.labor.manualDialog.workerAcceptedPlaceholder")}
                             value={w.qtyAccepted}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               updateManualPerWorkerLine(w.employeeId, {
                                 qtyAccepted: e.target.value,
                               })
-                            }
+                              setManualFieldErrors((prev) => ({
+                                ...prev,
+                                [`perWorker.${idx}.qtyAccepted`]: "",
+                              }))
+                            }}
                           />
+                          {accErr && (
+                            <p className="text-[10px] text-destructive">
+                              {t(accErr as MessageKey) || accErr}
+                            </p>
+                          )}
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">
                             {t("wages.labor.manualDialog.workerBonus")}
                           </Label>
                           <Input
-                            placeholder="ex. 500"
+                            placeholder={t("wages.labor.manualDialog.workerBonusPlaceholder")}
                             value={w.bonusDzd}
-                            onChange={(e) =>
+                            onChange={(e) => {
                               updateManualPerWorkerLine(w.employeeId, {
                                 bonusDzd: e.target.value,
                               })
-                            }
+                              setManualFieldErrors((prev) => ({
+                                ...prev,
+                                [`perWorker.${idx}.bonusDzd`]: "",
+                                [`perWorker.${idx}.bonus`]: "",
+                              }))
+                            }}
                           />
+                          {bonusErr && (
+                            <p className="text-[10px] text-destructive">
+                              {t(bonusErr as MessageKey) || bonusErr}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>

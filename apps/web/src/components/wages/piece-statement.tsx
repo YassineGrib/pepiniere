@@ -39,6 +39,42 @@ export type PieceStatementProps = {
   onRefresh?: () => void
 }
 
+function daysInMonth(year: number, month: number): number {
+  if ([1, 3, 5, 7, 8, 10, 12].includes(month)) return 31
+  if ([4, 6, 9, 11].includes(month)) return 30
+  const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0
+  return isLeap ? 29 : 28
+}
+
+function addDaysIso(dateStr: string, days: number): string {
+  const parts = dateStr.split("-").map(Number)
+  const y = parts[0] ?? 2000
+  const m = parts[1] ?? 1
+  const d = parts[2] ?? 1
+  const utc = new Date(Date.UTC(y, m - 1, d))
+  utc.setUTCDate(utc.getUTCDate() + days)
+  return utc.toISOString().slice(0, 10)
+}
+
+function stepMonthIso(dateStr: string, direction: -1 | 1): string {
+  const parts = dateStr.split("-").map(Number)
+  const y = parts[0] ?? 2000
+  const m = parts[1] ?? 1
+  const d = parts[2] ?? 1
+  let targetMonth = m + direction
+  let targetYear = y
+  if (targetMonth < 1) {
+    targetMonth = 12
+    targetYear -= 1
+  } else if (targetMonth > 12) {
+    targetMonth = 1
+    targetYear += 1
+  }
+  const maxDay = daysInMonth(targetYear, targetMonth)
+  const targetDay = Math.min(d, maxDay)
+  return `${targetYear}-${String(targetMonth).padStart(2, "0")}-${String(targetDay).padStart(2, "0")}`
+}
+
 export function PieceStatement({
   employeeId,
   employeeName,
@@ -84,18 +120,19 @@ export function PieceStatement({
   const stepPeriod = (direction: -1 | 1) => {
     if (!statement) return
     const policy = statement.period.policy
-    const current = new Date(currentDate)
 
+    let nextDate: string
     if (policy === "daily") {
-      current.setDate(current.getDate() + direction)
+      nextDate = addDaysIso(currentDate, direction)
     } else if (policy === "weekly") {
-      current.setDate(current.getDate() + direction * 7)
+      nextDate = addDaysIso(currentDate, direction * 7)
     } else if (policy === "monthly") {
-      current.setMonth(current.getMonth() + direction)
+      nextDate = stepMonthIso(currentDate, direction)
+    } else {
+      nextDate = addDaysIso(currentDate, direction)
     }
 
-    const iso = current.toISOString().slice(0, 10)
-    setCurrentDate(iso)
+    setCurrentDate(nextDate)
   }
 
   const openPayment = (kind: PaymentKind) => {

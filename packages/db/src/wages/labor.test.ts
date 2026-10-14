@@ -24,6 +24,7 @@ import {
   cancelLaborEntry,
   createManualLabor,
   getLaborEntry,
+  listActiveWageRules,
   listLaborEntries,
   updateLaborEntry,
 } from "./labor.ts"
@@ -104,6 +105,7 @@ describe("labor entries repository and production labour", () => {
     // "weeding" has no wage rule
     await expect(
       createManualLabor(testDb.db, A, {
+        requestId: crypto.randomUUID(),
         task: "weeding",
         workDate: "2026-05-10",
         perWorker: [{ employeeId: pieceWorker.id, qtyProduced: "1" }],
@@ -130,6 +132,7 @@ describe("labor entries repository and production labour", () => {
 
     // Task "sorting" has no wage rule seeded, yet non-piece workers can be recorded with 0 amount
     const entries = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "sorting",
       workDate: "2026-05-10",
       perWorker: [
@@ -159,6 +162,7 @@ describe("labor entries repository and production labour", () => {
     await updatePolicy(testDb.db, A, "wages.require_supervisor_approval", false)
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "treatment",
       workDate: "2026-05-10",
       perWorker: [{ employeeId: worker.id, qtyProduced: "3" }],
@@ -465,6 +469,7 @@ describe("labor entries repository and production labour", () => {
     })
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "sorting",
       workDate: "2026-05-10",
       perWorker: [{ employeeId: worker.id, qtyProduced: "10" }],
@@ -499,6 +504,7 @@ describe("labor entries repository and production labour", () => {
     })
 
     const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
       task: "weeding",
       workDate: "2026-05-10",
       perWorker: [{ employeeId: worker.id, qtyProduced: "1" }],
@@ -509,4 +515,217 @@ describe("labor entries repository and production labour", () => {
     expect(cancelled.status).toBe("cancelled")
     expect(cancelled.cancelReason).toBe("Entered by mistake")
   })
+
+  test("R2: default quantities only when rule basis matches source unit", async () => {
+    // 1. sieving with per_day rule and blank teamQty -> refused
+    await seedRule("sieving", "per_day", 100_000n, "produced") // 1 000 DZD/day
+
+    const pieceWorker = await createEmployee(testDb.db, A, {
+      name: "Sieving Day Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const loc = await testDb.asAdmin(async (admin) => {
+      const [l] = await admin
+        .insert(stockLocations)
+        .values({ tenantId: A.tenantId, name: "Sieve Yard", type: "warehouse" })
+        .returning()
+      return l
+    })
+    if (!loc) throw new Error("Missing loc")
+
+    const rawMat = await testDb.asAdmin(async (admin) => {
+      const [m] = await admin
+        .insert(materials)
+        .values({ tenantId: A.tenantId, name: "Raw Soil 2", category: "soil", baseUnit: "kg" })
+        .returning()
+      return m
+    })
+    if (!rawMat) throw new Error("Missing rawMat")
+
+    const siftedMat = await testDb.asAdmin(async (admin) => {
+      const [m] = await admin
+        .insert(materials)
+        .values({ tenantId: A.tenantId, name: "Sifted Soil 2", category: "soil", baseUnit: "kg" })
+        .returning()
+      return m
+    })
+    if (!siftedMat) throw new Error("Missing siftedMat")
+
+    await seedStock(rawMat.id, loc.id, 20_000_000_000n)
+
+    // Blank teamQty with per_day rule -> refused with errors.field.required on teamQty
+    await expect(
+      createSievingRun(testDb.db, A, {
+        runDate: "2026-05-10",
+        outputMaterialId: siftedMat.id,
+        outputLocationId: loc.id,
+        outputQty: "8000",
+        inputs: [{ materialId: rawMat.id, locationId: loc.id, qty: "10000" }],
+        idempotencyKey: `sieve-day-blank-${crypto.randomUUID()}`,
+        labor: {
+          employeeIds: [pieceWorker.id],
+          // blank teamQty
+        },
+      })
+    ).rejects.toMatchObject({
+      fieldErrors: { teamQty: "errors.field.required" },
+    })
+
+    // With teamQty "2" days -> 2 * rate (2 * 100 000 = 200 000 centimes / 2 000 DZD)
+    const runRes = await createSievingRun(testDb.db, A, {
+      runDate: "2026-05-10",
+      outputMaterialId: siftedMat.id,
+      outputLocationId: loc.id,
+      outputQty: "8000",
+      inputs: [{ materialId: rawMat.id, locationId: loc.id, qty: "10000" }],
+      idempotencyKey: `sieve-day-qty2-${crypto.randomUUID()}`,
+      labor: {
+        employeeIds: [pieceWorker.id],
+        teamQty: "2",
+      },
+    })
+
+    const entries = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: runRes.id,
+    })
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.amount).toBe(200_000n) // 2 * rate
+  })
+
+  test("R3: team mode accepts teamBonus applied as bonus of each worker in the team", async () => {
+    await seedRule("misc", "per_hour", 10_000n, "produced") // 100 DZD/h
+
+    const w1 = await createEmployee(testDb.db, A, {
+      name: "Team Worker 1",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+    const w2 = await createEmployee(testDb.db, A, {
+      name: "Team Worker 2",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const entries = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      task: "misc",
+      workDate: "2026-05-10",
+      employeeIds: [w1.id, w2.id],
+      teamQty: "6", // 3 h each -> 300 DZD each base
+      teamBonus: "50", // 50 DZD bonus for EACH worker
+    })
+
+    expect(entries).toHaveLength(2)
+    for (const e of entries) {
+      expect(e.bonus).toBe(5000n) // 50 DZD bonus
+      expect(e.amount).toBe(35_000n) // 30 000 base + 5 000 bonus = 350 DZD
+    }
+  })
+
+  test("same request id records the manual labour once", async () => {
+    await seedRule("irrigation", "per_hour", 15_000n, "produced")
+
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Idempotent Labor Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const reqId = crypto.randomUUID()
+
+    const first = await createManualLabor(testDb.db, A, {
+      requestId: reqId,
+      task: "irrigation",
+      workDate: "2026-05-10",
+      perWorker: [{ employeeId: worker.id, qtyProduced: "4" }],
+    })
+    expect(first).toHaveLength(1)
+    expect(first[0]?.requestId).toBe(reqId)
+
+    // Replay with exact same requestId
+    const second = await createManualLabor(testDb.db, A, {
+      requestId: reqId,
+      task: "irrigation",
+      workDate: "2026-05-10",
+      perWorker: [{ employeeId: worker.id, qtyProduced: "4" }],
+    })
+    expect(second).toHaveLength(1)
+    expect(second[0]?.id).toBe(first[0]?.id)
+
+    // Check DB only has 1 entry
+    const list = await listLaborEntries(testDb.db, A, { employeeId: worker.id })
+    expect(list).toHaveLength(1)
+  })
+
+  test("R5: updateLaborEntry re-checks accepted <= produced after merging changes; explicit null clears accepted/bonus/notes", async () => {
+    await seedRule("sorting", "per_bag", 200n, "accepted")
+
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Merge Check Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const [entry] = await createManualLabor(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      task: "sorting",
+      workDate: "2026-05-10",
+      perWorker: [
+        {
+          employeeId: worker.id,
+          qtyProduced: "100",
+          qtyAccepted: "80",
+          bonusDzd: "20",
+        },
+      ],
+    })
+    if (!entry) throw new Error("Missing entry")
+
+    // 1. Lower qtyProduced to 50 without passing qtyAccepted (accepted remains 80 > 50 produced) -> refused
+    await expect(
+      updateLaborEntry(testDb.db, A, entry.id, {
+        qtyProduced: "50",
+      })
+    ).rejects.toMatchObject({
+      fieldErrors: { qtyAccepted: "errors.field.range" },
+    })
+
+    // 2. Explicit null clears accepted (-> null), bonus (-> 0), notes (-> null)
+    const withNewBonus = await updateLaborEntry(testDb.db, A, entry.id, {
+      bonus: 3000n,
+    })
+    expect(withNewBonus.bonus).toBe(3000n)
+
+    const clearedBonus = await updateLaborEntry(testDb.db, A, entry.id, {
+      bonus: null,
+    })
+    expect(clearedBonus.bonus).toBe(0n)
+
+    const updated = await updateLaborEntry(testDb.db, A, entry.id, {
+      qtyAccepted: null,
+      bonusDzd: null,
+      notes: null,
+    })
+    expect(updated.qtyAccepted).toBeNull()
+    expect(updated.bonus).toBe(0n)
+    expect(updated.notes).toBeNull()
+    expect(updated.amount).toBe(20_000n) // 100 produced * 200 rate + 0 bonus = 20 000 centimes
+  })
+
+  test("R10: listActiveWageRules masks rate and minDaily without wages.view", async () => {
+    await seedRule("weeding", "per_day", 120_000n, "produced", 100_000n)
+
+    const ownerList = await listActiveWageRules(testDb.db, A)
+    const weedingRule = ownerList.find((r) => r.task === "weeding")
+    expect(weedingRule?.rate).toBe(120_000n)
+    expect(weedingRule?.minDaily).toBe(100_000n)
+
+    const recordOnlyList = await listActiveWageRules(testDb.db, {
+      tenantId: A.tenantId,
+      userId: "record-only",
+      permissions: ["wages.record"],
+    })
+    const maskedRule = recordOnlyList.find((r) => r.task === "weeding")
+    expect(maskedRule?.rate).toBeNull()
+    expect(maskedRule?.minDaily).toBeNull()
+  })
 })
+

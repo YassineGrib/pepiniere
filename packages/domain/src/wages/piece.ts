@@ -269,6 +269,7 @@ export type NormalizedLaborInput = {
   employeeIds: string[]
   teamQtyMilli?: bigint
   teamAcceptedMilli?: bigint | null
+  teamBonusCentimes?: bigint
   workers: NormalizedLaborLine[]
   lines: NormalizedLaborLine[]
   perWorker: NormalizedLaborLine[]
@@ -437,6 +438,10 @@ export function normalizeLaborInput(
       }
     }
 
+    // teamBonus
+    const rawTeamBonus = source.teamBonus ?? (source as Record<string, unknown>).teamBonusDzd
+    const teamBonusCentimes = parseBonus(rawTeamBonus, "teamBonus", fieldErrors)
+
     if (Object.keys(fieldErrors).length > 0 || teamQtyMilli === null) {
       throw new ValidationError(fieldErrors)
     }
@@ -460,7 +465,7 @@ export function normalizeLaborInput(
         employeeId: empId,
         qtyProducedMilli: produced,
         qtyAcceptedMilli: accepted,
-        bonusCentimes: 0n,
+        bonusCentimes: teamBonusCentimes,
         payType: emp?.payType ?? null,
       })
     }
@@ -470,6 +475,7 @@ export function normalizeLaborInput(
       employeeIds: validEmployeeIds,
       teamQtyMilli,
       teamAcceptedMilli,
+      teamBonusCentimes,
       workers,
       lines: workers,
       perWorker: workers,

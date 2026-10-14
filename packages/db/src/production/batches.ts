@@ -36,6 +36,7 @@ import { readPolicies } from "../settings/policies.ts"
 import { reverseStock } from "../stock/posting.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
+import { cancelLaborForSource } from "../wages/labor.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -714,6 +715,8 @@ export async function cancelBatch(
           cleanReason,
           tx
         )
+
+        await cancelLaborForSource(tx, ctx, "operation", op.id, cleanReason)
 
         await tx
           .update(batchOperations)

@@ -1,8 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
 import { z } from "zod"
 
-import { and, eq, inArray, isNotNull } from "drizzle-orm"
-
 import {
   addPayTerms,
   approveLaborEntries,
@@ -18,6 +16,7 @@ import {
   getEmployee,
   getLaborEntry,
   getPieceStatement,
+  listActiveWageRules,
   listContracts,
   listEmployees,
   listLaborEntries,
@@ -32,8 +31,6 @@ import {
   updateContract,
   updateEmployee,
   updateLaborEntry,
-  wagePayments,
-  wageRules,
   PermissionDeniedError,
   type AttendanceSheet,
   type AttendanceSheetItem,
@@ -56,7 +53,6 @@ import {
   PAY_TYPES,
   PAYMENT_KINDS,
   PAYMENT_METHODS,
-  contractSettlement,
   type ContractStatus,
   type LaborStatus,
   type PayPeriodPolicy,
@@ -339,7 +335,7 @@ export type WageRuleDto = {
   dailyTarget: string | null
   minDaily: string | null
   bonusRule: string | null
-  active: boolean
+  active?: boolean
 }
 
 const toBigIntStr = (val: bigint | null | undefined): string | null =>
@@ -803,96 +799,28 @@ export const getContracts = createServerFn({ method: "GET" })
   .handler(async ({ context, data }): Promise<{ rows: ContractListItemDto[] }> => {
     try {
       const rows = await listContracts(context.appDb, context.tenant, data)
-      if (rows.length === 0) return { rows: [] }
-
-      const contractIds = rows.map((r) => r.id)
-      const reversedRows = await context.appDb
-        .select({ reversesId: wagePayments.reversesId })
-        .from(wagePayments)
-        .where(
-          and(
-            eq(wagePayments.tenantId, context.tenant.tenantId),
-            isNotNull(wagePayments.reversesId)
-          )
-        )
-      const reversedIds = new Set(
-        reversedRows.map((r) => r.reversesId).filter((id): id is string => id !== null)
-      )
-
-      const paymentRows = await context.appDb
-        .select({
-          id: wagePayments.id,
-          targetRef: wagePayments.targetRef,
-          kind: wagePayments.kind,
-          amount: wagePayments.amount,
-        })
-        .from(wagePayments)
-        .where(
-          and(
-            eq(wagePayments.tenantId, context.tenant.tenantId),
-            eq(wagePayments.targetType, "contract"),
-            inArray(wagePayments.targetRef, contractIds)
-          )
-        )
-
-      const nonReversed = paymentRows.filter((p) => !reversedIds.has(p.id))
-      const paymentsByContract = new Map<string, typeof nonReversed>()
-      for (const p of nonReversed) {
-        if (!p.targetRef) continue
-        const list = paymentsByContract.get(p.targetRef) ?? []
-        list.push(p)
-        paymentsByContract.set(p.targetRef, list)
-      }
-
       return {
-        rows: rows.map((r) => {
-          const cPayments = paymentsByContract.get(r.id) ?? []
-          let advancesSum = 0n
-          let paidSum = 0n
-          for (const p of cPayments) {
-            if (p.kind === "advance") advancesSum += p.amount
-            else if (p.kind === "payment") paidSum += p.amount
-          }
-
-          let netStr: string | null = null
-          let remainingStr: string | null = null
-          let advancesStr: string | null = null
-          let paidStr: string | null = null
-
-          if (r.agreedAmount !== null) {
-            const { net, remaining } = contractSettlement(
-              r.agreedAmount,
-              advancesSum,
-              paidSum
-            )
-            netStr = net.toString()
-            remainingStr = remaining.toString()
-            advancesStr = advancesSum.toString()
-            paidStr = paidSum.toString()
-          }
-
-          return {
-            id: r.id,
-            employeeId: r.employeeId,
-            employeeName: r.employeeName,
-            description: r.description,
-            agreedAmount: toBigIntStr(r.agreedAmount),
-            startDate: r.startDate,
-            deadline: r.deadline,
-            runId: r.runId,
-            batchId: r.batchId,
-            status: r.status,
-            overdue: r.overdue,
-            completedAt: toDateStr(r.completedAt),
-            settledAt: toDateStr(r.settledAt),
-            cancelledAt: toDateStr(r.cancelledAt),
-            createdAt: r.createdAt.toISOString(),
-            advances: advancesStr,
-            paid: paidStr,
-            remaining: remainingStr,
-            net: netStr,
-          }
-        }),
+        rows: rows.map((r) => ({
+          id: r.id,
+          employeeId: r.employeeId,
+          employeeName: r.employeeName,
+          description: r.description,
+          agreedAmount: toBigIntStr(r.agreedAmount),
+          startDate: r.startDate,
+          deadline: r.deadline,
+          runId: r.runId,
+          batchId: r.batchId,
+          status: r.status,
+          overdue: r.overdue,
+          completedAt: toDateStr(r.completedAt),
+          settledAt: toDateStr(r.settledAt),
+          cancelledAt: toDateStr(r.cancelledAt),
+          createdAt: r.createdAt.toISOString(),
+          advances: toBigIntStr(r.advances),
+          paid: toBigIntStr(r.paid),
+          remaining: toBigIntStr(r.remaining),
+          net: toBigIntStr(r.net),
+        })),
       }
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
@@ -1035,7 +963,11 @@ export const getLaborEntryFn = createServerFn({ method: "GET" })
   })
 
 const createManualLaborInput = z.object({
-  input: z.unknown(),
+  input: z
+    .object({
+      requestId: z.string(),
+    })
+    .passthrough(),
 })
 
 export const createManualLaborFn = createServerFn({ method: "POST" })
@@ -1054,10 +986,10 @@ const updateLaborEntryInput = z.object({
   input: z
     .object({
       qtyProduced: z.unknown().optional(),
-      qtyAccepted: z.unknown().optional(),
-      bonus: z.unknown().optional(),
-      bonusDzd: z.unknown().optional(),
-      notes: z.unknown().optional(),
+      qtyAccepted: z.unknown().nullable().optional(),
+      bonus: z.unknown().nullable().optional(),
+      bonusDzd: z.unknown().nullable().optional(),
+      notes: z.unknown().nullable().optional(),
     })
     .passthrough(),
 })
@@ -1158,18 +1090,7 @@ export const getActiveWageRules = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .handler(async ({ context }): Promise<{ rules: WageRuleDto[] }> => {
     try {
-      if (!context.tenant.permissions.includes("wages.view")) {
-        return { rules: [] }
-      }
-      const rules = await context.appDb
-        .select()
-        .from(wageRules)
-        .where(
-          and(
-            eq(wageRules.tenantId, context.tenant.tenantId),
-            eq(wageRules.active, true)
-          )
-        )
+      const rules = await listActiveWageRules(context.appDb, context.tenant)
       return {
         rules: rules.map((r) => ({
           id: r.id,
@@ -1177,10 +1098,9 @@ export const getActiveWageRules = createServerFn({ method: "GET" })
           basis: r.basis,
           rate: toBigIntStr(r.rate),
           payOn: r.payOn,
-          dailyTarget: r.dailyTarget !== null ? String(r.dailyTarget) : null,
+          dailyTarget: r.dailyTarget !== null && r.dailyTarget !== undefined ? String(r.dailyTarget) : null,
           minDaily: toBigIntStr(r.minDaily),
           bonusRule: r.bonusRule,
-          active: r.active,
         })),
       }
     } catch (error) {

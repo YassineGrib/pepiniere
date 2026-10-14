@@ -239,6 +239,38 @@ describe("wages labels, pay types, attendance statuses, payment kinds/methods/ta
     expect(tAr("wages.payments.amountPlaceholder")).toBe("مثال: 5 000")
     expect(tFr("wages.termsDialog.salaryPlaceholder")).toBe("Ex : 35 000")
     expect(tAr("wages.termsDialog.salaryPlaceholder")).toBe("مثال: 35 000")
+    expect(tFr("wages.workerDetail.phonePlaceholder")).toBe("0550 00 00 00")
+    expect(tAr("wages.workerDetail.phonePlaceholder")).toBe("0550 00 00 00")
+    expect(tFr("wages.contracts.agreedAmountPlaceholder")).toBe("Ex : 45 000")
+    expect(tAr("wages.contracts.agreedAmountPlaceholder")).toBe("مثال: 45 000")
+
+    // manual labor dialog placeholders
+    expect(tFr("wages.labor.manualDialog.teamQtyPlaceholder")).toBe("Ex : 1 000")
+    expect(tAr("wages.labor.manualDialog.teamQtyPlaceholder")).toBe("مثال: 1 000")
+    expect(tFr("wages.labor.manualDialog.teamAcceptedPlaceholder")).toBe("Ex : 950")
+    expect(tAr("wages.labor.manualDialog.teamAcceptedPlaceholder")).toBe("مثال: 950")
+    expect(tFr("wages.labor.manualDialog.teamBonusPlaceholder")).toBe("Ex : 500")
+    expect(tAr("wages.labor.manualDialog.teamBonusPlaceholder")).toBe("مثال: 500")
+    expect(tFr("wages.labor.manualDialog.workerQtyPlaceholder")).toBe("Ex : 300")
+    expect(tAr("wages.labor.manualDialog.workerQtyPlaceholder")).toBe("مثال: 300")
+    expect(tFr("wages.labor.manualDialog.workerAcceptedPlaceholder")).toBe("Ex : 290")
+    expect(tAr("wages.labor.manualDialog.workerAcceptedPlaceholder")).toBe("مثال: 290")
+    expect(tFr("wages.labor.manualDialog.workerBonusPlaceholder")).toBe("Ex : 500")
+    expect(tAr("wages.labor.manualDialog.workerBonusPlaceholder")).toBe("مثال: 500")
+
+    // laborSection placeholders & count
+    expect(tFr("wages.laborSection.selectedWorkersCount", { count: 3 })).toBe("3 ouvrier(s) sélectionné(s)")
+    expect(tAr("wages.laborSection.selectedWorkersCount", { count: 3 })).toBe("3 عمال محددين")
+    expect(tFr("wages.laborSection.teamQtyPlaceholder")).toBe("Ex : 1 200")
+    expect(tAr("wages.laborSection.teamQtyPlaceholder")).toBe("مثال: 1 200")
+    expect(tFr("wages.laborSection.teamAcceptedPlaceholder")).toBe("Ex : 1 000")
+    expect(tAr("wages.laborSection.teamAcceptedPlaceholder")).toBe("مثال: 1 000")
+    expect(tFr("wages.laborSection.producedPlaceholder")).toBe("Ex : 300")
+    expect(tAr("wages.laborSection.producedPlaceholder")).toBe("مثال: 300")
+    expect(tFr("wages.laborSection.acceptedPlaceholder")).toBe("Ex : 290")
+    expect(tAr("wages.laborSection.acceptedPlaceholder")).toBe("مثال: 290")
+    expect(tFr("wages.laborSection.bonusPlaceholder")).toBe("Ex : 500")
+    expect(tAr("wages.laborSection.bonusPlaceholder")).toBe("مثال: 500")
 
     // payment statuses
     const paymentStatuses = ["valid", "reversed", "reversal"] as const
@@ -373,4 +405,42 @@ describe("wages labels, pay types, attendance statuses, payment kinds/methods/ta
       "لا يمكن تسجيل العمالة في دورة قيد الاعتماد."
     )
   })
+
+  it("covers wage placeholders and new label keys in Arabic and French", () => {
+    const placeholderKeys: MessageKey[] = [
+      "wages.workerDetail.phonePlaceholder",
+      "wages.contracts.agreedAmountPlaceholder",
+      "wages.labor.editDialog.bonusPlaceholder",
+      "wages.labor.manualDialog.teamQtyPlaceholder",
+      "wages.labor.manualDialog.teamAcceptedPlaceholder",
+      "wages.labor.manualDialog.teamBonusPlaceholder",
+      "wages.labor.manualDialog.workerQtyPlaceholder",
+      "wages.labor.manualDialog.workerAcceptedPlaceholder",
+      "wages.labor.manualDialog.workerBonusPlaceholder",
+      "wages.laborSection.teamQtyPlaceholder",
+      "wages.laborSection.teamAcceptedPlaceholder",
+      "wages.laborSection.producedPlaceholder",
+      "wages.laborSection.acceptedPlaceholder",
+      "wages.laborSection.bonusPlaceholder",
+    ]
+
+    for (const key of placeholderKeys) {
+      const frVal = tFr(key)
+      const arVal = tAr(key)
+      expect(frVal).toBeDefined()
+      expect(frVal.trim().length).toBeGreaterThan(0)
+      expect(arVal).toBeDefined()
+      expect(arVal.trim().length).toBeGreaterThan(0)
+    }
+
+    const frCount = tFr("wages.laborSection.selectedWorkersCount", { count: 3 })
+    const arCount = tAr("wages.laborSection.selectedWorkersCount", { count: 3 })
+    expect(frCount).toBeDefined()
+    expect(frCount.trim().length).toBeGreaterThan(0)
+    expect(frCount).toContain("3")
+    expect(arCount).toBeDefined()
+    expect(arCount.trim().length).toBeGreaterThan(0)
+    expect(arCount).toContain("3")
+  })
 })
+

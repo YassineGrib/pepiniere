@@ -1,5 +1,4 @@
 import {
-  contractSettlement,
   isValidIsoDate,
   monthBounds,
   normalizePayment,
@@ -23,6 +22,7 @@ import {
 } from "../schema.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
+import { computeContractTotals, recomputeContractSettlement } from "./contracts.ts"
 import { getPieceBalance } from "./piece.ts"
 import {
   DATE_ISO_REGEX,
@@ -278,73 +278,39 @@ export async function recordPayment(
               )
             )
 
-          const nonReversed = contractPayments.filter(
-            (p) => p.reversesId === null && !reversedPaymentIds.has(p.id)
-          )
-
-          let advancesSum = 0n
-          let paidSum = 0n
-          for (const p of nonReversed) {
-            if (p.kind === "advance") advancesSum += p.amount
-            else if (p.kind === "payment") paidSum += p.amount
-          }
-
-          const { net, remaining } = contractSettlement(
+          const totals = computeContractTotals(
             contract.agreedAmount,
-            advancesSum,
-            paidSum
+            contractPayments,
+            reversedPaymentIds
           )
 
-          if (payment.amountCentimes > remaining) {
+          if (payment.amountCentimes > totals.remaining) {
             throw new ValidationError(
               { amount: "errors.wages.overpayment" },
-              { remaining: Number(remaining) }
+              { remaining: Number(totals.remaining) }
             )
-          }
-
-          if (paidSum + payment.amountCentimes >= net) {
-            const now = new Date()
-            await tx
-              .update(wageContracts)
-              .set({
-                status: "settled",
-                settledAt: now,
-              })
-              .where(eq(wageContracts.id, contract.id))
-
-            await writeAudit(tx, ctx, {
-              action: "wage_contract.settle",
-              entityType: "wage_contracts",
-              entityId: contract.id,
-              before: auditSnapshot(contract),
-              after: auditSnapshot({
-                ...contract,
-                status: "settled",
-                settledAt: now.toISOString(),
-              }),
-            })
           }
         }
       }
 
       if (payment.targetType === "piece") {
-        const termRows = await tx
-          .select()
-          .from(employeePayTerms)
-          .where(
-            and(
-              eq(employeePayTerms.tenantId, ctx.tenantId),
-              eq(employeePayTerms.employeeId, emp.id)
+        if (payment.kind === "advance") {
+          const termRows = await tx
+            .select()
+            .from(employeePayTerms)
+            .where(
+              and(
+                eq(employeePayTerms.tenantId, ctx.tenantId),
+                eq(employeePayTerms.employeeId, emp.id)
+              )
             )
-          )
-          .orderBy(asc(employeePayTerms.effectiveFrom))
+            .orderBy(asc(employeePayTerms.effectiveFrom))
 
-        const terms = termsOn(termRows.map(toTerms), payment.payDate)
-        if (!terms || terms.payType !== "piece") {
-          throw new WagesNotPieceError()
-        }
-
-        if (payment.kind === "payment") {
+          const terms = termsOn(termRows.map(toTerms), payment.payDate)
+          if (!terms || terms.payType !== "piece") {
+            throw new WagesNotPieceError()
+          }
+        } else if (payment.kind === "payment") {
           const balance = await getPieceBalance(db, ctx, emp.id, tx)
           if (payment.amountCentimes > balance) {
             throw new ValidationError(
@@ -374,6 +340,10 @@ export async function recordPayment(
 
       if (!inserted) {
         throw new Error("Failed to insert wage payment")
+      }
+
+      if (payment.targetType === "contract" && payment.targetRef) {
+        await recomputeContractSettlement(tx, ctx, payment.targetRef.trim())
       }
 
       await writeAudit(tx, ctx, {
@@ -480,8 +450,8 @@ export async function reversePayment(
       }
 
       if (orig.targetType === "contract" && orig.targetRef) {
-        const [contract] = await tx
-          .select()
+        await tx
+          .select({ id: wageContracts.id })
           .from(wageContracts)
           .where(
             and(
@@ -490,28 +460,6 @@ export async function reversePayment(
             )
           )
           .for("update")
-
-        if (contract && orig.kind === "payment" && contract.status === "settled") {
-          await tx
-            .update(wageContracts)
-            .set({
-              status: "completed",
-              settledAt: null,
-            })
-            .where(eq(wageContracts.id, contract.id))
-
-          await writeAudit(tx, ctx, {
-            action: "wage_contract.reopen",
-            entityType: "wage_contracts",
-            entityId: contract.id,
-            before: auditSnapshot(contract),
-            after: auditSnapshot({
-              ...contract,
-              status: "completed",
-              settledAt: null,
-            }),
-          })
-        }
       }
 
       const today = todayInAlgeria()
@@ -534,6 +482,10 @@ export async function reversePayment(
 
       if (!reversalRow) {
         throw new Error("Failed to insert payment reversal")
+      }
+
+      if (orig.targetType === "contract" && orig.targetRef) {
+        await recomputeContractSettlement(tx, ctx, orig.targetRef)
       }
 
       await writeAudit(tx, ctx, {

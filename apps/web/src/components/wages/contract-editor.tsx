@@ -528,7 +528,7 @@ export function ContractEditor({
               </Label>
               <Input
                 id="contract-agreed"
-                placeholder="ex. 45000"
+                placeholder={t("wages.contracts.agreedAmountPlaceholder")}
                 value={agreedAmountDzd}
                 onChange={(e) => setAgreedAmountDzd(e.target.value)}
                 disabled={!canRecord || isClosed}

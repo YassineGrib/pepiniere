@@ -123,6 +123,8 @@ export function WorkerEditor({
   const [reverseDialogPaymentId, setReverseDialogPaymentId] = useState("")
 
   const [workerContracts, setWorkerContracts] = useState<ContractListItemDto[]>([])
+  const [contractsLoading, setContractsLoading] = useState(false)
+  const [contractsError, setContractsError] = useState<string | null>(null)
 
   const currentTerm = useMemo(() => {
     if (!detail || detail.terms.length === 0) return null
@@ -138,6 +140,22 @@ export function WorkerEditor({
 
   const currentPayType = currentTerm?.payType ?? detail?.terms[detail.terms.length - 1]?.payType
 
+  const fetchWorkerContracts = useCallback(() => {
+    if (isNew || !workerId) return
+    setContractsLoading(true)
+    setContractsError(null)
+    getContracts({ data: { employeeId: workerId } })
+      .then((cRes) => {
+        setWorkerContracts(cRes.rows)
+      })
+      .catch((err) => {
+        setContractsError(err instanceof Error ? err.message : "errors.unexpected")
+      })
+      .finally(() => {
+        setContractsLoading(false)
+      })
+  }, [workerId, isNew])
+
   const fetchDetail = useCallback(() => {
     if (isNew) return
     setLoading(true)
@@ -151,17 +169,13 @@ export function WorkerEditor({
         setNotes(res.detail.notes ?? "")
         setActive(res.detail.active)
         setLoading(false)
-        void getContracts({ data: { employeeId: workerId } })
-          .then((cRes) => {
-            setWorkerContracts(cRes.rows)
-          })
-          .catch(() => {})
+        fetchWorkerContracts()
       })
       .catch((err) => {
         setLoadError(rejectionKey(err) as MessageKey)
         setLoading(false)
       })
-  }, [workerId, isNew])
+  }, [workerId, isNew, fetchWorkerContracts])
 
   useEffect(() => {
     fetchDetail()
@@ -370,7 +384,7 @@ export function WorkerEditor({
                   }))
                 }}
                 disabled={!canRecord || submitting}
-                placeholder="0550 00 00 00"
+                placeholder={t("wages.workerDetail.phonePlaceholder")}
               />
               {errorState.fieldErrors.phone && (
                 <p className="text-xs text-destructive">{t(errorState.fieldErrors.phone as MessageKey)}</p>
@@ -598,7 +612,7 @@ export function WorkerEditor({
           )}
 
           {/* Contract Worker Contracts Section */}
-          {(currentPayType === "contract" || workerContracts.length > 0) && (
+          {(currentPayType === "contract" || workerContracts.length > 0 || contractsError) && (
             <Card className="p-6 space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
@@ -617,7 +631,30 @@ export function WorkerEditor({
                 )}
               </div>
 
-              {workerContracts.length === 0 ? (
+              {contractsError ? (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+                >
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>{t(contractsError as MessageKey) || contractsError}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={fetchWorkerContracts}
+                    disabled={contractsLoading}
+                    className="gap-1.5"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    {t("stock.actions.retry")}
+                  </Button>
+                </div>
+              ) : contractsLoading ? (
+                <div className="h-16 animate-pulse rounded bg-muted/40" />
+              ) : workerContracts.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{t("wages.contracts.empty")}</p>
               ) : (
                 <div className="rounded-md border overflow-hidden">
@@ -815,6 +852,20 @@ export function WorkerEditor({
                   >
                     <Plus className="size-4" />
                     {t("wages.payments.newAdvance")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setPaymentDialogKind("payment")
+                      setPaymentDialogMonth(undefined)
+                      setPaymentDialogAmount("")
+                      setPaymentDialogOpen(true)
+                    }}
+                    className="gap-1"
+                  >
+                    <Plus className="size-4" />
+                    {t("wages.payments.newPayment")}
                   </Button>
                 </div>
               )}

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouteContext } from "@tanstack/react-router"
-import { AlertCircle, Trash2, User, Users } from "lucide-react"
+import { AlertCircle, RotateCcw, Trash2, User, Users } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
@@ -94,6 +94,7 @@ export function LaborSection({
   const [activeEmployees, setActiveEmployees] = useState<EmployeeListItemDto[]>([])
   const [activeRules, setActiveRules] = useState<WageRuleDto[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const [mode, setMode] = useState<"team" | "per_worker">("team")
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -102,27 +103,25 @@ export function LaborSection({
   const [perWorkerList, setPerWorkerList] = useState<PerWorkerState[]>([])
 
   // Load employees & rules
-  useEffect(() => {
-    let mounted = true
-    async function load() {
-      try {
-        const empPromise = getEmployees({ data: { active: true } })
-        const rulesPromise = hasWagesView ? getActiveWageRules() : Promise.resolve({ rules: [] })
-        const [empRes, rulesRes] = await Promise.all([empPromise, rulesPromise])
-        if (mounted) {
-          setActiveEmployees(empRes.rows ?? [])
-          setActiveRules(rulesRes.rules ?? [])
-          setLoading(false)
-        }
-      } catch {
-        if (mounted) setLoading(false)
-      }
-    }
-    void load()
-    return () => {
-      mounted = false
+  const loadData = useCallback(async () => {
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const empPromise = getEmployees({ data: { active: true } })
+      const rulesPromise = hasWagesView ? getActiveWageRules() : Promise.resolve({ rules: [] })
+      const [empRes, rulesRes] = await Promise.all([empPromise, rulesPromise])
+      setActiveEmployees(empRes.rows ?? [])
+      setActiveRules(rulesRes.rules ?? [])
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "errors.server")
+    } finally {
+      setLoading(false)
     }
   }, [hasWagesView])
+
+  useEffect(() => {
+    void loadData()
+  }, [loadData])
 
   const employeeMap = useMemo(() => {
     return new Map(activeEmployees.map((e) => [e.id, e]))
@@ -131,6 +130,23 @@ export function LaborSection({
   const taskRule = useMemo(() => {
     return activeRules.find((r) => r.task === task && r.active) ?? null
   }, [activeRules, task])
+
+  // Check if wage rule basis matches source unit
+  const basisMatchesSource = useMemo(() => {
+    if (!taskRule?.basis) return false
+    if (task === "sieving" || task === "mixing") {
+      return taskRule.basis === "per_ton"
+    }
+    if (task === "filling" || task === "sowing") {
+      return taskRule.basis === "per_bag"
+    }
+    return false
+  }, [task, taskRule?.basis])
+
+  const basisUnitLabel = useMemo(() => {
+    if (!taskRule?.basis) return null
+    return t(`settings.wage_rules.options.basis.${taskRule.basis}` as MessageKey)
+  }, [taskRule?.basis, t])
 
   // Sync state to parent payload
   useEffect(() => {
@@ -188,7 +204,7 @@ export function LaborSection({
     )
   }
 
-  // Live estimate for team mode
+  // Live estimate for team mode: only default quantities when basis matches source unit
   const teamEstimates = useMemo(() => {
     if (!hasWagesView || !taskRule || selectedIds.length === 0) return null
 
@@ -199,7 +215,7 @@ export function LaborSection({
       } catch {
         // ignore parsing error during typing
       }
-    } else if (defaultQtyMilli !== undefined) {
+    } else if (basisMatchesSource && defaultQtyMilli !== undefined) {
       totalMilli = defaultQtyMilli
     }
 
@@ -211,7 +227,7 @@ export function LaborSection({
         } catch {
           // ignore
         }
-      } else if (defaultAcceptedMilli !== undefined) {
+      } else if (basisMatchesSource && defaultAcceptedMilli !== undefined) {
         acceptedMilli = defaultAcceptedMilli
       }
     }
@@ -256,6 +272,7 @@ export function LaborSection({
   }, [
     hasWagesView,
     taskRule,
+    basisMatchesSource,
     selectedIds,
     teamQty,
     teamAccepted,
@@ -358,6 +375,28 @@ export function LaborSection({
         </div>
       </div>
 
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>{t(loadError as MessageKey)}</span>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void loadData()}
+            className="h-7 text-xs gap-1.5"
+          >
+            <RotateCcw className="size-3.5" />
+            {t("stock.actions.retry")}
+          </Button>
+        </div>
+      )}
+
       {laborMainError && (
         <div
           role="alert"
@@ -399,7 +438,7 @@ export function LaborSection({
 
           {selectedIds.length > 0 && (
             <p className="text-xs text-muted-foreground self-center">
-              {t("wages.labor.approveSelected", { count: selectedIds.length })}
+              {t("wages.laborSection.selectedWorkersCount", { count: selectedIds.length })}
             </p>
           )}
         </div>
@@ -421,8 +460,16 @@ export function LaborSection({
                   <div className="flex items-center justify-between">
                     <Label htmlFor="team-qty" className="text-xs">
                       {t("wages.laborSection.teamQty")}
+                      {!basisMatchesSource && (
+                        <>
+                          <span className="text-destructive"> *</span>
+                          {basisUnitLabel && (
+                            <span className="text-muted-foreground font-normal"> ({basisUnitLabel})</span>
+                          )}
+                        </>
+                      )}
                     </Label>
-                    {defaultQtyHint && (
+                    {basisMatchesSource && defaultQtyHint && (
                       <span className="text-xs text-muted-foreground">
                         {t("wages.laborSection.teamQtyHint", { qty: defaultQtyHint })}
                       </span>
@@ -430,7 +477,11 @@ export function LaborSection({
                   </div>
                   <Input
                     id="team-qty"
-                    placeholder={defaultQtyHint ?? "ex. 1200"}
+                    placeholder={
+                      basisMatchesSource && defaultQtyHint
+                        ? defaultQtyHint
+                        : t("wages.laborSection.teamQtyPlaceholder")
+                    }
                     value={teamQty}
                     onChange={(e) => setTeamQty(e.target.value)}
                     aria-invalid={Boolean(getErrorForField("teamQty"))}
@@ -448,7 +499,7 @@ export function LaborSection({
                       <Label htmlFor="team-accepted" className="text-xs">
                         {t("wages.laborSection.teamAccepted")}
                       </Label>
-                      {defaultAcceptedHint && (
+                      {basisMatchesSource && defaultAcceptedHint && (
                         <span className="text-xs text-muted-foreground">
                           {t("wages.laborSection.teamAcceptedHint", { qty: defaultAcceptedHint })}
                         </span>
@@ -456,7 +507,11 @@ export function LaborSection({
                     </div>
                     <Input
                       id="team-accepted"
-                      placeholder={defaultAcceptedHint ?? "ex. 1000"}
+                      placeholder={
+                        basisMatchesSource && defaultAcceptedHint
+                          ? defaultAcceptedHint
+                          : t("wages.laborSection.teamAcceptedPlaceholder")
+                      }
                       value={teamAccepted}
                       onChange={(e) => setTeamAccepted(e.target.value)}
                       aria-invalid={Boolean(getErrorForField("teamAccepted"))}
@@ -473,22 +528,33 @@ export function LaborSection({
               {/* Workers chips in team */}
               <div className="space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {selectedIds.map((id) => {
+                  {selectedIds.map((id, idx) => {
                     const emp = employeeMap.get(id)
                     const isPiece = emp?.payType === "piece"
                     const estimate = teamEstimates?.get(id)
+                    const chipErr =
+                      fieldErrors[`employeeIds.${idx}`] ??
+                      fieldErrors[`labor.employeeIds.${idx}`] ??
+                      fieldErrors[`employeeIds.${id}`] ??
+                      fieldErrors[`labor.employeeIds.${id}`]
 
                     return (
                       <div
                         key={id}
-                        className="flex items-center justify-between p-2.5 rounded-lg border bg-card text-xs gap-2"
+                        className={`flex items-center justify-between p-2.5 rounded-lg border bg-card text-xs gap-2 ${
+                          chipErr ? "border-destructive/50 bg-destructive/5" : ""
+                        }`}
                       >
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center gap-1.5 font-medium truncate">
                             <span className="truncate">{emp?.name ?? id}</span>
                             {getPayTypeBadge(emp?.payType)}
                           </div>
-                          {!isPiece ? (
+                          {chipErr ? (
+                            <span className="text-xs text-destructive block">
+                              {t(chipErr as MessageKey)}
+                            </span>
+                          ) : !isPiece ? (
                             <span className="text-xs text-muted-foreground block">
                               {t("wages.laborSection.unpaidNotice")}
                             </span>
@@ -523,6 +589,19 @@ export function LaborSection({
                 const workerErr =
                   getErrorForField(`perWorker.${idx}.qtyProduced`) ??
                   getErrorForField(`workers.${idx}.qtyProduced`)
+                const acceptedErr =
+                  getErrorForField(`perWorker.${idx}.qtyAccepted`) ??
+                  getErrorForField(`workers.${idx}.qtyAccepted`)
+                const bonusErr =
+                  getErrorForField(`perWorker.${idx}.bonusDzd`) ??
+                  getErrorForField(`perWorker.${idx}.bonus`) ??
+                  getErrorForField(`workers.${idx}.bonusDzd`) ??
+                  getErrorForField(`workers.${idx}.bonus`)
+                const empErr =
+                  getErrorForField(`perWorker.${idx}.employeeId`) ??
+                  getErrorForField(`workers.${idx}.employeeId`) ??
+                  fieldErrors[`employeeIds.${idx}`] ??
+                  fieldErrors[`labor.employeeIds.${idx}`]
 
                 return (
                   <div
@@ -530,13 +609,18 @@ export function LaborSection({
                     className="p-3 rounded-lg border bg-muted/20 space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-sm">{emp?.name ?? w.employeeId}</span>
-                        {getPayTypeBadge(emp?.payType)}
-                        {!isPiece && (
-                          <span className="text-xs text-muted-foreground">
-                            {t("wages.laborSection.unpaidNotice")}
-                          </span>
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-sm">{emp?.name ?? w.employeeId}</span>
+                          {getPayTypeBadge(emp?.payType)}
+                          {!isPiece && (
+                            <span className="text-xs text-muted-foreground">
+                              {t("wages.laborSection.unpaidNotice")}
+                            </span>
+                          )}
+                        </div>
+                        {empErr && (
+                          <p className="text-xs text-destructive">{t(empErr as MessageKey)}</p>
                         )}
                       </div>
                       <div className="flex items-center gap-2">
@@ -564,7 +648,7 @@ export function LaborSection({
                           <span className="text-destructive"> *</span>
                         </Label>
                         <Input
-                          placeholder="ex. 300"
+                          placeholder={t("wages.laborSection.producedPlaceholder")}
                           value={w.qtyProduced}
                           onChange={(e) => updateWorkerLine(w.employeeId, { qtyProduced: e.target.value })}
                           aria-invalid={Boolean(workerErr)}
@@ -578,20 +662,28 @@ export function LaborSection({
                         <div className="space-y-1">
                           <Label className="text-xs">{t("wages.laborSection.accepted")}</Label>
                           <Input
-                            placeholder="ex. 290"
+                            placeholder={t("wages.laborSection.acceptedPlaceholder")}
                             value={w.qtyAccepted}
                             onChange={(e) => updateWorkerLine(w.employeeId, { qtyAccepted: e.target.value })}
+                            aria-invalid={Boolean(acceptedErr)}
                           />
+                          {acceptedErr && (
+                            <p className="text-xs text-destructive">{t(acceptedErr as MessageKey)}</p>
+                          )}
                         </div>
                       )}
 
                       <div className="space-y-1">
                         <Label className="text-xs">{t("wages.laborSection.workerBonus")}</Label>
                         <Input
-                          placeholder="ex. 500"
+                          placeholder={t("wages.laborSection.bonusPlaceholder")}
                           value={w.bonusDzd}
                           onChange={(e) => updateWorkerLine(w.employeeId, { bonusDzd: e.target.value })}
+                          aria-invalid={Boolean(bonusErr)}
                         />
+                        {bonusErr && (
+                          <p className="text-xs text-destructive">{t(bonusErr as MessageKey)}</p>
+                        )}
                       </div>
                     </div>
                   </div>

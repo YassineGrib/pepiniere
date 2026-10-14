@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from "react"
-import { AlertCircle } from "lucide-react"
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { AlertCircle, RotateCcw } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -38,9 +38,11 @@ import { callAction } from "@/lib/call-action"
 import {
   getContracts,
   getEmployees,
+  getPieceBalances,
   recordPaymentFn,
   type ContractListItemDto,
   type EmployeeListItemDto,
+  type PieceBalanceItemDto,
   type WagePaymentDetailDto,
 } from "@/server/wages"
 import { processActionResultError, type FormErrorState } from "./form-errors"
@@ -87,7 +89,9 @@ export function PaymentDialog({
 
   const [employees, setEmployees] = useState<EmployeeListItemDto[]>([])
   const [contracts, setContracts] = useState<ContractListItemDto[]>([])
+  const [pieceBalances, setPieceBalances] = useState<PieceBalanceItemDto[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [loadingReferences, setLoadingReferences] = useState(false)
 
   const [requestId, setRequestId] = useState("")
   const prevOpenRef = useRef(false)
@@ -123,6 +127,25 @@ export function PaymentDialog({
     prevOpenRef.current = open
   }, [open])
 
+  const loadReferenceData = useCallback(async (activeWorkerId: string) => {
+    setLoadingReferences(true)
+    setLoadError(null)
+    try {
+      const [empRes, balancesRes, contractsRes] = await Promise.all([
+        getEmployees({ data: { active: true } }),
+        getPieceBalances(),
+        activeWorkerId ? getContracts({ data: { employeeId: activeWorkerId } }) : Promise.resolve({ rows: [] }),
+      ])
+      setEmployees(empRes.rows)
+      setPieceBalances(balancesRes.rows)
+      setContracts(contractsRes.rows)
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "errors.unexpected")
+    } finally {
+      setLoadingReferences(false)
+    }
+  }, [])
+
   useEffect(() => {
     if (open) {
       const activeWorkerId = prefilledWorkerId ?? ""
@@ -151,28 +174,7 @@ export function PaymentDialog({
 
       setNote("")
       setErrorState({ fieldErrors: {}, bannerError: null })
-
-      getEmployees({ data: { active: true } })
-        .then((res) => {
-          setEmployees(res.rows)
-          setLoadError(null)
-          if (!prefilledTargetType && activeWorkerId) {
-            const found = res.rows.find((e) => e.id === activeWorkerId)
-            if (found?.payType === "contract") {
-              setTargetType("contract")
-              setTargetRef(prefilledTargetRef ?? "")
-            } else if (found?.payType === "piece") {
-              setTargetType("piece")
-              setTargetRef("")
-            } else {
-              setTargetType("month")
-              setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
-            }
-          }
-        })
-        .catch((err) => {
-          setLoadError(err instanceof Error ? err.message : "errors.unexpected")
-        })
+      void loadReferenceData(activeWorkerId)
     }
   }, [
     open,
@@ -184,24 +186,77 @@ export function PaymentDialog({
     prefilledPayType,
     prefilledAmountDzd,
     today,
+    loadReferenceData,
   ])
 
   useEffect(() => {
-    if (open && targetType === "contract" && employeeId) {
+    if (open && employeeId) {
       getContracts({ data: { employeeId } })
         .then((res) => {
           setContracts(res.rows)
-          if (prefilledTargetRef) {
-            setTargetRef(prefilledTargetRef)
-          }
         })
         .catch((err) => {
           setLoadError(err instanceof Error ? err.message : "errors.unexpected")
         })
-    } else {
-      setContracts([])
     }
-  }, [open, targetType, employeeId, prefilledTargetRef])
+  }, [open, employeeId])
+
+  const selectedWorker = useMemo(() => {
+    return employees.find((e) => e.id === employeeId)
+  }, [employees, employeeId])
+
+  const workerPieceBalance = useMemo(() => {
+    const item = pieceBalances.find((b) => b.employeeId === employeeId)
+    return item?.balance ? BigInt(item.balance) : 0n
+  }, [pieceBalances, employeeId])
+
+  const eligibleContracts = useMemo(() => {
+    return contracts.filter((c) => c.status === "open" || c.status === "completed")
+  }, [contracts])
+
+  const availableTargets = useMemo<PaymentTarget[]>(() => {
+    const targets: PaymentTarget[] = []
+    const payType = prefilledPayType ?? selectedWorker?.payType
+
+    if (
+      payType === "monthly" ||
+      prefilledTargetType === "month" ||
+      (!payType && workerPieceBalance <= 0n && eligibleContracts.length === 0)
+    ) {
+      targets.push("month")
+    }
+
+    if (workerPieceBalance > 0n || payType === "piece" || prefilledTargetType === "piece") {
+      targets.push("piece")
+    }
+
+    if (eligibleContracts.length > 0 || payType === "contract" || prefilledTargetType === "contract") {
+      targets.push("contract")
+    }
+
+    if (targets.length === 0) {
+      targets.push("month")
+    }
+
+    return targets
+  }, [selectedWorker, prefilledPayType, prefilledTargetType, workerPieceBalance, eligibleContracts])
+
+  useEffect(() => {
+    if (availableTargets.length > 0 && !availableTargets.includes(targetType)) {
+      const fallback = availableTargets[0]
+      if (fallback) {
+        setTargetType(fallback)
+        if (fallback === "contract") {
+          const first = eligibleContracts[0]
+          setTargetRef(first ? first.id : "")
+        } else if (fallback === "piece") {
+          setTargetRef("")
+        } else {
+          setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
+        }
+      }
+    }
+  }, [availableTargets, targetType, eligibleContracts, prefilledMonth])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -269,10 +324,23 @@ export function PaymentDialog({
         {loadError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+            className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
           >
-            <AlertCircle className="size-4 shrink-0 mt-0.5" />
-            <span>{t(loadError as MessageKey)}</span>
+            <div className="flex items-start gap-2">
+              <AlertCircle className="size-4 shrink-0 mt-0.5" />
+              <span>{t(loadError as MessageKey) || loadError}</span>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadReferenceData(employeeId)}
+              disabled={loadingReferences}
+              className="gap-1.5"
+            >
+              <RotateCcw className="size-3.5" />
+              {t("stock.actions.retry")}
+            </Button>
           </div>
         )}
 
@@ -299,17 +367,6 @@ export function PaymentDialog({
                     ...prev,
                     fieldErrors: { ...prev.fieldErrors, employeeId: "" },
                   }))
-                  const found = employees.find((e) => e.id === id)
-                  if (found?.payType === "contract") {
-                    setTargetType("contract")
-                    setTargetRef("")
-                  } else if (found?.payType === "piece") {
-                    setTargetType("piece")
-                    setTargetRef("")
-                  } else {
-                    setTargetType("month")
-                    setTargetRef(currentMonthInAlgeria())
-                  }
                 }}
               >
                 <SelectTrigger id="workerId">
@@ -342,11 +399,22 @@ export function PaymentDialog({
                 value={kind}
                 onValueChange={(val) => {
                   if (val) {
-                    setKind(val as PaymentKind)
+                    const nextKind = val as PaymentKind
+                    setKind(nextKind)
                     setErrorState((prev) => ({
                       ...prev,
                       fieldErrors: { ...prev.fieldErrors, kind: "" },
                     }))
+                    if (nextKind === "payment") {
+                      if (targetType === "contract") {
+                        const sel = eligibleContracts.find((c) => c.id === targetRef) ?? eligibleContracts[0]
+                        if (sel?.remaining && BigInt(sel.remaining) > 0n) {
+                          setAmountDzd(String(Number(BigInt(sel.remaining)) / 100))
+                        }
+                      } else if (targetType === "piece" && workerPieceBalance > 0n) {
+                        setAmountDzd(String(Number(workerPieceBalance) / 100))
+                      }
+                    }
                   }
                 }}
                 disabled={Boolean(prefilledKind)}
@@ -453,6 +521,58 @@ export function PaymentDialog({
             </div>
           </div>
 
+          {/* Target Type Selector */}
+          <div className="space-y-2">
+            <Label htmlFor="targetType">{t("wages.payments.target")} *</Label>
+            <Select
+              value={targetType}
+              onValueChange={(val) => {
+                const nextType = val as PaymentTarget
+                setTargetType(nextType)
+                setErrorState((prev) => ({
+                  ...prev,
+                  fieldErrors: { ...prev.fieldErrors, targetType: "", targetRef: "" },
+                }))
+                if (nextType === "contract") {
+                  const firstEligible = eligibleContracts[0]
+                  const nextRef = firstEligible ? firstEligible.id : ""
+                  setTargetRef(nextRef)
+                  if (kind === "payment" && firstEligible?.remaining) {
+                    const centimes = BigInt(firstEligible.remaining)
+                    if (centimes > 0n) {
+                      setAmountDzd(String(Number(centimes) / 100))
+                    }
+                  }
+                } else if (nextType === "piece") {
+                  setTargetRef("")
+                  if (kind === "payment" && workerPieceBalance > 0n) {
+                    setAmountDzd(String(Number(workerPieceBalance) / 100))
+                  }
+                } else if (nextType === "month") {
+                  setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
+                }
+              }}
+            >
+              <SelectTrigger id="targetType">
+                <SelectValue>
+                  {targetType ? t(`wages.paymentTargets.${targetType}` as MessageKey) : undefined}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {availableTargets.map((tKey) => (
+                  <SelectItem key={tKey} value={tKey}>
+                    {t(`wages.paymentTargets.${tKey}` as MessageKey)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errorState.fieldErrors.targetType && (
+              <p className="text-xs text-destructive">
+                {t(errorState.fieldErrors.targetType as MessageKey)}
+              </p>
+            )}
+          </div>
+
           {targetType === "contract" && (
             <div className="space-y-2">
               <Label htmlFor="targetContract">{t("wages.payments.targetContract")} *</Label>
@@ -482,7 +602,7 @@ export function PaymentDialog({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {contracts.map((c) => (
+                  {eligibleContracts.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.description} ({t(`wages.contractStatuses.${c.status}` as MessageKey)}
                       {c.remaining !== null
@@ -493,6 +613,9 @@ export function PaymentDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">{t("wages.payments.targetContractHelp")}</p>
+              {eligibleContracts.length === 0 && (
+                <p className="text-xs text-muted-foreground">{t("wages.contracts.empty")}</p>
+              )}
               {errorState.fieldErrors.targetRef && (
                 <p className="text-xs text-destructive">
                   {t(errorState.fieldErrors.targetRef as MessageKey)}
@@ -503,7 +626,14 @@ export function PaymentDialog({
 
           {targetType === "piece" && (
             <div className="rounded-md border p-3 bg-muted/30 text-sm space-y-1">
-              <span className="font-medium text-foreground">{t("wages.payments.targetPiece")}</span>
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-foreground">{t("wages.payments.targetPiece")}</span>
+                {workerPieceBalance > 0n && (
+                  <span className="font-mono text-xs text-muted-foreground font-semibold">
+                    {t("wages.contracts.columns.remaining")}: {formatStockPrice(workerPieceBalance, locale)}
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-muted-foreground">{t("wages.payments.targetPieceHelp")}</p>
             </div>
           )}

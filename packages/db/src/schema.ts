@@ -1162,6 +1162,7 @@ export const laborEntries = pgTable(
     employeeId: uuid("employee_id")
       .notNull()
       .references(() => employees.id),
+    requestId: uuid("request_id"),
     workDate: date("work_date").notNull(),
     task: text("task").notNull(),
     sourceType: text("source_type").notNull(),
@@ -1187,6 +1188,9 @@ export const laborEntries = pgTable(
   (t) => [
     index("labor_entries_tenant_employee_work_date").on(t.tenantId, t.employeeId, t.workDate),
     index("labor_entries_tenant_source").on(t.tenantId, t.sourceType, t.sourceId),
+    uniqueIndex("labor_entries_request")
+      .on(t.tenantId, t.requestId, t.employeeId)
+      .where(sql`request_id is not null`),
     check(
       "labor_entries_task_check",
       sql`${t.task} in ('sieving', 'mixing', 'filling', 'sowing', 'irrigation', 'treatment', 'weeding', 'sorting', 'misc')`
@@ -1198,6 +1202,13 @@ export const laborEntries = pgTable(
     check(
       "labor_entries_status_check",
       sql`${t.status} in ('draft', 'approved', 'cancelled')`
+    ),
+    check("labor_entries_amount_check", sql`${t.amount} >= 0`),
+    check("labor_entries_bonus_check", sql`${t.bonus} >= 0`),
+    check("labor_entries_qty_check", sql`${t.qtyProduced} >= 0`),
+    check(
+      "labor_entries_accepted_check",
+      sql`${t.qtyAccepted} is null or ${t.qtyAccepted} <= ${t.qtyProduced}`
     ),
   ]
 )

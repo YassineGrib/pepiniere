@@ -9,7 +9,7 @@ import {
   ValidationError,
   type ContractStatus,
 } from "@workspace/domain"
-import { and, asc, desc, eq, lt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm"
 
 import { writeAudit } from "../audit.ts"
 import type { Db, Tx } from "../client.ts"
@@ -94,6 +94,62 @@ export type ContractListItem = {
   settledAt: Date | null
   cancelledAt: Date | null
   createdAt: Date
+  advances: bigint | null
+  paid: bigint | null
+  net: bigint | null
+  remaining: bigint | null
+}
+
+export type ContractTotals = {
+  advances: bigint
+  paid: bigint
+  net: bigint
+  remaining: bigint
+}
+
+export function computeContractTotals(
+  agreedAmount: bigint,
+  payments: ReadonlyArray<{
+    id: string
+    kind: string
+    amount: bigint
+    reversesId?: string | null
+  }>,
+  reversedIds?: ReadonlySet<string>
+): ContractTotals {
+  const revSet =
+    reversedIds ??
+    new Set(
+      payments
+        .map((p) => p.reversesId)
+        .filter((id): id is string => id !== null && id !== undefined)
+    )
+
+  let advances = 0n
+  let paid = 0n
+
+  for (const p of payments) {
+    if (p.reversesId !== null && p.reversesId !== undefined) {
+      continue
+    }
+    if (revSet.has(p.id)) {
+      continue
+    }
+    if (p.kind === "advance") {
+      advances += p.amount
+    } else if (p.kind === "payment") {
+      paid += p.amount
+    }
+  }
+
+  const { net, remaining } = contractSettlement(agreedAmount, advances, paid)
+
+  return {
+    advances,
+    paid,
+    net,
+    remaining,
+  }
 }
 
 export async function getContractDetail(
@@ -128,19 +184,8 @@ export async function getContractDetail(
     )
     .orderBy(asc(wagePayments.payDate), asc(wagePayments.createdAt))
 
+  const totals = computeContractTotals(row.contract.agreedAmount, paymentRows, reversedIds)
   const nonReversed = paymentRows.filter((p) => p.reversesId === null && !reversedIds.has(p.id))
-
-  let advancesSum = 0n
-  let paymentsSum = 0n
-  for (const p of nonReversed) {
-    if (p.kind === "advance") {
-      advancesSum += p.amount
-    } else if (p.kind === "payment") {
-      paymentsSum += p.amount
-    }
-  }
-
-  const { net, remaining } = contractSettlement(row.contract.agreedAmount, advancesSum, paymentsSum)
   const moneyVisible = canViewWagesMoney(ctx)
   const today = todayInAlgeria()
   const overdue = isOverdue(row.contract, today)
@@ -172,11 +217,11 @@ export async function getContractDetail(
     cancelledAt: row.contract.cancelledAt,
     cancelReason: row.contract.cancelReason,
     notes: row.contract.notes,
-    advances: moneyVisible ? advancesSum : null,
-    payments: moneyVisible ? paymentsSum : null,
-    net: moneyVisible ? net : null,
-    paid: moneyVisible ? paymentsSum : null,
-    remaining: moneyVisible ? remaining : null,
+    advances: moneyVisible ? totals.advances : null,
+    payments: moneyVisible ? totals.paid : null,
+    net: moneyVisible ? totals.net : null,
+    paid: moneyVisible ? totals.paid : null,
+    remaining: moneyVisible ? totals.remaining : null,
     paymentList,
     createdAt: row.contract.createdAt,
     createdBy: row.contract.createdBy,
@@ -436,7 +481,12 @@ export async function completeContract(
     // Calculate settlement to see if settled immediately (net <= 0)
     const reversedIds = await getReversedPaymentIds(tx)
     const payments = await tx
-      .select()
+      .select({
+        id: wagePayments.id,
+        kind: wagePayments.kind,
+        amount: wagePayments.amount,
+        reversesId: wagePayments.reversesId,
+      })
       .from(wagePayments)
       .where(
         and(
@@ -447,20 +497,9 @@ export async function completeContract(
         )
       )
 
-    const nonReversed = payments.filter((p) => p.reversesId === null && !reversedIds.has(p.id))
-    let advancesSum = 0n
-    let paidSum = 0n
-    for (const p of nonReversed) {
-      if (p.kind === "advance") {
-        advancesSum += p.amount
-      } else if (p.kind === "payment") {
-        paidSum += p.amount
-      }
-    }
-
-    const { net, remaining } = contractSettlement(contract.agreedAmount, advancesSum, paidSum)
+    const totals = computeContractTotals(contract.agreedAmount, payments, reversedIds)
     const now = new Date()
-    const isSettled = net <= 0n || remaining <= 0n
+    const isSettled = totals.net <= 0n || totals.remaining <= 0n
     const newStatus: ContractStatus = isSettled ? "settled" : "completed"
 
     const [updated] = await tx
@@ -646,22 +685,140 @@ export async function listContracts(
       .where(and(...conditions))
       .orderBy(desc(wageContracts.startDate), desc(wageContracts.createdAt))
 
-    return rows.map((r) => ({
-      id: r.contract.id,
-      employeeId: r.contract.employeeId,
-      employeeName: r.employeeName,
-      description: r.contract.description,
-      agreedAmount: moneyVisible ? r.contract.agreedAmount : null,
-      startDate: r.contract.startDate,
-      deadline: r.contract.deadline,
-      runId: r.contract.runId,
-      batchId: r.contract.batchId,
-      status: r.contract.status as ContractStatus,
-      overdue: isOverdue(r.contract, today),
-      completedAt: r.contract.completedAt,
-      settledAt: r.contract.settledAt,
-      cancelledAt: r.contract.cancelledAt,
-      createdAt: r.contract.createdAt,
-    }))
+    if (rows.length === 0) {
+      return []
+    }
+
+    const contractIds = rows.map((r) => r.contract.id)
+    const reversedIds = await getReversedPaymentIds(tx)
+    const paymentRows = await tx
+      .select({
+        id: wagePayments.id,
+        kind: wagePayments.kind,
+        amount: wagePayments.amount,
+        targetRef: wagePayments.targetRef,
+        reversesId: wagePayments.reversesId,
+      })
+      .from(wagePayments)
+      .where(
+        and(
+          eq(wagePayments.tenantId, ctx.tenantId),
+          eq(wagePayments.targetType, "contract"),
+          inArray(wagePayments.targetRef, contractIds)
+        )
+      )
+
+    const paymentsByContract = new Map<string, typeof paymentRows>()
+    for (const p of paymentRows) {
+      if (p.targetRef) {
+        const list = paymentsByContract.get(p.targetRef) ?? []
+        list.push(p)
+        paymentsByContract.set(p.targetRef, list)
+      }
+    }
+
+    return rows.map((r) => {
+      const pList = paymentsByContract.get(r.contract.id) ?? []
+      const totals = computeContractTotals(r.contract.agreedAmount, pList, reversedIds)
+      return {
+        id: r.contract.id,
+        employeeId: r.contract.employeeId,
+        employeeName: r.employeeName,
+        description: r.contract.description,
+        agreedAmount: moneyVisible ? r.contract.agreedAmount : null,
+        startDate: r.contract.startDate,
+        deadline: r.contract.deadline,
+        runId: r.contract.runId,
+        batchId: r.contract.batchId,
+        status: r.contract.status as ContractStatus,
+        overdue: isOverdue(r.contract, today),
+        completedAt: r.contract.completedAt,
+        settledAt: r.contract.settledAt,
+        cancelledAt: r.contract.cancelledAt,
+        createdAt: r.contract.createdAt,
+        advances: moneyVisible ? totals.advances : null,
+        paid: moneyVisible ? totals.paid : null,
+        net: moneyVisible ? totals.net : null,
+        remaining: moneyVisible ? totals.remaining : null,
+      }
+    })
   })
+}
+
+export async function recomputeContractSettlement(
+  tx: Tx,
+  ctx: TenantContext,
+  contractId: string
+): Promise<void> {
+  const [contract] = await tx
+    .select()
+    .from(wageContracts)
+    .where(and(eq(wageContracts.tenantId, ctx.tenantId), eq(wageContracts.id, contractId)))
+    .for("update")
+
+  if (!contract) return
+  if (contract.status !== "completed" && contract.status !== "settled") return
+
+  const reversedIds = await getReversedPaymentIds(tx)
+  const paymentRows = await tx
+    .select({
+      id: wagePayments.id,
+      kind: wagePayments.kind,
+      amount: wagePayments.amount,
+      reversesId: wagePayments.reversesId,
+    })
+    .from(wagePayments)
+    .where(
+      and(
+        eq(wagePayments.tenantId, ctx.tenantId),
+        eq(wagePayments.employeeId, contract.employeeId),
+        eq(wagePayments.targetType, "contract"),
+        eq(wagePayments.targetRef, contract.id)
+      )
+    )
+
+  const totals = computeContractTotals(contract.agreedAmount, paymentRows, reversedIds)
+
+  if (contract.status === "completed" && totals.remaining <= 0n) {
+    const now = new Date()
+    await tx
+      .update(wageContracts)
+      .set({
+        status: "settled",
+        settledAt: now,
+      })
+      .where(eq(wageContracts.id, contract.id))
+
+    await writeAudit(tx, ctx, {
+      action: "wage_contract.settle",
+      entityType: "wage_contracts",
+      entityId: contract.id,
+      before: auditSnapshot(contract),
+      after: auditSnapshot({
+        ...contract,
+        status: "settled",
+        settledAt: now.toISOString(),
+      }),
+    })
+  } else if (contract.status === "settled" && totals.remaining > 0n) {
+    await tx
+      .update(wageContracts)
+      .set({
+        status: "completed",
+        settledAt: null,
+      })
+      .where(eq(wageContracts.id, contract.id))
+
+    await writeAudit(tx, ctx, {
+      action: "wage_contract.reopen",
+      entityType: "wage_contracts",
+      entityId: contract.id,
+      before: auditSnapshot(contract),
+      after: auditSnapshot({
+        ...contract,
+        status: "completed",
+        settledAt: null,
+      }),
+    })
+  }
 }

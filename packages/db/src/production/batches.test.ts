@@ -20,7 +20,11 @@ import {
   stockMovements,
   tenants,
   treeSpecies,
+  wageRules,
 } from "../schema.ts"
+import { createEmployee } from "../wages/employees.ts"
+import { approveLaborEntries, listLaborEntries } from "../wages/labor.ts"
+import { getPieceBalance } from "../wages/piece.ts"
 import { postStock } from "../stock/posting.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import {
@@ -891,4 +895,76 @@ describe("production batches", () => {
       expect(updated.id).toBe(validBatch.id)
     })
   })
+
+  test("R1: batch with a filling carrying piece labour (2 400 DZD) -> cancel batch -> entry cancelled, piece balance back to 0", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Seed filling wage rule: 2 DZD per accepted sachet
+    await testDb.asAdmin(async (admin) => {
+      await admin.insert(wageRules).values({
+        tenantId: A.tenantId,
+        task: "filling",
+        basis: "per_bag",
+        rate: 200n, // 2 DZD
+        payOn: "accepted",
+      })
+    })
+
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Batch Labor Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const batch = await createBatch(testDb.db, A, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1500,
+    })
+
+    // Add filling: 1250 produced, 1200 good (accepted) -> 1 200 * 2 DZD = 2 400 DZD (240 000 centimes)
+    const fillOp = await addFilling(testDb.db, A, batch.id, {
+      opDate: "2026-05-10",
+      goodSachets: 1200,
+      damagedSachets: 50,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+      idempotencyKey: `fill-${crypto.randomUUID()}`,
+      labor: {
+        employeeIds: [worker.id],
+      },
+    })
+
+    const laborEntriesList = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+      sourceId: fillOp.id,
+    })
+    expect(laborEntriesList).toHaveLength(1)
+    const laborEntry = laborEntriesList[0]
+    if (!laborEntry) throw new Error("Missing labor entry")
+    expect(laborEntry.amount).toBe(240_000n) // 2 400 DZD
+
+    // Approve labor entry so it contributes to piece balance
+    await approveLaborEntries(testDb.db, A, [laborEntry.id])
+
+    const balanceBefore = await getPieceBalance(testDb.db, A, worker.id)
+    expect(balanceBefore).toBe(240_000n) // 2 400 DZD
+
+    // Cancel batch
+    await cancelBatch(testDb.db, A, batch.id, "Cancel batch test")
+
+    // Labor entry is now cancelled
+    const entriesAfter = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+      sourceId: fillOp.id,
+    })
+    expect(entriesAfter[0]?.status).toBe("cancelled")
+    expect(entriesAfter[0]?.cancelReason).toBe("Cancel batch test")
+
+    // Piece balance back to 0
+    const balanceAfter = await getPieceBalance(testDb.db, A, worker.id)
+    expect(balanceAfter).toBe(0n)
+  })
 })
+

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 
+import { ValidationError } from "../errors.ts"
 import {
   computePieceAmount,
   dailyTopUps,
@@ -324,6 +325,40 @@ describe("piece-rate wages & labour", () => {
       expect(w2?.qtyProducedMilli).toBe(6_000n)
       expect(w2?.qtyAcceptedMilli).toBe(5_000n)
       expect(w2?.bonusCentimes).toBe(0n)
+    })
+
+    test("team mode accepts teamBonus applied as bonus of each worker in the team", () => {
+      const input = {
+        mode: "team",
+        employeeIds: [worker1, worker2],
+        teamQty: "10",
+        teamBonus: "50", // 50 DZD = 5000 centimes for EACH worker
+      }
+
+      const result = normalizeLaborInput(input, employeeMap)
+      expect(result.workers).toHaveLength(2)
+      expect(result.workers[0]?.bonusCentimes).toBe(5000n)
+      expect(result.workers[1]?.bonusCentimes).toBe(5000n)
+    })
+
+    test("team mode rejects negative teamBonus", () => {
+      try {
+        normalizeLaborInput(
+          {
+            mode: "team",
+            employeeIds: [worker1],
+            teamQty: "10",
+            teamBonus: "-500",
+          },
+          employeeMap
+        )
+        expect.unreachable("should have thrown")
+      } catch (err) {
+        expect(err).toBeInstanceOf(ValidationError)
+        expect((err as ValidationError).fieldErrors).toMatchObject({
+          teamBonus: "errors.field.money",
+        })
+      }
     })
 
     test("normalizes valid per-worker labor input with individual quantities and bonus", () => {

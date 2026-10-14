@@ -324,4 +324,158 @@ describe("wage contracts repository", () => {
     expect(notOverdueList.some((c) => c.id === overdueContract.id)).toBe(false)
     expect(notOverdueList.some((c) => c.id === activeContract.id)).toBe(true)
   })
+
+  test("R6: listContracts and getContract compute totals excluding reversed and reversal rows", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Contract Totals Worker",
+      terms: { payType: "contract", effectiveFrom: "2026-05-01" },
+    })
+
+    const contract = await createContract(testDb.db, A, {
+      employeeId: worker.id,
+      description: "Totals calculation test",
+      agreedAmountDzd: "5000",
+      startDate: "2026-05-01",
+      deadline: "2026-05-31",
+    })
+
+    // Advance 1 000 DZD
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-05",
+      kind: "advance",
+      amountDzd: "1000",
+      method: "cash",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+
+    // Advance 500 DZD that will be reversed
+    const tempAdv = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-06",
+      kind: "advance",
+      amountDzd: "500",
+      method: "cash",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+    await reversePayment(testDb.db, A, tempAdv.id, "Entered in error")
+
+    await completeContract(testDb.db, A, contract.id)
+
+    // Payment 2 000 DZD
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-15",
+      kind: "payment",
+      amountDzd: "2000",
+      method: "bank",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+
+    // getContract checks
+    const detail = await getContract(testDb.db, A, contract.id)
+    expect(detail.advances).toBe(100_000n) // 1 000 DZD (reversed 500 excluded)
+    expect(detail.paid).toBe(200_000n) // 2 000 DZD
+    expect(detail.net).toBe(400_000n) // 5 000 - 1 000 = 4 000 DZD
+    expect(detail.remaining).toBe(200_000n) // 4 000 - 2 000 = 2 000 DZD
+
+    // listContracts checks
+    const list = await listContracts(testDb.db, A, { employeeId: worker.id })
+    const item = list.find((c) => c.id === contract.id)
+    expect(item).toBeDefined()
+    expect(item?.advances).toBe(100_000n)
+    expect(item?.paid).toBe(200_000n)
+    expect(item?.net).toBe(400_000n)
+    expect(item?.remaining).toBe(200_000n)
+  })
+
+  test("R7: advance after partial payment settles it; reversing an advance of a settled contract reopens it to completed and allows payment", async () => {
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Advance Settle Worker",
+      terms: { payType: "contract", effectiveFrom: "2026-05-01" },
+    })
+
+    const contract = await createContract(testDb.db, A, {
+      employeeId: worker.id,
+      description: "Advance settle test",
+      agreedAmountDzd: "4800",
+      startDate: "2026-05-01",
+      deadline: "2026-05-31",
+    })
+
+    await completeContract(testDb.db, A, contract.id)
+    const afterComplete = await getContract(testDb.db, A, contract.id)
+    expect(afterComplete.status).toBe("completed")
+
+    // 1. Partial payment of 3 000 DZD leaves contract completed with 1 800 DZD remaining
+    await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-10",
+      kind: "payment",
+      amountDzd: "3000",
+      method: "bank",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+
+    const afterPartial = await getContract(testDb.db, A, contract.id)
+    expect(afterPartial.status).toBe("completed")
+    expect(afterPartial.paid).toBe(300_000n)
+    expect(afterPartial.remaining).toBe(180_000n)
+
+    // 2. Advance of 1 800 DZD after partial payment settles it!
+    const settlingAdv = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-12",
+      kind: "advance",
+      amountDzd: "1800",
+      method: "cash",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+
+    const afterAdvance = await getContract(testDb.db, A, contract.id)
+    expect(afterAdvance.status).toBe("settled")
+    expect(afterAdvance.settledAt).not.toBeNull()
+    expect(afterAdvance.advances).toBe(180_000n)
+    expect(afterAdvance.paid).toBe(300_000n)
+    expect(afterAdvance.remaining).toBe(0n)
+
+    // 3. Reversing the advance of the settled contract reopens it to completed
+    await reversePayment(testDb.db, A, settlingAdv.id, "Reversing settling advance")
+
+    const afterReversal = await getContract(testDb.db, A, contract.id)
+    expect(afterReversal.status).toBe("completed")
+    expect(afterReversal.settledAt).toBeNull()
+    expect(afterReversal.advances).toBe(0n)
+    expect(afterReversal.paid).toBe(300_000n)
+    expect(afterReversal.remaining).toBe(180_000n)
+
+    // 4. And allows payment of the 1 800 DZD!
+    const finalPayment = await recordPayment(testDb.db, A, {
+      requestId: crypto.randomUUID(),
+      employeeId: worker.id,
+      payDate: "2026-05-20",
+      kind: "payment",
+      amountDzd: "1800",
+      method: "bank",
+      targetType: "contract",
+      targetRef: contract.id,
+    })
+    expect(finalPayment.amount).toBe(180_000n)
+
+    const reSettled = await getContract(testDb.db, A, contract.id)
+    expect(reSettled.status).toBe("settled")
+    expect(reSettled.paid).toBe(480_000n)
+    expect(reSettled.remaining).toBe(0n)
+  })
 })
+
