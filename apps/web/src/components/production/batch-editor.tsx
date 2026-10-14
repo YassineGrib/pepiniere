@@ -40,7 +40,7 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, type BatchStatus } from "@workspace/domain"
+import { can, type BatchStatus, type LaborStatus } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -56,16 +56,19 @@ import {
   createBatchFn,
   finishProductionFn,
   getBatchDetail,
+  getLaborForSource,
   planBatchFn,
   updateBatchFn,
   type BatchAvailability,
   type BatchDetailDto,
   type BatchOperationDetailDto,
+  type LaborEntryDetailDto,
   type ProductionFormOptions,
 } from "@/server/production"
 import { FillingDialog } from "./filling-dialog"
 import { SowingDialog } from "./sowing-dialog"
 import { processActionResultError } from "./form-errors"
+import { parseNonNegativeInteger } from "./integer-parser"
 
 const BATCH_RENDERED_FIELDS = new Set([
   "speciesId",
@@ -96,6 +99,7 @@ export function BatchEditor({
   const canApprove = can(permissions, "batch.approve")
 
   const [batch, setBatch] = useState<BatchDetailDto | null>(null)
+  const [laborEntries, setLaborEntries] = useState<LaborEntryDetailDto[]>([])
   const [loading, setLoading] = useState(!isNew)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
 
@@ -157,6 +161,31 @@ export function BatchEditor({
       setExpectedReadyDate(det.expectedReadyDate ?? "")
       setNotes(det.notes ?? "")
       setLoadError(null)
+
+      let entries: LaborEntryDetailDto[] = []
+      try {
+        const opPromises = (det.operations ?? []).map((op) =>
+          getLaborForSource({ data: { sourceType: "operation", sourceId: op.id } }).catch(
+            () => ({ rows: [] as LaborEntryDetailDto[] })
+          )
+        )
+        const batchPromise = getLaborForSource({
+          data: { sourceType: "batch", sourceId: det.id },
+        }).catch(() => ({ rows: [] as LaborEntryDetailDto[] }))
+        const results = await Promise.all([...opPromises, batchPromise])
+        const seen = new Set<string>()
+        for (const r of results) {
+          for (const row of r.rows) {
+            if (!seen.has(row.id)) {
+              seen.add(row.id)
+              entries.push(row)
+            }
+          }
+        }
+      } catch {
+        entries = []
+      }
+      setLaborEntries(entries)
     } catch (err) {
       setLoadError(rejectionKey(err) as MessageKey)
     } finally {
@@ -202,12 +231,23 @@ export function BatchEditor({
     setFormError(null)
     setErrorParams(undefined)
 
+    const parsedPlanned = parseNonNegativeInteger(plannedSachets, {
+      required: true,
+      min: 1,
+    })
+    if (!parsedPlanned.ok) {
+      setFieldErrors({ plannedSachets: parsedPlanned.errorKey })
+      setErrorParams(parsedPlanned.errorParams)
+      setPendingAction(null)
+      return
+    }
+
     const payload = {
       speciesId: speciesId || undefined,
       sachetTypeId: sachetTypeId || undefined,
       recipeId: recipeId || undefined,
       locationId: locationId || undefined,
-      plannedSachets: plannedSachets.trim() !== "" ? Number(plannedSachets) : undefined,
+      plannedSachets: Number(parsedPlanned.value),
       expectedReadyDate: expectedReadyDate.trim() || undefined,
       notes: notes.trim() || undefined,
     }
@@ -244,12 +284,23 @@ export function BatchEditor({
     setFormError(null)
     setErrorParams(undefined)
 
+    const parsedPlanned = parseNonNegativeInteger(plannedSachets, {
+      required: true,
+      min: 1,
+    })
+    if (!parsedPlanned.ok) {
+      setFieldErrors({ plannedSachets: parsedPlanned.errorKey })
+      setErrorParams(parsedPlanned.errorParams)
+      setPendingAction(null)
+      return
+    }
+
     const payload = {
       speciesId: speciesId || undefined,
       sachetTypeId: sachetTypeId || undefined,
       recipeId: recipeId || undefined,
       locationId: locationId || undefined,
-      plannedSachets: plannedSachets.trim() !== "" ? Number(plannedSachets) : undefined,
+      plannedSachets: Number(parsedPlanned.value),
       expectedReadyDate: expectedReadyDate.trim() || undefined,
       notes: notes.trim() || undefined,
     }
@@ -461,6 +512,53 @@ export function BatchEditor({
     }
   }
 
+  const batchApprovedLaborCount = useMemo(() => {
+    if (!batch) return 0
+    const postedOpIds = new Set(
+      batch.operations.filter((o) => o.status === "posted").map((o) => o.id)
+    )
+    return laborEntries.filter(
+      (e) =>
+        e.status === "approved" &&
+        ((e.sourceType === "batch" && e.sourceId === batch.id) ||
+          (e.sourceType === "operation" && e.sourceId !== null && postedOpIds.has(e.sourceId)))
+    ).length
+  }, [batch, laborEntries])
+
+  const opApprovedLaborCount = useMemo(() => {
+    if (!cancelOpTarget) return 0
+    return laborEntries.filter(
+      (e) =>
+        e.sourceType === "operation" &&
+        e.sourceId === cancelOpTarget.id &&
+        e.status === "approved"
+    ).length
+  }, [cancelOpTarget, laborEntries])
+
+  const renderLaborStatusBadge = (status: LaborStatus) => {
+    switch (status) {
+      case "draft":
+        return <Badge variant="secondary">{t("wages.laborStatuses.draft")}</Badge>
+      case "approved":
+        return (
+          <Badge
+            variant="outline"
+            className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          >
+            {t("wages.laborStatuses.approved")}
+          </Badge>
+        )
+      case "cancelled":
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t("wages.laborStatuses.cancelled")}
+          </Badge>
+        )
+      default:
+        return <Badge variant="outline">{status}</Badge>
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-12">
@@ -631,11 +729,19 @@ export function BatchEditor({
                 </Label>
                 <Input
                   id="create-planned-sachets"
-                  type="number"
-                  min="1"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
                   value={plannedSachets}
-                  onChange={(e) => setPlannedSachets(e.target.value)}
+                  onChange={(e) => {
+                    setPlannedSachets(e.target.value)
+                    if (fieldErrors.plannedSachets) {
+                      setFieldErrors((prev) => {
+                        const next = { ...prev }
+                        delete next.plannedSachets
+                        return next
+                      })
+                    }
+                  }}
                   aria-invalid={Boolean(fieldErrors.plannedSachets)}
                 />
                 {fieldErrors.plannedSachets && (
@@ -857,11 +963,19 @@ export function BatchEditor({
                 </Label>
                 <Input
                   id="edit-planned-sachets"
-                  type="number"
-                  min="1"
-                  step="1"
+                  type="text"
+                  inputMode="numeric"
                   value={plannedSachets}
-                  onChange={(e) => setPlannedSachets(e.target.value)}
+                  onChange={(e) => {
+                    setPlannedSachets(e.target.value)
+                    if (fieldErrors.plannedSachets) {
+                      setFieldErrors((prev) => {
+                        const next = { ...prev }
+                        delete next.plannedSachets
+                        return next
+                      })
+                    }
+                  }}
                   aria-invalid={Boolean(fieldErrors.plannedSachets)}
                 />
                 {fieldErrors.plannedSachets && (
@@ -1375,6 +1489,64 @@ export function BatchEditor({
         )}
       </Card>
 
+      {/* Linked Labor Table */}
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">
+            {t("production.batches.labor.title")}
+          </h2>
+          {laborEntries.length > 0 && (
+            <span className="text-xs text-muted-foreground font-mono">
+              {t("production.runs.detail.laborCount", { count: laborEntries.length })}
+            </span>
+          )}
+        </div>
+        {laborEntries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("production.batches.labor.empty")}
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("wages.labor.columns.worker")}</TableHead>
+                <TableHead>{t("wages.labor.columns.task")}</TableHead>
+                <TableHead>{t("wages.labor.columns.produced")}</TableHead>
+                <TableHead>{t("wages.labor.columns.accepted")}</TableHead>
+                <TableHead>{t("wages.labor.columns.amount")}</TableHead>
+                <TableHead className="text-end">{t("wages.labor.columns.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {laborEntries.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="font-medium">{entry.employeeName}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {t(`wages.tasks.${entry.task}` as MessageKey) || entry.task}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {formatStockNumber(Number(entry.qtyProduced), locale)}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {entry.qtyAccepted !== null
+                      ? formatStockNumber(Number(entry.qtyAccepted), locale)
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {entry.amount !== null
+                      ? formatStockPrice(entry.amount, locale)
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="text-end">
+                    {renderLaborStatusBadge(entry.status)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
       {/* Filling Dialog */}
       <FillingDialog
         open={fillingDialogOpen}
@@ -1470,6 +1642,20 @@ export function BatchEditor({
               </DialogDescription>
             </DialogHeader>
 
+            {batchApprovedLaborCount > 0 && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>
+                  {t("production.batches.cancelDialog.approvedLaborWarning", {
+                    count: batchApprovedLaborCount,
+                  })}
+                </span>
+              </div>
+            )}
+
             {cancelBatchError && (
               <div
                 role="alert"
@@ -1561,6 +1747,20 @@ export function BatchEditor({
                 {t("production.batches.cancelOpDialog.description")}
               </DialogDescription>
             </DialogHeader>
+
+            {opApprovedLaborCount > 0 && (
+              <div
+                role="alert"
+                className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+              >
+                <AlertCircle className="size-4 shrink-0" />
+                <span>
+                  {t("production.batches.cancelOpDialog.approvedLaborWarning", {
+                    count: opApprovedLaborCount,
+                  })}
+                </span>
+              </div>
+            )}
 
             {cancelOpError && (
               <div

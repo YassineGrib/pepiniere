@@ -54,6 +54,7 @@ export type CreateLaborEntriesParams = {
     produced?: bigint
     accepted?: bigint | null
   }
+  forceDraft?: boolean
 }
 
 function formatDefaultQty(qtyMilli: bigint): string {
@@ -281,7 +282,7 @@ export async function createLaborEntries(
 
   const policies = await readPolicies(tx)
   const requireApproval = policies["wages.require_supervisor_approval"]
-  const status: LaborStatus = requireApproval ? "draft" : "approved"
+  const status: LaborStatus = params.forceDraft ? "draft" : requireApproval ? "draft" : "approved"
   const now = new Date()
 
   const insertValues = normalized.workers.map((worker) => {
@@ -755,10 +756,13 @@ export async function cancelLaborForSource(
   tx: Tx,
   ctx: TenantContext,
   sourceType: "run" | "operation",
-  sourceId: string,
+  sourceId: string | string[],
   reason: string
 ): Promise<void> {
   const cleanReason = reason.trim()
+  const sourceIds = Array.isArray(sourceId) ? sourceId : [sourceId]
+  if (sourceIds.length === 0) return
+
   const matching = await tx
     .select({ id: laborEntries.id, employeeId: laborEntries.employeeId })
     .from(laborEntries)
@@ -766,7 +770,7 @@ export async function cancelLaborForSource(
       and(
         eq(laborEntries.tenantId, ctx.tenantId),
         eq(laborEntries.sourceType, sourceType),
-        eq(laborEntries.sourceId, sourceId),
+        inArray(laborEntries.sourceId, sourceIds),
         ne(laborEntries.status, "cancelled")
       )
     )
@@ -790,7 +794,7 @@ export async function cancelLaborForSource(
       and(
         eq(laborEntries.tenantId, ctx.tenantId),
         eq(laborEntries.sourceType, sourceType),
-        eq(laborEntries.sourceId, sourceId),
+        inArray(laborEntries.sourceId, sourceIds),
         ne(laborEntries.status, "cancelled")
       )
     )
@@ -809,7 +813,7 @@ export async function cancelLaborForSource(
       and(
         eq(laborEntries.tenantId, ctx.tenantId),
         eq(laborEntries.sourceType, sourceType),
-        eq(laborEntries.sourceId, sourceId),
+        inArray(laborEntries.sourceId, sourceIds),
         ne(laborEntries.status, "cancelled")
       )
     )
@@ -923,10 +927,10 @@ export async function listLaborEntries(
       conditions.push(eq(laborEntries.task, filters.task))
     }
     if (filters?.sourceType) {
-      conditions.push(eq(laborEntries.sourceType, filters.sourceType))
+      conditions.push(eq(laborEntries.sourceType, filters.sourceType.trim()))
     }
     if (filters?.sourceId) {
-      conditions.push(eq(laborEntries.sourceId, filters.sourceId))
+      conditions.push(eq(laborEntries.sourceId, filters.sourceId.trim()))
     }
     if (filters?.status) {
       conditions.push(eq(laborEntries.status, filters.status))

@@ -495,9 +495,20 @@ export async function reopenMonth(
     if (!UUID_REGEX.test(employeeId.trim())) {
       throw new WagesNotFoundError()
     }
+    const cleanEmpId = employeeId.trim()
     const cleanMonth = month.trim()
     if (!MONTH_ISO_REGEX.test(cleanMonth)) {
       throw new ValidationError({ month: "errors.field.date" })
+    }
+
+    const [emp] = await tx
+      .select({ id: employees.id })
+      .from(employees)
+      .where(and(eq(employees.tenantId, ctx.tenantId), eq(employees.id, cleanEmpId)))
+      .for("update")
+
+    if (!emp) {
+      throw new WagesNotFoundError()
     }
 
     const [row] = await tx
@@ -505,7 +516,7 @@ export async function reopenMonth(
       .from(payrollMonths)
       .where(
         and(
-          eq(payrollMonths.employeeId, employeeId.trim()),
+          eq(payrollMonths.employeeId, cleanEmpId),
           eq(payrollMonths.month, cleanMonth)
         )
       )

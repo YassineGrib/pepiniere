@@ -716,8 +716,6 @@ export async function cancelBatch(
           tx
         )
 
-        await cancelLaborForSource(tx, ctx, "operation", op.id, cleanReason)
-
         await tx
           .update(batchOperations)
           .set({
@@ -739,6 +737,11 @@ export async function cancelBatch(
             cancelReason: cleanReason,
           }),
         })
+      }
+
+      if (postedOps.length > 0) {
+        const opIds = postedOps.map((op) => op.id)
+        await cancelLaborForSource(tx, ctx, "operation", opIds, cleanReason)
       }
     }
 

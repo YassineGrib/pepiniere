@@ -24,6 +24,7 @@ import {
 import type { Db, Tx } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import {
+  laborEntries,
   materialLots,
   materials,
   productionRunInputs,
@@ -718,9 +719,6 @@ export async function createMixingRun(
         if (!can(ctx.permissions, "wages.record")) {
           throw new PermissionDeniedError("wages.record")
         }
-        if (!shouldPost) {
-          throw new ValidationError({ labor: "errors.production.laborOnPendingRun" })
-        }
       }
 
       const runId = crypto.randomUUID()
@@ -809,6 +807,7 @@ export async function createMixingRun(
           sourceId: createdRun.id,
           labor: raw.labor,
           defaultQuantities: defaults,
+          forceDraft: status === "pending_approval",
         })
       }
 
@@ -925,6 +924,56 @@ export async function approveRun(
       })
       .where(eq(productionRuns.id, run.id))
 
+    const policies = await readPolicies(tx)
+    const requireApproval = policies["wages.require_supervisor_approval"]
+    if (!requireApproval) {
+      const draftEntries = await tx
+        .select()
+        .from(laborEntries)
+        .where(
+          and(
+            eq(laborEntries.tenantId, ctx.tenantId),
+            eq(laborEntries.sourceType, "run"),
+            eq(laborEntries.sourceId, run.id),
+            eq(laborEntries.status, "draft")
+          )
+        )
+        .for("update")
+
+      if (draftEntries.length > 0) {
+        await tx
+          .update(laborEntries)
+          .set({
+            status: "approved",
+            approvedBy: ctx.userId,
+            approvedAt: now,
+          })
+          .where(
+            and(
+              eq(laborEntries.tenantId, ctx.tenantId),
+              eq(laborEntries.sourceType, "run"),
+              eq(laborEntries.sourceId, run.id),
+              eq(laborEntries.status, "draft")
+            )
+          )
+
+        for (const entry of draftEntries) {
+          await writeAudit(tx, ctx, {
+            action: "labor_entry.approve",
+            entityType: "labor_entries",
+            entityId: entry.id,
+            before: auditSnapshot(entry),
+            after: auditSnapshot({
+              ...entry,
+              status: "approved",
+              approvedBy: ctx.userId,
+              approvedAt: now,
+            }),
+          })
+        }
+      }
+    }
+
     await writeAudit(tx, ctx, {
       action: "production_run.approve",
       entityType: "production_runs",
@@ -970,6 +1019,8 @@ export async function rejectRun(
     if (run.status !== "pending_approval") {
       throw new RunInvalidStatusError()
     }
+
+    await cancelLaborForSource(tx, ctx, "run", run.id, cleanReason)
 
     const now = new Date()
     await tx
@@ -1030,20 +1081,7 @@ export async function cancelRun(
         throw new Error("Corrupted run: missing movement groups")
       }
 
-      // Reverse in-group first (fails if output was consumed)
-      const [inMovement] = await tx
-        .select({ id: stockMovements.id })
-        .from(stockMovements)
-        .where(eq(stockMovements.groupId, run.inGroupId))
-        .limit(1)
-
-      if (!inMovement) {
-        throw new Error("Corrupted run: no movement found for inGroupId")
-      }
-
-      await reverseStock(db, ctx, inMovement.id, cleanReason, tx)
-
-      // Reverse out-group next
+      // Reverse out-group first
       const [outMovement] = await tx
         .select({ id: stockMovements.id })
         .from(stockMovements)
@@ -1055,6 +1093,19 @@ export async function cancelRun(
       }
 
       await reverseStock(db, ctx, outMovement.id, cleanReason, tx)
+
+      // Reverse in-group next (fails if output was consumed)
+      const [inMovement] = await tx
+        .select({ id: stockMovements.id })
+        .from(stockMovements)
+        .where(eq(stockMovements.groupId, run.inGroupId))
+        .limit(1)
+
+      if (!inMovement) {
+        throw new Error("Corrupted run: no movement found for inGroupId")
+      }
+
+      await reverseStock(db, ctx, inMovement.id, cleanReason, tx)
     }
 
     const now = new Date()

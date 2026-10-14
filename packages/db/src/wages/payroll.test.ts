@@ -8,7 +8,7 @@ import { setAttendance } from "./attendance.ts"
 import { addPayTerms, createEmployee, setEmployeeActive } from "./employees.ts"
 import { closeMonth, previewMonth, reopenMonth } from "./payroll.ts"
 import { recordPayment } from "./payments.ts"
-import { WagesMonthClosedError } from "./shared.ts"
+import { WagesMonthClosedError, WagesNotFoundError } from "./shared.ts"
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>
 let A: TenantContext
@@ -217,6 +217,13 @@ describe("payroll repository", () => {
       { employeeId: worker.id, absentHalfDays: 2 },
     ])
     expect(reclosed[0]?.gross).toBe(2900000n) // 1 day absent = 1 000 DZD deducted
+  })
+
+  test("reopenMonth locks employee row and rejects non-existent employee", async () => {
+    const fakeEmployeeId = crypto.randomUUID()
+    await expect(
+      reopenMonth(testDb.db, A, fakeEmployeeId, "2026-05", "Check employee exists")
+    ).rejects.toBeInstanceOf(WagesNotFoundError)
   })
 
   test("worker hired on the 15th is paid for the days worked", async () => {

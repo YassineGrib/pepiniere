@@ -1,4 +1,4 @@
-import { DEFAULT_ROLES, ValidationError } from "@workspace/domain"
+import { DEFAULT_ROLES } from "@workspace/domain"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 import { createTestDb } from "../client.ts"
@@ -15,13 +15,20 @@ import {
 } from "../schema.ts"
 import { updatePolicy } from "../settings/policies.ts"
 import { postStock } from "../stock/posting.ts"
-import type { TenantContext } from "../tenant.ts"
+import { runAsTenant, type TenantContext } from "../tenant.ts"
 import { addFilling, cancelOperation } from "../production/operations.ts"
-import { cancelRun, createMixingRun, createSievingRun } from "../production/runs.ts"
+import {
+  approveRun,
+  cancelRun,
+  createMixingRun,
+  createSievingRun,
+  rejectRun,
+} from "../production/runs.ts"
 import { createEmployee } from "./employees.ts"
 import {
   approveLaborEntries,
   cancelLaborEntry,
+  createLaborEntries,
   createManualLabor,
   getLaborEntry,
   listActiveWageRules,
@@ -376,7 +383,9 @@ describe("labor entries repository and production labour", () => {
     expect(balanceAfter).toBe(0n)
   })
 
-  test("labor on pending mixing run is refused", async () => {
+  test("labour on a pending run is kept as draft and follows the run", async () => {
+    await seedRule("mixing", "per_ton", 50_000n, "produced") // 500 DZD/t
+
     const worker = await createEmployee(testDb.db, A, {
       name: "Pending Run Worker",
       terms: { payType: "piece", effectiveFrom: "2026-05-01" },
@@ -433,31 +442,101 @@ describe("labor entries repository and production labour", () => {
 
     await seedStock(soilMat.id, loc.id, 500_000_000n)
 
-    // Set overconsumption: actual input (120 kg) exceeds recipe expected for 100 kg batch
-    // Default policy production.over_consumption is needs_approval, so run becomes pending_approval
-    let caughtErr: unknown
-    try {
-      await createMixingRun(testDb.db, A, {
-        runDate: "2026-05-10",
-        recipeId: recipe.id,
-        batchSize: "100",
-        outputMaterialId: outMat.id,
-        outputLocationId: loc.id,
-        outputQty: "100",
-        outputUnit: "kg",
-        inputs: [{ materialId: soilMat.id, locationId: loc.id, qty: "120", unit: "kg" }],
-        idempotencyKey: `mix-pend-${crypto.randomUUID()}`,
-        labor: {
-          employeeIds: [worker.id],
-        },
-      })
-    } catch (err) {
-      caughtErr = err
+    // Ensure approval policy is OFF (wages.require_supervisor_approval = false)
+    await updatePolicy(testDb.db, A, "wages.require_supervisor_approval", false)
+
+    // Overconsumption triggers status "pending_approval" under default policy
+    const pendingRunPayload = {
+      runDate: "2026-05-10",
+      recipeId: recipe.id,
+      batchSize: "100",
+      outputMaterialId: outMat.id,
+      outputLocationId: loc.id,
+      outputQty: "100",
+      outputUnit: "kg",
+      inputs: [{ materialId: soilMat.id, locationId: loc.id, qty: "120", unit: "kg" }],
+      idempotencyKey: `mix-pend-${crypto.randomUUID()}`,
+      labor: {
+        employeeIds: [worker.id],
+      },
     }
-    expect(caughtErr).toBeInstanceOf(ValidationError)
-    expect((caughtErr as ValidationError).fieldErrors.labor).toBe(
-      "errors.production.laborOnPendingRun"
-    )
+
+    // 1. Pending run creates labor entries as status "draft" linked to the run even when approval policy is off
+    const run1 = await createMixingRun(testDb.db, A, pendingRunPayload)
+    expect(run1.status).toBe("pending_approval")
+
+    // Idempotency check: replay returns same run without duplicating labor
+    const run1Replay = await createMixingRun(testDb.db, A, pendingRunPayload)
+    expect(run1Replay.id).toBe(run1.id)
+
+    const entries1 = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: run1.id,
+    })
+    expect(entries1).toHaveLength(1)
+    const entry1 = entries1[0]
+    expect(entry1).toBeDefined()
+    expect(entry1?.status).toBe("draft")
+    expect(entry1?.approvedBy).toBeNull()
+    expect(entry1?.approvedAt).toBeNull()
+
+    // 2. Pending -> Reject -> entries cancelled
+    const runReject = await createMixingRun(testDb.db, A, {
+      ...pendingRunPayload,
+      idempotencyKey: `mix-pend-reject-${crypto.randomUUID()}`,
+    })
+    expect(runReject.status).toBe("pending_approval")
+
+    await rejectRun(testDb.db, A, runReject.id, "Overconsumption rejected")
+    const entriesReject = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: runReject.id,
+    })
+    expect(entriesReject).toHaveLength(1)
+    expect(entriesReject[0]?.status).toBe("cancelled")
+    expect(entriesReject[0]?.cancelReason).toBe("Overconsumption rejected")
+
+    // Also verify cancelRun on a pending run cancels labor
+    const runCancel = await createMixingRun(testDb.db, A, {
+      ...pendingRunPayload,
+      idempotencyKey: `mix-pend-cancel-${crypto.randomUUID()}`,
+    })
+    expect(runCancel.status).toBe("pending_approval")
+    await cancelRun(testDb.db, A, runCancel.id, "Cancelled before review")
+    const entriesCancel = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: runCancel.id,
+    })
+    expect(entriesCancel).toHaveLength(1)
+    expect(entriesCancel[0]?.status).toBe("cancelled")
+    expect(entriesCancel[0]?.cancelReason).toBe("Cancelled before review")
+
+    // 3. Pending -> Approve -> entries approved when policy is off
+    await approveRun(testDb.db, A, run1.id)
+    const entriesApproved = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: run1.id,
+    })
+    expect(entriesApproved).toHaveLength(1)
+    expect(entriesApproved[0]?.status).toBe("approved")
+    expect(entriesApproved[0]?.approvedBy).toBe(A.userId)
+    expect(entriesApproved[0]?.approvedAt).not.toBeNull()
+
+    // 4. Pending -> Approve -> entries leave as draft when wages.require_supervisor_approval is true
+    await updatePolicy(testDb.db, A, "wages.require_supervisor_approval", true)
+    const runWithApprovalOn = await createMixingRun(testDb.db, A, {
+      ...pendingRunPayload,
+      idempotencyKey: `mix-pend-approval-on-${crypto.randomUUID()}`,
+    })
+    expect(runWithApprovalOn.status).toBe("pending_approval")
+
+    await approveRun(testDb.db, A, runWithApprovalOn.id)
+    const entriesLeaveDraft = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: runWithApprovalOn.id,
+    })
+    expect(entriesLeaveDraft).toHaveLength(1)
+    expect(entriesLeaveDraft[0]?.status).toBe("draft")
   })
 
   test("updateLaborEntry recomputes amount and enforces draft status", async () => {
@@ -726,6 +805,86 @@ describe("labor entries repository and production labour", () => {
     const maskedRule = recordOnlyList.find((r) => r.task === "weeding")
     expect(maskedRule?.rate).toBeNull()
     expect(maskedRule?.minDaily).toBeNull()
+  })
+
+  test("F4: listLaborEntries accepts sourceType and sourceId filters", async () => {
+    await seedRule("misc", "per_hour", 10_000n, "produced")
+
+    const worker = await createEmployee(testDb.db, A, {
+      name: "Filter Labor Worker",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const runId = crypto.randomUUID()
+    const opId = crypto.randomUUID()
+
+    await runAsTenant(testDb.db, A, "wages.record", async (tx) => {
+      await createLaborEntries(tx, A, {
+        task: "misc",
+        workDate: "2026-05-10",
+        sourceType: "run",
+        sourceId: runId,
+        labor: {
+          mode: "team",
+          employeeIds: [worker.id],
+          teamQty: "5",
+        },
+      })
+      await createLaborEntries(tx, A, {
+        task: "misc",
+        workDate: "2026-05-10",
+        sourceType: "operation",
+        sourceId: opId,
+        labor: {
+          mode: "team",
+          employeeIds: [worker.id],
+          teamQty: "3",
+        },
+      })
+    })
+
+    // Filter by run sourceType and sourceId
+    const runEntries = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: runId,
+    })
+    expect(runEntries).toHaveLength(1)
+    expect(runEntries[0]?.sourceType).toBe("run")
+    expect(runEntries[0]?.sourceId).toBe(runId)
+    expect(runEntries[0]?.qtyProduced).toBe("5.000")
+
+    // Filter by operation sourceType and sourceId
+    const opEntries = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+      sourceId: opId,
+    })
+    expect(opEntries).toHaveLength(1)
+    expect(opEntries[0]?.sourceType).toBe("operation")
+    expect(opEntries[0]?.sourceId).toBe(opId)
+    expect(opEntries[0]?.qtyProduced).toBe("3.000")
+
+    // Filter only by sourceType: "run"
+    const allRunEntries = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+    })
+    const workerRuns = allRunEntries.filter((e) => e.employeeId === worker.id)
+    expect(workerRuns).toHaveLength(1)
+    expect(workerRuns[0]?.sourceId).toBe(runId)
+
+    // Filter only by sourceType: "operation"
+    const allOpEntries = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+    })
+    const workerOps = allOpEntries.filter((e) => e.employeeId === worker.id)
+    expect(workerOps).toHaveLength(1)
+    expect(workerOps[0]?.sourceId).toBe(opId)
+
+    // Filter with non-matching sourceId returns empty
+    const nonMatching = await listLaborEntries(testDb.db, A, {
+      sourceType: "run",
+      sourceId: opId,
+    })
+    expect(nonMatching).toHaveLength(0)
   })
 })
 

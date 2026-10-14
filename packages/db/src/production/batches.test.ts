@@ -966,5 +966,86 @@ describe("production batches", () => {
     const balanceAfter = await getPieceBalance(testDb.db, A, worker.id)
     expect(balanceAfter).toBe(0n)
   })
+
+  test("cancelBatch reverses stock first then cancels labour for multiple operations in one pass", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Seed wage rules
+    await testDb.asAdmin(async (admin) => {
+      await admin.insert(wageRules).values([
+        {
+          tenantId: A.tenantId,
+          task: "filling",
+          basis: "per_bag",
+          rate: 200n,
+          payOn: "accepted",
+        },
+        {
+          tenantId: A.tenantId,
+          task: "sowing",
+          basis: "per_bag",
+          rate: 150n,
+          payOn: "produced",
+        },
+      ])
+    })
+
+    const worker1 = await createEmployee(testDb.db, A, {
+      name: "Worker 1",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+    const worker2 = await createEmployee(testDb.db, A, {
+      name: "Worker 2",
+      terms: { payType: "piece", effectiveFrom: "2026-05-01" },
+    })
+
+    const batch = await createBatch(testDb.db, A, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 1000,
+    })
+
+    const fillOp = await addFilling(testDb.db, A, batch.id, {
+      opDate: "2026-05-10",
+      goodSachets: 800,
+      damagedSachets: 20,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+      idempotencyKey: `fill-mult-${crypto.randomUUID()}`,
+      labor: {
+        employeeIds: [worker2.id],
+      },
+    })
+
+    const sowOp = await addSowing(testDb.db, A, batch.id, {
+      opDate: "2026-05-11",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 500,
+      idempotencyKey: `sow-mult-${crypto.randomUUID()}`,
+      labor: {
+        employeeIds: [worker1.id],
+      },
+    })
+
+    const cancelled = await cancelBatch(testDb.db, A, batch.id, "Multi-op cancellation")
+    expect(cancelled.status).toBe("cancelled")
+
+    const fillLabor = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+      sourceId: fillOp.id,
+    })
+    expect(fillLabor[0]?.status).toBe("cancelled")
+    expect(fillLabor[0]?.cancelReason).toBe("Multi-op cancellation")
+
+    const sowLabor = await listLaborEntries(testDb.db, A, {
+      sourceType: "operation",
+      sourceId: sowOp.id,
+    })
+    expect(sowLabor[0]?.status).toBe("cancelled")
+    expect(sowLabor[0]?.cancelReason).toBe("Multi-op cancellation")
+  })
 })
 

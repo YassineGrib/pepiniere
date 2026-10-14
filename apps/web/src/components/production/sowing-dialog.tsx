@@ -21,6 +21,7 @@ import {
 } from "@workspace/ui/components/select"
 import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
+import { todayInAlgeria } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -32,7 +33,8 @@ import {
 } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
-import { processActionResultError } from "./form-errors"
+import { isLaborField, processActionResultError } from "./form-errors"
+import { parseIntegerForRender, parseNonNegativeInteger } from "./integer-parser"
 
 export function SowingDialog({
   open,
@@ -54,7 +56,7 @@ export function SowingDialog({
   onSuccess: () => void
 }) {
   const { t, locale } = useI18n()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   // Seed profile for species
   const profile = useMemo(() => {
@@ -82,7 +84,7 @@ export function SowingDialog({
   // Reset dialog state every time it opens or profile loads
   useEffect(() => {
     if (open) {
-      setOpDate(today)
+      setOpDate(todayInAlgeria())
       setSelectedLotKey("")
       setSachetsSown("")
       setSeedsPerSachet(profile?.seedsPerSachet != null ? String(profile.seedsPerSachet) : "")
@@ -105,12 +107,14 @@ export function SowingDialog({
     return seedLots.find((l) => l.id === lotId && l.locationId === locId)
   }, [selectedLotKey, seedLots])
 
+  const parsedSachetsForRender = parseIntegerForRender(sachetsSown)
+  const parsedSeedsForRender = parseIntegerForRender(seedsPerSachet)
+
   // Live computed seed grams
   const computedSeedsUsed = useMemo(() => {
-    const s = Number(sachetsSown) || 0
-    const sp = Number(seedsPerSachet) || 0
-    return s * sp
-  }, [sachetsSown, seedsPerSachet])
+    if (!parsedSachetsForRender || !parsedSeedsForRender) return 0
+    return Number(parsedSachetsForRender * parsedSeedsForRender)
+  }, [parsedSachetsForRender, parsedSeedsForRender])
 
   const computedSeedGrams = useMemo(() => {
     if (!profile?.seedsPerKg || profile.seedsPerKg <= 0 || computedSeedsUsed <= 0) return null
@@ -129,10 +133,18 @@ export function SowingDialog({
     if (!lot) {
       errors.seedLotId = "errors.field.required"
     }
-    if (!seedsPerSachet.trim()) {
-      errors.seedsPerSachet = "errors.field.required"
+
+    const sachetsRes = parseNonNegativeInteger(sachetsSown, { required: true, min: 1 })
+    if (!sachetsRes.ok) {
+      errors.sachetsSown = sachetsRes.errorKey
     }
-    if (Object.keys(errors).length > 0 || !lot) {
+
+    const seedsRes = parseNonNegativeInteger(seedsPerSachet, { required: true, min: 1, max: 20 })
+    if (!seedsRes.ok) {
+      errors.seedsPerSachet = seedsRes.errorKey
+    }
+
+    if (Object.keys(errors).length > 0 || !lot || !sachetsRes.ok || !seedsRes.ok) {
       setFieldErrors(errors)
       setSubmitting(false)
       return
@@ -147,17 +159,14 @@ export function SowingDialog({
         "seedGrams",
         "notes",
         "resowing",
-      ].includes(k) ||
-      k.startsWith("labor") ||
-      k.startsWith("perWorker") ||
-      k.startsWith("workers")
+      ].includes(k) || isLaborField(k)
 
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
       seedLotId: lot.id,
       seedLocationId: lot.locationId,
-      sachetsSown: sachetsSown.trim() !== "" ? Number(sachetsSown) : 0,
-      seedsPerSachet: Number(seedsPerSachet),
+      sachetsSown: sachetsRes.value,
+      seedsPerSachet: seedsRes.value,
       resowing,
       notes: notes.trim() || undefined,
       idempotencyKey,
@@ -300,11 +309,19 @@ export function SowingDialog({
               </Label>
               <Input
                 id="sowing-sachets"
-                type="number"
-                min="1"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={sachetsSown}
-                onChange={(e) => setSachetsSown(e.target.value)}
+                onChange={(e) => {
+                  setSachetsSown(e.target.value)
+                  if (fieldErrors.sachetsSown) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev }
+                      delete next.sachetsSown
+                      return next
+                    })
+                  }
+                }}
                 aria-invalid={Boolean(fieldErrors.sachetsSown)}
               />
               {fieldErrors.sachetsSown && (
@@ -322,12 +339,19 @@ export function SowingDialog({
               </Label>
               <Input
                 id="sowing-seeds-per-sachet"
-                type="number"
-                min="1"
-                max="20"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={seedsPerSachet}
-                onChange={(e) => setSeedsPerSachet(e.target.value)}
+                onChange={(e) => {
+                  setSeedsPerSachet(e.target.value)
+                  if (fieldErrors.seedsPerSachet) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev }
+                      delete next.seedsPerSachet
+                      return next
+                    })
+                  }
+                }}
                 aria-invalid={Boolean(fieldErrors.seedsPerSachet)}
               />
               {fieldErrors.seedsPerSachet && (
@@ -391,10 +415,14 @@ export function SowingDialog({
 
           <LaborSection
             task="sowing"
-            defaultQtyHint={sachetsSown ? String(sachetsSown) : undefined}
+            defaultQtyHint={
+              parsedSachetsForRender && parsedSachetsForRender > 0n
+                ? String(parsedSachetsForRender)
+                : undefined
+            }
             defaultQtyMilli={
-              sachetsSown && Number(sachetsSown) > 0
-                ? BigInt(Number(sachetsSown)) * 1000n
+              parsedSachetsForRender && parsedSachetsForRender > 0n
+                ? parsedSachetsForRender * 1000n
                 : undefined
             }
             fieldErrors={fieldErrors}

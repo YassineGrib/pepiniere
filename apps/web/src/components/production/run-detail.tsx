@@ -38,14 +38,17 @@ import { useI18n } from "@workspace/i18n/react"
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
   formatQuantity,
+  formatStockNumber,
   formatStockPrice,
   formatUnitCost,
 } from "@/components/stock/quantity-format"
 import {
   approveRunFn,
   cancelRunFn,
+  getLaborForSource,
   getRunDetail,
   rejectRunFn,
+  type LaborEntryDetailDto,
   type ProductionFormOptions,
   type RunDetailDto,
 } from "@/server/production"
@@ -67,6 +70,7 @@ export function RunDetail({
   const weightUnit = formOptions?.weightUnit ?? "ton"
 
   const [run, setRun] = useState<RunDetailDto | null>(null)
+  const [laborEntries, setLaborEntries] = useState<LaborEntryDetailDto[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<MessageKey | null>(null)
 
@@ -94,8 +98,12 @@ export function RunDetail({
     setLoading(true)
     setLoadError(null)
     try {
-      const res = await getRunDetail({ data: { id: runId } })
+      const [res, laborRes] = await Promise.all([
+        getRunDetail({ data: { id: runId } }),
+        getLaborForSource({ data: { sourceType: "run", sourceId: runId } }),
+      ])
       setRun(res.detail)
+      setLaborEntries(laborRes.rows)
     } catch (failure) {
       const key = rejectionKey(failure) as MessageKey
       setLoadError(key)
@@ -244,6 +252,39 @@ export function RunDetail({
             {t("production.runs.statuses.cancelled")}
           </Badge>
         )
+    }
+  }
+
+  const approvedLaborCount = laborEntries.filter((e) => e.status === "approved").length
+
+  function renderLaborStatusBadge(status: string) {
+    switch (status) {
+      case "draft":
+        return (
+          <Badge
+            variant="outline"
+            className="border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+          >
+            {t("wages.laborStatuses.draft")}
+          </Badge>
+        )
+      case "approved":
+        return (
+          <Badge
+            variant="outline"
+            className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          >
+            {t("wages.laborStatuses.approved")}
+          </Badge>
+        )
+      case "cancelled":
+        return (
+          <Badge variant="outline" className="text-muted-foreground">
+            {t("wages.laborStatuses.cancelled")}
+          </Badge>
+        )
+      default:
+        return <Badge variant="outline">{status}</Badge>
     }
   }
 
@@ -546,6 +587,64 @@ export function RunDetail({
         </Table>
       </Card>
 
+      {/* Linked Labor Table */}
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">
+            {t("production.runs.detail.laborTitle")}
+          </h2>
+          {laborEntries.length > 0 && (
+            <span className="text-xs text-muted-foreground font-mono">
+              {t("production.runs.detail.laborCount", { count: laborEntries.length })}
+            </span>
+          )}
+        </div>
+        {laborEntries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t("production.runs.detail.noLabor")}
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("wages.labor.columns.worker")}</TableHead>
+                <TableHead>{t("wages.labor.columns.task")}</TableHead>
+                <TableHead>{t("wages.labor.columns.produced")}</TableHead>
+                <TableHead>{t("wages.labor.columns.accepted")}</TableHead>
+                <TableHead>{t("wages.labor.columns.amount")}</TableHead>
+                <TableHead className="text-end">{t("wages.labor.columns.status")}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {laborEntries.map((entry) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="font-medium">{entry.employeeName}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {t(`wages.tasks.${entry.task}` as MessageKey) || entry.task}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">
+                    {formatStockNumber(Number(entry.qtyProduced), locale)}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">
+                    {entry.qtyAccepted !== null
+                      ? formatStockNumber(Number(entry.qtyAccepted), locale)
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {entry.amount !== null
+                      ? formatStockPrice(entry.amount, locale)
+                      : "—"}
+                  </TableCell>
+                  <TableCell className="text-end">
+                    {renderLaborStatusBadge(entry.status)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Card>
+
       {/* Approve Dialog */}
       <Dialog open={isApproveOpen} onOpenChange={setIsApproveOpen}>
         <DialogContent>
@@ -654,6 +753,19 @@ export function RunDetail({
               {t("production.runs.cancelDialog.description")}
             </DialogDescription>
           </DialogHeader>
+          {approvedLaborCount > 0 && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-300"
+            >
+              <AlertCircle className="size-4 shrink-0" />
+              <span>
+                {t("production.runs.cancelDialog.approvedLaborWarning", {
+                  count: approvedLaborCount,
+                })}
+              </span>
+            </div>
+          )}
           {cancelError && (
             <div
               role="alert"

@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
+import { todayInAlgeria } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -27,7 +28,8 @@ import { callAction } from "@/lib/call-action"
 import { addFillingFn, type ProductionFormOptions } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
-import { processActionResultError } from "./form-errors"
+import { isLaborField, processActionResultError } from "./form-errors"
+import { parseIntegerForRender, parseNonNegativeInteger } from "./integer-parser"
 
 export function FillingDialog({
   open,
@@ -45,7 +47,7 @@ export function FillingDialog({
   onSuccess: () => void
 }) {
   const { t, locale } = useI18n()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
   const [opDate, setOpDate] = useState(today)
@@ -67,6 +69,7 @@ export function FillingDialog({
   useEffect(() => {
     if (open) {
       setIdempotencyKey(crypto.randomUUID())
+      setOpDate(todayInAlgeria())
       setLabor(undefined)
       setFieldErrors({})
       setErrorParams(undefined)
@@ -97,12 +100,14 @@ export function FillingDialog({
 
   const locations = useMemo(() => formOptions?.locations ?? [], [formOptions?.locations])
 
+  const parsedGoodForRender = parseIntegerForRender(goodSachets)
+  const parsedDamagedForRender = parseIntegerForRender(damagedSachets)
+
   // Live computed substrate quantity
   const computedSubstrateKg = useMemo(() => {
-    const good = Number(goodSachets) || 0
-    if (good <= 0 || !fillWeightG || fillWeightG <= 0) return 0
-    return (good * fillWeightG) / 1000
-  }, [goodSachets, fillWeightG])
+    if (!parsedGoodForRender || parsedGoodForRender <= 0n || !fillWeightG || fillWeightG <= 0) return 0
+    return (Number(parsedGoodForRender) * fillWeightG) / 1000
+  }, [parsedGoodForRender, fillWeightG])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -110,6 +115,20 @@ export function FillingDialog({
     setFieldErrors({})
     setErrorParams(undefined)
     setFormError(null)
+
+    const goodRes = parseNonNegativeInteger(goodSachets, { required: true, min: 0 })
+    if (!goodRes.ok) {
+      setFieldErrors({ goodSachets: goodRes.errorKey })
+      setSubmitting(false)
+      return
+    }
+
+    const damagedRes = parseNonNegativeInteger(damagedSachets, { required: false, min: 0 })
+    if (!damagedRes.ok) {
+      setFieldErrors({ damagedSachets: damagedRes.errorKey })
+      setSubmitting(false)
+      return
+    }
 
     const isFieldRendered = (k: string) =>
       [
@@ -122,15 +141,12 @@ export function FillingDialog({
         "substrateLocationId",
         "substrateKg",
         "notes",
-      ].includes(k) ||
-      k.startsWith("labor") ||
-      k.startsWith("perWorker") ||
-      k.startsWith("workers")
+      ].includes(k) || isLaborField(k)
 
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
-      goodSachets: goodSachets.trim() !== "" ? Number(goodSachets) : 0,
-      damagedSachets: damagedSachets.trim() !== "" ? Number(damagedSachets) : 0,
+      goodSachets: goodRes.value,
+      damagedSachets: damagedRes.value,
       bagMaterialId: bagMaterialId || undefined,
       bagLocationId: bagLocationId || undefined,
       substrateMaterialId: substrateMaterialId || undefined,
@@ -217,11 +233,19 @@ export function FillingDialog({
               </Label>
               <Input
                 id="filling-good"
-                type="number"
-                min="0"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={goodSachets}
-                onChange={(e) => setGoodSachets(e.target.value)}
+                onChange={(e) => {
+                  setGoodSachets(e.target.value)
+                  if (fieldErrors.goodSachets) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev }
+                      delete next.goodSachets
+                      return next
+                    })
+                  }
+                }}
                 aria-invalid={Boolean(fieldErrors.goodSachets)}
               />
               {fieldErrors.goodSachets && (
@@ -236,11 +260,19 @@ export function FillingDialog({
               </Label>
               <Input
                 id="filling-damaged"
-                type="number"
-                min="0"
-                step="1"
+                type="text"
+                inputMode="numeric"
                 value={damagedSachets}
-                onChange={(e) => setDamagedSachets(e.target.value)}
+                onChange={(e) => {
+                  setDamagedSachets(e.target.value)
+                  if (fieldErrors.damagedSachets) {
+                    setFieldErrors((prev) => {
+                      const next = { ...prev }
+                      delete next.damagedSachets
+                      return next
+                    })
+                  }
+                }}
                 aria-invalid={Boolean(fieldErrors.damagedSachets)}
               />
               {fieldErrors.damagedSachets && (
@@ -417,17 +449,29 @@ export function FillingDialog({
           <LaborSection
             task="filling"
             defaultQtyHint={
-              (Number(goodSachets) || 0) + (Number(damagedSachets) || 0) > 0
-                ? String((Number(goodSachets) || 0) + (Number(damagedSachets) || 0))
+              parsedGoodForRender !== null
+                ? (parsedGoodForRender + (parsedDamagedForRender ?? 0n) > 0n
+                    ? String(parsedGoodForRender + (parsedDamagedForRender ?? 0n))
+                    : undefined)
                 : undefined
             }
             defaultQtyMilli={
-              (Number(goodSachets) || 0) + (Number(damagedSachets) || 0) > 0
-                ? BigInt((Number(goodSachets) || 0) + (Number(damagedSachets) || 0)) * 1000n
+              parsedGoodForRender !== null
+                ? (parsedGoodForRender + (parsedDamagedForRender ?? 0n) > 0n
+                    ? (parsedGoodForRender + (parsedDamagedForRender ?? 0n)) * 1000n
+                    : undefined)
                 : undefined
             }
-            defaultAcceptedHint={Number(goodSachets) > 0 ? String(goodSachets) : undefined}
-            defaultAcceptedMilli={Number(goodSachets) > 0 ? BigInt(goodSachets) * 1000n : undefined}
+            defaultAcceptedHint={
+              parsedGoodForRender !== null && parsedGoodForRender > 0n
+                ? String(parsedGoodForRender)
+                : undefined
+            }
+            defaultAcceptedMilli={
+              parsedGoodForRender !== null && parsedGoodForRender > 0n
+                ? parsedGoodForRender * 1000n
+                : undefined
+            }
             fieldErrors={fieldErrors}
             onChange={setLabor}
           />

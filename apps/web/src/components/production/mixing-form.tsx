@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { entryQtyToMilli, expectedIngredients, roundHalfAwayFromZero, type Unit } from "@workspace/domain"
+import { entryQtyToMilli, expectedIngredients, roundHalfAwayFromZero, todayInAlgeria, type Unit } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -26,7 +26,7 @@ import {
   type ProductionFormRecipeOption,
 } from "@/server/production"
 import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
-import { processActionResultError } from "./form-errors"
+import { isLaborField, processActionResultError } from "./form-errors"
 
 type MixingInputLine = {
   id: string
@@ -108,7 +108,7 @@ export function MixingForm({
 }) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [runDate, setRunDate] = useState(today)
@@ -363,7 +363,7 @@ export function MixingForm({
       ) {
         return true
       }
-      if (k.startsWith("labor") || k.startsWith("perWorker") || k.startsWith("workers")) {
+      if (isLaborField(k)) {
         return true
       }
       const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)
@@ -910,12 +910,21 @@ export function MixingForm({
         </Card>
 
         {/* Labor Section */}
-        <LaborSection
-          task="mixing"
-          defaultQtyHint={outputQty ? `${outputQty} ${outputUnit}` : undefined}
-          fieldErrors={fieldErrors}
-          onChange={setLabor}
-        />
+        <div className="space-y-2">
+          {isOverConsumption && policy === "needs_approval" && (
+            <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <Info className="size-4 shrink-0" />
+              <span>{t("production.runs.mixing.laborApprovalHint")}</span>
+            </div>
+          )}
+          <LaborSection
+            task="mixing"
+            defaultQtyHint={outKg > 0 ? `${formatStockNumber(outKg, locale)} kg` : undefined}
+            defaultQtyMilli={outKg > 0 ? BigInt(Math.round(outKg * 1000)) : undefined}
+            fieldErrors={fieldErrors}
+            onChange={setLabor}
+          />
+        </div>
 
         {/* Submit */}
         <div className="flex justify-end gap-3">

@@ -335,7 +335,11 @@ export function LaborSection({
     )
   }
 
-  const laborMainError = fieldErrors.labor ?? fieldErrors["labor.workers"] ?? fieldErrors.workers
+  const laborMainError =
+    fieldErrors.labor ??
+    fieldErrors["labor.workers"] ??
+    fieldErrors.workers ??
+    fieldErrors.perWorker
 
   return (
     <Card className="p-5 space-y-4 border-dashed">
@@ -600,6 +604,7 @@ export function LaborSection({
                 const empErr =
                   getErrorForField(`perWorker.${idx}.employeeId`) ??
                   getErrorForField(`workers.${idx}.employeeId`) ??
+                  getErrorForField(`perWorker.${idx}`) ??
                   fieldErrors[`employeeIds.${idx}`] ??
                   fieldErrors[`labor.employeeIds.${idx}`]
 

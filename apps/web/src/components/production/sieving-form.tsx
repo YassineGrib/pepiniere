@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { entryQtyToMilli, type Unit } from "@workspace/domain"
+import { entryQtyToMilli, todayInAlgeria, type Unit } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -25,7 +25,7 @@ import {
   type ProductionFormOptions,
 } from "@/server/production"
 import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
-import { processActionResultError } from "./form-errors"
+import { isLaborField, processActionResultError } from "./form-errors"
 
 type SievingInputLine = {
   id: string
@@ -54,7 +54,7 @@ export function SievingForm({
 }) {
   const { t, locale } = useI18n()
   const navigate = useNavigate()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInAlgeria()
 
   const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [runDate, setRunDate] = useState(today)
@@ -174,7 +174,7 @@ export function SievingForm({
       if (["runDate", "outputMaterialId", "outputLocationId", "usableQty", "notes", "inputs"].includes(k)) {
         return true
       }
-      if (k.startsWith("labor") || k.startsWith("perWorker") || k.startsWith("workers")) {
+      if (isLaborField(k)) {
         return true
       }
       const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)

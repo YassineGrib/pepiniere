@@ -66,3 +66,19 @@ export function processActionResultError(
     errorParams: error.params,
   }
 }
+
+/**
+ * Checks if a field error key belongs to the labor section:
+ * teamQty, teamAccepted, employeeIds, employeeIds.N, perWorker.N.*, or prefixed with labor/workers.
+ */
+export function isLaborField(k: string): boolean {
+  return (
+    k === "teamQty" ||
+    k === "teamAccepted" ||
+    k === "employeeIds" ||
+    k.startsWith("employeeIds.") ||
+    k.startsWith("perWorker") ||
+    k.startsWith("workers") ||
+    k.startsWith("labor")
+  )
+}

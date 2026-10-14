@@ -943,6 +943,26 @@ export const getLaborEntries = createServerFn({ method: "GET" })
     }
   })
 
+const getLaborForSourceInput = z.object({
+  sourceType: z.string(),
+  sourceId: z.string(),
+})
+
+export const getLaborForSource = createServerFn({ method: "GET" })
+  .middleware([tenantFn])
+  .validator((input: unknown) => getLaborForSourceInput.parse(input))
+  .handler(async ({ context, data }): Promise<{ rows: LaborEntryDetailDto[] }> => {
+    try {
+      const rows = await listLaborEntries(context.appDb, context.tenant, data)
+      return { rows: rows.map(mapLaborEntryDetail) }
+    } catch (error) {
+      if (error instanceof PermissionDeniedError) {
+        throw new Error("errors.permission")
+      }
+      throw error
+    }
+  })
+
 const getLaborEntryInput = z.object({
   id: z.string(),
 })

@@ -1385,6 +1385,7 @@ export const fr = {
       cancelDialog: {
         title: "Annuler le lot de production",
         description: "L'annulation d'un lot démarré va contrepasser l'ensemble de ses opérations de remplissage et de semis.",
+        approvedLaborWarning: "Le travail approuvé lié sera annulé ({count} saisies)",
         operationsToReverse: "Opérations qui seront contrepassées :",
         fillingItem: "Remplissage du {date} ({count} bons)",
         sowingItem: "Semis du {date} ({count} sachets)",
@@ -1421,6 +1422,10 @@ export const fr = {
         status: "Statut",
         consumedMaterials: "Semences déstockées",
         cancel: "Annuler",
+      },
+      labor: {
+        title: "Main-d'œuvre liée",
+        empty: "Aucune saisie de main-d'œuvre pour ce lot.",
       },
       fillingDialog: {
         title: "Ajouter un remplissage",
@@ -1464,6 +1469,7 @@ export const fr = {
       cancelOpDialog: {
         title: "Annuler l'opération",
         description: "Cette action va contrepasser les mouvements de stock générés par cette opération.",
+        approvedLaborWarning: "Le travail approuvé lié sera annulé ({count} saisies)",
         reason: "Motif d'annulation (obligatoire, max 200 car.)",
         reasonPlaceholder: "Indiquez la raison...",
         confirm: "Confirmer l'annulation",
@@ -1549,6 +1555,7 @@ export const fr = {
         policyBlocked: "Surconsommation bloquée par la politique d'atelier. La validation est impossible.",
         policyNeedsApproval: "Surconsommation détectée : ce cycle sera soumis pour approbation avant d'impacter les stocks.",
         policyAllowed: "Surconsommation autorisée par la politique d'atelier : le cycle sera validé directement.",
+        laborApprovalHint: "Le travail sera validé avec le cycle.",
         outputSection: "Substrat produit",
         outputMaterial: "Matière du substrat produit",
         outputLocation: "Emplacement de stockage",
@@ -1569,6 +1576,9 @@ export const fr = {
         lot: "Lot",
         expectedQty: "Quantité prévue",
         actualQty: "Quantité consommée",
+        laborTitle: "Main-d'œuvre liée",
+        laborCount: "{count} saisie(s)",
+        noLabor: "Aucune saisie de main-d'œuvre pour ce cycle.",
       },
       approveDialog: {
         title: "Approuver le cycle",
@@ -1587,6 +1597,7 @@ export const fr = {
       cancelDialog: {
         title: "Annuler le cycle de production",
         description: "Cette action va contrepasser les entrées et sorties de stock. Elle sera refusée si la matière produite a déjà été consommée par un remplissage ultérieur.",
+        approvedLaborWarning: "Le travail approuvé lié sera annulé ({count} saisies)",
         reason: "Motif d'annulation (obligatoire, max 200 car.)",
         reasonPlaceholder: "Indiquez la raison de l'annulation...",
         confirm: "Confirmer l'annulation",

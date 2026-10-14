@@ -1384,6 +1384,7 @@ export const ar = {
       cancelDialog: {
         title: "إلغاء دفعة الإنتاج",
         description: "سيؤدي إلغاء هذه الدفعة إلى إلغاء جميع عمليات الملء والبذر التابعة لها واسترجاع المخزون.",
+        approvedLaborWarning: "سيتم إلغاء العمل المعتمد المرتبط بهذه الدفعة ({count} سجل)",
         operationsToReverse: "العمليات التي سيتم إلغاؤها:",
         fillingItem: "تعبئة بتاريخ {date} ({count} سليم)",
         sowingItem: "بذر بتاريخ {date} ({count} كيس)",
@@ -1420,6 +1421,10 @@ export const ar = {
         status: "الحالة",
         consumedMaterials: "البذور المستهلكة من المخزون",
         cancel: "إلغاء",
+      },
+      labor: {
+        title: "العمالة المرتبطة",
+        empty: "لا توجد سجلات عمالة لهذه الدفعة.",
       },
       fillingDialog: {
         title: "إضافة عملية ملء أكياس",
@@ -1463,6 +1468,7 @@ export const ar = {
       cancelOpDialog: {
         title: "إلغاء العملية",
         description: "سيؤدي هذا الإجراء إلى عكس حركة المخزون التي نتجت عن هذه العملية.",
+        approvedLaborWarning: "سيتم إلغاء العمل المعتمد المرتبط بهذه العملية ({count} سجل)",
         reason: "سبب الإلغاء (إلزامي، حتى 200 حرف)",
         reasonPlaceholder: "أدخل سبب الإلغاء...",
         confirm: "تأكيد الإلغاء",
@@ -1548,6 +1554,7 @@ export const ar = {
         policyBlocked: "تجاوز الاستهلاك محظور بموجب سياسة المشتل. لا يمكن المتابعة.",
         policyNeedsApproval: "تم رصد استهلاك زائد: سيتم حفظ الدورة في انتظار موافقة المسؤول دون تحريك المخزون.",
         policyAllowed: "الاستهلاك الزائد مسموح به في سياسة المشتل: سيتم تأكيد الدورة مباشرة.",
+        laborApprovalHint: "سيتم اعتماد العمل المسجل تلقائيًا عند الموافقة على الدورة.",
         outputSection: "التربة الناتجة",
         outputMaterial: "مادة التربة المنتجة",
         outputLocation: "موقع التخزين",
@@ -1568,6 +1575,9 @@ export const ar = {
         lot: "الدفعة",
         expectedQty: "الكمية المقدرة",
         actualQty: "الكمية الفعلية",
+        laborTitle: "العمالة المرتبطة",
+        laborCount: "{count} سجل(ات)",
+        noLabor: "لا توجد سجلات عمالة لهذه الدورة.",
       },
       approveDialog: {
         title: "الموافقة على دورة الإنتاج",
@@ -1586,6 +1596,7 @@ export const ar = {
       cancelDialog: {
         title: "إلغاء دورة الإنتاج",
         description: "سيؤدي هذا الإجراء إلى عكس حركات المخزون الداخلة والخارجة. سيرفض إذا تم استهلاك المادة المنتجة.",
+        approvedLaborWarning: "سيتم إلغاء العمل المعتمد المرتبط بهذه الدورة ({count} سجل)",
         reason: "سبب الإلغاء (إلزامي، حتى 200 حرف)",
         reasonPlaceholder: "أدخل سبب الإلغاء...",
         confirm: "تأكيد الإلغاء",
