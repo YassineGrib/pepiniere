@@ -31,6 +31,7 @@ import {
   type ProductionFormSeedLotOption,
 } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
+import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
 import { processActionResultError } from "./form-errors"
 
 export function SowingDialog({
@@ -71,6 +72,7 @@ export function SowingDialog({
   const [resowing, setResowing] = useState(false)
   const [manualSeedGrams, setManualSeedGrams] = useState("")
   const [notes, setNotes] = useState("")
+  const [labor, setLabor] = useState<LaborPayload | undefined>()
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -87,6 +89,7 @@ export function SowingDialog({
       setResowing(false)
       setManualSeedGrams("")
       setNotes("")
+      setLabor(undefined)
       setFieldErrors({})
       setErrorParams(undefined)
       setFormError(null)
@@ -121,14 +124,15 @@ export function SowingDialog({
     setErrorParams(undefined)
     setFormError(null)
 
+    const lot = selectedLot
     const errors: Record<string, string> = {}
-    if (!selectedLot) {
+    if (!lot) {
       errors.seedLotId = "errors.field.required"
     }
     if (!seedsPerSachet.trim()) {
       errors.seedsPerSachet = "errors.field.required"
     }
-    if (Object.keys(errors).length > 0) {
+    if (Object.keys(errors).length > 0 || !lot) {
       setFieldErrors(errors)
       setSubmitting(false)
       return
@@ -143,17 +147,24 @@ export function SowingDialog({
         "seedGrams",
         "notes",
         "resowing",
-      ].includes(k)
+      ].includes(k) ||
+      k.startsWith("labor") ||
+      k.startsWith("perWorker") ||
+      k.startsWith("workers")
 
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
-      seedLotId: selectedLot!.id,
-      seedLocationId: selectedLot!.locationId,
+      seedLotId: lot.id,
+      seedLocationId: lot.locationId,
       sachetsSown: sachetsSown.trim() !== "" ? Number(sachetsSown) : 0,
       seedsPerSachet: Number(seedsPerSachet),
       resowing,
       notes: notes.trim() || undefined,
       idempotencyKey,
+    }
+
+    if (labor) {
+      payload.labor = labor
     }
 
     if (manualSeedGrams.trim() !== "") {
@@ -377,6 +388,18 @@ export function SowingDialog({
               />
             </div>
           </div>
+
+          <LaborSection
+            task="sowing"
+            defaultQtyHint={sachetsSown ? String(sachetsSown) : undefined}
+            defaultQtyMilli={
+              sachetsSown && Number(sachetsSown) > 0
+                ? BigInt(Number(sachetsSown)) * 1000n
+                : undefined
+            }
+            fieldErrors={fieldErrors}
+            onChange={setLabor}
+          />
 
           <DialogFooter>
             <Button

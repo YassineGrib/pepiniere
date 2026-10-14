@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
   CreditCard,
+  FileSignature,
   History,
   Lock,
   Plus,
@@ -35,7 +36,14 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, PAY_TYPES, todayInAlgeria, type PayType, type PaymentKind } from "@workspace/domain"
+import {
+  can,
+  PAY_TYPES,
+  termsOn,
+  todayInAlgeria,
+  type PayType,
+  type PaymentKind,
+} from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -43,12 +51,15 @@ import { formatStockPrice } from "@/components/stock/quantity-format"
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
   createEmployeeFn,
+  getContracts,
   getEmployeeDetail,
   updateEmployeeFn,
+  type ContractListItemDto,
   type EmployeeDetailDto,
 } from "@/server/wages"
 import { processActionResultError, type FormErrorState } from "./form-errors"
 import { PaymentDialog } from "./payment-dialog"
+import { PieceStatement } from "./piece-statement"
 import { ReopenDialog } from "./reopen-dialog"
 import { ReverseDialog } from "./reverse-dialog"
 import { TermsDialog } from "./terms-dialog"
@@ -111,6 +122,22 @@ export function WorkerEditor({
   const [reverseDialogOpen, setReverseDialogOpen] = useState(false)
   const [reverseDialogPaymentId, setReverseDialogPaymentId] = useState("")
 
+  const [workerContracts, setWorkerContracts] = useState<ContractListItemDto[]>([])
+
+  const currentTerm = useMemo(() => {
+    if (!detail || detail.terms.length === 0) return null
+    return termsOn(
+      detail.terms.map((t) => ({
+        payType: t.payType,
+        monthlySalaryCentimes: t.monthlySalary ? BigInt(t.monthlySalary) : null,
+        effectiveFrom: t.effectiveFrom,
+      })),
+      today
+    )
+  }, [detail, today])
+
+  const currentPayType = currentTerm?.payType ?? detail?.terms[detail.terms.length - 1]?.payType
+
   const fetchDetail = useCallback(() => {
     if (isNew) return
     setLoading(true)
@@ -124,6 +151,11 @@ export function WorkerEditor({
         setNotes(res.detail.notes ?? "")
         setActive(res.detail.active)
         setLoading(false)
+        void getContracts({ data: { employeeId: workerId } })
+          .then((cRes) => {
+            setWorkerContracts(cRes.rows)
+          })
+          .catch(() => {})
       })
       .catch((err) => {
         setLoadError(rejectionKey(err) as MessageKey)
@@ -553,12 +585,104 @@ export function WorkerEditor({
             )}
           </Card>
 
+          {/* Piece Worker Statement Section */}
+          {(currentPayType === "piece" || detail.terms.some((t) => t.payType === "piece")) && (
+            <Card className="p-6">
+              <PieceStatement
+                employeeId={detail.id}
+                employeeName={detail.name}
+                permissions={permissions}
+                onRefresh={fetchDetail}
+              />
+            </Card>
+          )}
+
+          {/* Contract Worker Contracts Section */}
+          {(currentPayType === "contract" || workerContracts.length > 0) && (
+            <Card className="p-6 space-y-4">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div className="flex items-center gap-2">
+                  <FileSignature className="size-5 text-muted-foreground" />
+                  <h3 className="font-semibold text-lg">{t("wages.contracts.title")}</h3>
+                </div>
+                {canRecord && (
+                  <Link
+                    to="/workers/contracts/$id"
+                    params={{ id: "new" }}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    <Plus className="me-1.5 size-4" />
+                    {t("wages.contracts.newContract")}
+                  </Link>
+                )}
+              </div>
+
+              {workerContracts.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("wages.contracts.empty")}</p>
+              ) : (
+                <div className="rounded-md border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("wages.contracts.columns.description")}</TableHead>
+                        <TableHead className="text-right rtl:text-left">{t("wages.contracts.columns.agreed")}</TableHead>
+                        <TableHead className="text-right rtl:text-left">{t("wages.contracts.columns.advances")}</TableHead>
+                        <TableHead className="text-right rtl:text-left">{t("wages.contracts.columns.paid")}</TableHead>
+                        <TableHead className="text-right rtl:text-left">{t("wages.contracts.columns.remaining")}</TableHead>
+                        <TableHead>{t("wages.contracts.columns.deadline")}</TableHead>
+                        <TableHead>{t("wages.contracts.columns.status")}</TableHead>
+                        <TableHead className="text-right rtl:text-left">{t("wages.contracts.columns.actions")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {workerContracts.map((c) => (
+                        <TableRow key={c.id}>
+                          <TableCell className="font-medium">{c.description}</TableCell>
+                          <TableCell className="text-right rtl:text-left font-mono">
+                            {c.agreedAmount ? formatStockPrice(c.agreedAmount, locale) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right rtl:text-left font-mono">
+                            {c.advances ? formatStockPrice(c.advances, locale) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right rtl:text-left font-mono">
+                            {c.paid ? formatStockPrice(c.paid, locale) : "—"}
+                          </TableCell>
+                          <TableCell className="text-right rtl:text-left font-mono font-bold">
+                            {c.remaining ? formatStockPrice(c.remaining, locale) : "—"}
+                          </TableCell>
+                          <TableCell className="text-xs text-muted-foreground">
+                            {c.deadline ?? "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={c.status === "open" ? "default" : c.status === "settled" ? "outline" : "secondary"}>
+                              {t(`wages.contractStatuses.${c.status}` as MessageKey)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right rtl:text-left">
+                            <Link
+                              to="/workers/contracts/$id"
+                              params={{ id: c.id }}
+                              className={buttonVariants({ variant: "ghost", size: "sm" })}
+                            >
+                              {t("wages.contracts.actions.view")}
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </Card>
+          )}
+
           {/* Months Summary Table */}
-          <Card className="p-6 space-y-4">
-            <div className="flex items-center gap-2 border-b pb-3">
-              <Calendar className="size-5 text-muted-foreground" />
-              <h3 className="font-semibold text-lg">{t("wages.workerDetail.monthsTitle")}</h3>
-            </div>
+          {(currentPayType === "monthly" || detail.months.length > 0) && (
+            <Card className="p-6 space-y-4">
+              <div className="flex items-center gap-2 border-b pb-3">
+                <Calendar className="size-5 text-muted-foreground" />
+                <h3 className="font-semibold text-lg">{t("wages.workerDetail.monthsTitle")}</h3>
+              </div>
 
             {detail.months.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("wages.workerDetail.monthsEmpty")}</p>
@@ -667,6 +791,7 @@ export function WorkerEditor({
               </div>
             )}
           </Card>
+          )}
 
           {/* Payments & Advances History */}
           <Card className="p-6 space-y-4">
@@ -822,6 +947,7 @@ export function WorkerEditor({
             prefilledWorkerName={detail?.name}
             prefilledKind={paymentDialogKind}
             prefilledMonth={paymentDialogMonth}
+            prefilledPayType={currentPayType ?? undefined}
             prefilledAmountDzd={paymentDialogAmount}
             onSuccess={() => fetchDetail()}
           />

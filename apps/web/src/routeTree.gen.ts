@@ -36,6 +36,7 @@ import { Route as AdminStockSuppliersRouteImport } from './routes/_admin.stock.s
 import { Route as AdminWorkersIndexRouteImport } from './routes/_admin.workers.index'
 import { Route as AdminWorkersIdRouteImport } from './routes/_admin.workers.$id'
 import { Route as AdminWorkersAttendanceRouteImport } from './routes/_admin.workers.attendance'
+import { Route as AdminWorkersLaborRouteImport } from './routes/_admin.workers.labor'
 import { Route as AdminWorkersPaymentsRouteImport } from './routes/_admin.workers.payments'
 import { Route as AdminWorkersPayrollRouteImport } from './routes/_admin.workers.payroll'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
@@ -49,6 +50,8 @@ import { Route as AdminStockCountsIndexRouteImport } from './routes/_admin.stock
 import { Route as AdminStockCountsIdRouteImport } from './routes/_admin.stock.counts.$id'
 import { Route as AdminStockPurchasesIndexRouteImport } from './routes/_admin.stock.purchases.index'
 import { Route as AdminStockPurchasesIdRouteImport } from './routes/_admin.stock.purchases.$id'
+import { Route as AdminWorkersContractsIndexRouteImport } from './routes/_admin.workers.contracts.index'
+import { Route as AdminWorkersContractsIdRouteImport } from './routes/_admin.workers.contracts.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -184,6 +187,11 @@ const AdminWorkersAttendanceRoute = AdminWorkersAttendanceRouteImport.update({
   path: '/workers/attendance',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWorkersLaborRoute = AdminWorkersLaborRouteImport.update({
+  id: '/workers/labor',
+  path: '/workers/labor',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminWorkersPaymentsRoute = AdminWorkersPaymentsRouteImport.update({
   id: '/workers/payments',
   path: '/workers/payments',
@@ -254,6 +262,17 @@ const AdminStockPurchasesIdRoute = AdminStockPurchasesIdRouteImport.update({
   path: '/stock/purchases/$id',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWorkersContractsIndexRoute =
+  AdminWorkersContractsIndexRouteImport.update({
+    id: '/workers/contracts/',
+    path: '/workers/contracts/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminWorkersContractsIdRoute = AdminWorkersContractsIdRouteImport.update({
+  id: '/workers/contracts/$id',
+  path: '/workers/contracts/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -278,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/stock/suppliers': typeof AdminStockSuppliersRoute
   '/workers/$id': typeof AdminWorkersIdRoute
   '/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/workers/labor': typeof AdminWorkersLaborRoute
   '/workers/payments': typeof AdminWorkersPaymentsRoute
   '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -291,10 +311,12 @@ export interface FileRoutesByFullPath {
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/production/batches/': typeof AdminProductionBatchesIndexRoute
   '/production/runs/': typeof AdminProductionRunsIndexRoute
   '/stock/counts/': typeof AdminStockCountsIndexRoute
   '/stock/purchases/': typeof AdminStockPurchasesIndexRoute
+  '/workers/contracts/': typeof AdminWorkersContractsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -319,6 +341,7 @@ export interface FileRoutesByTo {
   '/stock/suppliers': typeof AdminStockSuppliersRoute
   '/workers/$id': typeof AdminWorkersIdRoute
   '/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/workers/labor': typeof AdminWorkersLaborRoute
   '/workers/payments': typeof AdminWorkersPaymentsRoute
   '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -332,10 +355,12 @@ export interface FileRoutesByTo {
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/production/batches': typeof AdminProductionBatchesIndexRoute
   '/production/runs': typeof AdminProductionRunsIndexRoute
   '/stock/counts': typeof AdminStockCountsIndexRoute
   '/stock/purchases': typeof AdminStockPurchasesIndexRoute
+  '/workers/contracts': typeof AdminWorkersContractsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -362,6 +387,7 @@ export interface FileRoutesById {
   '/_admin/stock/suppliers': typeof AdminStockSuppliersRoute
   '/_admin/workers/$id': typeof AdminWorkersIdRoute
   '/_admin/workers/attendance': typeof AdminWorkersAttendanceRoute
+  '/_admin/workers/labor': typeof AdminWorkersLaborRoute
   '/_admin/workers/payments': typeof AdminWorkersPaymentsRoute
   '/_admin/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -375,10 +401,12 @@ export interface FileRoutesById {
   '/_admin/production/runs/$id': typeof AdminProductionRunsIdRoute
   '/_admin/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/_admin/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
+  '/_admin/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/_admin/production/batches/': typeof AdminProductionBatchesIndexRoute
   '/_admin/production/runs/': typeof AdminProductionRunsIndexRoute
   '/_admin/stock/counts/': typeof AdminStockCountsIndexRoute
   '/_admin/stock/purchases/': typeof AdminStockPurchasesIndexRoute
+  '/_admin/workers/contracts/': typeof AdminWorkersContractsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -405,6 +433,7 @@ export interface FileRouteTypes {
     | '/stock/suppliers'
     | '/workers/$id'
     | '/workers/attendance'
+    | '/workers/labor'
     | '/workers/payments'
     | '/workers/payroll'
     | '/api/auth/$'
@@ -418,10 +447,12 @@ export interface FileRouteTypes {
     | '/production/runs/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
+    | '/workers/contracts/$id'
     | '/production/batches/'
     | '/production/runs/'
     | '/stock/counts/'
     | '/stock/purchases/'
+    | '/workers/contracts/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -446,6 +477,7 @@ export interface FileRouteTypes {
     | '/stock/suppliers'
     | '/workers/$id'
     | '/workers/attendance'
+    | '/workers/labor'
     | '/workers/payments'
     | '/workers/payroll'
     | '/api/auth/$'
@@ -459,10 +491,12 @@ export interface FileRouteTypes {
     | '/production/runs/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
+    | '/workers/contracts/$id'
     | '/production/batches'
     | '/production/runs'
     | '/stock/counts'
     | '/stock/purchases'
+    | '/workers/contracts'
   id:
     | '__root__'
     | '/'
@@ -488,6 +522,7 @@ export interface FileRouteTypes {
     | '/_admin/stock/suppliers'
     | '/_admin/workers/$id'
     | '/_admin/workers/attendance'
+    | '/_admin/workers/labor'
     | '/_admin/workers/payments'
     | '/_admin/workers/payroll'
     | '/api/auth/$'
@@ -501,10 +536,12 @@ export interface FileRouteTypes {
     | '/_admin/production/runs/$id'
     | '/_admin/stock/counts/$id'
     | '/_admin/stock/purchases/$id'
+    | '/_admin/workers/contracts/$id'
     | '/_admin/production/batches/'
     | '/_admin/production/runs/'
     | '/_admin/stock/counts/'
     | '/_admin/stock/purchases/'
+    | '/_admin/workers/contracts/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -715,6 +752,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWorkersAttendanceRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/workers/labor': {
+      id: '/_admin/workers/labor'
+      path: '/workers/labor'
+      fullPath: '/workers/labor'
+      preLoaderRoute: typeof AdminWorkersLaborRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/workers/payments': {
       id: '/_admin/workers/payments'
       path: '/workers/payments'
@@ -806,6 +850,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStockPurchasesIdRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/workers/contracts/': {
+      id: '/_admin/workers/contracts/'
+      path: '/workers/contracts'
+      fullPath: '/workers/contracts/'
+      preLoaderRoute: typeof AdminWorkersContractsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/workers/contracts/$id': {
+      id: '/_admin/workers/contracts/$id'
+      path: '/workers/contracts/$id'
+      fullPath: '/workers/contracts/$id'
+      preLoaderRoute: typeof AdminWorkersContractsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
@@ -820,6 +878,7 @@ interface AdminRouteChildren {
   AdminStockSuppliersRoute: typeof AdminStockSuppliersRoute
   AdminWorkersIdRoute: typeof AdminWorkersIdRoute
   AdminWorkersAttendanceRoute: typeof AdminWorkersAttendanceRoute
+  AdminWorkersLaborRoute: typeof AdminWorkersLaborRoute
   AdminWorkersPaymentsRoute: typeof AdminWorkersPaymentsRoute
   AdminWorkersPayrollRoute: typeof AdminWorkersPayrollRoute
   AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
@@ -830,10 +889,12 @@ interface AdminRouteChildren {
   AdminProductionRunsIdRoute: typeof AdminProductionRunsIdRoute
   AdminStockCountsIdRoute: typeof AdminStockCountsIdRoute
   AdminStockPurchasesIdRoute: typeof AdminStockPurchasesIdRoute
+  AdminWorkersContractsIdRoute: typeof AdminWorkersContractsIdRoute
   AdminProductionBatchesIndexRoute: typeof AdminProductionBatchesIndexRoute
   AdminProductionRunsIndexRoute: typeof AdminProductionRunsIndexRoute
   AdminStockCountsIndexRoute: typeof AdminStockCountsIndexRoute
   AdminStockPurchasesIndexRoute: typeof AdminStockPurchasesIndexRoute
+  AdminWorkersContractsIndexRoute: typeof AdminWorkersContractsIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -847,6 +908,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminStockSuppliersRoute: AdminStockSuppliersRoute,
   AdminWorkersIdRoute: AdminWorkersIdRoute,
   AdminWorkersAttendanceRoute: AdminWorkersAttendanceRoute,
+  AdminWorkersLaborRoute: AdminWorkersLaborRoute,
   AdminWorkersPaymentsRoute: AdminWorkersPaymentsRoute,
   AdminWorkersPayrollRoute: AdminWorkersPayrollRoute,
   AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
@@ -857,10 +919,12 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminProductionRunsIdRoute: AdminProductionRunsIdRoute,
   AdminStockCountsIdRoute: AdminStockCountsIdRoute,
   AdminStockPurchasesIdRoute: AdminStockPurchasesIdRoute,
+  AdminWorkersContractsIdRoute: AdminWorkersContractsIdRoute,
   AdminProductionBatchesIndexRoute: AdminProductionBatchesIndexRoute,
   AdminProductionRunsIndexRoute: AdminProductionRunsIndexRoute,
   AdminStockCountsIndexRoute: AdminStockCountsIndexRoute,
   AdminStockPurchasesIndexRoute: AdminStockPurchasesIndexRoute,
+  AdminWorkersContractsIndexRoute: AdminWorkersContractsIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

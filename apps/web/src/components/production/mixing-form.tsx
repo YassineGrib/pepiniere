@@ -25,6 +25,7 @@ import {
   type ProductionFormOptions,
   type ProductionFormRecipeOption,
 } from "@/server/production"
+import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
 import { processActionResultError } from "./form-errors"
 
 type MixingInputLine = {
@@ -121,6 +122,7 @@ export function MixingForm({
   const [outputUnit, setOutputUnit] = useState<Unit>("kg")
   const [isOutputQtyOverwritten, setIsOutputQtyOverwritten] = useState(false)
   const [notes, setNotes] = useState("")
+  const [labor, setLabor] = useState<LaborPayload | undefined>()
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -361,6 +363,9 @@ export function MixingForm({
       ) {
         return true
       }
+      if (k.startsWith("labor") || k.startsWith("perWorker") || k.startsWith("workers")) {
+        return true
+      }
       const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)
       if (m && m[1]) {
         const idx = Number(m[1])
@@ -387,6 +392,7 @@ export function MixingForm({
       outputQty: outputQty.trim() || undefined,
       outputUnit: outputUnit || undefined,
       notes: notes.trim() || undefined,
+      labor: labor ?? undefined,
       idempotencyKey,
     }
 
@@ -902,6 +908,14 @@ export function MixingForm({
             </div>
           </div>
         </Card>
+
+        {/* Labor Section */}
+        <LaborSection
+          task="mixing"
+          defaultQtyHint={outputQty ? `${outputQty} ${outputUnit}` : undefined}
+          fieldErrors={fieldErrors}
+          onChange={setLabor}
+        />
 
         {/* Submit */}
         <div className="flex justify-end gap-3">

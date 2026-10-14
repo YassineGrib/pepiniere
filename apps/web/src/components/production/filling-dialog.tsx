@@ -26,6 +26,7 @@ import { useI18n } from "@workspace/i18n/react"
 import { callAction } from "@/lib/call-action"
 import { addFillingFn, type ProductionFormOptions } from "@/server/production"
 import { formatStockNumber } from "@/components/stock/quantity-format"
+import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
 import { processActionResultError } from "./form-errors"
 
 export function FillingDialog({
@@ -56,6 +57,7 @@ export function FillingDialog({
   const [substrateLocationId, setSubstrateLocationId] = useState("")
   const [actualSubstrateKg, setActualSubstrateKg] = useState("")
   const [notes, setNotes] = useState("")
+  const [labor, setLabor] = useState<LaborPayload | undefined>()
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -65,6 +67,7 @@ export function FillingDialog({
   useEffect(() => {
     if (open) {
       setIdempotencyKey(crypto.randomUUID())
+      setLabor(undefined)
       setFieldErrors({})
       setErrorParams(undefined)
       setFormError(null)
@@ -119,7 +122,10 @@ export function FillingDialog({
         "substrateLocationId",
         "substrateKg",
         "notes",
-      ].includes(k)
+      ].includes(k) ||
+      k.startsWith("labor") ||
+      k.startsWith("perWorker") ||
+      k.startsWith("workers")
 
     const payload: Record<string, unknown> = {
       opDate: opDate.trim() || undefined,
@@ -131,6 +137,10 @@ export function FillingDialog({
       substrateLocationId: substrateLocationId || undefined,
       notes: notes.trim() || undefined,
       idempotencyKey,
+    }
+
+    if (labor) {
+      payload.labor = labor
     }
 
     if (actualSubstrateKg.trim() !== "") {
@@ -403,6 +413,24 @@ export function FillingDialog({
               />
             </div>
           </div>
+
+          <LaborSection
+            task="filling"
+            defaultQtyHint={
+              (Number(goodSachets) || 0) + (Number(damagedSachets) || 0) > 0
+                ? String((Number(goodSachets) || 0) + (Number(damagedSachets) || 0))
+                : undefined
+            }
+            defaultQtyMilli={
+              (Number(goodSachets) || 0) + (Number(damagedSachets) || 0) > 0
+                ? BigInt((Number(goodSachets) || 0) + (Number(damagedSachets) || 0)) * 1000n
+                : undefined
+            }
+            defaultAcceptedHint={Number(goodSachets) > 0 ? String(goodSachets) : undefined}
+            defaultAcceptedMilli={Number(goodSachets) > 0 ? BigInt(goodSachets) * 1000n : undefined}
+            fieldErrors={fieldErrors}
+            onChange={setLabor}
+          />
 
           <DialogFooter>
             <Button

@@ -21,11 +21,14 @@ import {
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
+  currentMonthInAlgeria,
   PAYMENT_KINDS,
   PAYMENT_METHODS,
   todayInAlgeria,
   type PaymentKind,
   type PaymentMethod,
+  type PaymentTarget,
+  type PayType,
 } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
@@ -33,8 +36,10 @@ import { useI18n } from "@workspace/i18n/react"
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import { callAction } from "@/lib/call-action"
 import {
+  getContracts,
   getEmployees,
   recordPaymentFn,
+  type ContractListItemDto,
   type EmployeeListItemDto,
   type WagePaymentDetailDto,
 } from "@/server/wages"
@@ -59,6 +64,9 @@ export function PaymentDialog({
   prefilledWorkerName,
   prefilledKind,
   prefilledMonth,
+  prefilledTargetType,
+  prefilledTargetRef,
+  prefilledPayType,
   prefilledAmountDzd,
   onSuccess,
 }: {
@@ -68,6 +76,9 @@ export function PaymentDialog({
   prefilledWorkerName?: string
   prefilledKind?: PaymentKind
   prefilledMonth?: string
+  prefilledTargetType?: PaymentTarget
+  prefilledTargetRef?: string
+  prefilledPayType?: PayType
   prefilledAmountDzd?: string
   onSuccess: (payment: WagePaymentDetailDto) => void
 }) {
@@ -75,6 +86,7 @@ export function PaymentDialog({
   const today = todayInAlgeria()
 
   const [employees, setEmployees] = useState<EmployeeListItemDto[]>([])
+  const [contracts, setContracts] = useState<ContractListItemDto[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const [requestId, setRequestId] = useState("")
@@ -85,7 +97,18 @@ export function PaymentDialog({
   const [payDate, setPayDate] = useState(today)
   const [amountDzd, setAmountDzd] = useState(prefilledAmountDzd ?? "")
   const [method, setMethod] = useState<PaymentMethod | "">("")
-  const [targetRef, setTargetRef] = useState(prefilledMonth ?? "")
+
+  const initialTargetType =
+    prefilledTargetType ??
+    (prefilledPayType === "contract"
+      ? "contract"
+      : prefilledPayType === "piece"
+        ? "piece"
+        : "month")
+  const [targetType, setTargetType] = useState<PaymentTarget>(initialTargetType)
+  const [targetRef, setTargetRef] = useState(
+    prefilledTargetRef ?? (initialTargetType === "month" ? (prefilledMonth ?? currentMonthInAlgeria()) : "")
+  )
   const [note, setNote] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [errorState, setErrorState] = useState<FormErrorState>({
@@ -102,31 +125,83 @@ export function PaymentDialog({
 
   useEffect(() => {
     if (open) {
-      if (prefilledWorkerId) {
-        setEmployeeId(prefilledWorkerId)
-      } else {
-        setEmployeeId("")
-      }
+      const activeWorkerId = prefilledWorkerId ?? ""
+      setEmployeeId(activeWorkerId)
       setKind(prefilledKind ?? "advance")
       setPayDate(today)
       setAmountDzd(prefilledAmountDzd ?? "")
       setMethod("")
-      setTargetRef(prefilledMonth ?? "")
+
+      const determinedType =
+        prefilledTargetType ??
+        (prefilledPayType === "contract"
+          ? "contract"
+          : prefilledPayType === "piece"
+            ? "piece"
+            : "month")
+      setTargetType(determinedType)
+
+      if (determinedType === "contract") {
+        setTargetRef(prefilledTargetRef ?? "")
+      } else if (determinedType === "piece") {
+        setTargetRef("")
+      } else {
+        setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
+      }
+
       setNote("")
       setErrorState({ fieldErrors: {}, bannerError: null })
 
-      if (!prefilledWorkerId) {
-        getEmployees({ data: { active: true } })
-          .then((res) => {
-            setEmployees(res.rows)
-            setLoadError(null)
-          })
-          .catch((err) => {
-            setLoadError(err instanceof Error ? err.message : "errors.unexpected")
-          })
-      }
+      getEmployees({ data: { active: true } })
+        .then((res) => {
+          setEmployees(res.rows)
+          setLoadError(null)
+          if (!prefilledTargetType && activeWorkerId) {
+            const found = res.rows.find((e) => e.id === activeWorkerId)
+            if (found?.payType === "contract") {
+              setTargetType("contract")
+              setTargetRef(prefilledTargetRef ?? "")
+            } else if (found?.payType === "piece") {
+              setTargetType("piece")
+              setTargetRef("")
+            } else {
+              setTargetType("month")
+              setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
+            }
+          }
+        })
+        .catch((err) => {
+          setLoadError(err instanceof Error ? err.message : "errors.unexpected")
+        })
     }
-  }, [open, prefilledWorkerId, prefilledKind, prefilledMonth, prefilledAmountDzd, today])
+  }, [
+    open,
+    prefilledWorkerId,
+    prefilledKind,
+    prefilledMonth,
+    prefilledTargetType,
+    prefilledTargetRef,
+    prefilledPayType,
+    prefilledAmountDzd,
+    today,
+  ])
+
+  useEffect(() => {
+    if (open && targetType === "contract" && employeeId) {
+      getContracts({ data: { employeeId } })
+        .then((res) => {
+          setContracts(res.rows)
+          if (prefilledTargetRef) {
+            setTargetRef(prefilledTargetRef)
+          }
+        })
+        .catch((err) => {
+          setLoadError(err instanceof Error ? err.message : "errors.unexpected")
+        })
+    } else {
+      setContracts([])
+    }
+  }, [open, targetType, employeeId, prefilledTargetRef])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -143,8 +218,8 @@ export function PaymentDialog({
             kind,
             method: method || undefined,
             amountDzd: amountDzd.trim(),
-            targetType: "month",
-            targetRef: targetRef.trim(),
+            targetType,
+            targetRef: targetType === "piece" ? "" : targetRef.trim(),
             note: note.trim() || undefined,
           },
         },
@@ -218,11 +293,23 @@ export function PaymentDialog({
               <Select
                 value={employeeId}
                 onValueChange={(val) => {
-                  setEmployeeId(val ?? "")
+                  const id = val ?? ""
+                  setEmployeeId(id)
                   setErrorState((prev) => ({
                     ...prev,
                     fieldErrors: { ...prev.fieldErrors, employeeId: "" },
                   }))
+                  const found = employees.find((e) => e.id === id)
+                  if (found?.payType === "contract") {
+                    setTargetType("contract")
+                    setTargetRef("")
+                  } else if (found?.payType === "piece") {
+                    setTargetType("piece")
+                    setTargetRef("")
+                  } else {
+                    setTargetType("month")
+                    setTargetRef(currentMonthInAlgeria())
+                  }
                 }}
               >
                 <SelectTrigger id="workerId">
@@ -366,27 +453,84 @@ export function PaymentDialog({
             </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="targetMonth">{t("wages.payments.targetMonth")} *</Label>
-            <Input
-              id="targetMonth"
-              type="month"
-              value={targetRef}
-              onChange={(e) => {
-                setTargetRef(e.target.value)
-                setErrorState((prev) => ({
-                  ...prev,
-                  fieldErrors: { ...prev.fieldErrors, targetRef: "" },
-                }))
-              }}
-            />
-            <p className="text-xs text-muted-foreground">{t("wages.payments.targetMonthHelp")}</p>
-            {errorState.fieldErrors.targetRef && (
-              <p className="text-xs text-destructive">
-                {t(errorState.fieldErrors.targetRef as MessageKey)}
-              </p>
-            )}
-          </div>
+          {targetType === "contract" && (
+            <div className="space-y-2">
+              <Label htmlFor="targetContract">{t("wages.payments.targetContract")} *</Label>
+              <Select
+                value={targetRef}
+                onValueChange={(val) => {
+                  const id = val ?? ""
+                  setTargetRef(id)
+                  setErrorState((prev) => ({
+                    ...prev,
+                    fieldErrors: { ...prev.fieldErrors, targetRef: "" },
+                  }))
+                  if (id && kind === "payment" && !amountDzd) {
+                    const selected = contracts.find((c) => c.id === id)
+                    if (selected?.remaining) {
+                      const centimes = BigInt(selected.remaining)
+                      setAmountDzd(String(Number(centimes) / 100))
+                    }
+                  }
+                }}
+              >
+                <SelectTrigger id="targetContract">
+                  <SelectValue placeholder={t("wages.payments.selectContractPlaceholder")}>
+                    {targetRef
+                      ? (contracts.find((c) => c.id === targetRef)?.description ?? targetRef)
+                      : undefined}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {contracts.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.description} ({t(`wages.contractStatuses.${c.status}` as MessageKey)}
+                      {c.remaining !== null
+                        ? ` — ${t("wages.contracts.columns.remaining")}: ${formatStockPrice(c.remaining, locale)}`
+                        : ""})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">{t("wages.payments.targetContractHelp")}</p>
+              {errorState.fieldErrors.targetRef && (
+                <p className="text-xs text-destructive">
+                  {t(errorState.fieldErrors.targetRef as MessageKey)}
+                </p>
+              )}
+            </div>
+          )}
+
+          {targetType === "piece" && (
+            <div className="rounded-md border p-3 bg-muted/30 text-sm space-y-1">
+              <span className="font-medium text-foreground">{t("wages.payments.targetPiece")}</span>
+              <p className="text-xs text-muted-foreground">{t("wages.payments.targetPieceHelp")}</p>
+            </div>
+          )}
+
+          {targetType === "month" && (
+            <div className="space-y-2">
+              <Label htmlFor="targetMonth">{t("wages.payments.targetMonth")} *</Label>
+              <Input
+                id="targetMonth"
+                type="month"
+                value={targetRef}
+                onChange={(e) => {
+                  setTargetRef(e.target.value)
+                  setErrorState((prev) => ({
+                    ...prev,
+                    fieldErrors: { ...prev.fieldErrors, targetRef: "" },
+                  }))
+                }}
+              />
+              <p className="text-xs text-muted-foreground">{t("wages.payments.targetMonthHelp")}</p>
+              {errorState.fieldErrors.targetRef && (
+                <p className="text-xs text-destructive">
+                  {t(errorState.fieldErrors.targetRef as MessageKey)}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="note">{t("wages.payments.note")}</Label>

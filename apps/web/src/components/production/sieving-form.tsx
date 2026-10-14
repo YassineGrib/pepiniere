@@ -24,6 +24,7 @@ import {
   createSievingRunFn,
   type ProductionFormOptions,
 } from "@/server/production"
+import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
 import { processActionResultError } from "./form-errors"
 
 type SievingInputLine = {
@@ -63,6 +64,7 @@ export function SievingForm({
   const [usableQty, setUsableQty] = useState("")
   const [usableUnit, setUsableUnit] = useState<Unit>("kg")
   const [notes, setNotes] = useState("")
+  const [labor, setLabor] = useState<LaborPayload | undefined>()
 
   const [submitting, setSubmitting] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
@@ -172,6 +174,9 @@ export function SievingForm({
       if (["runDate", "outputMaterialId", "outputLocationId", "usableQty", "notes", "inputs"].includes(k)) {
         return true
       }
+      if (k.startsWith("labor") || k.startsWith("perWorker") || k.startsWith("workers")) {
+        return true
+      }
       const m = /^inputs\.(\d+)\.(materialId|locationId|lotId|qty)$/.exec(k)
       if (m && m[1]) {
         const idx = Number(m[1])
@@ -194,6 +199,7 @@ export function SievingForm({
       usableQty: usableQty.trim() || undefined,
       usableUnit: usableUnit || undefined,
       notes: notes.trim() || undefined,
+      labor: labor ?? undefined,
       idempotencyKey,
     }
 
@@ -588,6 +594,15 @@ export function SievingForm({
             </div>
           </div>
         </Card>
+
+        {/* Labor Section */}
+        <LaborSection
+          task="sieving"
+          defaultQtyHint={totalInputKg > 0 ? `${formatStockNumber(totalInputKg, locale)} kg` : undefined}
+          defaultQtyMilli={totalInputKg > 0 ? BigInt(Math.round(totalInputKg * 1000)) : undefined}
+          fieldErrors={fieldErrors}
+          onChange={setLabor}
+        />
 
         {/* Submit */}
         <div className="flex justify-end gap-3">
