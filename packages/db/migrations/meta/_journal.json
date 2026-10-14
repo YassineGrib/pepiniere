@@ -253,6 +253,20 @@
       "when": 1791985018611,
       "tag": "0035_care_source_operation",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1791987400400,
+      "tag": "0036_quality",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1791987403691,
+      "tag": "0037_quality_rls",
+      "breakpoints": true
     }
   ]
 }

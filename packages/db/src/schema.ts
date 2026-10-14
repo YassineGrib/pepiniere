@@ -898,6 +898,8 @@ export const productionBatches = pgTable(
     expectedReadyDate: date("expected_ready_date"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelReason: text("cancel_reason"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closeNote: text("close_note"),
     notes: text("notes"),
     createdAt: createdAt(),
     createdBy: createdBy(),
@@ -906,7 +908,7 @@ export const productionBatches = pgTable(
     uniqueIndex("production_batches_tenant_number").on(t.tenantId, t.number),
     check(
       "production_batches_status_check",
-      sql`${t.status} in ('draft', 'planned', 'in_production', 'growing', 'cancelled')`
+      sql`${t.status} in ('draft', 'planned', 'in_production', 'growing', 'quality_review', 'ready', 'closed', 'cancelled')`
     ),
     check(
       "production_batches_planned_sachets_positive",
@@ -1309,4 +1311,213 @@ export const careRecordBatches = pgTable(
     uniqueIndex("care_record_batches_key").on(t.careRecordId, t.batchId),
   ]
 )
+
+/*
+ * Quality & ready seedling tables (spec §4–§10, Phase 4b).
+ * Germination counts, quality checks, quality check losses, nursery stock balances, and append-only nursery stock movements.
+ */
+
+export const germinationCounts = pgTable(
+  "germination_counts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    countDate: date("count_date").notNull(),
+    method: text("method").notNull(),
+    samplePct: integer("sample_pct"),
+    inspected: integer("inspected").notNull(),
+    germinated: integer("germinated").notNull(),
+    estimatedGerminated: integer("estimated_germinated"),
+    status: text("status").notNull().default("draft"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("germination_counts_tenant_batch").on(t.tenantId, t.batchId),
+    check(
+      "germination_counts_method_check",
+      sql`${t.method} in ('full', 'sample')`
+    ),
+    check(
+      "germination_counts_sample_pct_check",
+      sql`${t.samplePct} is null or (${t.samplePct} between 1 and 100)`
+    ),
+    check(
+      "germination_counts_inspected_positive",
+      sql`${t.inspected} > 0`
+    ),
+    check(
+      "germination_counts_germinated_check",
+      sql`${t.germinated} >= 0 and ${t.germinated} <= ${t.inspected}`
+    ),
+    check(
+      "germination_counts_status_check",
+      sql`${t.status} in ('draft', 'approved', 'cancelled')`
+    ),
+  ]
+)
+
+export const qualityChecks = pgTable(
+  "quality_checks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    checkDate: date("check_date").notNull(),
+    method: text("method").notNull(),
+    samplePct: integer("sample_pct"),
+    inspected: integer("inspected").notNull(),
+    healthy: integer("healthy").notNull(),
+    weak: integer("weak").notNull(),
+    rejected: integer("rejected").notNull(),
+    estimatedHealthy: integer("estimated_healthy"),
+    criteria: jsonb("criteria"),
+    status: text("status").notNull().default("draft"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("quality_checks_tenant_batch").on(t.tenantId, t.batchId),
+    check(
+      "quality_checks_method_check",
+      sql`${t.method} in ('full', 'sample')`
+    ),
+    check(
+      "quality_checks_sample_pct_check",
+      sql`${t.samplePct} is null or (${t.samplePct} between 1 and 100)`
+    ),
+    check(
+      "quality_checks_inspected_positive",
+      sql`${t.inspected} > 0`
+    ),
+    check(
+      "quality_checks_healthy_check",
+      sql`${t.healthy} >= 0`
+    ),
+    check(
+      "quality_checks_weak_check",
+      sql`${t.weak} >= 0`
+    ),
+    check(
+      "quality_checks_rejected_check",
+      sql`${t.rejected} >= 0`
+    ),
+    check(
+      "quality_checks_counts_check",
+      sql`${t.healthy} + ${t.weak} + ${t.rejected} = ${t.inspected}`
+    ),
+    check(
+      "quality_checks_status_check",
+      sql`${t.status} in ('draft', 'approved', 'cancelled')`
+    ),
+  ]
+)
+
+export const qualityCheckLosses = pgTable(
+  "quality_check_losses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    checkId: uuid("check_id")
+      .notNull()
+      .references(() => qualityChecks.id, { onDelete: "cascade" }),
+    cause: text("cause").notNull(),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    index("quality_check_losses_check_id").on(t.checkId),
+    check(
+      "quality_check_losses_cause_check",
+      sql`${t.cause} in ('disease', 'drought', 'pests', 'damage', 'other')`
+    ),
+    check(
+      "quality_check_losses_count_check",
+      sql`${t.count} >= 0`
+    ),
+  ]
+)
+
+export const nurseryStock = pgTable(
+  "nursery_stock",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    onHand: integer("on_hand").notNull().default(0),
+    reserved: integer("reserved").notNull().default(0),
+  },
+  (t) => [
+    uniqueIndex("nursery_stock_key").on(t.tenantId, t.batchId, t.locationId),
+    check(
+      "nursery_stock_on_hand_check",
+      sql`${t.onHand} >= 0`
+    ),
+    check(
+      "nursery_stock_reserved_check",
+      sql`${t.reserved} >= 0`
+    ),
+    check(
+      "nursery_stock_reserved_le_on_hand",
+      sql`${t.reserved} <= ${t.onHand}`
+    ),
+  ]
+)
+
+export const nurseryStockMovements = pgTable(
+  "nursery_stock_movements",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    groupId: uuid("group_id").notNull(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    type: text("type").notNull(),
+    qty: integer("qty").notNull(),
+    reason: text("reason"),
+    refType: text("ref_type"),
+    refId: uuid("ref_id"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => nurseryStockMovements.id),
+    idempotencyKey: text("idempotency_key"),
+    postedAt: timestamp("posted_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("nursery_stock_movements_group").on(t.groupId),
+    index("nursery_stock_movements_batch_posted").on(t.tenantId, t.batchId, t.postedAt),
+    uniqueIndex("nursery_stock_movements_idempotency")
+      .on(t.tenantId, t.idempotencyKey)
+      .where(sql`idempotency_key is not null`),
+    uniqueIndex("nursery_stock_movements_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    check("nursery_stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
+    check(
+      "nursery_stock_movements_type_check",
+      sql`${t.type} in ('ready_in', 'transfer_out', 'transfer_in', 'loss', 'adjustment', 'reversal')`
+    ),
+  ]
+)
+
 
