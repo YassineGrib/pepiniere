@@ -19,6 +19,7 @@ import type { Db } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import {
   batchOperations,
+  careSchedules,
   materialLots,
   materials,
   materialValuation,
@@ -37,6 +38,7 @@ import { reverseStock } from "../stock/posting.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { cancelLaborForSource } from "../wages/labor.ts"
+import { generateCareSchedules } from "../care/schedules.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -616,6 +618,30 @@ export async function finishProduction(
       })
       .where(eq(productionBatches.id, batch.id))
 
+    // Generate care schedules from active care programs starting at the first posted non-resowing sowing op date
+    const [firstSowing] = await tx
+      .select({ opDate: batchOperations.opDate })
+      .from(batchOperations)
+      .where(
+        and(
+          eq(batchOperations.tenantId, ctx.tenantId),
+          eq(batchOperations.batchId, batch.id),
+          eq(batchOperations.type, "sowing"),
+          eq(batchOperations.status, "posted"),
+          eq(batchOperations.resowing, false)
+        )
+      )
+      .orderBy(asc(batchOperations.opDate), asc(batchOperations.createdAt), asc(batchOperations.id))
+      .limit(1)
+
+    const careSowingDate = firstSowing?.opDate ?? postedSowings[0]?.opDate
+    if (careSowingDate) {
+      await generateCareSchedules(tx, ctx, batch.id, {
+        sowingDate: careSowingDate,
+        resowing: false,
+      })
+    }
+
     await writeAudit(tx, ctx, {
       action: "batch.finish",
       entityType: "production_batches",
@@ -746,6 +772,19 @@ export async function cancelBatch(
     }
 
     const now = new Date()
+
+    // Cancel remaining due / postponed care tasks for this batch
+    await tx
+      .update(careSchedules)
+      .set({ status: "cancelled" })
+      .where(
+        and(
+          eq(careSchedules.tenantId, ctx.tenantId),
+          eq(careSchedules.batchId, batch.id),
+          inArray(careSchedules.status, ["due", "postponed"])
+        )
+      )
+
     await tx
       .update(productionBatches)
       .set({

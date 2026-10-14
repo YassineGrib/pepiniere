@@ -44,7 +44,7 @@ const VALID_TASKS = [
 export type CreateLaborEntriesParams = {
   task: string
   workDate: string
-  sourceType: "run" | "operation" | "manual"
+  sourceType: "run" | "operation" | "manual" | "care"
   sourceId: string | null
   requestId?: string | null
   labor: unknown
@@ -755,7 +755,7 @@ export async function cancelLaborEntry(
 export async function cancelLaborForSource(
   tx: Tx,
   ctx: TenantContext,
-  sourceType: "run" | "operation",
+  sourceType: "run" | "operation" | "care",
   sourceId: string | string[],
   reason: string
 ): Promise<void> {

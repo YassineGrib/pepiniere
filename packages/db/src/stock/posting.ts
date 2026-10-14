@@ -1184,7 +1184,8 @@ async function executeReverse(
           m.refType === "purchase_receipt" ||
           m.refType === "count" ||
           m.refType === "production_run" ||
-          m.refType === "batch_operation"
+          m.refType === "batch_operation" ||
+          m.refType === "care_record"
       )
     ) {
       throw new ConflictError("errors.stock.reverseFromSource")
@@ -1392,7 +1393,8 @@ export async function reverseStock(
       !can(ctx.permissions, perm) &&
       !can(ctx.permissions, "stock.receive") &&
       !can(ctx.permissions, "batch.create") &&
-      !can(ctx.permissions, "batch.approve")
+      !can(ctx.permissions, "batch.approve") &&
+      !can(ctx.permissions, "care.record")
     ) {
       throw new PermissionDeniedError(perm)
     }

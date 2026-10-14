@@ -32,6 +32,7 @@ import { postStock, reverseStock } from "../stock/posting.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { cancelLaborForSource, createLaborEntries } from "../wages/labor.ts"
 import { BatchInvalidStatusError } from "./batches.ts"
+import { generateCareSchedules } from "../care/schedules.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -626,7 +627,15 @@ export async function addSowing(
           .where(eq(productionBatches.id, batch.id))
       }
 
-      // 8. Audit
+      // 8. Generate care schedules if resowing on a growing batch
+      if (batch.status === "growing" && values.resowing) {
+        await generateCareSchedules(tx, ctx, batch.id, {
+          sowingDate: values.opDate,
+          resowing: true,
+        })
+      }
+
+      // 9. Audit
       await writeAudit(tx, ctx, {
         action: "batch_operation.create",
         entityType: "batch_operations",
