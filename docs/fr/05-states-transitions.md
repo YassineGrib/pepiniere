@@ -46,7 +46,7 @@ stateDiagram-v2
   growing --> quality_review : premier contrôle qualité initié (care.record / quality.approve)
   quality_review --> ready : approbation avec plants sains > 0 (quality.approve)
   quality_review --> growing : approbation avec 0 plant sain (quality.approve)
-  ready --> quality_review : nouveau contrôle qualité complémentaire (care.record / quality.approve)
+  ready --> ready : contrôle qualité complémentaire (care.record / quality.approve)
   ready --> closed : solde stock prêt nul ou clôture forcée avec motif (batch.approve)
   closed --> [*]
   cancelled --> [*]
@@ -59,9 +59,9 @@ stateDiagram-v2
 | `in_production` en production | Première opération réelle de remplissage validée. Les paramètres d'en-tête sont figés ; le lot reçoit des opérations de remplissage et de semis au fil des jours. |
 | `growing` en croissance | Action « Terminer la production » déclenchée après enregistrement d'au moins une opération de semis. Le lot quitte la phase d'atelier pour entrer dans le suivi de pépinière (soins et entretien). |
 | `quality_review` en contrôle qualité | Un contrôle qualité a été initié sur le lot. Les critères de l'essence sont évalués. Si le contrôle est approuvé avec au moins un plant sain (`healthy > 0`), le lot passe à `ready` ; si aucun plant sain n'est validé (`healthy = 0`), le lot ne retourne à `growing` que si aucun autre contrôle qualité en brouillon (`draft`) n'existe sur le lot (s'il reste d'autres brouillons, il demeure en `quality_review`). Sur un lot déjà à l'état `ready`, l'approbation d'un contrôle avec 0 plant sain le maintient à l'état `ready`. |
-| `ready` prêt | Au moins un contrôle qualité a été approuvé avec des plants sains (`healthy > 0`), versés dans le stock de plants prêts (`nursery_stock`). Le lot peut recevoir d'autres contrôles qualité successifs (readiness progressive). |
-| `closed` clôturé | Le lot a épuisé la totalité de son stock de plants prêts (`Σ on_hand = 0` et aucune réservation en cours), ou a fait l'objet d'une clôture manuelle forcée (`batch.approve`) avec note de réconciliation apurant le reliquat en perte (`loss` pour cause `"closing"`). L'état `closed` est strictement terminal (aucune réouverture ni transition ultérieure). La clôture d'un lot annule automatiquement tous ses contrôles qualité et comptages de germination encore en brouillon (`draft`). |
-| `cancelled` annulé | Lot annulé avec motif obligatoire. Si le lot est `draft` ou `planned`, annulation simple. Si le lot est `in_production` ou `growing`, requiert `batch.approve` et contre-passe atomiquement toutes les opérations de remplissage et de semis enregistrées. L'annulation du lot annule automatiquement toutes ses tâches d'entretien en attente ainsi que tous ses contrôles qualité et comptages de germination en brouillon (`draft`). |
+| `ready` prêt | Au moins un contrôle qualité a été approuvé avec des plants sains (`healthy > 0`), versés dans le stock de plants prêts (`nursery_stock`). Le lot peut recevoir d'autres contrôles qualité successifs (readiness progressive) tout en restant à l'état `ready` (un nouveau contrôle le maintient prêt). |
+| `closed` clôturé | Le lot a épuisé la totalité de son stock de plants prêts (`Σ on_hand = 0` et aucune réservation en cours), ou a fait l'objet d'une clôture manuelle forcée (`batch.approve`) avec note de réconciliation apurant le reliquat en perte (`loss` pour cause `"closing"`). L'état `closed` est strictement terminal (aucune réouverture ni transition ultérieure). La clôture d'un lot annule automatiquement ses tâches d'entretien ouvertes (`due`, `postponed`) ainsi que tous ses contrôles qualité et comptages de germination encore en brouillon (`draft`). |
+| `cancelled` annulé | Lot annulé avec motif obligatoire. L'annulation est strictement refusée tant qu'il subsiste du stock prêt (`Σ on_hand > 0`). Si le lot est `draft` ou `planned`, annulation simple. Si le lot est `in_production` ou `growing`, requiert `batch.approve` et contre-passe atomiquement toutes les opérations de remplissage et de semis enregistrées. L'annulation du lot annule automatiquement toutes ses tâches d'entretien en attente ainsi que tous ses contrôles qualité et comptages de germination en brouillon (`draft`). |
 
 ## Opérations de lot
 
@@ -74,8 +74,8 @@ stateDiagram-v2
 
 | État | Signification |
 |---|---|
-| `posted` validé | Opération de remplissage ou de semis immédiatement validée lors de la saisie, avec émission du groupe de mouvements de stock `production_out` (consommation des sachets et substrat, ou graines). |
-| `cancelled` annulé | Opération contre-passée avec motif textuel obligatoire (`cancel_reason`). Génère un groupe de mouvements d'inversion (`reversal_group_id`) et réajuste immédiatement les compteurs du lot (`filledGood`, `filledDamaged`, `sown`, `resown`). Refusé si le stock est indisponible. |
+| `posted` validé | Opération de remplissage ou de semis immédiatement validée lors de la saisie, avec émission du groupe de mouvements de stock `production_out` (consommation des sachets et substrat, ou graines). Les opérations de remplissage et de semis initial sont autorisées uniquement sur les lots à l'état `draft`, `planned` ou `in_production`. Le ressemis est autorisé uniquement sur un lot à l'état `in_production` ou `growing`. |
+| `cancelled` annulé | Opération contre-passée avec motif textuel obligatoire (`cancel_reason`). Génère un groupe de mouvements d'inversion (`reversal_group_id`) et réajuste immédiatement les compteurs du lot (`filledGood`, `filledDamaged`, `sown`, `resown`). L'annulation d'une opération est strictement refusée dès que le lot parent a atteint l'état `quality_review`, `ready`, `closed` ou `cancelled`. Refusé également si le stock est indisponible. |
 
 ## Clôture mensuelle et paiements des salaires
 
@@ -166,8 +166,8 @@ stateDiagram-v2
   postponed --> done : exécution via registre d'entretien (care.record)
   postponed --> postponed : nouveau report d'échéance (care.schedule)
   postponed --> skipped : omission avec motif obligatoire (care.schedule)
-  due --> cancelled : annulation du lot parent (batch.approve)
-  postponed --> cancelled : annulation du lot parent (batch.approve)
+  due --> cancelled : annulation ou clôture du lot parent (batch.approve)
+  postponed --> cancelled : annulation ou clôture du lot parent (batch.approve)
   done --> due : annulation du registre d'entretien lié (care.record)
   done --> [*]
   skipped --> [*]
@@ -180,7 +180,7 @@ stateDiagram-v2
 | `done` exécutée | Tâche réalisée et clôturée lors de la validation d'un registre d'entretien (`care_records`). Consigne l'identifiant du registre (`care_record_id`). |
 | `skipped` ignorée | Tâche omise par un responsable avec saisie obligatoire d'un motif (`skip_reason`, ex. sol déjà humide ou intempéries). |
 | `postponed` reportée | Tâche décalée à une date ultérieure (`postponed_to`). La date d'échéance active `due_date` prend la valeur de report. Peut faire l'objet de reports successifs. |
-| `cancelled` annulée | Tâche annulée automatiquement lors de l'annulation du lot de production parent. |
+| `cancelled` annulée | Tâche annulée automatiquement lors de l'annulation ou de la clôture du lot de production parent. |
 
 ## Registres d'entretien (Care Records)
 
@@ -193,7 +193,7 @@ stateDiagram-v2
 
 | État | Signification |
 |---|---|
-| `posted` validé | Registre d'entretien validé couvrant 1 à 200 lots en croissance, marquant les tâches associées à `done`, déduisant les matières consommées via `production_out` (`ref_type = 'care_record'`) et créant les écritures de main-d'œuvre (`labor_entries`). |
+| `posted` validé | Registre d'entretien validé couvrant 1 à 200 lots (autorisé sur les lots aux états `growing`, `quality_review` et `ready`), marquant les tâches associées à `done`, déduisant les matières consommées via `production_out` (`ref_type = 'care_record'`) et créant les écritures de main-d'œuvre (`labor_entries`). |
 | `cancelled` annulé | Registre contre-passé avec motif obligatoire (`cancel_reason`). Inverse le groupe de mouvements de stock, annule les écritures de main-d'œuvre et réinitialise toutes les tâches liées de `done` à `due`. |
 
 ## Contrôles de germination et de qualité
@@ -233,7 +233,7 @@ stateDiagram-v2
 
 - Le stock de plants prêts (`nursery_stock`) enregistre des mouvements append-only : entrées de plants prêts (`ready_in`), transferts entre emplacements distincts (`transfer_out` / `transfer_in`), pertes déclarées avec motif (`loss`) et ajustements quantitatifs (`adjustment`).
 - Un lot à l'état `ready` peut être clôturé automatiquement lorsque son stock physique disponible est épuisé (`Σ on_hand = 0` et aucune réservation active), ou manuellement par un responsable (`batch.approve`) avec une note explicative apurant le solde restant en perte (`loss` avec le motif `"closing"`).
-- La clôture (`closeBatch`) ou l'annulation (`cancelBatch`) d'un lot annule automatiquement tous ses contrôles qualité et comptages de germination encore à l'état brouillon (`draft`). L'état `closed` est strictement terminal : aucune réouverture ni transition ultérieure n'est autorisée.
+- La clôture (`closeBatch`) d'un lot annule automatiquement ses tâches d'entretien ouvertes (`due`, `postponed`) ainsi que tous ses contrôles qualité et comptages de germination encore à l'état brouillon (`draft`). L'annulation (`cancelBatch`) d'un lot est strictement refusée tant qu'il subsiste du stock prêt en pépinière (`Σ on_hand > 0`). L'état `closed` est strictement terminal : aucune réouverture ni transition ultérieure n'est autorisée.
 
 ## Commande de vente
 
@@ -286,13 +286,12 @@ stateDiagram-v2
 | Lot | growing → quality_review | Lancement d'un contrôle qualité sur un lot en croissance | `care.record` ou `quality.approve` |
 | Lot | quality_review → ready | Approbation d'un contrôle qualité avec plants sains estimés > 0 et répartition valide | `quality.approve` |
 | Lot | quality_review → growing | Approbation d'un contrôle qualité avec 0 plant sain, uniquement si aucun autre contrôle brouillon n'existe sur le lot | `quality.approve` |
-| Lot | ready → quality_review | Lancement d'un contrôle qualité complémentaire sur un lot déjà prêt | `care.record` ou `quality.approve` |
-| Lot | ready → ready | Approbation d'un contrôle qualité complémentaire avec plants sains additionnels, ou avec 0 plant sain (le lot reste prêt) | `quality.approve` |
-| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0` et réservations = 0) ou clôture forcée avec note apurant le reliquat en perte ; annule automatiquement les contrôles et comptages brouillons ; état terminal | `batch.approve` |
+| Lot | ready → ready | Lancement ou approbation d'un contrôle qualité complémentaire sur un lot déjà prêt (le lot reste prêt) | care.record ou quality.approve |
+| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0` et réservations = 0) ou clôture forcée avec note apurant le reliquat en perte ; annule automatiquement les tâches d'entretien ouvertes ainsi que les contrôles et comptages brouillons ; état terminal | batch.approve |
 | Lot | draft/planned → cancelled | Annulation d'un lot avant démarrage | `batch.create` |
-| Lot | in_production/growing → cancelled | Motif obligatoire ; contre-passe atomiquement toutes les opérations de remplissage et de semis ; annule automatiquement les contrôles et comptages brouillons | `batch.approve` |
-| Opération | création → posted | Remplissage : bons ou abîmés > 0, stock disponible. Semis : sachets semés ≤ remplis disponibles (exempté si ressemis), lot de graines valide | `batch.create` |
-| Opération | posted → cancelled | Motif obligatoire ; contre-passe le groupe de mouvements de stock ; recalcule les totaux du lot | `batch.create` |
+| Lot | in_production/growing → cancelled | Motif obligatoire ; refusé s'il subsiste du stock prêt (`Σ on_hand > 0`) ; contre-passe atomiquement toutes les opérations de remplissage et de semis ; annule automatiquement les contrôles et comptages brouillons | `batch.approve` |
+| Opération | création → posted | Remplissage et semis initial autorisés sur draft/planned/in_production (bons/abîmés > 0, stock disponible). Ressemis autorisé sur in_production/growing | `batch.create` |
+| Opération | posted → cancelled | Motif obligatoire ; refusé si le lot parent est à l'état quality_review, ready, closed ou cancelled ; contre-passe le groupe de mouvements de stock ; recalcule les totaux du lot | `batch.create` |
 | Comptage germination | création → draft | Saisie des sachets inspectés et germés sur un lot de production | `care.record` ou `quality.approve` |
 | Comptage germination | draft → approved | Lot ouvert à l'état growing, quality_review ou ready ; fige le taux et le chiffre officiel de germination du lot | `quality.approve` |
 | Contrôle qualité | création → draft | Saisie des effectifs sains, faibles, rejetés et causes de perte (passe le lot à `quality_review`) | `care.record` ou `quality.approve` |
@@ -315,9 +314,9 @@ stateDiagram-v2
 | Tâche d'entretien | due / postponed → done | Registre d'entretien validé couvrant le lot et la tâche | `care.record` |
 | Tâche d'entretien | due / postponed → postponed | Date de report valide (`postponed_to`) ; met à jour `due_date` | `care.schedule` |
 | Tâche d'entretien | due / postponed → skipped | Motif textuel obligatoire (`skip_reason`) | `care.schedule` |
-| Tâche d'entretien | due / postponed → cancelled | Annulation du lot de production parent en croissance | `batch.approve` |
+| Tâche d'entretien | due / postponed → cancelled | Annulation ou clôture du lot de production parent | `batch.approve` |
 | Tâche d'entretien | done → due | Annulation du registre d'entretien lié ayant clôturé la tâche | `care.record` |
-| Registre d'entretien | création → posted | 1 à 200 lots en croissance, stock disponible, ouvriers valides, clé d'idempotence | `care.record` |
+| Registre d'entretien | création → posted | 1 à 200 lots éligibles (`growing`, `quality_review`, `ready`), stock disponible, ouvriers valides, clé d'idempotence | `care.record` |
 | Registre d'entretien | posted → cancelled | Motif textuel obligatoire ; contre-passe le stock, annule la main-d'œuvre et réouvre les tâches à `due` | `care.record` |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |

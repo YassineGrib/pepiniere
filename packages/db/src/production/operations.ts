@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm"
 
 import {
   can,
+  canBatchTransition,
   checkSowingLimit,
   formatScaled,
   normalizeFilling,
@@ -11,6 +12,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  type BatchStatus,
   type FillingInput,
   type SowingInput,
 } from "@workspace/domain"
@@ -150,7 +152,7 @@ export async function addFilling(
         throw new NotFoundError("errors.production.notFound")
       }
 
-      if (batch.status === "growing" || batch.status === "cancelled") {
+      if (!canBatchTransition(batch.status as BatchStatus, "add_operation")) {
         throw new BatchInvalidStatusError()
       }
 
@@ -314,7 +316,7 @@ export async function addFilling(
       }
 
       // 6. Automatically move draft or planned batch to in_production
-      if (batch.status !== "in_production") {
+      if (batch.status === "draft" || batch.status === "planned") {
         await tx
           .update(productionBatches)
           .set({ status: "in_production" })
@@ -433,10 +435,6 @@ export async function addSowing(
         throw new NotFoundError("errors.production.notFound")
       }
 
-      if (batch.status === "cancelled") {
-        throw new BatchInvalidStatusError()
-      }
-
       const rawResowing =
         typeof input === "object" && input !== null
           ? (input as Record<string, unknown>).resowing
@@ -445,7 +443,8 @@ export async function addSowing(
         rawResowing === true ||
         (typeof rawResowing === "string" && rawResowing.trim().toLowerCase() === "true")
 
-      if (batch.status === "growing" && !isResowing) {
+      const earlyAction = isResowing ? "resow" : "add_operation"
+      if (!canBatchTransition(batch.status as BatchStatus, earlyAction)) {
         throw new BatchInvalidStatusError()
       }
 
@@ -461,7 +460,8 @@ export async function addSowing(
 
       const values = normalizeSowing(input, profile ?? null)
 
-      if (batch.status === "growing" && !values.resowing) {
+      const action = values.resowing ? "resow" : "add_operation"
+      if (!canBatchTransition(batch.status as BatchStatus, action)) {
         throw new BatchInvalidStatusError()
       }
 
@@ -742,7 +742,7 @@ export async function cancelOperation(
       throw new NotFoundError("errors.production.notFound")
     }
 
-    if (batch.status === "cancelled") {
+    if (!canBatchTransition(batch.status as BatchStatus, "cancel_operation")) {
       throw new BatchInvalidStatusError()
     }
 

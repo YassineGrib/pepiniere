@@ -14,6 +14,7 @@ import {
   carePrograms,
   careSchedules,
   materials,
+  productionBatches,
   sachetTypes,
   seedProfiles,
   stockLocations,
@@ -532,9 +533,17 @@ describe("Care schedules repository", () => {
     // Cancel the batch
     await cancelBatch(testDb.db, A, batch.id, "Annulation lot test")
 
-    const tasksAfter = await listCareTasks(testDb.db, A, { batchId: batch.id })
+    const tasksAfter = await testDb.asAdmin(async (admin) =>
+      admin
+        .select()
+        .from(careSchedules)
+        .where(eq(careSchedules.batchId, batch.id))
+    )
     expect(tasksAfter.length).toBe(tasksBefore.length)
     expect(tasksAfter.every((t) => t.status === "cancelled")).toBe(true)
+
+    const listAfter = await listCareTasks(testDb.db, A, { batchId: batch.id })
+    expect(listAfter.length).toBe(0)
   })
 
   test("skip needs a reason", async () => {
@@ -733,4 +742,126 @@ describe("Care schedules repository", () => {
       postponeCareTask(testDb.db, A, task2.id, nextDate)
     ).rejects.toThrow(ConflictError)
   })
+
+  test("late tasks exclude closed batches", async () => {
+    const env = await seedTestEnvironment(A.tenantId)
+    const today = todayInAlgeria()
+    const yesterday = addDaysIso(today, -1)
+
+    const [prog] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(carePrograms)
+        .values({
+          tenantId: A.tenantId,
+          name: "Programme Late Closed Test",
+          speciesId: env.speciesPine.id,
+          growthStage: "seedling",
+          active: true,
+        })
+        .returning({ id: carePrograms.id })
+    )
+    if (!prog) throw new Error("failed to insert prog")
+
+    const [step] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careProgramSteps)
+        .values({
+          tenantId: A.tenantId,
+          programId: prog.id,
+          position: 1,
+          type: "irrigation",
+          startDay: 0,
+        })
+        .returning({ id: careProgramSteps.id })
+    )
+    if (!step) throw new Error("failed to insert step")
+
+    const closedBatch = await createBatch(testDb.db, A, {
+      speciesId: env.speciesPine.id,
+      sachetTypeId: env.sachetType.id,
+      plannedSachets: 500,
+      locationId: env.depot.id,
+    })
+
+    const growingBatch = await createBatch(testDb.db, A, {
+      speciesId: env.speciesPine.id,
+      sachetTypeId: env.sachetType.id,
+      plannedSachets: 300,
+      locationId: env.depot.id,
+    })
+
+    // Insert late tasks for both batches
+    const [closedTask] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: closedBatch.id,
+          programId: prog.id,
+          stepId: step.id,
+          type: "irrigation",
+          dueDate: yesterday,
+          status: "due",
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!closedTask) throw new Error("failed to insert closedTask")
+
+    const [growingTask] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: growingBatch.id,
+          programId: prog.id,
+          stepId: step.id,
+          type: "irrigation",
+          dueDate: yesterday,
+          status: "due",
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!growingTask) throw new Error("failed to insert growingTask")
+
+    // Set batch statuses: growingBatch -> growing, closedBatch -> closed
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "growing" })
+        .where(eq(productionBatches.id, growingBatch.id))
+    )
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, closedBatch.id))
+    )
+
+    // countLateCareTasks must exclude closed batches (should count only growingBatch)
+    const lateCount = await countLateCareTasks(testDb.db, A)
+    expect(lateCount).toBe(1)
+
+    // listCareTasks with view: "late" must exclude closed batches
+    const lateTasks = await listCareTasks(testDb.db, A, { view: "late" })
+    expect(lateTasks.length).toBe(1)
+    expect(lateTasks[0]?.id).toBe(growingTask.id)
+    expect(lateTasks[0]?.batchId).toBe(growingBatch.id)
+
+    // listCareTasks without view must also exclude closed batches
+    const allTasks = await listCareTasks(testDb.db, A)
+    expect(allTasks.length).toBe(1)
+    expect(allTasks[0]?.id).toBe(growingTask.id)
+
+    // If growingBatch is also closed, countLateCareTasks drops to 0
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, growingBatch.id))
+    )
+    expect(await countLateCareTasks(testDb.db, A)).toBe(0)
+    expect((await listCareTasks(testDb.db, A, { view: "late" })).length).toBe(0)
+    expect((await listCareTasks(testDb.db, A)).length).toBe(0)
+  })
 })
+

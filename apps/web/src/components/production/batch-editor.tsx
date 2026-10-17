@@ -1324,7 +1324,7 @@ export function BatchEditor({
           <h2 className="text-base font-semibold">
             {t("production.batches.fillings.title")} ({fillings.length})
           </h2>
-          {canCreate && !isCancelled && !isGrowing && (
+          {canCreate && (isDraft || isPlanned || isInProduction) && (
             <Button size="sm" variant="outline" onClick={() => setFillingDialogOpen(true)}>
               <Plus className="me-1.5 size-4" />
               {t("production.batches.actions.addFilling")}
@@ -1402,7 +1402,9 @@ export function BatchEditor({
                     )}
                   </TableCell>
                   <TableCell className="text-end">
-                    {op.status === "posted" && canCreate && !isCancelled && (
+                    {op.status === "posted" &&
+                      canCreate &&
+                      !["quality_review", "ready", "closed", "cancelled"].includes(batch.status) && (
                       <Button
                         size="icon"
                         variant="ghost"
@@ -1432,7 +1434,7 @@ export function BatchEditor({
           <h2 className="text-base font-semibold">
             {t("production.batches.sowings.title")} ({sowings.length})
           </h2>
-          {canCreate && !isCancelled && !isGrowing && (
+          {canCreate && (isDraft || isPlanned || isInProduction) && (
             <Button size="sm" variant="outline" onClick={() => setSowingDialogOpen(true)}>
               <Plus className="me-1.5 size-4" />
               {t("production.batches.actions.addSowing")}
@@ -1526,7 +1528,9 @@ export function BatchEditor({
                     )}
                   </TableCell>
                   <TableCell className="text-end">
-                    {op.status === "posted" && canCreate && !isCancelled && (
+                    {op.status === "posted" &&
+                      canCreate &&
+                      !["quality_review", "ready", "closed", "cancelled"].includes(batch.status) && (
                       <Button
                         size="icon"
                         variant="ghost"

@@ -38,6 +38,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: false,
       close: false,
+      add_operation: true,
+      resow: false,
+      cancel_operation: true,
     },
     planned: {
       plan: false,
@@ -48,6 +51,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: false,
       close: false,
+      add_operation: true,
+      resow: false,
+      cancel_operation: true,
     },
     in_production: {
       plan: false,
@@ -58,6 +64,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: false,
       close: false,
+      add_operation: true,
+      resow: true,
+      cancel_operation: true,
     },
     growing: {
       plan: false,
@@ -68,6 +77,9 @@ describe("canBatchTransition", () => {
       start_quality: true,
       approve_quality: false,
       close: false,
+      add_operation: false,
+      resow: true,
+      cancel_operation: true,
     },
     quality_review: {
       plan: false,
@@ -78,6 +90,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: true,
       close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
     ready: {
       plan: false,
@@ -88,6 +103,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: true,
       close: true,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
     closed: {
       plan: false,
@@ -98,6 +116,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: false,
       close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
     cancelled: {
       plan: false,
@@ -108,6 +129,9 @@ describe("canBatchTransition", () => {
       start_quality: false,
       approve_quality: false,
       close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
   }
 
@@ -142,6 +166,39 @@ describe("canBatchTransition", () => {
     expect(canBatchTransition("quality_review", "close")).toBe(false)
     expect(canBatchTransition("closed", "close")).toBe(false)
     expect(canBatchTransition("draft", "close")).toBe(false)
+  })
+
+  test("add_operation allowed only from draft, planned, in_production", () => {
+    expect(canBatchTransition("draft", "add_operation")).toBe(true)
+    expect(canBatchTransition("planned", "add_operation")).toBe(true)
+    expect(canBatchTransition("in_production", "add_operation")).toBe(true)
+    expect(canBatchTransition("growing", "add_operation")).toBe(false)
+    expect(canBatchTransition("quality_review", "add_operation")).toBe(false)
+    expect(canBatchTransition("ready", "add_operation")).toBe(false)
+    expect(canBatchTransition("closed", "add_operation")).toBe(false)
+    expect(canBatchTransition("cancelled", "add_operation")).toBe(false)
+  })
+
+  test("resow allowed only from in_production and growing", () => {
+    expect(canBatchTransition("in_production", "resow")).toBe(true)
+    expect(canBatchTransition("growing", "resow")).toBe(true)
+    expect(canBatchTransition("draft", "resow")).toBe(false)
+    expect(canBatchTransition("planned", "resow")).toBe(false)
+    expect(canBatchTransition("quality_review", "resow")).toBe(false)
+    expect(canBatchTransition("ready", "resow")).toBe(false)
+    expect(canBatchTransition("closed", "resow")).toBe(false)
+    expect(canBatchTransition("cancelled", "resow")).toBe(false)
+  })
+
+  test("cancel_operation refused on quality_review, ready, closed, cancelled", () => {
+    expect(canBatchTransition("draft", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("planned", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("in_production", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("growing", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("quality_review", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("ready", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("closed", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("cancelled", "cancel_operation")).toBe(false)
   })
 })
 

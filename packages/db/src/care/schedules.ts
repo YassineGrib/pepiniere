@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, ne, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, isNull, lt, lte, gte, ne, notInArray, or, sql } from "drizzle-orm"
 
 import {
   can,
@@ -300,7 +300,10 @@ export async function listCareTasks(
   checkCareReadPermission(ctx)
   const today = todayInAlgeria()
 
-  const conditions = [eq(careSchedules.tenantId, ctx.tenantId)]
+  const conditions = [
+    eq(careSchedules.tenantId, ctx.tenantId),
+    notInArray(productionBatches.status, ["closed", "cancelled"]),
+  ]
 
   if (filter.batchId) {
     conditions.push(eq(careSchedules.batchId, filter.batchId))
@@ -574,11 +577,13 @@ export async function countLateCareTasks(
         count: sql<number>`count(*)::int`,
       })
       .from(careSchedules)
+      .innerJoin(productionBatches, eq(careSchedules.batchId, productionBatches.id))
       .where(
         and(
           eq(careSchedules.tenantId, ctx.tenantId),
           lt(careSchedules.dueDate, today),
-          inArray(careSchedules.status, ["due", "postponed"])
+          inArray(careSchedules.status, ["due", "postponed"]),
+          notInArray(productionBatches.status, ["closed", "cancelled"])
         )
       )
 
@@ -624,7 +629,7 @@ export async function listGrowingBatchesAtLocation(
         and(
           eq(productionBatches.tenantId, ctx.tenantId),
           eq(productionBatches.locationId, locationId.trim()),
-          eq(productionBatches.status, "growing")
+          inArray(productionBatches.status, ["growing", "quality_review", "ready"])
         )
       )
       .orderBy(asc(productionBatches.number))

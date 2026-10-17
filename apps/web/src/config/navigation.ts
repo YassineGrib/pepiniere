@@ -127,7 +127,13 @@ export const navigation: readonly NavGroup[] = [
         title: "nav.quality",
         url: "/quality",
         icon: BadgeCheck,
-        anyPermission: ["batch.create", "quality.approve", "care.record", "reports.view.agronomy"],
+        anyPermission: [
+          "batch.create",
+          "batch.approve",
+          "quality.approve",
+          "care.record",
+          "reports.view.agronomy",
+        ],
       },
       {
         title: "nav.nurseryStock",

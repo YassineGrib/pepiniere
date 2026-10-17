@@ -953,4 +953,254 @@ describe("Care records repository", () => {
     expect(list[1]?.recordDate).toBe("2026-04-01")
     expect(list[1]?.materials.length).toBe(1)
   })
+
+  test("care can be recorded on a batch in quality review", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-QR-001",
+      500
+    )
+
+    // Batch status moved to quality_review (e.g. after first quality check)
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "quality_review" })
+        .where(eq(productionBatches.id, batch.id))
+    )
+
+    const [task] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          programId: env.prog.id,
+          stepId: env.step.id,
+          type: "irrigation",
+          dueDate: "2026-04-01",
+          status: "due",
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!task) throw new Error("failed to insert task")
+
+    const res = await recordCare(testDb.db, A, {
+      recordDate: "2026-04-01",
+      type: "irrigation",
+      batchIds: [batch.id],
+      taskIds: [task.id],
+      waterLitres: "150",
+      idempotencyKey: `care-qr-${crypto.randomUUID()}`,
+    })
+
+    expect(res.status).toBe("posted")
+    expect(res.batches.length).toBe(1)
+    expect(res.batches[0]?.batchId).toBe(batch.id)
+    expect(res.tasks.length).toBe(1)
+    expect(res.tasks[0]?.status).toBe("done")
+
+    // Cancelling the record restores the task back to "due" since batch is in quality_review
+    const cancelRes = await cancelCareRecord(
+      testDb.db,
+      A,
+      res.id,
+      "Correction arrosage quality review"
+    )
+    expect(cancelRes.status).toBe("cancelled")
+
+    const [restoredTask] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, task.id))
+    )
+    expect(restoredTask?.status).toBe("due")
+    expect(restoredTask?.careRecordId).toBeNull()
+  })
+
+  test("care can be recorded on a ready batch", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-READY-001",
+      400
+    )
+
+    // Batch status moved to ready
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "ready" })
+        .where(eq(productionBatches.id, batch.id))
+    )
+
+    const [task] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          programId: env.prog.id,
+          stepId: env.step.id,
+          type: "irrigation",
+          dueDate: "2026-04-01",
+          status: "due",
+        })
+        .returning({ id: careSchedules.id })
+    )
+    if (!task) throw new Error("failed to insert task")
+
+    const res = await recordCare(testDb.db, A, {
+      recordDate: "2026-04-01",
+      type: "irrigation",
+      batchIds: [batch.id],
+      taskIds: [task.id],
+      waterLitres: "120",
+      idempotencyKey: `care-ready-${crypto.randomUUID()}`,
+    })
+
+    expect(res.status).toBe("posted")
+    expect(res.batches.length).toBe(1)
+    expect(res.batches[0]?.batchId).toBe(batch.id)
+    expect(res.tasks.length).toBe(1)
+    expect(res.tasks[0]?.status).toBe("done")
+
+    // Cancelling the record restores the task back to "due" since batch is ready
+    const cancelRes = await cancelCareRecord(
+      testDb.db,
+      A,
+      res.id,
+      "Correction arrosage ready"
+    )
+    expect(cancelRes.status).toBe("cancelled")
+
+    const [restoredTask] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, task.id))
+    )
+    expect(restoredTask?.status).toBe("due")
+    expect(restoredTask?.careRecordId).toBeNull()
+  })
+
+  test("zone care includes ready batches", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+
+    // Batch 1: Loc 1, growing, 500 sown sachets
+    const b1 = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-ZONE-GROWING",
+      500
+    )
+
+    // Batch 2: Loc 1, ready, 300 sown sachets
+    const b2 = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-ZONE-READY",
+      300
+    )
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "ready" })
+        .where(eq(productionBatches.id, b2.id))
+    )
+
+    // Batch 3: Loc 1, quality_review, 250 sown sachets
+    const b3 = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-ZONE-QR",
+      250
+    )
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "quality_review" })
+        .where(eq(productionBatches.id, b3.id))
+    )
+
+    // Batch 4: Loc 1, closed, 100 sown sachets (must be excluded)
+    const b4 = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-ZONE-CLOSED",
+      100
+    )
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, b4.id))
+    )
+
+    const batchesAtLoc = await listGrowingBatchesAtLocation(testDb.db, A, env.loc1.id)
+    expect(batchesAtLoc.length).toBe(3)
+
+    const foundGrowing = batchesAtLoc.find((b) => b.id === b1.id)
+    const foundReady = batchesAtLoc.find((b) => b.id === b2.id)
+    const foundQR = batchesAtLoc.find((b) => b.id === b3.id)
+    const foundClosed = batchesAtLoc.find((b) => b.id === b4.id)
+
+    expect(foundGrowing).toBeDefined()
+    expect(foundGrowing?.sownSachets).toBe(500)
+    expect(foundReady).toBeDefined()
+    expect(foundReady?.sownSachets).toBe(300)
+    expect(foundQR).toBeDefined()
+    expect(foundQR?.sownSachets).toBe(250)
+    expect(foundClosed).toBeUndefined()
+  })
+
+  test("care refused on a closed batch", async () => {
+    const env = await seedRecordsEnvironment(A.tenantId)
+
+    const batch = await createGrowingBatchWithSown(
+      A.tenantId,
+      env.species.id,
+      env.sachetType.id,
+      env.loc1.id,
+      "LOT-CLOSED-ERR",
+      500
+    )
+
+    // Batch status set to closed directly via test db helpers
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, batch.id))
+    )
+
+    try {
+      await recordCare(testDb.db, A, {
+        recordDate: "2026-04-01",
+        type: "irrigation",
+        batchIds: [batch.id],
+        taskIds: [],
+        waterLitres: "50",
+        idempotencyKey: `care-closed-${crypto.randomUUID()}`,
+      })
+      expect.unreachable("expected ValidationError")
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      const vErr = err as ValidationError
+      expect(vErr.fieldErrors["batchIds.0"]).toBe("errors.care.batchNotGrowing")
+    }
+  })
 })
+

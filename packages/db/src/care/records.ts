@@ -722,7 +722,11 @@ export async function recordCare(
         const b = batchMap.get(bId)
         if (!b) {
           fieldErrors[`batchIds.${i}`] = "errors.field.reference"
-        } else if (b.status !== "growing") {
+        } else if (
+          b.status !== "growing" &&
+          b.status !== "quality_review" &&
+          b.status !== "ready"
+        ) {
           fieldErrors[`batchIds.${i}`] = "errors.care.batchNotGrowing"
         }
       }
@@ -1049,7 +1053,7 @@ export async function cancelCareRecord(
       }
     }
 
-    // 3. Update affected tasks: back to due only when their batch is growing, else cancelled
+    // 3. Update affected tasks: back to due only when their batch is growing, quality_review, or ready, else cancelled
     const affectedTasks = await tx
       .select({
         id: careSchedules.id,
@@ -1068,7 +1072,11 @@ export async function cancelCareRecord(
     const cancelledTaskIds: string[] = []
     for (const t of affectedTasks) {
       const batchStatus = batchStatusMap.get(t.batchId)
-      if (batchStatus === "growing") {
+      if (
+        batchStatus === "growing" ||
+        batchStatus === "quality_review" ||
+        batchStatus === "ready"
+      ) {
         dueTaskIds.push(t.id)
       } else {
         cancelledTaskIds.push(t.id)

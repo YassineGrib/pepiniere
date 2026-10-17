@@ -10,6 +10,9 @@ import {
 
 import { createTestDb } from "../client.ts"
 import {
+  careProgramSteps,
+  carePrograms,
+  careSchedules,
   germinationCounts,
   materials,
   nurseryStock,
@@ -1344,6 +1347,174 @@ describe("production batches", () => {
     )
     expect(germAfter?.status).toBe("cancelled")
     expect(germAfter?.notes).toContain("batch cancelled")
+  })
+
+  test("cancel batch refused while ready stock remains", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Ready batch with nursery stock onHand > 0
+    const [readyBatch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!readyBatch) throw new Error("No batch")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: readyBatch.id,
+        locationId: pre.locationId,
+        onHand: 200,
+        reserved: 0,
+      })
+    )
+
+    await expect(
+      cancelBatch(testDb.db, approverA, readyBatch.id, "Tentative annulation avec stock")
+    ).rejects.toBeInstanceOf(BatchNotEmptyError)
+
+    // Growing batch with nursery stock onHand > 0
+    const [growingBatch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "growing",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!growingBatch) throw new Error("No growing batch")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: growingBatch.id,
+        locationId: pre.locationId,
+        onHand: 100,
+        reserved: 0,
+      })
+    )
+
+    await expect(
+      cancelBatch(testDb.db, approverA, growingBatch.id, "Tentative annulation avec stock")
+    ).rejects.toBeInstanceOf(BatchNotEmptyError)
+  })
+
+  test("closing a batch cancels its open care tasks", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const [prog] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(carePrograms)
+        .values({
+          tenantId: A.tenantId,
+          name: `Prog-Close-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          growthStage: "seedling",
+          active: true,
+        })
+        .returning({ id: carePrograms.id })
+    )
+    if (!prog) throw new Error("failed to insert prog")
+
+    const [step] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careProgramSteps)
+        .values({
+          tenantId: A.tenantId,
+          programId: prog.id,
+          position: 0,
+          type: "irrigation",
+          startDay: 1,
+          endDay: 20,
+          everyDays: 5,
+          method: "drip",
+        })
+        .returning({ id: careProgramSteps.id })
+    )
+    if (!step) throw new Error("failed to insert step")
+
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    const [dueTask, postponedTask, doneTask] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values([
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-25",
+            status: "due",
+          },
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-26",
+            status: "postponed",
+            postponedTo: "2026-10-30",
+          },
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-20",
+            status: "done",
+          },
+        ])
+        .returning()
+    )
+    if (!dueTask || !postponedTask || !doneTask) throw new Error("Failed to insert care schedules")
+
+    await closeBatch(testDb.db, approverA, batch.id)
+
+    const [dueAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, dueTask.id))
+    )
+    expect(dueAfter?.status).toBe("cancelled")
+
+    const [postponedAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, postponedTask.id))
+    )
+    expect(postponedAfter?.status).toBe("cancelled")
+
+    const [doneAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, doneTask.id))
+    )
+    expect(doneAfter?.status).toBe("done")
   })
 })
 

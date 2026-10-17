@@ -680,8 +680,21 @@ export async function finishProduction(
   })
 }
 
+async function cancelOpenCareSchedules(tx: Tx, tenantId: string, batchId: string): Promise<void> {
+  await tx
+    .update(careSchedules)
+    .set({ status: "cancelled" })
+    .where(
+      and(
+        eq(careSchedules.tenantId, tenantId),
+        eq(careSchedules.batchId, batchId),
+        inArray(careSchedules.status, ["due", "postponed"])
+      )
+    )
+}
+
 /**
- * Cancels a batch:
+ * Cancels a batch.
  * - draft/planned: requires batch.create
  * - in_production/growing: requires batch.approve, reverses all posted operations newest first
  * Locks the batch row FOR UPDATE.
@@ -717,6 +730,22 @@ export async function cancelBatch(
 
     if (!batch) {
       throw new NotFoundError("errors.production.notFound")
+    }
+
+    const stockRows = await tx
+      .select({ onHand: nurseryStock.onHand })
+      .from(nurseryStock)
+      .where(
+        and(
+          eq(nurseryStock.tenantId, ctx.tenantId),
+          eq(nurseryStock.batchId, batch.id)
+        )
+      )
+      .for("update")
+
+    const totalOnHand = stockRows.reduce((sum, r) => sum + r.onHand, 0)
+    if (totalOnHand > 0) {
+      throw new BatchNotEmptyError()
     }
 
     if (!canBatchTransition(batch.status as BatchStatus, "cancel")) {
@@ -797,16 +826,7 @@ export async function cancelBatch(
     const now = new Date()
 
     // Cancel remaining due / postponed care tasks for this batch
-    await tx
-      .update(careSchedules)
-      .set({ status: "cancelled" })
-      .where(
-        and(
-          eq(careSchedules.tenantId, ctx.tenantId),
-          eq(careSchedules.batchId, batch.id),
-          inArray(careSchedules.status, ["due", "postponed"])
-        )
-      )
+    await cancelOpenCareSchedules(tx, ctx.tenantId, batch.id)
 
     // Automatically cancel any draft quality checks of this batch
     await tx
@@ -1269,6 +1289,9 @@ export async function closeBatch(
         }
       }
     }
+
+    // Cancel remaining due / postponed care tasks for this batch
+    await cancelOpenCareSchedules(tx, ctx.tenantId, batch.id)
 
     // Automatically cancel any draft quality checks of this batch
     await tx

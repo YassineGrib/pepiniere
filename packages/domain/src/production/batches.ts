@@ -23,6 +23,9 @@ export const BATCH_ACTIONS = [
   "start_quality",
   "approve_quality",
   "close",
+  "add_operation",
+  "resow",
+  "cancel_operation",
 ] as const
 export type BatchAction = (typeof BATCH_ACTIONS)[number]
 
@@ -49,6 +52,9 @@ function isBlank(value: unknown): boolean {
  * - approve_quality: allowed from quality_review or ready, whatever the healthy count
  *   (healthy 0 on quality_review → back to growing when no other draft; on ready the batch stays ready)
  * - close: from ready (moves to closed)
+ * - add_operation: from draft, planned, in_production
+ * - resow: from in_production, growing
+ * - cancel_operation: from draft, planned, in_production, growing
  */
 export function canBatchTransition(
   from: BatchStatus,
@@ -76,6 +82,17 @@ export function canBatchTransition(
       return from === "quality_review" || from === "ready"
     case "close":
       return from === "ready"
+    case "add_operation":
+      return from === "draft" || from === "planned" || from === "in_production"
+    case "resow":
+      return from === "in_production" || from === "growing"
+    case "cancel_operation":
+      return (
+        from === "draft" ||
+        from === "planned" ||
+        from === "in_production" ||
+        from === "growing"
+      )
     default:
       return false
   }

@@ -14,6 +14,7 @@ import {
   carePrograms,
   careSchedules,
   materials,
+  productionBatches,
   sachetTypes,
   seedProfiles,
   stockBalances,
@@ -1338,5 +1339,153 @@ describe("batch operations", () => {
     for (const t of initialTasksAfter) {
       expect(t.status).toBe("due")
     }
+  })
+
+  test("filling refused on a ready batch", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning()
+    )
+    if (!batch) throw new Error("Failed to insert batch")
+
+    await expect(
+      addFilling(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `fill-ready-${crypto.randomUUID()}`,
+        opDate: "2026-10-15",
+        goodSachets: 100,
+        bagMaterialId: pre.bagMaterialId,
+        bagLocationId: pre.locationId,
+        substrateMaterialId: pre.substrateMaterialId,
+        substrateLocationId: pre.locationId,
+      })
+    ).rejects.toBeInstanceOf(BatchInvalidStatusError)
+  })
+
+  test("sowing refused on a ready batch", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning()
+    )
+    if (!batch) throw new Error("Failed to insert batch")
+
+    await expect(
+      addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-ready-normal-${crypto.randomUUID()}`,
+        opDate: "2026-10-16",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 100,
+      })
+    ).rejects.toBeInstanceOf(BatchInvalidStatusError)
+
+    await expect(
+      addSowing(testDb.db, creatorA, batch.id, {
+        idempotencyKey: `sow-ready-resow-${crypto.randomUUID()}`,
+        opDate: "2026-10-16",
+        seedLotId: pre.seedLotId,
+        seedLocationId: pre.locationId,
+        sachetsSown: 100,
+        resowing: true,
+      })
+    ).rejects.toBeInstanceOf(BatchInvalidStatusError)
+  })
+
+  test("resowing allowed on a growing batch", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 500,
+      locationId: pre.locationId,
+    })
+
+    await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-grow-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 500,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `sow-grow-${crypto.randomUUID()}`,
+      opDate: "2026-10-16",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 500,
+    })
+
+    await finishProduction(testDb.db, creatorA, batch.id)
+    const growingBatch = await getBatch(testDb.db, creatorA, batch.id)
+    expect(growingBatch.status).toBe("growing")
+
+    const resowOp = await addSowing(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `resow-grow-${crypto.randomUUID()}`,
+      opDate: "2026-10-20",
+      seedLotId: pre.seedLotId,
+      seedLocationId: pre.locationId,
+      sachetsSown: 50,
+      resowing: true,
+    })
+
+    expect(resowOp.id).toBeDefined()
+    expect(resowOp.status).toBe("posted")
+
+    const afterResow = await getBatch(testDb.db, creatorA, batch.id)
+    expect(afterResow.status).toBe("growing")
+    expect(afterResow.counts.resown).toBe(50)
+  })
+
+  test("cancel operation refused on a ready batch", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+    const batch = await createBatch(testDb.db, creatorA, {
+      speciesId: pre.speciesId,
+      sachetTypeId: pre.sachetTypeId,
+      plannedSachets: 500,
+      locationId: pre.locationId,
+    })
+
+    const fillOp = await addFilling(testDb.db, creatorA, batch.id, {
+      idempotencyKey: `fill-cancel-ready-${crypto.randomUUID()}`,
+      opDate: "2026-10-15",
+      goodSachets: 500,
+      bagMaterialId: pre.bagMaterialId,
+      bagLocationId: pre.locationId,
+      substrateMaterialId: pre.substrateMaterialId,
+      substrateLocationId: pre.locationId,
+    })
+
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "ready" })
+        .where(eq(productionBatches.id, batch.id))
+    )
+
+    await expect(
+      cancelOperation(testDb.db, A, fillOp.id, "Cancelled on ready")
+    ).rejects.toBeInstanceOf(BatchInvalidStatusError)
   })
 })

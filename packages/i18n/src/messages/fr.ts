@@ -660,6 +660,7 @@ export const fr = {
       decimals: "Trop de décimales.",
       date: "Saisissez une date valide (AAAA-MM-JJ).",
       slug: "L'identifiant ne doit contenir que des lettres minuscules, chiffres et tirets bas (2 à 60 caractères).",
+      duplicate: "Cette valeur est en double.",
     },
     stock: {
       insufficient: "Stock insuffisant (disponible : {available})",
