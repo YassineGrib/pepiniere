@@ -27,7 +27,7 @@ const RECIPE_UUID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 const LOC_UUID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 
 describe("canBatchTransition", () => {
-  // Expected transition matrix: status x action -> boolean
+  // Expected transition matrix: status x action -> boolean (default without healthy context)
   const expectedMatrix: Record<BatchStatus, Record<BatchAction, boolean>> = {
     draft: {
       plan: true,
@@ -35,6 +35,12 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: true,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
+      add_operation: true,
+      resow: false,
+      cancel_operation: true,
     },
     planned: {
       plan: false,
@@ -42,6 +48,12 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: true,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
+      add_operation: true,
+      resow: false,
+      cancel_operation: true,
     },
     in_production: {
       plan: false,
@@ -49,6 +61,12 @@ describe("canBatchTransition", () => {
       finish: true,
       cancel: true,
       edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
+      add_operation: true,
+      resow: true,
+      cancel_operation: true,
     },
     growing: {
       plan: false,
@@ -56,6 +74,51 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: true,
       edit: false,
+      start_quality: true,
+      approve_quality: false,
+      close: false,
+      add_operation: false,
+      resow: true,
+      cancel_operation: true,
+    },
+    quality_review: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: true,
+      close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
+    },
+    ready: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: true,
+      close: true,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
+    },
+    closed: {
+      plan: false,
+      start: false,
+      finish: false,
+      cancel: false,
+      edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
     cancelled: {
       plan: false,
@@ -63,6 +126,12 @@ describe("canBatchTransition", () => {
       finish: false,
       cancel: false,
       edit: false,
+      start_quality: false,
+      approve_quality: false,
+      close: false,
+      add_operation: false,
+      resow: false,
+      cancel_operation: false,
     },
   }
 
@@ -80,6 +149,57 @@ describe("canBatchTransition", () => {
       expect(canBatchTransition(status, action)).toBe(expected)
     }
   )
+
+  test("approve_quality allowed from quality_review or ready", () => {
+    expect(canBatchTransition("quality_review", "approve_quality")).toBe(true)
+    expect(canBatchTransition("ready", "approve_quality")).toBe(true)
+    expect(canBatchTransition("growing", "approve_quality")).toBe(false)
+    expect(canBatchTransition("draft", "approve_quality")).toBe(false)
+    expect(canBatchTransition("planned", "approve_quality")).toBe(false)
+    expect(canBatchTransition("closed", "approve_quality")).toBe(false)
+    expect(canBatchTransition("cancelled", "approve_quality")).toBe(false)
+  })
+
+  test("close transitions only from ready", () => {
+    expect(canBatchTransition("ready", "close")).toBe(true)
+    expect(canBatchTransition("growing", "close")).toBe(false)
+    expect(canBatchTransition("quality_review", "close")).toBe(false)
+    expect(canBatchTransition("closed", "close")).toBe(false)
+    expect(canBatchTransition("draft", "close")).toBe(false)
+  })
+
+  test("add_operation allowed only from draft, planned, in_production", () => {
+    expect(canBatchTransition("draft", "add_operation")).toBe(true)
+    expect(canBatchTransition("planned", "add_operation")).toBe(true)
+    expect(canBatchTransition("in_production", "add_operation")).toBe(true)
+    expect(canBatchTransition("growing", "add_operation")).toBe(false)
+    expect(canBatchTransition("quality_review", "add_operation")).toBe(false)
+    expect(canBatchTransition("ready", "add_operation")).toBe(false)
+    expect(canBatchTransition("closed", "add_operation")).toBe(false)
+    expect(canBatchTransition("cancelled", "add_operation")).toBe(false)
+  })
+
+  test("resow allowed only from in_production and growing", () => {
+    expect(canBatchTransition("in_production", "resow")).toBe(true)
+    expect(canBatchTransition("growing", "resow")).toBe(true)
+    expect(canBatchTransition("draft", "resow")).toBe(false)
+    expect(canBatchTransition("planned", "resow")).toBe(false)
+    expect(canBatchTransition("quality_review", "resow")).toBe(false)
+    expect(canBatchTransition("ready", "resow")).toBe(false)
+    expect(canBatchTransition("closed", "resow")).toBe(false)
+    expect(canBatchTransition("cancelled", "resow")).toBe(false)
+  })
+
+  test("cancel_operation refused on quality_review, ready, closed, cancelled", () => {
+    expect(canBatchTransition("draft", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("planned", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("in_production", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("growing", "cancel_operation")).toBe(true)
+    expect(canBatchTransition("quality_review", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("ready", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("closed", "cancel_operation")).toBe(false)
+    expect(canBatchTransition("cancelled", "cancel_operation")).toBe(false)
+  })
 })
 
 describe("normalizeBatch", () => {

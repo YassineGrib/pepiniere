@@ -1,6 +1,6 @@
-# Phase 4 — Care, germination & quality — design (DRAFT for review)
+# Phase 4 — Care, germination & quality — design
 
-Status: **DRAFT** written overnight 2026-10-14 → 15 for the user's review. Nothing in this file is built. Open questions are at the end (§9); the proposals below use the recommended answers and change if the user answers differently.
+Status: **APPROVED** 2026-10-15 — the user answered "all recommended" to the questions in §9; the proposals below are the decisions.
 Parent spec: `2026-10-12-pepiniere-erp-design.md` (§7 batch states `growing ⇄ quality_review → ready → closed`, care & quality tables, §13 phase 4). Builds on phase 3 (batches, workers, labour on operations).
 
 ## 1. Intent
@@ -54,3 +54,9 @@ Schedule generation worked example (program: irrigation every 2 days from day 0 
 5. **Who approves quality?** Proposed: agronomist (`quality.approve`), as in the default roles.
 6. **Partial readiness:** can part of a batch be ready while the rest keeps growing? Proposed: yes — each approved quality check moves its healthy count to ready stock.
 7. **Photos** of quality checks: needed now, or later? Proposed: later (phase 5 attachments).
+
+## 10. Decisions (2026-10-15)
+
+All recommended answers accepted: (1) care tasks generated automatically when a batch enters growing (and for each resowing), from the active care programs of the species or all species; (2) one care record can cover a whole zone, shared by sachet count; (3) optional water litres; (4) germination counting follows policy quality.count_method; (5) quality approved by quality.approve (agronomist); (6) partial readiness — every approved check moves its healthy count to ready stock; (7) photos later.
+
+Implementation rulings: program growth stages are informational (steps already carry day offsets from sowing); care step types map to wage tasks irrigation→irrigation, fertilization→treatment, treatment→treatment, weeding→weeding, root_pruning→misc; care materials post as production_out with ref_type care_record (reversible only from the care record); labour entries get source_type care.

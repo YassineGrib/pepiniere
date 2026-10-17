@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 
 import {
   DEFAULT_ROLES,
@@ -10,8 +10,16 @@ import {
 
 import { createTestDb } from "../client.ts"
 import {
+  careProgramSteps,
+  carePrograms,
+  careSchedules,
+  germinationCounts,
   materials,
+  nurseryStock,
+  nurseryStockMovements,
+  productionBatches,
   productionRuns,
+  qualityChecks,
   sachetTypes,
   seedProfiles,
   soilRecipes,
@@ -28,8 +36,11 @@ import { getPieceBalance } from "../wages/piece.ts"
 import { postStock } from "../stock/posting.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
 import {
+  BatchHasReservationsError,
   BatchNoSowingError,
+  BatchNotEmptyError,
   cancelBatch,
+  closeBatch,
   createBatch,
   finishProduction,
   getBatch,
@@ -463,6 +474,7 @@ describe("production batches", () => {
       filledDamaged: 0,
       sown: 0,
       resown: 0,
+      germinated: null,
     })
     expect(batch.operations.length).toBe(2)
     expect(batch.operations.every((op) => op.status === "cancelled")).toBe(true)
@@ -541,6 +553,7 @@ describe("production batches", () => {
       filledDamaged: 30,
       sown: 800,
       resown: 0,
+      germinated: null,
     })
     expect(detailedOwner.operations.length).toBe(2)
     const fillingOp = detailedOwner.operations.find((op) => op.type === "filling")
@@ -1047,5 +1060,463 @@ describe("production batches", () => {
     expect(sowLabor[0]?.status).toBe("cancelled")
     expect(sowLabor[0]?.cancelReason).toBe("Multi-op cancellation")
   })
+
+  test("batch closes only when empty unless forced", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Seed a ready batch with nursery stock balance of 300
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 1000,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: batch.id,
+        locationId: pre.locationId,
+        onHand: 300,
+        reserved: 0,
+      })
+    )
+
+    // 1. Close without force fails with errors.batch.notEmpty
+    await expect(
+      closeBatch(testDb.db, approverA, batch.id)
+    ).rejects.toThrow(BatchNotEmptyError)
+
+    // 2. Forced close without note fails with errors.field.required
+    await expect(
+      closeBatch(testDb.db, approverA, batch.id, { force: true })
+    ).rejects.toMatchObject({
+      fieldErrors: { note: "errors.field.required" },
+    })
+
+    // 3. Forced close with note succeeds
+    const closed = await closeBatch(testDb.db, approverA, batch.id, {
+      force: true,
+      note: "Clôture anticipée avec pertes",
+    })
+    expect(closed.status).toBe("closed")
+
+    // Batch status is closed and closeNote is recorded
+    const batchInDb = await getBatch(testDb.db, approverA, batch.id)
+    expect(batchInDb.status).toBe("closed")
+
+    // Nursery stock balance is cleared to 0
+    const [stockAfter] = await testDb.asAdmin((admin) =>
+      admin
+        .select({ onHand: nurseryStock.onHand })
+        .from(nurseryStock)
+        .where(
+          and(
+            eq(nurseryStock.tenantId, A.tenantId),
+            eq(nurseryStock.batchId, batch.id)
+          )
+        )
+    )
+    expect(stockAfter?.onHand).toBe(0)
+
+    // Loss movement with reason 'closing' posted
+    const movements = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(nurseryStockMovements)
+        .where(
+          and(
+            eq(nurseryStockMovements.tenantId, A.tenantId),
+            eq(nurseryStockMovements.batchId, batch.id)
+          )
+        )
+    )
+    expect(movements.length).toBe(1)
+    expect(movements[0]?.type).toBe("loss")
+    expect(movements[0]?.qty).toBe(-300)
+    expect(movements[0]?.reason).toBe("closing")
+
+    // 4. Batch with 0 on hand closes without requiring force
+    const [emptyBatch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!emptyBatch) throw new Error("No empty batch")
+
+    const emptyClosed = await closeBatch(testDb.db, approverA, emptyBatch.id)
+    expect(emptyClosed.status).toBe("closed")
+  })
+
+  test("closing a batch cancels its draft checks", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Seed a ready batch with nursery stock balance of 0
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    // Insert draft quality check
+    const [draftCheck] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(qualityChecks)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          checkDate: "2026-10-25",
+          method: "full",
+          inspected: 100,
+          healthy: 80,
+          weak: 15,
+          rejected: 5,
+          status: "draft",
+        })
+        .returning()
+    )
+    if (!draftCheck) throw new Error("No draft check")
+
+    // Insert draft germination count
+    const [draftGerm] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(germinationCounts)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          countDate: "2026-10-20",
+          method: "full",
+          inspected: 100,
+          germinated: 90,
+          status: "draft",
+        })
+        .returning()
+    )
+    if (!draftGerm) throw new Error("No draft germination count")
+
+    // Close batch
+    await closeBatch(testDb.db, approverA, batch.id)
+
+    // Both draft check and draft germination count must be cancelled
+    const [checkAfter] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(qualityChecks)
+        .where(eq(qualityChecks.id, draftCheck.id))
+    )
+    expect(checkAfter?.status).toBe("cancelled")
+    expect(checkAfter?.cancelReason).toBe("batch closed")
+
+    const [germAfter] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(germinationCounts)
+        .where(eq(germinationCounts.id, draftGerm.id))
+    )
+    expect(germAfter?.status).toBe("cancelled")
+    expect(germAfter?.notes).toContain("batch closed")
+  })
+
+  test("closing a batch with reservations refused", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    // Seed stock with reserved > 0
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: batch.id,
+        locationId: pre.locationId,
+        onHand: 100,
+        reserved: 20,
+      })
+    )
+
+    await expect(
+      closeBatch(testDb.db, approverA, batch.id, { force: true, note: "Tentative clôture" })
+    ).rejects.toBeInstanceOf(BatchHasReservationsError)
+  })
+
+  test("cancelling a batch cancels its draft checks and draft germination counts", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "growing",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    const [draftCheck] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(qualityChecks)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          checkDate: "2026-10-25",
+          method: "full",
+          inspected: 100,
+          healthy: 80,
+          weak: 15,
+          rejected: 5,
+          status: "draft",
+        })
+        .returning()
+    )
+    if (!draftCheck) throw new Error("No draft check")
+
+    const [draftGerm] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(germinationCounts)
+        .values({
+          tenantId: A.tenantId,
+          batchId: batch.id,
+          countDate: "2026-10-20",
+          method: "full",
+          inspected: 100,
+          germinated: 90,
+          status: "draft",
+        })
+        .returning()
+    )
+    if (!draftGerm) throw new Error("No draft germination count")
+
+    await cancelBatch(testDb.db, approverA, batch.id, "Annulation du lot")
+
+    const [checkAfter] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(qualityChecks)
+        .where(eq(qualityChecks.id, draftCheck.id))
+    )
+    expect(checkAfter?.status).toBe("cancelled")
+    expect(checkAfter?.cancelReason).toBe("batch cancelled")
+
+    const [germAfter] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(germinationCounts)
+        .where(eq(germinationCounts.id, draftGerm.id))
+    )
+    expect(germAfter?.status).toBe("cancelled")
+    expect(germAfter?.notes).toContain("batch cancelled")
+  })
+
+  test("cancel batch refused while ready stock remains", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    // Ready batch with nursery stock onHand > 0
+    const [readyBatch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!readyBatch) throw new Error("No batch")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: readyBatch.id,
+        locationId: pre.locationId,
+        onHand: 200,
+        reserved: 0,
+      })
+    )
+
+    await expect(
+      cancelBatch(testDb.db, approverA, readyBatch.id, "Tentative annulation avec stock")
+    ).rejects.toBeInstanceOf(BatchNotEmptyError)
+
+    // Growing batch with nursery stock onHand > 0
+    const [growingBatch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `BAT-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "growing",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!growingBatch) throw new Error("No growing batch")
+
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStock).values({
+        tenantId: A.tenantId,
+        batchId: growingBatch.id,
+        locationId: pre.locationId,
+        onHand: 100,
+        reserved: 0,
+      })
+    )
+
+    await expect(
+      cancelBatch(testDb.db, approverA, growingBatch.id, "Tentative annulation avec stock")
+    ).rejects.toBeInstanceOf(BatchNotEmptyError)
+  })
+
+  test("closing a batch cancels its open care tasks", async () => {
+    const pre = await seedPrerequisites(A.tenantId, A)
+
+    const [prog] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(carePrograms)
+        .values({
+          tenantId: A.tenantId,
+          name: `Prog-Close-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          growthStage: "seedling",
+          active: true,
+        })
+        .returning({ id: carePrograms.id })
+    )
+    if (!prog) throw new Error("failed to insert prog")
+
+    const [step] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careProgramSteps)
+        .values({
+          tenantId: A.tenantId,
+          programId: prog.id,
+          position: 0,
+          type: "irrigation",
+          startDay: 1,
+          endDay: 20,
+          everyDays: 5,
+          method: "drip",
+        })
+        .returning({ id: careProgramSteps.id })
+    )
+    if (!step) throw new Error("failed to insert step")
+
+    const [batch] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(productionBatches)
+        .values({
+          tenantId: A.tenantId,
+          number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+          speciesId: pre.speciesId,
+          sachetTypeId: pre.sachetTypeId,
+          plannedSachets: 500,
+          status: "ready",
+        })
+        .returning({ id: productionBatches.id })
+    )
+    if (!batch) throw new Error("No batch")
+
+    const [dueTask, postponedTask, doneTask] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(careSchedules)
+        .values([
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-25",
+            status: "due",
+          },
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-26",
+            status: "postponed",
+            postponedTo: "2026-10-30",
+          },
+          {
+            tenantId: A.tenantId,
+            batchId: batch.id,
+            programId: prog.id,
+            stepId: step.id,
+            type: "irrigation",
+            dueDate: "2026-10-20",
+            status: "done",
+          },
+        ])
+        .returning()
+    )
+    if (!dueTask || !postponedTask || !doneTask) throw new Error("Failed to insert care schedules")
+
+    await closeBatch(testDb.db, approverA, batch.id)
+
+    const [dueAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, dueTask.id))
+    )
+    expect(dueAfter?.status).toBe("cancelled")
+
+    const [postponedAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, postponedTask.id))
+    )
+    expect(postponedAfter?.status).toBe("cancelled")
+
+    const [doneAfter] = await testDb.asAdmin((admin) =>
+      admin.select().from(careSchedules).where(eq(careSchedules.id, doneTask.id))
+    )
+    expect(doneAfter?.status).toBe("done")
+  })
 })
+
+
 

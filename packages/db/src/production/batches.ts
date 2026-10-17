@@ -15,15 +15,20 @@ import {
   type BatchStatus,
 } from "@workspace/domain"
 
-import type { Db } from "../client.ts"
+import type { Db, Tx } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import {
   batchOperations,
+  careSchedules,
+  germinationCounts,
   materialLots,
   materials,
   materialValuation,
+  nurseryStock,
+  nurseryStockMovements,
   productionBatches,
   productionRuns,
+  qualityChecks,
   sachetTypes,
   seedProfiles,
   soilRecipes,
@@ -37,8 +42,18 @@ import { reverseStock } from "../stock/posting.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { cancelLaborForSource } from "../wages/labor.ts"
+import { generateCareSchedules, withTx } from "../care/schedules.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export class BatchHasReservationsError extends ConflictError {
+  readonly fieldErrors: Record<string, string> = {
+    batch: "errors.batch.hasReservations",
+  }
+  constructor() {
+    super("errors.batch.hasReservations")
+  }
+}
 
 export class BatchInvalidStatusError extends ConflictError {
   readonly fieldErrors: Record<string, string> = {
@@ -46,6 +61,15 @@ export class BatchInvalidStatusError extends ConflictError {
   }
   constructor() {
     super("errors.production.invalidStatus")
+  }
+}
+
+export class BatchNotEmptyError extends ConflictError {
+  readonly fieldErrors: Record<string, string> = {
+    batch: "errors.batch.notEmpty",
+  }
+  constructor() {
+    super("errors.batch.notEmpty")
   }
 }
 
@@ -135,6 +159,7 @@ export type BatchCounts = {
   filledDamaged: number
   sown: number
   resown: number
+  germinated?: number | null
 }
 
 export type ConsumedMaterial = {
@@ -616,6 +641,30 @@ export async function finishProduction(
       })
       .where(eq(productionBatches.id, batch.id))
 
+    // Generate care schedules from active care programs starting at the first posted non-resowing sowing op date
+    const [firstSowing] = await tx
+      .select({ opDate: batchOperations.opDate })
+      .from(batchOperations)
+      .where(
+        and(
+          eq(batchOperations.tenantId, ctx.tenantId),
+          eq(batchOperations.batchId, batch.id),
+          eq(batchOperations.type, "sowing"),
+          eq(batchOperations.status, "posted"),
+          eq(batchOperations.resowing, false)
+        )
+      )
+      .orderBy(asc(batchOperations.opDate), asc(batchOperations.createdAt), asc(batchOperations.id))
+      .limit(1)
+
+    const careSowingDate = firstSowing?.opDate ?? postedSowings[0]?.opDate
+    if (careSowingDate) {
+      await generateCareSchedules(tx, ctx, batch.id, {
+        sowingDate: careSowingDate,
+        resowing: false,
+      })
+    }
+
     await writeAudit(tx, ctx, {
       action: "batch.finish",
       entityType: "production_batches",
@@ -631,8 +680,21 @@ export async function finishProduction(
   })
 }
 
+async function cancelOpenCareSchedules(tx: Tx, tenantId: string, batchId: string): Promise<void> {
+  await tx
+    .update(careSchedules)
+    .set({ status: "cancelled" })
+    .where(
+      and(
+        eq(careSchedules.tenantId, tenantId),
+        eq(careSchedules.batchId, batchId),
+        inArray(careSchedules.status, ["due", "postponed"])
+      )
+    )
+}
+
 /**
- * Cancels a batch:
+ * Cancels a batch.
  * - draft/planned: requires batch.create
  * - in_production/growing: requires batch.approve, reverses all posted operations newest first
  * Locks the batch row FOR UPDATE.
@@ -668,6 +730,22 @@ export async function cancelBatch(
 
     if (!batch) {
       throw new NotFoundError("errors.production.notFound")
+    }
+
+    const stockRows = await tx
+      .select({ onHand: nurseryStock.onHand })
+      .from(nurseryStock)
+      .where(
+        and(
+          eq(nurseryStock.tenantId, ctx.tenantId),
+          eq(nurseryStock.batchId, batch.id)
+        )
+      )
+      .for("update")
+
+    const totalOnHand = stockRows.reduce((sum, r) => sum + r.onHand, 0)
+    if (totalOnHand > 0) {
+      throw new BatchNotEmptyError()
     }
 
     if (!canBatchTransition(batch.status as BatchStatus, "cancel")) {
@@ -746,6 +824,48 @@ export async function cancelBatch(
     }
 
     const now = new Date()
+
+    // Cancel remaining due / postponed care tasks for this batch
+    await cancelOpenCareSchedules(tx, ctx.tenantId, batch.id)
+
+    // Automatically cancel any draft quality checks of this batch
+    await tx
+      .update(qualityChecks)
+      .set({
+        status: "cancelled",
+        cancelReason: "batch cancelled",
+      })
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.batchId, batch.id),
+          eq(qualityChecks.status, "draft")
+        )
+      )
+
+    // Automatically cancel any draft germination counts of this batch
+    const draftGerms = await tx
+      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, batch.id),
+          eq(germinationCounts.status, "draft")
+        )
+      )
+
+    for (const g of draftGerms) {
+      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch cancelled]` : `[Annulé: batch cancelled]`
+      await tx
+        .update(germinationCounts)
+        .set({
+          status: "cancelled",
+          notes: updatedNotes,
+        })
+        .where(eq(germinationCounts.id, g.id))
+    }
+
     await tx
       .update(productionBatches)
       .set({
@@ -938,6 +1058,25 @@ export async function getBatch(
       }
     }
 
+    const [latestApprovedGerm] = await tx
+      .select({ estimatedGerminated: germinationCounts.estimatedGerminated })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, header.id),
+          eq(germinationCounts.status, "approved")
+        )
+      )
+      .orderBy(
+        desc(germinationCounts.countDate),
+        desc(germinationCounts.approvedAt),
+        desc(germinationCounts.createdAt)
+      )
+      .limit(1)
+
+    counts.germinated = latestApprovedGerm?.estimatedGerminated ?? null
+
     const movementGroupIds = ops.map((o) => o.movementGroupId).filter(Boolean)
     const movements = movementGroupIds.length > 0
       ? await tx
@@ -1035,5 +1174,187 @@ export async function getBatch(
       counts,
       operations: operationDetails,
     }
+  })
+}
+
+export type CloseBatchOptions = {
+  force?: boolean
+  note?: string | null
+}
+
+/**
+ * Closes a production batch.
+ * - Requires batch.approve permission.
+ * - Batch status must be ready.
+ * - ready -> closed when Σ on_hand = 0 across all nursery locations.
+ * - else force requires note -> posts loss movements (reason "closing") for every remaining balance, then closed.
+ * - without force -> throws errors.batch.notEmpty.
+ * Locks batch row, then nursery_stock rows in sorted order.
+ */
+export async function closeBatch(
+  db: Db | Tx,
+  ctx: TenantContext,
+  batchId: string,
+  options?: CloseBatchOptions
+): Promise<{ id: string; status: "closed" }> {
+  if (!UUID_REGEX.test(batchId.trim())) {
+    throw new NotFoundError("errors.production.notFound")
+  }
+
+  if (!can(ctx.permissions, "batch.approve")) {
+    throw new PermissionDeniedError("batch.approve")
+  }
+
+  return withTx(db, ctx, "batch.approve", async (tx) => {
+    // 1. Lock batch row FOR UPDATE
+    const [batch] = await tx
+      .select()
+      .from(productionBatches)
+      .where(
+        and(
+          eq(productionBatches.tenantId, ctx.tenantId),
+          eq(productionBatches.id, batchId.trim())
+        )
+      )
+      .for("update")
+
+    if (!batch) {
+      throw new NotFoundError("errors.production.notFound")
+    }
+
+    if (!canBatchTransition(batch.status as BatchStatus, "close")) {
+      throw new BatchInvalidStatusError()
+    }
+
+    // 2. Lock nurseryStock rows FOR UPDATE, sorted by locationId
+    const stockRows = await tx
+      .select()
+      .from(nurseryStock)
+      .where(
+        and(
+          eq(nurseryStock.tenantId, ctx.tenantId),
+          eq(nurseryStock.batchId, batch.id)
+        )
+      )
+      .orderBy(asc(nurseryStock.locationId))
+      .for("update")
+
+    const totalOnHand = stockRows.reduce((sum, r) => sum + r.onHand, 0)
+    const totalReserved = stockRows.reduce((sum, r) => sum + r.reserved, 0)
+
+    if (totalReserved > 0) {
+      throw new BatchHasReservationsError()
+    }
+
+    if (totalOnHand > 0) {
+      if (!options?.force) {
+        throw new BatchNotEmptyError()
+      }
+
+      const note = options?.note?.trim()
+      if (!note) {
+        throw new ValidationError({ note: "errors.field.required" })
+      }
+
+      // Post loss movements for every remaining balance with onHand > 0
+      const rowsToClear = stockRows.filter((r) => r.onHand > 0)
+      if (rowsToClear.length > 0) {
+        const groupId = crypto.randomUUID()
+        const now = new Date()
+        const idempotencyKey = `close:${batch.id}`
+
+        for (let i = 0; i < rowsToClear.length; i++) {
+          const r = rowsToClear[i]
+          if (!r) continue
+
+          await tx.insert(nurseryStockMovements).values({
+            tenantId: ctx.tenantId,
+            groupId,
+            batchId: batch.id,
+            locationId: r.locationId,
+            type: "loss",
+            qty: -r.onHand,
+            reason: "closing",
+            refType: "batch",
+            refId: batch.id,
+            idempotencyKey: i === 0 ? idempotencyKey : null,
+            postedAt: now,
+            createdBy: ctx.userId,
+          })
+
+          await tx
+            .update(nurseryStock)
+            .set({ onHand: 0 })
+            .where(eq(nurseryStock.id, r.id))
+        }
+      }
+    }
+
+    // Cancel remaining due / postponed care tasks for this batch
+    await cancelOpenCareSchedules(tx, ctx.tenantId, batch.id)
+
+    // Automatically cancel any draft quality checks of this batch
+    await tx
+      .update(qualityChecks)
+      .set({
+        status: "cancelled",
+        cancelReason: "batch closed",
+      })
+      .where(
+        and(
+          eq(qualityChecks.tenantId, ctx.tenantId),
+          eq(qualityChecks.batchId, batch.id),
+          eq(qualityChecks.status, "draft")
+        )
+      )
+
+    // Automatically cancel any draft germination counts of this batch
+    const draftGerms = await tx
+      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
+      .from(germinationCounts)
+      .where(
+        and(
+          eq(germinationCounts.tenantId, ctx.tenantId),
+          eq(germinationCounts.batchId, batch.id),
+          eq(germinationCounts.status, "draft")
+        )
+      )
+
+    for (const g of draftGerms) {
+      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch closed]` : `[Annulé: batch closed]`
+      await tx
+        .update(germinationCounts)
+        .set({
+          status: "cancelled",
+          notes: updatedNotes,
+        })
+        .where(eq(germinationCounts.id, g.id))
+    }
+
+    const now = new Date()
+    const closeNote = options?.note?.trim() || null
+
+    await tx
+      .update(productionBatches)
+      .set({
+        status: "closed",
+        closedAt: now,
+        closeNote,
+      })
+      .where(eq(productionBatches.id, batch.id))
+
+    await writeAudit(tx, ctx, {
+      action: "batch.close",
+      entityType: "production_batches",
+      entityId: batch.id,
+      after: auditSnapshot({
+        id: batch.id,
+        status: "closed",
+        closedAt: now,
+        closeNote,
+      }),
+    })
+
+    return { id: batch.id, status: "closed" }
   })
 }

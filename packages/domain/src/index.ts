@@ -13,5 +13,7 @@ export * from "./stock/index.ts"
 export * from "./purchasing/index.ts"
 export * from "./production/index.ts"
 export * from "./wages/index.ts"
+export * from "./care/index.ts"
+export * from "./quality/index.ts"
 
 

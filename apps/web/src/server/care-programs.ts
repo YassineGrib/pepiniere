@@ -24,6 +24,7 @@ import { tenantFn } from "./tenant"
 export type { ActionResult, ReferenceOption }
 
 export type CareProgramStepDto = {
+  id?: string
   position: number
   type: CareStepType
   startDay: number
@@ -60,6 +61,7 @@ function toDto(row: CareProgramRow): CareProgramDto {
     active: row.active,
     createdAt: row.createdAt.toISOString(),
     steps: row.steps.map((st) => ({
+      id: (st as { id?: string }).id,
       position: st.position,
       type: st.type as CareStepType,
       startDay: st.startDay,

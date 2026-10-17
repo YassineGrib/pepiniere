@@ -1095,12 +1095,19 @@ export async function postStock(
   const perm = permissionForKind(request.kind)
 
   if (outerTx) {
+    const isCareRecordProductionOut =
+      request.kind === "production_out" &&
+      request.refType === "care_record" &&
+      can(ctx.permissions, "care.record")
+
+    const isBatchApproveProduction =
+      (request.kind === "production_out" || request.kind === "production_in") &&
+      can(ctx.permissions, "batch.approve")
+
     if (
       !can(ctx.permissions, perm) &&
-      !(
-        (request.kind === "production_out" || request.kind === "production_in") &&
-        can(ctx.permissions, "batch.approve")
-      )
+      !isBatchApproveProduction &&
+      !isCareRecordProductionOut
     ) {
       throw new PermissionDeniedError(perm)
     }
@@ -1184,7 +1191,8 @@ async function executeReverse(
           m.refType === "purchase_receipt" ||
           m.refType === "count" ||
           m.refType === "production_run" ||
-          m.refType === "batch_operation"
+          m.refType === "batch_operation" ||
+          m.refType === "care_record"
       )
     ) {
       throw new ConflictError("errors.stock.reverseFromSource")
@@ -1392,7 +1400,8 @@ export async function reverseStock(
       !can(ctx.permissions, perm) &&
       !can(ctx.permissions, "stock.receive") &&
       !can(ctx.permissions, "batch.create") &&
-      !can(ctx.permissions, "batch.approve")
+      !can(ctx.permissions, "batch.approve") &&
+      !can(ctx.permissions, "care.record")
     ) {
       throw new PermissionDeniedError(perm)
     }

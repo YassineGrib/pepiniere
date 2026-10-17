@@ -29,16 +29,16 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `members.manage` | Inviter des membres et gérer les rôles |
 | `settings.manage` | Modifier catalogues, politiques et questionnaire |
 | `batch.create` | Créer et planifier des lots, enregistrer remplissages et semis, créer des campagnes de criblage et mélange, terminer la production, annuler un lot non démarré ou une opération |
-| `batch.approve` | Approuver ou rejeter une surconsommation en attente (`pending_approval`), annuler un lot démarré (`in_production` ou `growing`) |
+| `batch.approve` | Approuver ou rejeter une surconsommation en attente (`pending_approval`), annuler un lot démarré (`in_production` ou `growing`), gérer les mouvements de stock de pépinière (`transfer`, `loss`, `adjustment`, `reverse`), et clôturer un lot (`closeBatch`, normale ou forcée) |
 | `stock.issue` | Saisir la consommation/sortie manuelle de matières dans le journal des stocks |
 | `stock.receive` | Gérer le catalogue des fournisseurs, effectuer les actions d'achats, et consulter les coûts et valeurs financières |
 | `stock.adjust` | Ajustements d’inventaire et mouvements exceptionnels |
 | `stock.negative` | Autoriser le passage d’un solde de stock sous zéro (lorsque la politique `stock.allow_negative = with_permission`) |
 | `wages.view` | Consulter les salaires, montants d'avances et de paiements, montants convenus des contrats, tarifs et gains au rendement, bruts/nets de clôture, compléments journaliers et soldes dus aux ouvriers |
 | `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, gérer les contrats à la tâche (création, achèvement, paiement), enregistrer et approuver les saisies de travail au rendement, et consigner avances, paiements et contre-passations |
-| `care.schedule` | Créer les plannings et programmes d’entretien (Phase 4) |
-| `care.record` | Saisir l’exécution de l’entretien (Phase 4) |
-| `quality.approve` | Saisir et valider les contrôles qualité (Phase 4) |
+| `care.schedule` | Consulter les plannings d'entretien, reporter ou ignorer une tâche, et gérer les programmes d'entretien |
+| `care.record` | Enregistrer une intervention d'entretien agronomique (avec matières et main-d'œuvre), annuler un registre d'entretien, et saisir un comptage de germination ou un contrôle qualité en brouillon (`draft`) |
+| `quality.approve` | Saisir (`draft`), approuver et annuler les contrôles qualité, approuver et annuler les comptages de germination, et ventiler les plants sains en stock prêt de pépinière |
 | `pricing.manage` | Gérer prix et coûts |
 | `sales.create` | Créer et confirmer les commandes (Phase 5) |
 | `delivery.approve` | Valider les livraisons (Phase 5) |
@@ -59,8 +59,10 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Dépassement en stock négatif (exceptionnel) | Oui | Non | Non | Non | Non | Non | Non | Non |
 | Saisie ouvriers, présences et salaires (wages.record) | Oui | Non | Non | Oui | Non | Oui | Non | Non |
 | Consultation des montants et salaires (wages.view) | Oui | Non | Non | Sur délégation | Non | Oui | Non | Non |
-| Planification et saisie de l’entretien (Phase 4) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
-| Validation qualité (Phase 4) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
+| Plannings et report d'entretien (care.schedule) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
+| Enregistrement et annulation des soins (care.record) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
+| Contrôles qualité et germination (quality.approve) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
+| Mouvements de stock prêt et clôture de lot (batch.approve) | Oui | Oui | Non | Non | Non | Lecture | Non | Lecture |
 | Gestion des prix et coûts | Oui | Lecture | Lecture | Non | Lecture | Oui | Sur délégation | Non |
 | Création des commandes (Phase 5) | Oui | Lecture | Non | Non | Non | Lecture | Oui | Lecture |
 | Validation des livraisons (Phase 5) | Oui | Non | Sur délégation | Non | Non | Lecture | Oui | Non |
@@ -128,12 +130,50 @@ Toutes les opérations de gestion du personnel et de paie sont protégées par l
 | Enregistrement d'avances et paiements (`wage_payments`) | `wages.record` | Saisie d'une avance sur un mois ouvert, contrat ou pièce, ou d'un paiement de solde sur un mois clôturé, contrat achevé ou décompte au rendement. |
 | Contre-passation de paiement ou avance (`reversePayment`) | `wages.record` | Annulation d'une écriture financière par émission d'une ligne d'inversion avec motif obligatoire. |
 
+## Permissions des actions d'entretien agronomique
+
+Toutes les opérations d'entretien agronomique et de suivi des cultures sont protégées par les clés de permission suivantes, contrôlées côté serveur :
+
+| Action d'entretien | Permission requise | Description |
+|---|---|---|
+| Consultation (Tâches, Registres, Alertes retard) | `care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy` | Accès au menu Entretien (`/care`), consultation des listes de tâches (Aujourd'hui, En retard, À venir), du registre historique (`/care/records`), de l'onglet Entretien de la fiche lot, et de l'indicateur d'alerte sur le tableau de bord. |
+| Génération automatique du calendrier d'entretien | Automatique via `batch.create` | Déclenchée automatiquement lors de l'achèvement de la production (`finishProduction`) ou lors d'un ressemis validé sur un lot en croissance. Ne requiert pas de permission distincte. |
+| Report d'une tâche d'entretien (`postpone`) | `care.schedule` | Déplacement de la date d'échéance d'une tâche `due` ou `postponed` vers une date ultérieure (supérieure ou égale à la date du jour en Algérie). |
+| Omission / Saut d'une tâche d'entretien (`skip`) | `care.schedule` | Abandon motivé d'une tâche avec saisie obligatoire d'un motif textuel consigné dans le journal d'audit. |
+| Enregistrement d'un soin (`recordCare`) | `care.record` | Saisie d'une intervention sur 1 à 200 lots en croissance (avec volume d'eau optionnel, consommation de matières via `production_out`, et clôture des tâches associées). Si la section main-d'œuvre (`labor`) est renseignée, la permission `wages.record` est exigée en complément. |
+| Annulation d'un registre d'entretien (`cancelCareRecord`) | `care.record` | Contre-passation atomique du registre : inversion des sorties de stock de matières, annulation des saisies de travail ouvriers, et réouverture des tâches associées (`done → due`). Motif obligatoire consigné en audit. |
+
+## Permissions des actions de qualité et de stock prêt
+
+Toutes les opérations d'évaluation de la qualité, de qualification des plants et de gestion des stocks de pépinière sont protégées par les clés suivantes, contrôlées côté serveur :
+
+| Action de qualité et stock prêt | Permission requise | Description |
+|---|---|---|
+| Consultation (Contrôles, Comptages, Stock prêt, Mouvements) | `quality.approve`, `care.record`, `batch.create`, `batch.approve` ou `reports.view.agronomy` | Accès au menu Qualité, à la file d'approbation (`/quality`), au stock de pépinière et à son onglet Mouvements (`/nursery-stock`), et aux onglets Germination et Qualité de la fiche lot. |
+| Saisie d'un comptage de germination (`draft`) | `care.record` ou `quality.approve` | Enregistrement d'un comptage de germination avec méthode (intégrale ou échantillon) et calcul automatique de l'estimation extrapolée pour le lot. |
+| Approbation d'un comptage de germination | `quality.approve` | Validation du comptage brouillon, figeant définitivement l'estimation de plants germés et le taux de germination officiel du lot. |
+| Saisie d'un contrôle qualité (`draft`) | `care.record` ou `quality.approve` | Enregistrement d'un contrôle qualité avec liste de vérification des critères de l'essence, effectifs physiques (sains, faibles, rejetés), causes de perte et calcul de l'estimation saine. Fait basculer le lot de `growing` à `quality_review`. |
+| Approbation d'un contrôle qualité et mise en stock | `quality.approve` | Approbation du contrôle et saisie obligatoire de la répartition des plants sains sur 1 à 10 emplacements physiques. Émet les mouvements atomiques `ready_in` vers `nursery_stock` et fait passer le lot à l'état `ready` (ou le retourne à `growing` si aucun plant sain). |
+| Annulation d'un contrôle ou comptage | `quality.approve` | Annulation d'un contrôle qualité ou d'un comptage de germination brouillon avec motif écrit obligatoire. Seul `quality.approve` peut annuler un contrôle ou un comptage ; pour les autres utilisateurs, le bouton « Annuler » est masqué dans la file d'approbation et l'action est rejetée par le serveur. |
+| Transfert d'emplacement de stock prêt (`transfer`) | `batch.approve` | Déplacement physique de plants sains disponibles entre deux emplacements distincts de pépinière (`transfer_out` et `transfer_in` liés). |
+| Déclaration de perte en pépinière (`loss`) | `batch.approve` | Enregistrement d'une perte physique sur un emplacement de pépinière avec motif catégorisé (`disease`, `drought`, `pests`, `damage`, `other`, et `closing` pour l'apurement de clôture de lot) et quantité plafonnée au stock disponible. |
+| Ajustement d'inventaire de pépinière (`adjustment`) | `batch.approve` | Correction quantitative signée (+ ou −) du stock de plants prêts avec note explicative obligatoire. |
+| Contre-passation d'un mouvement de pépinière (`reverse`) | `batch.approve` | Inversion atomique d'un groupe de mouvements de pépinière avec motif obligatoire, bloquée si elle engendre un solde négatif. |
+| Clôture normale ou forcée d'un lot (`closeBatch`) | `batch.approve` | Clôture normale lorsque le stock physique est nul, ou clôture forcée avec note de réconciliation obligatoire apurant le stock disponible restant en perte (`loss` avec le motif `"closing"`). |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
 - Toutes les opérations de modification d'achats (création, modification, commande, annulation, clôture, réception, annulation de réception) et la gestion du catalogue des fournisseurs exigent rigoureusement la permission `stock.receive`, contrôlée au niveau des fonctions serveur.
 - Toutes les écritures de production (création de lot, planification, remplissage, semis, finition, campagnes) exigent `batch.create` ou `batch.approve`.
 - L'enregistrement d'une section main-d'œuvre (`labor`) sur un criblage, mélange, remplissage ou semis exige impérativement le cumul des permissions `batch.create` et `wages.record`.
+- Toutes les opérations de modification de calendrier d'entretien (report et omission de tâches) exigent la permission `care.schedule`.
+- L'enregistrement d'une intervention de soin ou l'annulation d'un registre d'entretien exige la permission `care.record`, contrôlée au niveau des fonctions serveur. Si l'enregistrement comporte une section main-d'œuvre (`labor`), les permissions `care.record` et `wages.record` doivent être impérativement cumulées.
+- La consultation des tâches et registres d'entretien est accessible avec `care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`.
+- La création d'un comptage de germination ou d'un contrôle qualité en brouillon exige la permission `care.record` ou `quality.approve`.
+- L'approbation d'un comptage de germination, l'approbation d'un contrôle qualité (avec répartition sur 1 à 10 emplacements) ainsi que l'annulation d'un contrôle qualité ou d'un comptage de germination exigent rigoureusement la permission `quality.approve`, contrôlée au niveau des fonctions serveur. Seul un utilisateur détenant `quality.approve` peut annuler un contrôle ou un comptage (le bouton « Annuler » est masqué dans la file d'approbation pour les autres utilisateurs).
+- Tous les mouvements de stock de pépinière (`transfer`, `loss`, `adjustment`, `reverse`) ainsi que la clôture d'un lot (`closeBatch`, normale ou forcée avec note de réconciliation) exigent rigoureusement la permission `batch.approve`.
+- Les contrôles de non-négativité sur `nursery_stock` sont systématiques et atomiques sous verrouillage `FOR UPDATE` ; aucune permission ne permet de forcer un solde négatif de plants prêts.
 - Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, contrats à la tâche, saisies et approbations de travail au rendement, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
 - Les données de coût unitaire, de prix d'achat, de frais de transport, de coût de revient de production et de valorisation globale ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; pour tous les autres rôles, ces champs sont expurgés des réponses serveur.
 - Les montants financiers liés aux ouvriers (salaires contractuels, montants convenus de contrats, tarifs unitaires de rendement, gains calculés, compléments journaliers garantis, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences, gérer les contrats et enregistrer les prestations sans pouvoir consulter les montants financiers.

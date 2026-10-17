@@ -2,6 +2,7 @@ import { and, eq, inArray } from "drizzle-orm"
 
 import {
   can,
+  canBatchTransition,
   checkSowingLimit,
   formatScaled,
   normalizeFilling,
@@ -11,6 +12,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  type BatchStatus,
   type FillingInput,
   type SowingInput,
 } from "@workspace/domain"
@@ -19,6 +21,7 @@ import type { Db } from "../client.ts"
 import { writeAudit } from "../audit.ts"
 import {
   batchOperations,
+  careSchedules,
   materialLots,
   materials,
   productionBatches,
@@ -32,6 +35,7 @@ import { postStock, reverseStock } from "../stock/posting.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { cancelLaborForSource, createLaborEntries } from "../wages/labor.ts"
 import { BatchInvalidStatusError } from "./batches.ts"
+import { generateCareSchedules } from "../care/schedules.ts"
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -148,7 +152,7 @@ export async function addFilling(
         throw new NotFoundError("errors.production.notFound")
       }
 
-      if (batch.status === "growing" || batch.status === "cancelled") {
+      if (!canBatchTransition(batch.status as BatchStatus, "add_operation")) {
         throw new BatchInvalidStatusError()
       }
 
@@ -312,7 +316,7 @@ export async function addFilling(
       }
 
       // 6. Automatically move draft or planned batch to in_production
-      if (batch.status !== "in_production") {
+      if (batch.status === "draft" || batch.status === "planned") {
         await tx
           .update(productionBatches)
           .set({ status: "in_production" })
@@ -431,10 +435,6 @@ export async function addSowing(
         throw new NotFoundError("errors.production.notFound")
       }
 
-      if (batch.status === "cancelled") {
-        throw new BatchInvalidStatusError()
-      }
-
       const rawResowing =
         typeof input === "object" && input !== null
           ? (input as Record<string, unknown>).resowing
@@ -443,7 +443,8 @@ export async function addSowing(
         rawResowing === true ||
         (typeof rawResowing === "string" && rawResowing.trim().toLowerCase() === "true")
 
-      if (batch.status === "growing" && !isResowing) {
+      const earlyAction = isResowing ? "resow" : "add_operation"
+      if (!canBatchTransition(batch.status as BatchStatus, earlyAction)) {
         throw new BatchInvalidStatusError()
       }
 
@@ -459,7 +460,8 @@ export async function addSowing(
 
       const values = normalizeSowing(input, profile ?? null)
 
-      if (batch.status === "growing" && !values.resowing) {
+      const action = values.resowing ? "resow" : "add_operation"
+      if (!canBatchTransition(batch.status as BatchStatus, action)) {
         throw new BatchInvalidStatusError()
       }
 
@@ -626,7 +628,16 @@ export async function addSowing(
           .where(eq(productionBatches.id, batch.id))
       }
 
-      // 8. Audit
+      // 8. Generate care schedules if resowing on a growing batch
+      if (batch.status === "growing" && values.resowing) {
+        await generateCareSchedules(tx, ctx, batch.id, {
+          sowingDate: values.opDate,
+          resowing: true,
+          sourceOperationId: opId,
+        })
+      }
+
+      // 9. Audit
       await writeAudit(tx, ctx, {
         action: "batch_operation.create",
         entityType: "batch_operations",
@@ -731,7 +742,7 @@ export async function cancelOperation(
       throw new NotFoundError("errors.production.notFound")
     }
 
-    if (batch.status === "cancelled") {
+    if (!canBatchTransition(batch.status as BatchStatus, "cancel_operation")) {
       throw new BatchInvalidStatusError()
     }
 
@@ -826,6 +837,22 @@ export async function cancelOperation(
     )
 
     await cancelLaborForSource(tx, ctx, "operation", op.id, cleanReason)
+
+    // If sowing operation, cancel its open (due/postponed) tasks in the same transaction (R5)
+    if (op.type === "sowing") {
+      await tx
+        .update(careSchedules)
+        .set({
+          status: "cancelled",
+        })
+        .where(
+          and(
+            eq(careSchedules.tenantId, ctx.tenantId),
+            eq(careSchedules.sourceOperationId, op.id),
+            inArray(careSchedules.status, ["due", "postponed"])
+          )
+        )
+    }
 
     // 6. Update operation to cancelled
     const now = new Date()
