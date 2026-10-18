@@ -7,7 +7,8 @@ import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui/components/select"
 import { Switch } from "@workspace/ui/components/switch"
-import type { Policies, PolicyKey } from "@workspace/domain"
+import { Textarea } from "@workspace/ui/components/textarea"
+import { parseDZD, type Policies, type PolicyKey, type StampDutyPolicy } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -20,6 +21,9 @@ type Control =
   | { kind: "switch" }
   | { kind: "countMethod" }
   | { kind: "pattern" }
+  | { kind: "tvaRate" }
+  | { kind: "stampDuty" }
+  | { kind: "headerText" }
 
 const CONTROLS: Record<PolicyKey, Control> = {
   "costing.valuation": { kind: "select", options: ["weighted_average", "fifo"] },
@@ -34,8 +38,14 @@ const CONTROLS: Record<PolicyKey, Control> = {
   "quality.count_method": { kind: "countMethod" },
   "sales.reserve_on": { kind: "select", options: ["confirmation", "manual"] },
   "sales.returns_go_to": { kind: "select", options: ["quality_review", "stock"] },
+  "sales.tva_rate_bp": { kind: "tvaRate" },
+  "sales.stamp_duty": { kind: "stampDuty" },
+  "sales.invoice_header": { kind: "headerText" },
   "numbering.batch_format": { kind: "pattern" },
   "numbering.purchase_format": { kind: "pattern" },
+  "numbering.order_format": { kind: "pattern" },
+  "numbering.delivery_format": { kind: "pattern" },
+  "numbering.invoice_format": { kind: "pattern" },
   "locale.default_language": { kind: "select", options: ["ar", "fr"] },
   "display.weight_unit": { kind: "select", options: ["ton", "kg"] },
 }
@@ -54,11 +64,29 @@ const GROUPS: { key: MessageKey; icon: LucideIcon; policies: PolicyKey[] }[] = [
   },
   { key: "settings.policyGroups.wages", icon: Users, policies: ["wages.pay_period", "wages.require_supervisor_approval", "wages.daily_rate_divisor"] },
   { key: "settings.policyGroups.quality", icon: ShieldCheck, policies: ["quality.count_method"] },
-  { key: "settings.policyGroups.sales", icon: ShoppingCart, policies: ["sales.reserve_on", "sales.returns_go_to"] },
+  {
+    key: "settings.policyGroups.sales",
+    icon: ShoppingCart,
+    policies: [
+      "sales.reserve_on",
+      "sales.returns_go_to",
+      "sales.tva_rate_bp",
+      "sales.stamp_duty",
+      "sales.invoice_header",
+    ],
+  },
   {
     key: "settings.policyGroups.general",
     icon: Hash,
-    policies: ["numbering.batch_format", "numbering.purchase_format", "locale.default_language", "display.weight_unit"],
+    policies: [
+      "numbering.batch_format",
+      "numbering.purchase_format",
+      "numbering.order_format",
+      "numbering.delivery_format",
+      "numbering.invoice_format",
+      "locale.default_language",
+      "display.weight_unit",
+    ],
   },
 ]
 
@@ -185,6 +213,33 @@ export function PoliciesSettings() {
                         onSave={(next) => void save(key, next)}
                       />
                     )}
+
+                    {control.kind === "tvaRate" && (
+                      <TvaRateControl
+                        id={id}
+                        value={policies["sales.tva_rate_bp"]}
+                        disabled={!canEdit}
+                        onSave={(next) => void save(key, next)}
+                      />
+                    )}
+
+                    {control.kind === "stampDuty" && (
+                      <StampDutyControl
+                        id={id}
+                        value={policies["sales.stamp_duty"]}
+                        disabled={!canEdit}
+                        onSave={(next) => void save(key, next)}
+                      />
+                    )}
+
+                    {control.kind === "headerText" && (
+                      <HeaderTextControl
+                        id={id}
+                        value={policies["sales.invoice_header"]}
+                        disabled={!canEdit}
+                        onSave={(next) => void save(key, next)}
+                      />
+                    )}
                   </div>
                 </div>
               )
@@ -264,11 +319,215 @@ function PatternControl({
   onSave: (value: string) => void
 }) {
   const [draft, setDraft] = useState(value)
+  useEffect(() => {
+    setDraft(value)
+  }, [value])
   return (
     <Input
       id={id}
       dir="ltr"
       value={draft}
+      disabled={disabled}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => draft !== value && onSave(draft.trim())}
+    />
+  )
+}
+
+function TvaRateControl({
+  id,
+  value,
+  disabled,
+  onSave,
+}: {
+  id: string
+  value: Policies["sales.tva_rate_bp"]
+  disabled: boolean
+  onSave: (value: number) => void
+}) {
+  const [pct, setPct] = useState(String(value / 100))
+  useEffect(() => {
+    setPct(String(value / 100))
+  }, [value])
+
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        inputMode="decimal"
+        dir="ltr"
+        value={pct}
+        disabled={disabled}
+        className="pe-8"
+        onChange={(e) => setPct(e.target.value)}
+        onBlur={() => {
+          const parsed = Number(pct.replace(",", "."))
+          if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 100) {
+            const bp = Math.round(parsed * 100)
+            if (bp !== value) {
+              onSave(bp)
+            }
+          }
+        }}
+      />
+      <span className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center text-xs text-muted-foreground">
+        %
+      </span>
+    </div>
+  )
+}
+
+function StampDutyControl({
+  id,
+  value,
+  disabled,
+  onSave,
+}: {
+  id: string
+  value: Policies["sales.stamp_duty"]
+  disabled: boolean
+  onSave: (value: Policies["sales.stamp_duty"]) => void
+}) {
+  const { t } = useI18n()
+  const [rate, setRate] = useState(String(value.rateBp / 100))
+  const [min, setMin] = useState(String(value.minCentimes / 100))
+  const [max, setMax] = useState(String(value.maxCentimes / 100))
+
+  useEffect(() => {
+    setRate(String(value.rateBp / 100))
+    setMin(String(value.minCentimes / 100))
+    setMax(String(value.maxCentimes / 100))
+  }, [value.rateBp, value.minCentimes, value.maxCentimes])
+
+  const commit = (overrides?: Partial<StampDutyPolicy>) => {
+    let rateBp = value.rateBp
+    const parsedRate = Number(rate.replace(",", "."))
+    if (!Number.isNaN(parsedRate) && parsedRate >= 0 && parsedRate <= 100) {
+      rateBp = Math.round(parsedRate * 100)
+    }
+
+    let minCentimes = value.minCentimes
+    try {
+      const parsedMin = parseDZD(min)
+      if (parsedMin >= 0n && parsedMin <= 100_000_000n) {
+        minCentimes = Number(parsedMin)
+      }
+    } catch {
+      // keep existing
+    }
+
+    let maxCentimes = value.maxCentimes
+    try {
+      const parsedMax = parseDZD(max)
+      if (parsedMax >= BigInt(minCentimes) && parsedMax <= 100_000_000n) {
+        maxCentimes = Number(parsedMax)
+      }
+    } catch {
+      // keep existing
+    }
+
+    onSave({
+      enabled: value.enabled,
+      rateBp,
+      minCentimes,
+      maxCentimes,
+      ...overrides,
+    })
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <Label htmlFor={`${id}-enabled`} className="text-xs">
+          {t("settings.policies.sales.stamp_duty.enabled" as MessageKey)}
+        </Label>
+        <Switch
+          id={`${id}-enabled`}
+          checked={value.enabled}
+          disabled={disabled}
+          onCheckedChange={(enabled) => {
+            commit({ enabled })
+          }}
+        />
+      </div>
+      {value.enabled && (
+        <div className="space-y-2 pt-1">
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-rate`} className="text-xs">
+              {t("settings.policies.sales.stamp_duty.rate" as MessageKey)}
+            </Label>
+            <div className="relative">
+              <Input
+                id={`${id}-rate`}
+                inputMode="decimal"
+                dir="ltr"
+                value={rate}
+                disabled={disabled}
+                className="pe-8"
+                onChange={(e) => setRate(e.target.value)}
+                onBlur={() => commit()}
+              />
+              <span className="pointer-events-none absolute inset-y-0 end-2.5 flex items-center text-xs text-muted-foreground">
+                %
+              </span>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-min`} className="text-xs">
+              {t("settings.policies.sales.stamp_duty.min" as MessageKey)}
+            </Label>
+            <Input
+              id={`${id}-min`}
+              inputMode="decimal"
+              dir="ltr"
+              value={min}
+              disabled={disabled}
+              onChange={(e) => setMin(e.target.value)}
+              onBlur={() => commit()}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${id}-max`} className="text-xs">
+              {t("settings.policies.sales.stamp_duty.max" as MessageKey)}
+            </Label>
+            <Input
+              id={`${id}-max`}
+              inputMode="decimal"
+              dir="ltr"
+              value={max}
+              disabled={disabled}
+              onChange={(e) => setMax(e.target.value)}
+              onBlur={() => commit()}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function HeaderTextControl({
+  id,
+  value,
+  disabled,
+  onSave,
+}: {
+  id: string
+  value: Policies["sales.invoice_header"]
+  disabled: boolean
+  onSave: (value: string) => void
+}) {
+  const [draft, setDraft] = useState(value)
+  useEffect(() => {
+    setDraft(value)
+  }, [value])
+
+  return (
+    <Textarea
+      id={id}
+      value={draft}
+      maxLength={500}
+      rows={3}
       disabled={disabled}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => draft !== value && onSave(draft.trim())}

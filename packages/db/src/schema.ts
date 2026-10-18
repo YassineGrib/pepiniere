@@ -1525,7 +1525,15 @@ export const nurseryStockMovements = pgTable(
     check("nursery_stock_movements_qty_nonzero", sql`${t.qty} <> 0`),
     check(
       "nursery_stock_movements_type_check",
-      sql`${t.type} in ('ready_in', 'transfer_out', 'transfer_in', 'loss', 'adjustment', 'reversal')`
+      sql`${t.type} in ('ready_in', 'transfer_out', 'transfer_in', 'loss', 'adjustment', 'reversal', 'sale', 'return')`
+    ),
+    check(
+      "nursery_stock_movements_sale_sign",
+      sql`${t.type} <> 'sale' or ${t.qty} < 0`
+    ),
+    check(
+      "nursery_stock_movements_return_sign",
+      sql`${t.type} <> 'return' or ${t.qty} > 0`
     ),
   ]
 )
@@ -1645,5 +1653,417 @@ export const overheadAllocationLines = pgTable(
   ]
 )
 
+/*
+ * Commerce tables (spec §5, §7, Phase 5b).
+ * Customers, sales orders, lines, reservations, deliveries, delivery items,
+ * invoices, customer payments, allocations, sales returns and return items.
+ */
 
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    name: text("name").notNull(),
+    segment: text("segment").notNull(),
+    phone: text("phone"),
+    address: text("address"),
+    wilaya: text("wilaya"),
+    taxIds: text("tax_ids"),
+    creditLimit: money("credit_limit"),
+    active: boolean("active").notNull().default(true),
+    notes: text("notes"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("customers_tenant_name_ci").on(t.tenantId, sql`lower(${t.name})`),
+    check(
+      "customers_segment_check",
+      sql`${t.segment} in ('individual', 'contractor', 'administration', 'reforestation_company', 'other')`
+    ),
+    check(
+      "customers_credit_limit_check",
+      sql`${t.creditLimit} is null or ${t.creditLimit} >= 0`
+    ),
+  ]
+)
 
+export const salesOrders = pgTable(
+  "sales_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    orderDate: date("order_date").notNull(),
+    status: text("status").notNull().default("draft"),
+    closedShort: boolean("closed_short").notNull().default(false),
+    closeReason: text("close_reason"),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    confirmedBy: text("confirmed_by"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    notes: text("notes"),
+    requestId: uuid("request_id"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("sales_orders_number").on(t.tenantId, t.number),
+    uniqueIndex("sales_orders_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+    index("sales_orders_tenant_customer").on(t.tenantId, t.customerId),
+    index("sales_orders_tenant_status").on(t.tenantId, t.status),
+    check(
+      "sales_orders_status_check",
+      sql`${t.status} in ('draft', 'confirmed', 'partially_delivered', 'delivered', 'cancelled')`
+    ),
+  ]
+)
+
+export const salesItems = pgTable(
+  "sales_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => salesOrders.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    qty: integer("qty").notNull(),
+    listPrice: money("list_price"),
+    unitPrice: money("unit_price").notNull(),
+    priceNote: text("price_note"),
+    reservedQty: integer("reserved_qty").notNull().default(0),
+    dispatchedQty: integer("dispatched_qty").notNull().default(0),
+    returnedQty: integer("returned_qty").notNull().default(0),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("sales_items_order_batch").on(t.orderId, t.batchId),
+    uniqueIndex("sales_items_order_position").on(t.orderId, t.position),
+    index("sales_items_tenant_batch").on(t.tenantId, t.batchId),
+    check("sales_items_qty_check", sql`${t.qty} > 0`),
+    check("sales_items_unit_price_check", sql`${t.unitPrice} >= 0`),
+    check("sales_items_reserved_qty_check", sql`${t.reservedQty} >= 0`),
+    check("sales_items_dispatched_qty_check", sql`${t.dispatchedQty} >= 0`),
+    check("sales_items_returned_qty_check", sql`${t.returnedQty} >= 0`),
+    check(
+      "sales_items_reserved_dispatched",
+      sql`${t.reservedQty} + ${t.dispatchedQty} <= ${t.qty}`
+    ),
+    check(
+      "sales_items_returned",
+      sql`${t.returnedQty} <= ${t.dispatchedQty}`
+    ),
+    check(
+      "sales_items_price_note",
+      sql`${t.listPrice} is null or ${t.unitPrice} = ${t.listPrice} or ${t.priceNote} is not null`
+    ),
+  ]
+)
+
+export const salesReservations = pgTable(
+  "sales_reservations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => salesItems.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    qty: integer("qty").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("sales_reservations_item_location").on(t.itemId, t.locationId),
+    index("sales_reservations_cell").on(t.tenantId, t.batchId, t.locationId),
+    check("sales_reservations_qty_check", sql`${t.qty} > 0`),
+  ]
+)
+
+export const deliveries = pgTable(
+  "deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => salesOrders.id),
+    status: text("status").notNull().default("draft"),
+    deliveryDate: date("delivery_date").notNull(),
+    recipient: text("recipient"),
+    vehicle: text("vehicle"),
+    driver: text("driver"),
+    notes: text("notes"),
+    preparedAt: timestamp("prepared_at", { withTimezone: true }),
+    preparedBy: text("prepared_by"),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    dispatchedBy: text("dispatched_by"),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+    receivedBy: text("received_by"),
+    receivedByName: text("received_by_name"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
+    requestId: uuid("request_id"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("deliveries_number").on(t.tenantId, t.number),
+    uniqueIndex("deliveries_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+    index("deliveries_tenant_order").on(t.tenantId, t.orderId),
+    check(
+      "deliveries_status_check",
+      sql`${t.status} in ('draft', 'prepared', 'dispatched', 'delivered', 'cancelled')`
+    ),
+    check(
+      "deliveries_dispatched_fields",
+      sql`${t.status} not in ('dispatched', 'delivered') or ${t.dispatchedAt} is not null`
+    ),
+  ]
+)
+
+export const deliveryItems = pgTable(
+  "delivery_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    deliveryId: uuid("delivery_id")
+      .notNull()
+      .references(() => deliveries.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => salesItems.id),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    locationId: uuid("location_id")
+      .notNull()
+      .references(() => stockLocations.id),
+    qty: integer("qty").notNull(),
+    unitCostSnapshot: money("unit_cost_snapshot"),
+    returnedQty: integer("returned_qty").notNull().default(0),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("delivery_items_delivery_item_location").on(
+      t.deliveryId,
+      t.itemId,
+      t.locationId
+    ),
+    index("delivery_items_tenant_item").on(t.tenantId, t.itemId),
+    check("delivery_items_qty_check", sql`${t.qty} > 0`),
+    check(
+      "delivery_items_returned_qty_check",
+      sql`${t.returnedQty} between 0 and ${t.qty}`
+    ),
+  ]
+)
+
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    number: text("number").notNull(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    deliveryId: uuid("delivery_id")
+      .notNull()
+      .references(() => deliveries.id),
+    invoiceDate: date("invoice_date").notNull(),
+    dueDate: date("due_date").notNull(),
+    paymentTerms: text("payment_terms").notNull(),
+    subtotal: money("subtotal").notNull(),
+    tvaAmount: money("tva_amount").notNull(),
+    stampAmount: money("stamp_amount").notNull(),
+    total: money("total").notNull(),
+    tvaRateBp: integer("tva_rate_bp").notNull(),
+    headerText: text("header_text").notNull().default(""),
+    status: text("status").notNull().default("issued"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: text("cancelled_by"),
+    cancelReason: text("cancel_reason"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("invoices_number").on(t.tenantId, t.number),
+    uniqueIndex("invoices_delivery_issued")
+      .on(t.deliveryId)
+      .where(sql`status = 'issued'`),
+    index("invoices_tenant_customer").on(t.tenantId, t.customerId),
+    check(
+      "invoices_payment_terms_check",
+      sql`${t.paymentTerms} in ('cash', 'credit')`
+    ),
+    check(
+      "invoices_status_check",
+      sql`${t.status} in ('issued', 'cancelled')`
+    ),
+    check("invoices_subtotal_check", sql`${t.subtotal} >= 0`),
+    check("invoices_tva_amount_check", sql`${t.tvaAmount} >= 0`),
+    check("invoices_stamp_amount_check", sql`${t.stampAmount} >= 0`),
+    check("invoices_total_check", sql`${t.total} >= 0`),
+    check(
+      "invoices_total_sum_check",
+      sql`${t.total} = ${t.subtotal} + ${t.tvaAmount} + ${t.stampAmount}`
+    ),
+    check(
+      "invoices_tva_rate_bp_check",
+      sql`${t.tvaRateBp} between 0 and 10000`
+    ),
+    check("invoices_due_date_check", sql`${t.dueDate} >= ${t.invoiceDate}`),
+  ]
+)
+
+export const customerPayments = pgTable(
+  "customer_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    payDate: date("pay_date").notNull(),
+    amount: money("amount").notNull(),
+    method: text("method").notNull(),
+    reference: text("reference"),
+    note: text("note"),
+    requestId: uuid("request_id"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => customerPayments.id),
+    reason: text("reason"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("customer_payments_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    uniqueIndex("customer_payments_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+    index("customer_payments_tenant_customer").on(t.tenantId, t.customerId),
+    check("customer_payments_amount_check", sql`${t.amount} > 0`),
+    check(
+      "customer_payments_method_check",
+      sql`${t.method} in ('cash', 'bank', 'cheque', 'other')`
+    ),
+    check(
+      "customer_payments_reversal_reason",
+      sql`${t.reversesId} is null or (${t.reason} is not null and length(${t.reason}) between 1 and 200)`
+    ),
+  ]
+)
+
+export const paymentAllocations = pgTable(
+  "payment_allocations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    paymentId: uuid("payment_id")
+      .notNull()
+      .references(() => customerPayments.id),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id),
+    amount: money("amount").notNull(),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("payment_allocations_payment_invoice").on(t.paymentId, t.invoiceId),
+    index("payment_allocations_tenant_invoice").on(t.tenantId, t.invoiceId),
+    check("payment_allocations_amount_check", sql`${t.amount} > 0`),
+  ]
+)
+
+export const salesReturns = pgTable(
+  "sales_returns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    deliveryId: uuid("delivery_id")
+      .notNull()
+      .references(() => deliveries.id),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id),
+    returnDate: date("return_date").notNull(),
+    reason: text("reason").notNull(),
+    routing: text("routing").notNull(),
+    creditAmount: money("credit_amount").notNull().default(sql`0`),
+    requestId: uuid("request_id"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("sales_returns_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+    index("sales_returns_tenant_customer").on(t.tenantId, t.customerId),
+    index("sales_returns_tenant_delivery").on(t.tenantId, t.deliveryId),
+    check(
+      "sales_returns_routing_check",
+      sql`${t.routing} in ('stock', 'quality_review', 'discard')`
+    ),
+    check("sales_returns_credit_amount_check", sql`${t.creditAmount} >= 0`),
+  ]
+)
+
+export const salesReturnItems = pgTable(
+  "sales_return_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    returnId: uuid("return_id")
+      .notNull()
+      .references(() => salesReturns.id, { onDelete: "cascade" }),
+    deliveryItemId: uuid("delivery_item_id")
+      .notNull()
+      .references(() => deliveryItems.id),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    locationId: uuid("location_id").references(() => stockLocations.id),
+    qty: integer("qty").notNull(),
+    unitPrice: money("unit_price").notNull(),
+    unitCostSnapshot: money("unit_cost_snapshot"),
+    releasedQty: integer("released_qty").notNull().default(0),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("sales_return_items_tenant_return").on(t.tenantId, t.returnId),
+    index("sales_return_items_delivery_item").on(t.deliveryItemId),
+    check("sales_return_items_qty_check", sql`${t.qty} > 0`),
+    check("sales_return_items_unit_price_check", sql`${t.unitPrice} >= 0`),
+    check(
+      "sales_return_items_released_qty_check",
+      sql`${t.releasedQty} between 0 and ${t.qty}`
+    ),
+  ]
+)

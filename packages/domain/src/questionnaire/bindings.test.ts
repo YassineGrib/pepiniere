@@ -32,8 +32,27 @@ describe("BINDING_TARGETS registry", () => {
       const key = keyStr as PolicyKey
 
       if (target.kind === "boolean") {
-        expect(validatePolicyValue(key, true)).toBe(true)
-        expect(validatePolicyValue(key, false)).toBe(true)
+        if (key === "sales.stamp_duty") {
+          expect(
+            validatePolicyValue(key, {
+              enabled: true,
+              rateBp: 100,
+              minCentimes: 500,
+              maxCentimes: 1_000_000,
+            }),
+          ).toBe(true)
+          expect(
+            validatePolicyValue(key, {
+              enabled: false,
+              rateBp: 100,
+              minCentimes: 500,
+              maxCentimes: 1_000_000,
+            }),
+          ).toBe(true)
+        } else {
+          expect(validatePolicyValue(key, true)).toBe(true)
+          expect(validatePolicyValue(key, false)).toBe(true)
+        }
       } else if (target.kind === "enum") {
         if (key === "quality.count_method") {
           expect(validatePolicyValue(key, { method: "full" })).toBe(true)
