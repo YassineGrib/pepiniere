@@ -1,50 +1,25 @@
 "use client"
 
-import { useState } from "react"
-import type { CSSProperties } from "react"
 import { Link } from "@tanstack/react-router"
 import { motion } from "motion/react"
 import {
   ArrowRight,
-  BarChart3,
   CheckCircle2,
-  KeyRound,
-  LayoutDashboard,
-  Play,
-  Sparkles,
-  UserPlus,
-  Users,
+  Layers,
+  Sprout,
+  TrendingUp,
+  Truck,
 } from "lucide-react"
 
 import { buttonVariants } from "@workspace/ui/components/button"
+import { useI18n } from "@workspace/i18n/react"
+
+import { formatStockNumber } from "@/components/stock/quantity-format"
 import { HeroBackground } from "./hero-background"
-import { pressable } from "./motion"
+import { pressable, step } from "./motion"
 
-const TABS = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "analytics", label: "Analytics", icon: BarChart3 },
-  { id: "leads", label: "Leads", icon: UserPlus },
-  { id: "team", label: "Teams", icon: Users },
-  { id: "auth", label: "Auth", icon: KeyRound },
-]
-
-const STACK = [
-  "TanStack Start",
-  "TanStack Router",
-  "React",
-  "TypeScript",
-  "Tailwind CSS",
-  "shadcn/ui",
-]
-
-const shot = (id: string, dark = false) =>
-  `${import.meta.env.BASE_URL}screenshots/${id}${dark ? "-dark" : ""}.png`
-
-// Stagger step for the CSS entrance animation (70ms each)
-const step = (i: number) => ({ "--i": i }) as CSSProperties
-
-export function Hero() {
-  const [tab, setTab] = useState(TABS[0])
+export function Hero({ isSignedIn = false }: { isSignedIn?: boolean }) {
+  const { t, locale } = useI18n()
 
   return (
     <section id="home" className="relative isolate overflow-hidden">
@@ -52,167 +27,304 @@ export function Hero() {
 
       <div className="mx-auto max-w-7xl px-4 pt-28 sm:px-6 sm:pt-32 lg:px-8 lg:pt-36">
         <div className="mx-auto max-w-4xl text-center">
+          {/* Eyebrow badge */}
           <div className="hero-in" style={step(0)}>
-            <a
-              href="#features"
-              className="group mb-6 inline-flex items-center gap-2 rounded-full border bg-background/70 py-1 pe-3.5 ps-1 text-xs font-medium shadow-xs backdrop-blur transition-colors hover:bg-muted"
-            >
-              <span className="flex items-center gap-1 rounded-full bg-foreground px-2.5 py-1 text-background">
-                <Sparkles className="size-3" />
-                New
+            <div className="mb-6 inline-flex items-center gap-2 rounded-full border bg-background/80 py-1 pe-4 ps-1.5 text-xs font-medium shadow-xs backdrop-blur-md">
+              <span className="flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-primary-foreground font-semibold">
+                <Sprout className="size-3.5" />
+                {t("landing.preview.algeriaBadge")}
               </span>
-              Built with TanStack Start + shadcn/ui
-              <ArrowRight className="rtl:-scale-x-100 size-3 text-muted-foreground transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-            </a>
+              <span className="text-muted-foreground">
+                {t("landing.hero.badge")}
+              </span>
+            </div>
           </div>
 
+          {/* Headline */}
           <h1
-            className="hero-in text-4xl leading-[1.04] font-medium tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl"
+            className="hero-in text-4xl leading-[1.08] font-bold tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl"
             style={step(1)}
           >
-            The modern CRM
+            {t("landing.hero.title")}
             <br />
-            <span className="text-primary">built for developers.</span>
+            <span className="bg-gradient-to-r from-emerald-600 via-teal-500 to-green-600 bg-clip-text text-transparent dark:from-emerald-400 dark:via-teal-300 dark:to-green-400">
+              {t("landing.hero.titleHighlight")}
+            </span>
           </h1>
 
+          {/* Subtitle */}
           <p
-            className="hero-in mx-auto mt-6 max-w-2xl text-base leading-7 text-pretty text-muted-foreground sm:text-lg"
+            className="hero-in mx-auto mt-6 max-w-3xl text-base leading-relaxed text-pretty text-muted-foreground sm:text-lg"
             style={step(2)}
           >
-            Build your next CRM faster with a polished, production-ready
-            interface for managing leads, contacts, deals, activities, teams,
-            and sales analytics.
+            {t("landing.hero.description")}
           </p>
 
+          {/* CTAs */}
           <div
-            className="hero-in mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row"
+            className="hero-in mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row"
             style={step(3)}
           >
-            <motion.div {...pressable}>
-              <a
-                href="#pricing"
-                className={`${buttonVariants({ size: "lg" })} h-11 gap-2 px-6 shadow-lg shadow-foreground/10`}
-              >
-                Get Pépinière ERP
-                <ArrowRight className="rtl:-scale-x-100 size-4" />
-              </a>
-            </motion.div>
-            <motion.div {...pressable}>
-              <Link
-                to="/reports"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`${buttonVariants({ size: "lg", variant: "outline" })} h-11 gap-2 border-foreground/15 bg-background px-6 shadow-sm hover:border-foreground/25 hover:bg-muted`}
-              >
-                <Play className="size-4 fill-current" />
-                Live Preview
-              </Link>
-            </motion.div>
-          </div>
-
-          <div className="hero-in" style={step(4)}>
-            <p className="mt-6 mb-3 text-xs font-medium tracking-wider text-muted-foreground uppercase">
-              Built with modern web technologies
-            </p>
-            <ul className="flex flex-wrap items-center justify-center gap-2">
-              {STACK.map((tech) => (
-                <li
-                  key={tech}
-                  className="rounded-full border bg-background/80 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur transition-colors hover:border-foreground/20 hover:bg-background hover:text-foreground"
+            {isSignedIn ? (
+              <motion.div {...pressable}>
+                <Link
+                  to="/dashboard"
+                  className={`${buttonVariants({ size: "lg" })} h-12 gap-2 px-7 text-sm font-semibold shadow-lg shadow-primary/20`}
                 >
-                  {tech}
-                </li>
-              ))}
-            </ul>
+                  {t("landing.hero.ctaDashboard")}
+                  <ArrowRight className="rtl:-scale-x-100 size-4" />
+                </Link>
+              </motion.div>
+            ) : (
+              <>
+                <motion.div {...pressable}>
+                  <Link
+                    to="/auth/register"
+                    className={`${buttonVariants({ size: "lg" })} h-12 gap-2 px-7 text-sm font-semibold shadow-lg shadow-primary/20`}
+                  >
+                    {t("landing.hero.ctaRegister")}
+                    <ArrowRight className="rtl:-scale-x-100 size-4" />
+                  </Link>
+                </motion.div>
+                <motion.div {...pressable}>
+                  <Link
+                    to="/auth/login"
+                    className={`${buttonVariants({ size: "lg", variant: "outline" })} h-12 gap-2 border-foreground/15 bg-background px-7 text-sm font-semibold shadow-sm hover:border-foreground/25 hover:bg-muted`}
+                  >
+                    {t("landing.hero.ctaLogin")}
+                  </Link>
+                </motion.div>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Product preview */}
+        {/* Dashboard preview frame */}
         <div
-          className="hero-in mx-auto mt-12 max-w-7xl pb-20 sm:mt-14 sm:pb-24"
-          style={step(6)}
+          className="hero-in mx-auto mt-12 max-w-6xl pb-20 sm:mt-16 sm:pb-24"
+          style={step(5)}
         >
-          <div className="mb-4 flex justify-center">
-            <div
-              role="tablist"
-              className="inline-flex max-w-full [scrollbar-width:none] items-center gap-1 overflow-x-auto rounded-full border bg-background/80 p-1.5 shadow-xs backdrop-blur-md [&::-webkit-scrollbar]:hidden"
-            >
-              {TABS.map((t) => {
-                const active = tab.id === t.id
-
-                return (
-                  <button
-                    key={t.id}
-                    role="tab"
-                    aria-selected={active}
-                    aria-label={t.label}
-                    onClick={() => setTab(t)}
-                    className={`relative flex shrink-0 items-center gap-2 rounded-full px-3 py-2 text-xs font-medium transition-colors sm:px-4 ${
-                      active
-                        ? "text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="hero-tab"
-                        transition={{
-                          type: "spring",
-                          bounce: 0.2,
-                          duration: 0.5,
-                        }}
-                        className="absolute inset-0 rounded-full bg-primary shadow-xs"
-                      />
-                    )}
-                    <t.icon className="relative size-3.5" />
-                    <span
-                      className={`relative ${active ? "" : "hidden sm:inline"}`}
-                    >
-                      {t.label}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
           <div className="overflow-hidden rounded-2xl border bg-background shadow-2xl ring-1 ring-foreground/5">
-            <div className="flex h-10 items-center justify-between border-b bg-muted/40 px-4">
+            {/* Window chrome */}
+            <div className="flex h-11 items-center justify-between border-b bg-muted/40 px-4">
               <div className="flex items-center gap-1.5">
-                {["bg-rose-400/70", "bg-amber-400/70", "bg-emerald-400/70"].map(
-                  (c) => (
-                    <span key={c} className={`size-2.5 rounded-full ${c}`} />
-                  )
-                )}
+                <span className="size-2.5 rounded-full bg-rose-400/80" />
+                <span className="size-2.5 rounded-full bg-amber-400/80" />
+                <span className="size-2.5 rounded-full bg-emerald-400/80" />
               </div>
-              <div className="mx-auto hidden h-6 w-72 items-center justify-center rounded-md border bg-background text-[11px] text-muted-foreground sm:flex">
-                app.pepiniere.dz/{tab.id}
+              <div className="mx-auto hidden h-6 w-80 items-center justify-center rounded-md border bg-background text-[11px] font-mono text-muted-foreground sm:flex">
+                <bdi dir="ltr">{t("landing.preview.url")}</bdi>
               </div>
-              <span className="inline-flex w-12 items-center justify-end gap-1 text-[10px] text-muted-foreground">
-                <CheckCircle2 className="size-3 text-emerald-500" />
-                Live
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="size-3.5" />
+                {t("landing.preview.live")}
               </span>
             </div>
 
-            <motion.div
-              key={tab.id}
-              initial={{ opacity: 0, scale: 0.985 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-              className="bg-muted/20"
-            >
-              <img
-                src={shot(tab.id)}
-                alt={`${tab.label} screenshot`}
-                className="block h-auto w-full dark:hidden"
-              />
-              <img
-                src={shot(tab.id, true)}
-                alt=""
-                aria-hidden
-                className="hidden h-auto w-full dark:block"
-              />
-            </motion.div>
+            {/* Dashboard content preview */}
+            <div className="p-4 sm:p-6 lg:p-8 bg-muted/15">
+              {/* Header preview row */}
+              <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                    <Sprout className="size-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-semibold leading-tight">
+                      {t("landing.preview.nurseryName")}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {t("landing.preview.campaignSubtitle")}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                    {t("landing.preview.activeSeason")}
+                  </span>
+                </div>
+              </div>
+
+              {/* 4 Dashboard KPIs */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {/* KPI 1: Plants prêts */}
+                <div className="rounded-xl border bg-card p-4 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("landing.preview.kpiReadySeedlings")}
+                    </span>
+                    <div className="flex size-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <Sprout className="size-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2 text-2xl font-bold tracking-tight">
+                    <bdi dir="ltr">{formatStockNumber(142500, locale)}</bdi>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      <bdi dir="ltr">+{formatStockNumber(14, locale)}%</bdi>
+                    </span>
+                    <span>{t("landing.preview.kpiReadySeedlingsUnit")}</span>
+                  </div>
+                </div>
+
+                {/* KPI 2: Lots en élevage */}
+                <div className="rounded-xl border bg-card p-4 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("landing.preview.kpiBatchesInRearing")}
+                    </span>
+                    <div className="flex size-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                      <Layers className="size-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2 text-2xl font-bold tracking-tight">
+                    <bdi dir="ltr">{formatStockNumber(18, locale)}</bdi>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-medium text-blue-600 dark:text-blue-400">
+                      <bdi dir="ltr">{formatStockNumber(4, locale)}</bdi> {t("landing.preview.essences")}
+                    </span>
+                    <span>{t("landing.preview.kpiBatchesInRearingUnit")}</span>
+                  </div>
+                </div>
+
+                {/* KPI 3: Commandes à livrer */}
+                <div className="rounded-xl border bg-card p-4 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("landing.preview.kpiOrdersToDeliver")}
+                    </span>
+                    <div className="flex size-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                      <Truck className="size-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2 text-2xl font-bold tracking-tight">
+                    <bdi dir="ltr">{formatStockNumber(7, locale)}</bdi>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-medium text-amber-600 dark:text-amber-400">
+                      <bdi dir="ltr">{formatStockNumber(38000, locale)}</bdi> {t("landing.preview.plants")}
+                    </span>
+                    <span>{t("landing.preview.kpiOrdersToDeliverUnit")}</span>
+                  </div>
+                </div>
+
+                {/* KPI 4: Ventes du mois */}
+                <div className="rounded-xl border bg-card p-4 shadow-2xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-muted-foreground">
+                      {t("landing.preview.kpiMonthlySales")}
+                    </span>
+                    <div className="flex size-8 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                      <TrendingUp className="size-4" />
+                    </div>
+                  </div>
+                  <div className="mt-2 text-2xl font-bold tracking-tight">
+                    <bdi dir="ltr">{formatStockNumber(4250000, locale)}</bdi>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {t("landing.preview.kpiMonthlySalesUnit")}
+                    </span>
+                    <span>
+                      · <bdi dir="ltr">{formatStockNumber(6, locale)}</bdi> {t("landing.preview.deliveries")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mini batches table */}
+              <div className="mt-5 rounded-xl border bg-card overflow-hidden shadow-2xs">
+                <div className="border-b px-4 py-3 bg-muted/30">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t("landing.preview.recentBatches")}
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-start text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/10 text-muted-foreground">
+                        <th className="px-4 py-2.5 font-medium text-start">
+                          {t("landing.preview.batchNumber")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium text-start">
+                          {t("landing.preview.species")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium text-start">
+                          {t("landing.preview.stage")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium text-start">
+                          {t("landing.preview.germination")}
+                        </th>
+                        <th className="px-4 py-2.5 font-medium text-start">
+                          {t("landing.preview.health")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      <tr>
+                        <td className="px-4 py-2.5 font-mono font-medium">
+                          <bdi dir="ltr">#2026-PIN-04</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 font-medium">
+                          {t("landing.preview.batch1Species")}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="inline-flex rounded-full bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-300">
+                            {t("landing.preview.batch1Stage")}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <bdi dir="ltr">{formatStockNumber(89, locale)} %</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 text-muted-foreground">
+                          {t("landing.preview.statusGood")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 font-mono font-medium">
+                          <bdi dir="ltr">#2026-CED-02</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 font-medium">
+                          {t("landing.preview.batch2Species")}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            {t("landing.preview.batch2Stage")}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <bdi dir="ltr">{formatStockNumber(84, locale)} %</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 text-muted-foreground">
+                          {t("landing.preview.statusGood")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="px-4 py-2.5 font-mono font-medium">
+                          <bdi dir="ltr">#2026-CAR-01</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 font-medium">
+                          {t("landing.preview.batch3Species")}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span className="inline-flex rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                            {t("landing.preview.batch3Stage")}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                          <bdi dir="ltr">{formatStockNumber(92, locale)} %</bdi>
+                        </td>
+                        <td className="px-4 py-2.5 text-muted-foreground">
+                          {t("landing.preview.statusGood")}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>

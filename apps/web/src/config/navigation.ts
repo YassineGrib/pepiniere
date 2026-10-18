@@ -1,19 +1,16 @@
 import {
-  Activity,
   ArrowLeftRight,
   BadgeCheck,
   BarChart3,
   Boxes,
   Calculator,
   CalendarCheck,
-  CalendarDays,
   ClipboardCheck,
   ClipboardList,
   FileSignature,
   Layers,
   LayoutDashboard,
   ListChecks,
-  
   NotebookPen,
   Receipt,
   RotateCcw,
@@ -25,7 +22,7 @@ import {
   Trees,
   Truck,
   Users,
-  Wallet
+  Wallet,
 } from "lucide-react"
 import type {LucideIcon} from "lucide-react";
 
@@ -324,22 +321,6 @@ export const navigation: readonly NavGroup[] = [
           "wages.view",
           "wages.record",
         ],
-      },
-    ],
-  },
-
-  {
-    label: "nav.groups.engagement",
-    items: [
-      {
-        title: "nav.activities",
-        url: "/activities",
-        icon: Activity,
-      },
-      {
-        title: "nav.calendar",
-        url: "/calendar",
-        icon: CalendarDays,
       },
     ],
   },

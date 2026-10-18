@@ -1,9 +1,18 @@
 import { betterAuth, type BetterAuthPlugin } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { organization } from "better-auth/plugins"
+import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 import { asc, eq } from "drizzle-orm"
 
 import { authSchema, members, type Db } from "@workspace/db"
+import { ROLE_KEYS } from "@workspace/domain"
+
+// Better Auth must know every role key we store in member.role (invitations refuse unknown roles).
+// Only the owner manages the organization through Better Auth; the app's own permissions come
+// from DEFAULT_ROLES via tenant-context, so every other role gets the plain member rights here.
+const organizationRoles = Object.fromEntries(
+  ROLE_KEYS.map((key) => [key, key === "owner" ? ownerAc : memberAc])
+)
 
 export type CreateAuthOptions = {
   /** Privileged handle (production: admin pool). */
@@ -28,6 +37,7 @@ export function createAuth({ db, secret, baseURL, plugins = [] }: CreateAuthOpti
       // Deleting a nursery is a platform action (audited, data-aware), never a self-service API call.
       organization({
         creatorRole: "owner",
+        roles: organizationRoles,
         disableOrganizationDeletion: true,
         schema: { organization: { modelName: "tenants" } },
       }),

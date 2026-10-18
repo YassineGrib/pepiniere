@@ -1,39 +1,31 @@
-import { Mail, MapPin } from "lucide-react"
+import { Calendar, Clock, Mail } from "lucide-react"
 
-import { formatCompactDZD } from "@/lib/format"
+import { useI18n } from "@workspace/i18n/react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Card } from "@workspace/ui/components/card"
 import { RoleBadge, StatusBadge } from "./team-badges"
-import type { TeamMember, TeamRole, TeamStatus } from "./team-data"
 import { TeamMemberActions } from "./team-member-actions"
 import { TeamMemberAvatar } from "./team-member-avatar"
-import { getAttainmentStyle, getQuotaAttainment } from "./team-utils"
+import type { TeamRow } from "./team-types"
+import { formatTeamDate } from "./team-utils"
 
 interface TeamMemberCardProps {
-  member: TeamMember
-  onEdit: (member: TeamMember) => void
-  onChangeRole: (id: string, role: TeamRole) => void
-  onSetStatus: (id: string, status: TeamStatus) => void
-  onRemove: (id: string) => void
+  member: TeamRow
+  canManage: boolean
+  onChangeRole: (member: TeamRow) => void
+  onRemove: (member: TeamRow) => void
 }
 
 export function TeamMemberCard({
   member,
-  onEdit,
+  canManage,
   onChangeRole,
-  onSetStatus,
   onRemove,
 }: TeamMemberCardProps) {
-  const attainment = getQuotaAttainment(member)
-  const style = getAttainmentStyle(attainment)
-  const isMuted = member.status === "Deactivated"
+  const { t } = useI18n()
 
   return (
-    <Card
-      className={`gap-0 border-border/70 py-0 shadow-xs transition-all duration-200 hover:border-border hover:shadow-md ${
-        isMuted ? "opacity-70" : ""
-      }`}
-    >
+    <Card className="gap-0 border-border/70 py-0 shadow-xs transition-all duration-200 hover:border-border hover:shadow-md">
       <div className="space-y-4 p-4">
         {/* Identity */}
         <div className="flex items-start gap-3">
@@ -46,20 +38,20 @@ export function TeamMemberCard({
               </h3>
               {member.isYou && (
                 <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                  You
+                  {t("team.youBadge")}
                 </Badge>
               )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {member.title || "No title"}
-            </p>
+            <div className="mt-1 flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+              <Mail className="h-3 w-3 shrink-0" />
+              <span className="truncate">{member.email}</span>
+            </div>
           </div>
 
           <TeamMemberActions
             member={member}
-            onEdit={onEdit}
+            canManage={canManage}
             onChangeRole={onChangeRole}
-            onSetStatus={onSetStatus}
             onRemove={onRemove}
           />
         </div>
@@ -69,64 +61,29 @@ export function TeamMemberCard({
           <RoleBadge role={member.role} />
           <StatusBadge status={member.status} />
         </div>
-
-        {/* Contact */}
-        <div className="space-y-1.5 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <Mail className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{member.email}</span>
-          </div>
-          {member.location && (
-            <div className="flex items-center gap-2">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{member.location}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Performance */}
-        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-3 text-center">
-          <div>
-            <div className="text-base leading-tight font-bold">
-              {member.openDeals}
-            </div>
-            <div className="text-[11px] text-muted-foreground">Open</div>
-          </div>
-          <div>
-            <div className="text-base leading-tight font-bold">
-              {member.dealsWon}
-            </div>
-            <div className="text-[11px] text-muted-foreground">Won</div>
-          </div>
-          <div>
-            <div className="text-base leading-tight font-bold">
-              {formatCompactDZD(member.revenue)}
-            </div>
-            <div className="text-[11px] text-muted-foreground">Revenue</div>
-          </div>
-        </div>
-
-        {/* Quota */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-            <span>Quota attainment</span>
-            <span className={`font-semibold ${style.text}`}>
-              {attainment === null ? "No quota" : `${attainment}%`}
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={`h-full rounded-full transition-all ${style.bar}`}
-              style={{ width: `${Math.min(attainment ?? 0, 100)}%` }}
-            />
-          </div>
-        </div>
       </div>
 
       {/* Footer */}
       <div className="flex items-center justify-between border-t bg-muted/30 px-4 py-2.5 text-[11px] text-muted-foreground">
-        <span>Joined {member.joined}</span>
-        <span>{member.lastActive}</span>
+        <span className="flex items-center gap-1">
+          {member.kind === "invitation" ? (
+            <>
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>
+                {t("team.columns.expires")}{" "}
+                {formatTeamDate(member.expiresAt)}
+              </span>
+            </>
+          ) : (
+            <>
+              <Calendar className="h-3 w-3 shrink-0" />
+              <span>
+                {t("team.columns.joined")}{" "}
+                {formatTeamDate(member.joined)}
+              </span>
+            </>
+          )}
+        </span>
       </div>
     </Card>
   )

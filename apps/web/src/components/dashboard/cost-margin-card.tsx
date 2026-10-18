@@ -130,7 +130,7 @@ export function CostMarginCard({
                       {t("dashboard.kpi.revenue")}: {formatReportCell("money", sp.revenue, locale)}
                     </span>
                     <span className="font-medium text-foreground">
-                      {t("dashboard.kpi.margin")}: {formatReportCell("money", sp.margin, locale)} ({marginPct}\u00A0%)
+                      {t("dashboard.kpi.margin")}: {formatReportCell("money", sp.margin, locale)} ({marginPct}{"\u00A0"}%)
                     </span>
                   </div>
 

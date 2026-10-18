@@ -1,21 +1,24 @@
-import type { TeamMember, TeamRole, TeamStatus } from "./team-data"
+import type { TeamRow } from "./team-types"
 
 export interface TeamFilters {
-  role: "all" | TeamRole
-  status: "all" | TeamStatus
+  role: "all" | string
+  status: "all" | "active" | "pending"
 }
 
 export const DEFAULT_TEAM_FILTERS: TeamFilters = { role: "all", status: "all" }
 
-export function getInitials(name: string) {
-  const initials = name
-    .split(" ")
-    .filter(Boolean)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2)
-  return initials || "U"
+export function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return "U"
+  if (parts.length === 1) {
+    const first = parts[0]
+    return first ? first.slice(0, 2).toUpperCase() : "U"
+  }
+  const first = parts[0]
+  const second = parts[1]
+  const c1 = first ? first[0] : ""
+  const c2 = second ? second[0] : ""
+  return (c1 + c2).toUpperCase() || "U"
 }
 
 const AVATAR_COLORS = [
@@ -28,44 +31,42 @@ const AVATAR_COLORS = [
 ]
 
 /** Same name always gets the same colour. */
-export function getAvatarColor(name: string) {
+export function getAvatarColor(name: string): string {
   let hash = 0
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length]
-}
-
-/** Revenue as a % of quota, or null when the member has no quota. */
-export function getQuotaAttainment(member: TeamMember) {
-  if (member.quota <= 0) return null
-  return Math.round((member.revenue / member.quota) * 100)
-}
-
-export function getAttainmentStyle(percent: number | null) {
-  if (percent === null) return { bar: "bg-muted-foreground/30", text: "text-muted-foreground" }
-  if (percent >= 80) return { bar: "bg-emerald-500", text: "text-emerald-600 dark:text-emerald-400" }
-  if (percent >= 50) return { bar: "bg-amber-500", text: "text-amber-600 dark:text-amber-400" }
-  return { bar: "bg-rose-500", text: "text-rose-600 dark:text-rose-400" }
+  const color = AVATAR_COLORS[hash % AVATAR_COLORS.length]
+  return color || "bg-muted text-muted-foreground"
 }
 
 export function applyTeamFilters(
-  members: TeamMember[],
+  rows: TeamRow[],
   search: string,
-  filters: TeamFilters,
-) {
+  filters: TeamFilters
+): TeamRow[] {
   const query = search.trim().toLowerCase()
 
-  return members.filter((member) => {
+  return rows.filter((row) => {
     const matchesSearch =
       !query ||
-      [member.name, member.email, member.title, member.location ?? ""]
-        .join(" ")
-        .toLowerCase()
-        .includes(query)
+      [row.name, row.email, row.role].join(" ").toLowerCase().includes(query)
 
-    return (
-      matchesSearch &&
-      (filters.role === "all" || member.role === filters.role) &&
-      (filters.status === "all" || member.status === filters.status)
-    )
+    const matchesRole = filters.role === "all" || row.role === filters.role
+    const matchesStatus =
+      filters.status === "all" || row.status === filters.status
+
+    return matchesSearch && matchesRole && matchesStatus
   })
+}
+
+export function formatTeamDate(iso: string): string {
+  if (!iso) return "—"
+  try {
+    const date = new Date(iso)
+    if (isNaN(date.getTime())) return iso
+    return new Intl.DateTimeFormat("fr-FR", {
+      dateStyle: "medium",
+    }).format(date)
+  } catch {
+    return iso
+  }
 }

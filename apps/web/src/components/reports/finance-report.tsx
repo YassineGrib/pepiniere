@@ -511,7 +511,7 @@ export function FinanceReportView({
                   key: "costNum",
                   label: t("reports.columns.perHealthy"),
                   kind: "money",
-                  color: "hsl(var(--chart-1))",
+                  color: "var(--chart-1)",
                 },
               ]}
             />

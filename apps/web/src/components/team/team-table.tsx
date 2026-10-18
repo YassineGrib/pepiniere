@@ -1,5 +1,5 @@
-import { formatCompactDZD } from "@/lib/format"
 import { Badge } from "@workspace/ui/components/badge"
+import { useI18n } from "@workspace/i18n/react"
 import {
   Table,
   TableBody,
@@ -9,125 +9,90 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { RoleBadge, StatusBadge } from "./team-badges"
-import type { TeamMember, TeamRole, TeamStatus } from "./team-data"
 import { TeamMemberActions } from "./team-member-actions"
 import { TeamMemberAvatar } from "./team-member-avatar"
-import { getAttainmentStyle, getQuotaAttainment } from "./team-utils"
+import type { TeamRow } from "./team-types"
+import { formatTeamDate } from "./team-utils"
 
 interface TeamTableProps {
-  members: TeamMember[]
-  onEdit: (member: TeamMember) => void
-  onChangeRole: (id: string, role: TeamRole) => void
-  onSetStatus: (id: string, status: TeamStatus) => void
-  onRemove: (id: string) => void
+  members: TeamRow[]
+  canManage: boolean
+  onChangeRole: (member: TeamRow) => void
+  onRemove: (member: TeamRow) => void
 }
 
 export function TeamTable({
   members,
-  onEdit,
+  canManage,
   onChangeRole,
-  onSetStatus,
   onRemove,
 }: TeamTableProps) {
+  const { t } = useI18n()
+
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
       <Table>
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">
-            <TableHead className="ps-4">Member</TableHead>
-            <TableHead>Role</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-end">Open</TableHead>
-            <TableHead className="text-end">Won</TableHead>
-            <TableHead className="text-end">Revenue</TableHead>
-            <TableHead className="min-w-[150px]">Quota</TableHead>
-            <TableHead>Last active</TableHead>
+            <TableHead className="ps-4">{t("team.columns.member")}</TableHead>
+            <TableHead>{t("team.columns.role")}</TableHead>
+            <TableHead>{t("team.columns.status")}</TableHead>
+            <TableHead>{t("team.columns.joined")}</TableHead>
             <TableHead className="w-12 pe-4" />
           </TableRow>
         </TableHeader>
 
         <TableBody>
-          {members.map((member) => {
-            const attainment = getQuotaAttainment(member)
-            const style = getAttainmentStyle(attainment)
-
-            return (
-              <TableRow
-                key={member.id}
-                className={member.status === "Deactivated" ? "opacity-60" : ""}
-              >
-                <TableCell className="ps-4">
-                  <div className="flex items-center gap-3">
-                    <TeamMemberAvatar member={member} size="sm" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate font-medium">
-                          {member.name}
-                        </span>
-                        {member.isYou && (
-                          <Badge
-                            variant="secondary"
-                            className="h-4 px-1.5 text-[10px]"
-                          >
-                            You
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="truncate text-xs text-muted-foreground">
-                        {member.email}
-                      </div>
+          {members.map((member) => (
+            <TableRow key={member.id}>
+              <TableCell className="ps-4">
+                <div className="flex items-center gap-3">
+                  <TeamMemberAvatar member={member} size="sm" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate font-medium">
+                        {member.name}
+                      </span>
+                      {member.isYou && (
+                        <Badge
+                          variant="secondary"
+                          className="h-4 px-1.5 text-[10px]"
+                        >
+                          {t("team.youBadge")}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {member.email}
                     </div>
                   </div>
-                </TableCell>
+                </div>
+              </TableCell>
 
-                <TableCell>
-                  <RoleBadge role={member.role} />
-                </TableCell>
+              <TableCell>
+                <RoleBadge role={member.role} />
+              </TableCell>
 
-                <TableCell>
-                  <StatusBadge status={member.status} />
-                </TableCell>
+              <TableCell>
+                <StatusBadge status={member.status} />
+              </TableCell>
 
-                <TableCell className="text-end tabular-nums">
-                  {member.openDeals}
-                </TableCell>
-                <TableCell className="text-end tabular-nums">
-                  {member.dealsWon}
-                </TableCell>
-                <TableCell className="text-end font-medium tabular-nums">
-                  {formatCompactDZD(member.revenue)}
-                </TableCell>
+              <TableCell className="text-xs text-muted-foreground">
+                {member.kind === "invitation"
+                  ? `${t("team.columns.expires")} ${formatTeamDate(member.expiresAt)}`
+                  : formatTeamDate(member.joined)}
+              </TableCell>
 
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
-                      <div
-                        className={`h-full rounded-full ${style.bar}`}
-                        style={{ width: `${Math.min(attainment ?? 0, 100)}%` }}
-                      />
-                    </div>
-                    <span className={`text-xs font-semibold ${style.text}`}>
-                      {attainment === null ? "—" : `${attainment}%`}
-                    </span>
-                  </div>
-                </TableCell>
-
-                <TableCell className="text-muted-foreground">
-                  {member.lastActive}
-                </TableCell>
-
-                <TableCell className="pe-4">
+                <TableCell className="pe-4 text-end">
                   <TeamMemberActions
                     member={member}
-                    onEdit={onEdit}
+                    canManage={canManage}
                     onChangeRole={onChangeRole}
-                    onSetStatus={onSetStatus}
                     onRemove={onRemove}
                   />
                 </TableCell>
               </TableRow>
-            )
-          })}
+          ))}
         </TableBody>
       </Table>
     </div>

@@ -25,10 +25,7 @@ import {
 
 import {
   ChevronsUpDownIcon,
-  SparklesIcon,
   BadgeCheckIcon,
-  CreditCardIcon,
-  BellIcon,
   SettingsIcon,
   LogOutIcon,
   ShieldCheckIcon,
@@ -138,14 +135,6 @@ export function NavUser({
               <ThemeToggle />
             </DropdownMenuGroup>
 
-            {/* Upgrade */}
-            <DropdownMenuGroup>
-              <DropdownMenuItem>
-                <SparklesIcon />
-                {t("user.upgrade")}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-
             {isPlatformAdmin && (
               <>
                 <DropdownMenuSeparator />
@@ -160,24 +149,14 @@ export function NavUser({
 
             <DropdownMenuSeparator />
 
-            {/* Account */}
+            {/* Account & Settings */}
             <DropdownMenuGroup>
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate({ to: "/settings/$section", params: { section: "profile" } })}>
                 <BadgeCheckIcon />
                 {t("user.account")}
               </DropdownMenuItem>
 
-              <DropdownMenuItem>
-                <CreditCardIcon />
-                {t("user.billing")}
-              </DropdownMenuItem>
-
-              <DropdownMenuItem>
-                <BellIcon />
-                {t("user.notifications")}
-              </DropdownMenuItem>
-
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate({ to: "/settings" })}>
                 <SettingsIcon />
                 {t("user.settings")}
               </DropdownMenuItem>

@@ -260,13 +260,13 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
             key: "filledGood",
             label: t("reports.columns.filledGood"),
             kind: "int",
-            color: "hsl(var(--chart-1))",
+            color: "var(--chart-1)",
           },
           {
             key: "sown",
             label: t("reports.columns.sown"),
             kind: "int",
-            color: "hsl(var(--chart-2))",
+            color: "var(--chart-2)",
           },
         ]}
         formatX={(val) => formatReportCell("date", val, locale)}

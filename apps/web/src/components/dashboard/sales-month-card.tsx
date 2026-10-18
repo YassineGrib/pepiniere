@@ -56,7 +56,7 @@ export function SalesMonthCard({
     () => ({
       revenue: {
         label: t("dashboard.kpi.revenue"),
-        color: "hsl(var(--chart-1))",
+        color: "var(--chart-1)",
       },
     }),
     [t],
