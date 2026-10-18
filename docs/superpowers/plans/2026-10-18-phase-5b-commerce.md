@@ -134,10 +134,10 @@ export type InvoicePayState = "unpaid" | "partially_paid" | "paid" | "overdue" |
 export function invoicePayState(input: { status: "issued" | "cancelled"; total: bigint; allocated: bigint; dueDate: string; today: string }): InvoicePayState
 
 // payments.ts
-export const PAYMENT_METHODS = ["cash","bank","cheque","other"] as const
-export type NormalizedPayment = { customerId: string; payDate: string; amount: bigint; method: (typeof PAYMENT_METHODS)[number];
+export const CUSTOMER_PAYMENT_METHODS = ["cash","bank","cheque","other"] as const
+export type NormalizedCustomerPayment = { customerId: string; payDate: string; amount: bigint; method: (typeof CUSTOMER_PAYMENT_METHODS)[number];
   reference: string | null; note: string | null; allocations: Array<{ invoiceId: string; amount: bigint }> | null }
-export function normalizePayment(input: unknown, today: string): NormalizedPayment // amount > 0 via parseDZD; allocations null = automatic
+export function normalizeCustomerPayment(input: unknown, today: string): NormalizedCustomerPayment // amount > 0 via parseDZD; allocations null = automatic
 export function allocateOldestFirst(amount: bigint, open: ReadonlyArray<{ invoiceId: string; invoiceDate: string; number: string; open: bigint }>):
   { allocations: Array<{ invoiceId: string; amount: bigint }>; unallocated: bigint }
 export function checkAllocations(amount: bigint, allocations: ReadonlyArray<{ invoiceId: string; amount: bigint }>,
@@ -397,7 +397,7 @@ Commit `feat(db): deliveries with dispatch snapshot and invoices`.
 
 ```ts
 // payments.ts
-export type PaymentRow = { id: string; customerId: string; customerName: string; payDate: string; amount: bigint; method: (typeof PAYMENT_METHODS)[number];
+export type PaymentRow = { id: string; customerId: string; customerName: string; payDate: string; amount: bigint; method: (typeof CUSTOMER_PAYMENT_METHODS)[number];
   reference: string | null; note: string | null; reason: string | null; reversesId: string | null; reversedById: string | null;
   allocations: Array<{ invoiceId: string; invoiceNumber: string; amount: bigint }>; unallocated: bigint; createdAt: Date; createdBy: string | null }
 export async function recordPayment(db: Db, ctx: TenantContext, input: unknown /* + requestId?: string */): Promise<PaymentRow>

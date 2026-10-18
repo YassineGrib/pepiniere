@@ -134,8 +134,87 @@ Les coûts sont structurés en 5 étapes ordonnées avec total cumulé progressi
 - **Coût unitaire par plant sain :** 66 680,00 DA ÷ 5 200 = 1 282,31 centimes → **12,82 DA**.
 - **Effet de perte par plant sain :** 12,82 DA − 11,11 DA = **1,71 DA** par plant.
 
-**Instantané de coût unitaire pour le commerce (Phase 5b) :**
-La fonction `getBatchUnitCost` renvoie la valeur actuelle du coût par plant sain (**12,82 DA**). Lors d'une expédition de vente (`dispatched`), cette valeur est figée dans la ligne de livraison (`delivery_items.unit_cost_snapshot`). Toute dépense ultérieure constatée sur le lot (soin tardif, frais généraux d'un mois suivant) réajuste le coût en direct de la fiche de lot mais n'altère jamais les instantanés figés des livraisons antérieures.
+### 5. Calcul des marges commerciales et exemple chiffré de bout en bout (Phase 5b)
+
+#### Formules des marges commerciales et du solde client
+
+Les marges commerciales sont calculées dynamiquement sur les livraisons expédiées (`dispatched` ou `delivered`) à partir des prix de vente facturés et des coûts unitaires figés dans l'instantané de livraison :
+
+```
+Chiffre d'affaires HT (CA)   = Σ [ delivered_qty × unit_price_ht − discount ]
+Coût des ventes (COGS)       = Σ [ delivered_qty × unit_cost_snapshot ]
+Marge brute commerciale      = Chiffre d'affaires HT − Coût des ventes
+Taux de marge brute          = Marge brute commerciale ÷ Chiffre d'affaires HT     [null si CA = 0]
+Solde client exigible (dû)   = Σ factures_émises_non_annulées − Σ encaissements_actifs − Σ avoirs_retours
+```
+
+- **Instantané immuable (`unit_cost_snapshot`) :** la fonction pure `getBatchUnitCost(batch_id)` capture la valeur en direct du coût unitaire par plant sain au moment précis de l'expédition physique. Cette valeur est consignée dans `delivery_items.unit_cost_snapshot` et verrouillée par déclencheur SQL (`delivery_items_snapshot_frozen()`). Même si des travaux d'entretien ultérieurs ou des frais généraux viennent modifier le coût unitaire du lot parent, les instantanés des expéditions passées restent strictement inaltérables.
+
+#### Exemple chiffré complet de bout en bout (Spécification §5.4)
+
+Soit le lot A (NUR-2026-00012, Pin d'Alep) qualifié et prêt pour la vente, suivi au fil de ses opérations commerciales :
+
+1. **État initial du lot A en pépinière :**
+   - Stock prêt disponible : **5 200 plants** répartis sur deux planches : 3 000 plants sur la Planche A et 2 200 plants sur la Planche B.
+   - Coût unitaire initial calculé : **12,82 DA** par plant sain (issu de la réconciliation ci-dessus : 66 680,00 DA ÷ 5 200 plants).
+2. **Client et tarification :**
+   - Client : *Conservation des forêts de Blida* (type `administration`).
+   - Liste de prix applicable : tarif administration pour Pin d'Alep = **45,00 DA HT** par plant.
+3. **Commande CMD-2026-00001 :**
+   - Commande de 4 000 plants confirmée (`confirmed`).
+   - Réservation de stock : 3 000 plants réservés sur la Planche A (solde disponible Planche A = 0) et 1 000 plants réservés sur la Planche B (solde disponible Planche B = 1 200).
+   - Stock total disponible restant du lot A : 5 200 − 4 000 = **1 200 plants**.
+   - *(Une seconde commande concurrente de 1 500 plants sur ce lot est immédiatement bloquée pour stock insuffisant car disponible = 1 200 < 1 500).*
+4. **Première livraison BL-2026-00001 (partielle) :**
+   - Expédition de 2 500 plants prélevés sur la Planche A le 2026-12-01.
+   - À l'expédition (`dispatched`) :
+     - Stock physique Planche A : 3 000 − 2 500 = **500 plants** en stock (dont 500 réservés, disponible = 0).
+     - Réservation résiduelle de la commande : 500 plants sur Planche A + 1 000 plants sur Planche B = 1 500 plants réservés.
+     - Coût unitaire figé dans le snapshot de la livraison : `unit_cost_snapshot =` **12,82 DA**.
+     - Statut de la commande : passe à `partially_delivered` (2 500 / 4 000 plants).
+     - Facture émise automatiquement : `FAC-2026-00001`.
+5. **Entretien intermédiaire sur le lot A :**
+   - Un registre d'entretien ultérieur apporte des soins au lot A pour un montant de **520,00 DA**.
+   - Le coût total du lot A passe de 66 680,00 DA à 67 200,00 DA.
+   - Le coût unitaire actuel du lot A passe à : 67 200,00 DA ÷ 5 200 = **12,92 DA**.
+   - *Effet de cloisonnement :* le snapshot de la première livraison BL-2026-00001 reste immuable à **12,82 DA**.
+6. **Deuxième livraison BL-2026-00002 (solde) :**
+   - Expédition du solde de 1 500 plants : 500 plants de la Planche A + 1 000 plants de la Planche B.
+   - À l'expédition (`dispatched`) :
+     - Stock physique Planche A : 500 − 500 = **0 plant**.
+     - Stock physique Planche B : 2 200 − 1 000 = **1 200 plants** (entièrement disponibles, réservations = 0).
+     - Coût unitaire figé dans le snapshot de cette seconde livraison : `unit_cost_snapshot =` **12,92 DA**.
+     - Statut de la commande : passe à `delivered` (4 000 / 4 000 plants honorés).
+     - Facture émise automatiquement : `FAC-2026-00002`.
+7. **Bilan de rentabilité et marges sur la commande :**
+   - Chiffre d'affaires HT total : 4 000 plants × 45,00 DA = **180 000,00 DA**.
+   - Coût des ventes (COGS) :
+     - BL 1 : 2 500 plants × 12,82 DA = 32 050,00 DA.
+     - BL 2 : 1 500 plants × 12,92 DA = 19 380,00 DA.
+     - Total Coût des ventes = 32 050,00 + 19 380,00 = **51 430,00 DA**.
+   - **Marge brute commerciale :** 180 000,00 DA − 51 430,00 DA = **128 570,00 DA** (taux de marge = 71,43 %).
+8. **Facturation fiscale et encaissement :**
+   - Facture `FAC-2026-00001` (sur BL 1, 2 500 plants × 45,00 DA = 112 500,00 DA HT) :
+     - Mode de paiement convenu : espèces (`cash`).
+     - Taux de TVA : 0 % (exonération marchés publics d'administration forestière).
+     - Droit de timbre fiscal (1 % en espèces) : 112 500,00 DA × 1 % = **1 125,00 DA**.
+     - Total TTC exigible : 112 500,00 + 1 125,00 = **113 625,00 DA**.
+     - *(Si la TVA normale de 9 % avait été appliquée : TVA = 10 125,00 DA, base TTC = 122 625,00 DA, timbre fiscal 1 % = 1 226,25 DA, total TTC = 123 851,25 DA).*
+   - Encaissement partiel : le client règle un acompte de **60 000,00 DA** par virement bancaire :
+     - Imputation FIFO automatique : 60 000,00 DA affectés à `FAC-2026-00001`.
+     - Statut de la facture : `partially_paid`.
+     - Solde exigible du compte client : 113 625,00 DA − 60 000,00 DA = **53 625,00 DA**.
+9. **Retour client et réconciliation :**
+   - Le client émet une réclamation et retourne **100 plants** sains excédentaires de la première livraison.
+   - Routage choisi : `stock` (réintégration directe en pépinière sur la Planche A).
+   - Validation du retour (`sales_returns`) :
+     - Stock Planche A réintégré : `on_hand = 0 + 100 =` **100 plants** (mouvement `return`).
+     - Avoir commercial émis : 100 plants × 45,00 DA = **4 500,00 DA**.
+     - **Nouveau solde client débiteur :** 53 625,00 DA − 4 500,00 DA = **49 125,00 DA**.
+     - **Mise à jour des marges nettes réelles :**
+       - CA net révisé : 180 000,00 − 4 500,00 = **175 500,00 DA** (3 900 plants conservés).
+       - Coût des ventes ajusté : 51 430,00 − (100 × 12,82 DA) = 51 430,00 − 1 282,00 = **50 148,00 DA**.
+       - **Marge brute finale réconciliée :** 175 500,00 DA − 50 148,00 DA = **125 352,00 DA** (taux de marge = 71,43 %).
 
 ## Calcul des salaires
 
@@ -301,10 +380,12 @@ Les taux de perte historiques sont calculés comme la moyenne des lots clôturé
 
 | Notion | Définition |
 |---|---|
-| Coût de production | Coûts directs et indirects imputés au lot |
-| Montants payés | Sommes réellement versées aux fournisseurs et aux ouvriers |
-| Montants dus | Engagements non encore payés |
-| Marge | Différence entre le chiffre d’affaires et le coût des plants vendus |
+| Coût de production | Coûts directs (matières, semences, main-d'œuvre) et quote-part de frais généraux imputés au lot de plants |
+| Coût des ventes (COGS) | Somme des quantités livrées valorisées à leur coût unitaire figé au moment de l'expédition (`delivery_items.unit_cost_snapshot`) |
+| Chiffre d'affaires HT | Montant total facturé des ventes de plants hors taxes après déduction des remises commerciales accordées |
+| Marge brute commerciale | Différence entre le chiffre d’affaires HT et le coût des ventes des plants expédiés (`CA − COGS`) |
+| Montants encaissés | Sommes financières réellement perçues auprès des clients (espèces, chèques ou virements bancaires actifs) |
+| Solde client exigible | Créance nette restant due par le client (`Factures émises − Encaissements actifs − Avoirs retours`) |
 
 ## Politiques qui influencent le calcul
 
@@ -317,3 +398,8 @@ Les taux de perte historiques sont calculés comme la moyenne des lots clôturé
 | `wages.pay_period` | Périodicité du paiement des salaires |
 | `wages.require_supervisor_approval` | Validation du superviseur avant calcul du salaire |
 | `wages.daily_rate_divisor` | Diviseur de calcul du taux journalier pour les salaires mensuels (`fixed_30` ou `calendar_days`) |
+| `sales.tva_rate_bp` | Taux de TVA appliqué par défaut sur les factures de vente (en points de base, ex. 0, 900 pour 9 %, 1900 pour 19 %) |
+| `sales.stamp_duty` | Application du droit de timbre fiscal de 1 % sur les règlements en espèces (plafonné à 10 000,00 DA) |
+| `sales.reserve_on` | Déclencheur de réservation du stock disponible (`confirmed` à la confirmation ou `delivery_draft` au bon de livraison) |
+| `sales.returns_go_to` | Destination par défaut des retours clients (`stock`, `quality_review` ou `discard`) |
+

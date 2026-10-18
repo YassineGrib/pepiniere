@@ -239,37 +239,98 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> draft
-  draft --> confirmed
-  draft --> cancelled
-  confirmed --> partially_delivered
-  confirmed --> delivered
-  confirmed --> cancelled
-  partially_delivered --> delivered
+  [*] --> draft : Création devis / commande (sales.create)
+  draft --> confirmed : Confirmation avec réservation stock (sales.create)
+  draft --> cancelled : Annulation devis (sales.create)
+  confirmed --> partially_delivered : Première expédition partielle (delivery.approve)
+  confirmed --> delivered : Expédition intégrale (delivery.approve)
+  confirmed --> cancelled : Annulation commande (sales.cancel)
+  partially_delivered --> delivered : Reliquat expédié ou clôture au réel (delivery.approve / sales.cancel)
   delivered --> [*]
   cancelled --> [*]
 ```
 
-- À la confirmation, les quantités sont réservées selon la politique `sales.reserve_on`.
-- Il faut distinguer : quantité commandée, réservée, réellement livrée et restante.
-- Une commande ne devient pas « livrée » si seule une partie a été livrée.
+- **Devis initial (`draft as quote`)** : à l'état `draft`, la commande fait office de devis chiffré, imprimable avec mentions légales et date de validité (`valid_until`). Les lignes d'articles et les remises sont librement modifiables. Aucun stock n'est réservé.
+- **Confirmation et réservations** : le passage à `confirmed` valide la commande et applique les réservations de plants selon la politique `sales.reserve_on` (`confirmed` ou `delivery_draft`). La confirmation contrôle la disponibilité stricte : `disponible = stock physique - réservations existantes >= quantité commandée`.
+- **Distinction des quantités** : le système gère pour chaque ligne quatre grandeurs distinctes : quantité commandée (`ordered_qty`), réservée (`reserved_qty`), livrée (`delivered_qty`) et restante (`remaining_qty = ordered_qty - delivered_qty`).
+- **Livraisons partielles et clôture au réel (`close short`)** : la commande passe à `partially_delivered` dès l'expédition d'un premier bon de livraison partiel. Si le client renonce au solde ou en cas d'accord mutuel, un utilisateur habilité (`sales.cancel`) peut clôturer la commande au réel (« solde court ») : la commande passe à `delivered`, et les réservations associées au reliquat non livré sont immédiatement libérées.
+- **Annulation** : autorisée depuis `draft` ou `confirmed` (`sales.cancel`) avec motif obligatoire, libérant intégralement les réservations de plants.
 
 ## Livraison
 
 ```mermaid
 stateDiagram-v2
-  [*] --> draft
-  draft --> prepared
-  draft --> cancelled
-  prepared --> dispatched
-  prepared --> cancelled
-  dispatched --> delivered
+  [*] --> draft : Création du bon de livraison (sales.create)
+  draft --> prepared : Préparation des plants en pépinière (sales.create)
+  draft --> cancelled : Annulation avant expédition (sales.create)
+  prepared --> dispatched : Sortie pépinière & gel du coût unitaire (delivery.approve)
+  prepared --> cancelled : Annulation avant expédition (sales.create)
+  dispatched --> delivered : Confirmation de réception client (sales.create)
   delivered --> [*]
   cancelled --> [*]
 ```
 
-- L’annulation n’est possible qu’avant l’expédition (`dispatched`).
-- À `dispatched`, la quantité est déduite de `nursery_stock` et la réservation correspondante est libérée.
+- **Préparation en pépinière** : à l'état `draft` et `prepared`, les lots, emplacements et contenants sont sélectionnés et vérifiés. Les quantités restent modifiables dans la limite du reste à livrer de la commande liée.
+- **Expédition (`dispatched`)** : étape charnière irréversible. L'expédition requiert `delivery.approve` et exécute atomiquement :
+  1. La déduction physique du stock de plants prêts (`nursery_stock`) par un mouvement `sale` (`quantity < 0`, `ref_type = 'delivery'`).
+  2. La libération de la réservation correspondante dans `sales_reservations`.
+  3. Le gel définitif du coût de revient unitaire dans `delivery_items.unit_cost_snapshot` via `getBatchUnitCost(batch_id)`. Un trigger de base de données `delivery_items_snapshot_frozen()` interdit toute modification ultérieure.
+  4. La génération automatique de la facture correspondante (`FAC-YYYY-NNNNN`) à l'état `issued`.
+  5. La mise à jour de l'état de la commande parente (`partially_delivered` ou `delivered`).
+- **Réception client (`delivered`)** : atteste de la remise effective des plants au destinataire avec signature du bon de livraison ou émargement du transporteur.
+- **Règle stricte d'annulation** : l'annulation d'un bon de livraison est strictement refusée dès que le statut `dispatched` est atteint. Les écarts constatés après expédition doivent obligatoirement être traités par un bon de retour client.
+
+## Factures et encaissements
+
+### 1. Cycle de vie des factures (`invoices`)
+
+Chaque livraison expédiée donne lieu à l'émission d'une facture client unitaire. La facture est strictement append-only et son intégrité est garantie par le déclencheur `invoices_frozen()` :
+
+```mermaid
+stateDiagram-v2
+  [*] --> issued : Génération automatique à l'expédition (delivery.approve)
+  issued --> cancelled : Annulation avec motif obligatoire (reports.view.finance)
+  cancelled --> [*]
+```
+
+- **Statuts financiers dérivés de paiement** : le cycle opérationnel de la facture (`issued` → `cancelled`) est complété par un statut de règlement calculé dynamiquement :
+  - `unpaid` (impayée) : aucun encaissement imputé (`paid_cents = 0`).
+  - `partially_paid` (partiellement payée) : `0 < paid_cents < total_cents`.
+  - `paid` (soldée) : `paid_cents >= total_cents`.
+  - `overdue` (en retard) : `paid_cents < total_cents` et `due_date < aujourd'hui`.
+  - `cancelled` (annulée) : facture annulée, exclue du solde et des relances.
+- **Annulation de facture** : réservée au rôle financier (`reports.view.finance`). Exige un motif obligatoire (1 à 200 caractères) consigné en audit, annule les imputations de paiement associées et réajuste le solde du compte client.
+
+### 2. Cycle de vie des encaissements (`customer_payments`)
+
+Les paiements clients sont strictement append-only. Aucune écriture financière ne peut être supprimée :
+
+```mermaid
+stateDiagram-v2
+  [*] --> active : Enregistrement de l'encaissement (reports.view.finance)
+  active --> reversed : Contre-passation avec motif obligatoire (reports.view.finance)
+  reversed --> [*]
+```
+
+- **Imputation des paiements (`payment_allocations`)** : lors de l'enregistrement d'un encaissement, les montants sont affectés aux factures ouvertes du client (par défaut selon la méthode FIFO, de la facture la plus ancienne à la plus récente, ou par ventilation manuelle).
+- **Contre-passation (`reversePayment`)** : en cas d'erreur de saisie ou d'impayé bancaire, l'écriture d'origine est contre-passée par la création d'une ligne symétrique référençant `reverses_id` avec motif explicite. Les imputations sur les factures sont atomiquement restituées.
+
+## Retours clients
+
+Les retours de plants livrés (`sales_returns`) permettent de tracer les réclamations et non-conformités constatées après expédition :
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : Saisie du bon de retour (sales.create)
+  draft --> received : Réception physique et routage des plants (sales.create / quality.approve)
+  received --> [*]
+```
+
+- **Routage des plants retournés (`return_routing`)** :
+  - `stock` (réintégration directe) : les plants sains et conformes sont réintégrés immédiatement dans le stock disponible de pépinière (`nursery_stock`, mouvement `return`, `quantity > 0`, `ref_type = 'sales_return'`). Strictement refusé si le lot de production d'origine est clôturé (`closed`).
+  - `quality_review` (quarantaine agronomique) : les plants présentant un doute phytosanitaire sont placés en lot de quarantaine. Un agronome habilité (`quality.approve`) examine les plants et procède à la libération de quarantaine via un arbitrage : réintégration en plants sains (`transfer_out` / `transfer_in`) ou déclassement en perte (`loss` avec le motif préfixé `return:<cause>`).
+  - `discard` (rebut immédiat) : plants détruits, desséchés ou invendables. Aucun mouvement de stock prêt n'est généré (les plants sont comptabilisés en perte de rebut). Le choix `discard` est obligatoire si le lot parent est clôturé.
+- **Conséquence financière** : la validation du retour génère un avoir ou crédite le solde du compte client à hauteur de la valeur convenue.
 
 ## Coûts et frais généraux (Phase 5a)
 
@@ -320,8 +381,8 @@ stateDiagram-v2
 | Lot | growing → quality_review | Lancement d'un contrôle qualité sur un lot en croissance | `care.record` ou `quality.approve` |
 | Lot | quality_review → ready | Approbation d'un contrôle qualité avec plants sains estimés > 0 et répartition valide | `quality.approve` |
 | Lot | quality_review → growing | Approbation d'un contrôle qualité avec 0 plant sain, uniquement si aucun autre contrôle brouillon n'existe sur le lot | `quality.approve` |
-| Lot | ready → ready | Lancement ou approbation d'un contrôle qualité complémentaire sur un lot déjà prêt (le lot reste prêt) | care.record ou quality.approve |
-| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0` et réservations = 0) ou clôture forcée avec note apurant le reliquat en perte ; annule automatiquement les tâches d'entretien ouvertes ainsi que les contrôles et comptages brouillons ; état terminal | batch.approve |
+| Lot | ready → ready | Lancement ou approbation d'un contrôle qualité complémentaire sur un lot déjà prêt (le lot reste prêt) | `care.record` ou `quality.approve` |
+| Lot | ready → closed | Stock physique épuisé (`Σ on_hand = 0` et réservations = 0) ou clôture forcée avec note apurant le reliquat en perte ; annule automatiquement les tâches d'entretien ouvertes ainsi que les contrôles et comptages brouillons ; état terminal | `batch.approve` |
 | Lot | draft/planned → cancelled | Annulation d'un lot avant démarrage | `batch.create` |
 | Lot | in_production/growing → cancelled | Motif obligatoire ; refusé s'il subsiste du stock prêt (`Σ on_hand > 0`) ; contre-passe atomiquement toutes les opérations de remplissage et de semis ; annule automatiquement les contrôles et comptages brouillons | `batch.approve` |
 | Opération | création → posted | Remplissage et semis initial autorisés sur draft/planned/in_production (bons/abîmés > 0, stock disponible). Ressemis autorisé sur in_production/growing | `batch.create` |
@@ -356,5 +417,22 @@ stateDiagram-v2
 | Mois de frais généraux | allocated → open | Motif textuel obligatoire (1..200 car.) consigné en audit ; supprime les lignes d'allocation et déverrouille le mois | `pricing.manage` et `canViewCosts` |
 | Charge d'exploitation | création → active | Mois YYYY-MM ≤ mois civil courant en Algérie, mois non alloué, catégorie valide, montant centimes > 0, libellé 1..120 car. | `pricing.manage` et `canViewCosts` |
 | Charge d'exploitation | active → reversed | Mois non alloué, charge non encore contre-passée, charge non issue d'une contre-passation, motif obligatoire (1..200 car.) | `pricing.manage` et `canViewCosts` |
-| Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
-| Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |
+| Commande | création → draft | Client actif, date de commande valide, au moins une ligne d'article | `sales.create` |
+| Commande | draft → confirmed | Quantité commandée ≤ stock disponible après réservations (`on_hand - reserved`) ; réserve le stock | `sales.create` |
+| Commande | draft → cancelled | Annulation du devis avant confirmation | `sales.create` |
+| Commande | confirmed → cancelled | Motif obligatoire ; libère l'intégralité des réservations de plants | `sales.cancel` |
+| Commande | confirmed → partially_delivered | Premier bon de livraison expédié (`dispatched`) avec quantité livrée partielle | `delivery.approve` |
+| Commande | confirmed / partially_delivered → delivered | Solde intégral expédié ou clôture au réel (`close short`) avec libération du reliquat réservé | `delivery.approve` ou `sales.cancel` |
+| Livraison | création → draft | Commande confirmée, articles valides, quantité ≤ restant à livrer | `sales.create` |
+| Livraison | draft → prepared | Sélection des emplacements et lots sources de pépinière | `sales.create` |
+| Livraison | draft / prepared → cancelled | Annulation avant expédition ; déverrouille la préparation | `sales.create` |
+| Livraison | prepared → dispatched | Sortie pépinière, déduction physique `nursery_stock` (`sale`), gel du coût unitaire snapshot, émission facture automatique | `delivery.approve` |
+| Livraison | dispatched → delivered | Confirmation de réception par le client | `sales.create` |
+| Facture | génération → issued | Émission automatique lors de l'expédition d'un bon de livraison (`dispatched`) ; ligne figée par trigger | `delivery.approve` |
+| Facture | issued → cancelled | Motif textuel obligatoire (1..200 car.) consigné en audit ; réajuste le solde client et libère les imputations | `reports.view.finance` |
+| Encaissement client | création → active | Client actif, montant centimes > 0, mode de règlement valide ; imputation FIFO ou manuelle sur factures ouvertes | `reports.view.finance` |
+| Encaissement client | active → reversed | Encaissement non encore inversé, motif obligatoire (1..200 car.) ; contre-passe et restitue les imputations | `reports.view.finance` |
+| Retour client | création → draft | Commande et livraison expédiée référencées, quantité retournée ≤ quantité livrée | `sales.create` |
+| Retour client | draft → received | Définition du routage (`stock`, `quality_review`, `discard`) ; réintégration stock ou quarantaine | `sales.create` ou `quality.approve` |
+| Retour quarantaine | quality_review → release | Examen agronomique ; arbitrage entre réintégration en stock sain et perte pour avarie | `quality.approve` |
+

@@ -20,8 +20,8 @@ La première version est prête à être validée lorsque les tests suivants ré
 | AC-07 | Arrosage et entretien | On peut créer un planning d’arrosage, afficher les tâches dues et saisir l’exécution réelle, le responsable et la date. |
 | AC-08 | Germination et qualité | On peut saisir la germination et les pertes, valider le nombre de plants sains et empêcher les comptages de dépasser leurs limites logiques. |
 | AC-09 | Coûts | Le lot affiche le coût des matières, de la main-d’œuvre et des frais, et calcule le coût du plant selon la quantité validée. |
-| AC-10 | Ventes | On peut créer une commande liée aux lots, réserver les quantités disponibles et empêcher de dépasser le stock. |
-| AC-11 | Livraisons | On peut livrer une commande en plusieurs fois et suivre précisément les quantités livrées et restantes. |
+| AC-10 | Ventes et réservations | On peut créer un devis/commande lié aux lots prêts (ex. 4 000 plants @ 45,00 DA = 180 000,00 DA), réserver atomiquement le stock disponible par ordre décroissant des planches (3 000 Planche A, 1 000 Planche B), refuser tout dépassement du disponible (disponible restant 1 200 plants), émettre un avertissement avec confirmation sur plafond de crédit, et libérer les réservations en cas d'annulation ou de clôture anticipée (close short). |
+| AC-11 | Livraisons, facturation et marges | On peut livrer une commande en plusieurs fois (BL-1 2 500 plants figeant le coût instantané à 12,82 DA, puis BL-2 1 500 plants à 12,92 DA après soins), facturer au comptant avec droit de timbre fiscal de 1 % (113 625,00 DA), lettrer un encaissement bancaire (60 000,00 DA donnant un solde client de 53 625,00 DA), traiter un retour client avec crédit et routage (100 plants ajustant le solde à 49 125,00 DA) et réconcilier exactement la marge brute commerciale (128 570,00 DA puis 125 352,00 DA après retour). |
 | AC-12 | Permissions | Toute action non autorisée est rejetée, même en appelant directement la fonction serveur. |
 | AC-13 | Intégrité du stock | Des transactions simultanées ou une requête renvoyée ne déduisent jamais deux fois la même quantité. |
 | AC-14 | Journal d’audit | Les validations, modifications, annulations et corrections sont enregistrées avec l’utilisateur, la date et la référence. |
@@ -42,9 +42,9 @@ Pour vérifier que les modules fonctionnent ensemble, un test réaliste est exé
 6. Remplir un nombre défini de sachets, puis enregistrer le semis.
 7. Effectuer l’arrosage et enregistrer les opérations d’entretien.
 8. Saisir la germination et le contrôle, et valider les plants sains.
-9. Créer une commande et réserver une quantité du lot.
-10. Livrer une partie de la quantité puis compléter le reste.
-11. Vérifier le stock restant, le coût final, la marge et le journal d’audit.
+9. Créer la commande CMD-2026-00001 (4 000 plants @ 45,00 DA = 180 000,00 DA) et réserver les quantités sur les planches prêtes (3 000 sur Planche A, 1 000 sur Planche B ; disponible restant 1 200).
+10. Émettre le premier bon de livraison BL-2026-00001 (2 500 plants sur Planche A) figeant le coût unitaire instantané à 12,82 DA, enregistrer un soin agronomique augmentant le coût à 12,92 DA, puis solder le reste par le bon BL-2026-00002 (500 sur Planche A, 1 000 sur Planche B) à 12,92 DA.
+11. Émettre la facture FAC-2026-00001 au comptant (112 500,00 DA HT + 1 125,00 DA de timbre = 113 625,00 DA), enregistrer un virement bancaire de 60 000,00 DA (solde dû 53 625,00 DA), traiter un retour de 100 plants avec avoir de 4 500,00 DA (solde final 49 125,00 DA) et réconcilier la marge brute finale à 125 352,00 DA dans le journal d’audit.
 
 **Condition :** les soldes des matières et des plants, les salaires et les coûts, ainsi que les quantités vendues et livrées doivent concorder, sans écart inexpliqué.
 

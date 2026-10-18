@@ -16,8 +16,8 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Responsable stock (`stock_manager`) | Réceptions, sorties, inventaires, achats et fournisseurs |
 | Superviseur des ouvriers (`labor_supervisor`) | Saisie des tâches, quantités et salaires (Phase 3b) |
 | Agronome (`agronomist`) | Planification de l’entretien, saisie de la germination et de la qualité (Phase 4) |
-| Comptable (`accountant`) | Revue des coûts, paiements et rapports financiers |
-| Ventes (`sales`) | Clients, commandes et livraisons (Phase 5) |
+| Comptable (`accountant`) | Revue des coûts, annulation de factures, encaissements et réversals, et rapports financiers |
+| Ventes (`sales`) | Gestion des clients, commandes, livraisons, retours et facturation |
 | Lecteur (`viewer`) | Consultation des indicateurs et rapports uniquement |
 
 **Le propriétaire de la plateforme (super-admin)** n’est pas un rôle dans la pépinière ; c’est un indicateur sur l’utilisateur qui donne accès uniquement à la console de la plateforme.
@@ -38,10 +38,10 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | `wages.record` | Gérer les ouvriers et conditions de paie, saisir la présence quotidienne, clôturer/rouvrir les mois, gérer les contrats à la tâche (création, achèvement, paiement), enregistrer et approuver les saisies de travail au rendement, et consigner avances, paiements et contre-passations |
 | `care.schedule` | Consulter les plannings d'entretien, reporter ou ignorer une tâche, et gérer les programmes d'entretien |
 | `care.record` | Enregistrer une intervention d'entretien agronomique (avec matières et main-d'œuvre), annuler un registre d'entretien, et saisir un comptage de germination ou un contrôle qualité en brouillon (`draft`) |
-| `quality.approve` | Saisir (`draft`), approuver et annuler les contrôles qualité, approuver et annuler les comptages de germination, et ventiler les plants sains en stock prêt de pépinière |
-| `pricing.manage` | Gérer prix et coûts |
-| `sales.create` | Créer et confirmer les commandes (Phase 5) |
-| `delivery.approve` | Valider les livraisons (Phase 5) |
+| `quality.approve` | Saisir (`draft`), approuver et annuler les contrôles qualité, approuver et annuler les comptages de germination, ventiler les plants sains en stock prêt de pépinière, et débloquer les retours clients en quarantaine |
+| `pricing.manage` | Gérer les prix catalogues, barèmes et coûts, et déroger au tarif sur les lignes de commande |
+| `sales.create` | Créer et modifier des clients, saisir des devis/commandes, confirmer, annuler ou clôturer par anticipation (`closeShort`) des commandes, et émettre des factures |
+| `delivery.approve` | Créer, préparer, expédier (`dispatchDelivery`), marquer livrée ou annuler une livraison (BL), et réceptionner un retour client |
 | `reports.view.production` / `.stock` / `.agronomy` / `.finance` / `.sales` | Consulter le groupe de rapports concerné |
 
 ## Matrice des permissions par défaut
@@ -64,8 +64,12 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Contrôles qualité et germination (quality.approve) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
 | Mouvements de stock prêt et clôture de lot (batch.approve) | Oui | Oui | Non | Non | Non | Lecture | Non | Lecture |
 | Gestion des prix et coûts | Oui | Non | Lecture | Non | Non | Oui | Sur délégation | Non |
-| Création des commandes (Phase 5) | Oui | Lecture | Non | Non | Non | Lecture | Oui | Lecture |
-| Validation des livraisons (Phase 5) | Oui | Non | Sur délégation | Non | Non | Lecture | Oui | Non |
+| Gestion des clients et commandes (sales.create) | Oui | Lecture | Non | Non | Non | Lecture | Oui | Lecture |
+| Expédition et gestion des livraisons (delivery.approve) | Oui | Non | Sur délégation | Non | Non | Lecture | Oui | Non |
+| Émission de factures (sales.create / finance) | Oui | Non | Non | Non | Non | Oui | Oui | Non |
+| Annulation de factures et encaissements (reports.view.finance) | Oui | Non | Non | Non | Non | Oui | Non | Non |
+| Retours clients (delivery.approve) | Oui | Non | Sur délégation | Non | Non | Lecture | Oui | Non |
+| Libération de quarantaine des retours (quality.approve) | Oui | Oui | Non | Non | Non | Non | Non | Non |
 | Rapports | Tous | Production | Stock | Production | Agronomiques | Financiers | Ventes | Tous (lecture) |
 | Paramètres | Oui | Production uniquement | Matières et emplacements | Non | Entretien et qualité | Politiques financières | Listes de prix | Non |
 
@@ -176,6 +180,32 @@ Toutes les opérations d'analyse financière des lots, de saisie des charges d'e
 | Réouverture d'un mois alloué (`reopenOverheadMonth`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Déverrouillage d'un mois de frais généraux avec motif obligatoire, suppression sous verrou atomique des lignes de répartition et retour à l'état `open`. |
 | Calcul interne du coût de revient unitaire (`getBatchUnitCost`) | Aucun contrôle (interne) | Fonction interne de calcul analytique du coût unitaire par plant sain disponible, appelée automatiquement par le module d'expédition commerciale lors du dispatch d'une livraison pour figer `unit_cost_snapshot`. |
 
+## Permissions des actions de commerce
+
+Toutes les opérations commerciales, de la relation client à l'encaissement et aux retours, sont protégées par les clés suivantes, contrôlées rigoureusement côté serveur :
+
+| Action commerciale | Permission requise | Description |
+|---|---|---|
+| Consultation (Clients, Devis, Commandes, Livraisons, Factures, Encaissements, Retours) | `sales.create`, `delivery.approve` ou `reports.view.sales` | Accès au menu Commerce (`/sales`), consultation des listes de clients, commandes, livraisons, factures et retours. |
+| Visibilité financière des marges et coûts de vente (`getOrderMargin`) | `reports.view.finance` | Affichage du chiffre d'affaires, du coût de revient des ventes, de la marge brute et du taux de marge sur les commandes et livraisons. Sans cette clé, les données de marge sont masquées et le coût unitaire instantané (`unit_cost_snapshot`) est expurgé des réponses API. |
+| Gestion des clients (`customers`) | `sales.create` | Création, modification et activation/désactivation des fiches clients et de leurs plafonds de crédit. |
+| Saisie et modification des devis / commandes (`orders`) | `sales.create` | Création de devis (`draft`), modification des lignes de commande, sélection des lots prêts et indication des prix unitaires. |
+| Dérogation tarifaire sur ligne de commande | `pricing.manage` | Modification du prix unitaire par rapport au barème catalogue de l'espèce et du segment client. |
+| Confirmation d'une commande (`confirmOrder`) | `sales.create` | Réservation atomique des plants sains prêts et passage de la commande à l'état `confirmed`. Avertit en cas de dépassement de limite de crédit sans bloquer la validation après confirmation explicite (`acknowledgeCreditLimit`). |
+| Réservation manuelle (`reserveOrder`) | `sales.create` | Affectation des réservations sous politique `sales.reserve_on = manual` ou après un réassort de stock prêt consécutif à un déficit initial (`shortfall`). |
+| Annulation de commande (`cancelOrder`) | `sales.create` | Annulation d'une commande à l'état `confirmed` ne comportant aucune livraison créée, avec libération atomique intégrale des réservations de plants. |
+| Clôture anticipée de commande (`closeOrderShort`) | `sales.create` | Clôture d'une commande `partially_delivered` avec motif obligatoire, libérant sans pénalité le solde réservé restant et basculant la commande à `delivered` (`closed_short = true`). |
+| Création et modification de livraison (`deliveries`) | `delivery.approve` | Création d'un bon de livraison adossé à une commande confirmée, choix des emplacements de prélèvement parmi les planches réservées et passage à `prepared`. |
+| Expédition d'une livraison (`dispatchDelivery`) | `delivery.approve` | Sortie définitive et irréversible des plants du stock de pépinière (`sale`), figeage automatique de l'instantané du coût unitaire (`unit_cost_snapshot`) et passage à l'état `dispatched`. |
+| Attestation de livraison (`markDelivered`) | `delivery.approve` | Enregistrement de la réception physique effective par le destinataire et passage du BL à l'état `delivered`. |
+| Annulation d'une livraison (`cancelDelivery`) | `delivery.approve` | Annulation d'un bon de livraison non expédié (`draft` ou `prepared`), restaurant les quantités disponibles au prélèvement sur la commande. |
+| Émission d'une facture (`issueInvoice`) | `sales.create` ou `reports.view.finance` | Émission de la facture légale adossée à une livraison expédiée, calcul de la TVA et du droit de timbre fiscal algérien (1 % en espèces). |
+| Annulation d'une facture (`cancelInvoice`) | `reports.view.finance` | Annulation motivée d'une facture émise sans encaissement actif, réservée au profil comptable. |
+| Enregistrement des encaissements (`recordPayment`) | `reports.view.finance` | Saisie d'un règlement client avec lettrage automatique selon l'antériorité (FIFO) ou ciblé par facture, et imputation de l'excédent en avoir client. |
+| Contre-passation d'un encaissement (`reversePayment`) | `reports.view.finance` | Annulation d'un règlement erroné ou d'un chèque rejeté par émission d'une ligne d'inversion immuable avec motif obligatoire, rouvrant les factures lettrées. |
+| Enregistrement d'un retour client (`createReturn`) | `delivery.approve` | Réception de plants retournés adossée à un BL expédié, avec routage immédiat (`stock`, `quality_review` ou `discard`) et génération de l'avoir financier. |
+| Déblocage de quarantaine d'un retour (`releaseReturnItem`) | `quality.approve` | Examen agronomique d'une ligne en revue qualité : transfert des plants sains vers les planches prêtes et mise au rebut (`loss`) des plants avariés. |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
@@ -198,6 +228,11 @@ Toutes les opérations d'analyse financière des lots, de saisie des charges d'e
 - Les montants financiers liés aux ouvriers (salaires contractuels, montants convenus de contrats, tarifs unitaires de rendement, gains calculés, compléments journaliers garantis, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences, gérer les contrats et enregistrer les prestations sans pouvoir consulter les montants financiers.
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
 - Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.
+- Le rôle commercial Ventes (`sales`) dispose des clés `sales.create` et `delivery.approve`, lui permettant de piloter l'intégralité du cycle de devis, commandes, réservations, livraisons, retours et émission de factures. En revanche, il ne peut ni annuler de factures, ni enregistrer ou contre-passer des règlements clients, ni consulter la marge commerciale sans la permission financière `reports.view.finance`.
+- L'enregistrement et la contre-passation des encaissements clients (`recordPayment`, `reversePayment`) ainsi que l'annulation d'une facture émise (`cancelInvoice`) exigent impérativement la permission `reports.view.finance`, afin d'assurer une stricte séparation des tâches entre la force de vente et la comptabilité financière.
+- L'expédition d'un bon de livraison (`dispatchDelivery`) est strictement irréversible ; la capture du coût unitaire instantané (`unit_cost_snapshot`) est exécutée de façon transparente sous privilèges système et demeure masquée aux utilisateurs sans habilitation financière.
+- Toute écriture commerciale modifiant le stock ou les créances respecte un ordre d'acquisition des verrous immuable (Client -> Commande -> BL -> Lignes BL -> Factures -> Lignes retour -> Emplacements de stock pépinière) sous clause `FOR UPDATE` pour immuniser la base contre les interblocages (deadlocks).
+- Le déblocage des retours de plants consignés en quarantaine exige rigoureusement la compétence agronomique `quality.approve` ; un agent commercial ne peut pas réintégrer arbitrairement des végétaux suspects dans le stock commercialisable.
 - Le passage en stock négatif exige `stock.negative` lorsque la politique `stock.allow_negative = with_permission` est activée ; chaque mouvement sous zéro est tracé dans le journal d'audit.
 - Chaque validation, modification, annulation et correction est enregistrée dans le journal d’audit avec l’utilisateur, la date et la référence (AC-14).
 - L’isolement des pépinières est garanti par RLS dans la base de données, pas uniquement par le code.

@@ -23,7 +23,7 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Stock et Plants prêts | Soldes matières (`/stock`), lots, mouvements, inventaires, achats, fournisseurs, stock de plants prêts (`/nursery-stock` avec transferts, pertes, ajustements et journal) | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*`, `components/purchasing/*`, `components/nursery-stock/*` |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Coûts (Phase 5a) | Charges et frais (`/costs/expenses`), onglet Coûts de la fiche de lot | Journal des charges d'exploitation, clôture et répartition mensuelle des frais généraux, vue financière détaillée des lots | `leads/leads-table.tsx` + dialogues de répartition |
-| Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
+| Commerce (Phase 5b) | Clients (`/sales/customers`), devis et commandes (`/sales/orders`), livraisons (`/sales/deliveries`), factures (`/sales/invoices`), encaissements (`/sales/payments`), retours clients (`/sales/returns`) | Tableaux récapitulatifs + formulaires d'édition + assistants de sélection et dialogue d'imputation financière + documents d'impression PDF | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
 | Administration | Journal d’audit | Tableau filtrable | `leads/leads-table.tsx` |
@@ -365,6 +365,121 @@ Le menu **Coûts** (ou onglet financier) permet le suivi comptable analytique, l
   - Disponible lorsque le mois est à l'état `allocated`. Requiert `pricing.manage`.
   - Boîte de dialogue exigeant un motif écrit obligatoire (1 à 200 caractères) consigné dans le journal d'audit.
   - Supprime les lignes de ventilation rattachées (`overhead_allocation_lines`) après avoir capturé un instantané d'audit, et repasse le mois à l'état `open` pour permettre des corrections.
+
+## Détail du groupe Commerce
+
+Le menu **Commerce** (groupe de navigation `nav.groups.sales`) centralise la relation client, la prise de commandes, les expéditions de plants, la facturation et les encaissements financiers. Accessible aux utilisateurs possédant `sales.create`, `delivery.approve` ou `reports.view.finance` :
+
+### 1. Clients (`/sales/customers` et `/sales/customers/$id`)
+- **Vue d'ensemble (`customers-table`) :**
+  - Tableau paginé de tous les clients avec recherche textuelle sur le nom ou le téléphone, et filtres par type (`administration`, `company`, `individual`) et par statut actif/inactif.
+  - Colonnes affichées : nom du client, type de client, wilaya, numéro de téléphone, solde dû en DZD (`balance`, solde exigible net non payé, affiché en rouge si débiteur), liste de prix par défaut, et badge d'état.
+  - Bouton d'action « Nouveau client » (`customer-sheet`). Requiert `sales.create`.
+- **Panneau latéral client (`customer-sheet`) :**
+  - Nom officiel (obligatoire, unique insensible à la casse par locataire, max 120 caractères).
+  - Type de client (sélection obligatoire : `administration`, `company`, `individual`).
+  - Wilaya (liste déroulante normalisée des 58 wilayas d'Algérie).
+  - Coordonnées : numéro de téléphone (max 40 car.), adresse email (optionnelle, validée par regex), adresse physique (max 200 car.).
+  - Informations fiscales et légales (pour personnes morales) : numéro de registre de commerce (RC, max 40 car.), identifiant fiscal (NIF, max 20 car.), numéro d'identification statistique (NIS, max 20 car.), et article d'imposition (AI, max 20 car.).
+  - Commercial : liste de prix tarifaire préférentielle attribuée par défaut (`price_list_id`), notes libres (max 500 car.), et statut actif/inactif.
+- **Fiche détaillée du client (`/sales/customers/$id`) :**
+  - En-tête avec coordonnées, identifiants légaux et solde global restant dû en DZD.
+  - *Onglet Commandes :* historique complet des commandes du client avec statut et progression de livraison.
+  - *Onglet Factures :* tableau de toutes les factures émises, échéances, montants TTC et badges de paiement (`unpaid`, `partially_paid`, `paid`, `overdue`, `cancelled`).
+  - *Onglet Encaissements :* registre chronologique des paiements reçus avec ventilation sur factures et option de contre-passation.
+  - *Onglet Retours :* historique des retours de plants et avoirs émis.
+
+### 2. Devis et commandes de vente (`/sales/orders` et `/sales/orders/$id`)
+- **Liste des commandes (`orders-table`) :**
+  - Tableau paginé avec recherche textuelle sur le numéro ou le client, filtres par statut (`draft`, `confirmed`, `partially_delivered`, `delivered`, `cancelled`) et par période de dates.
+  - Colonnes : numéro séquentiel (`CMD-YYYY-NNNNN`), date de commande, client, montant total TTC en DZD, avancement des livraisons (plants livrés / plants commandés), et badge de statut.
+  - Bouton « Nouvelle commande » ouvrant l'éditeur. Requiert `sales.create`.
+- **Éditeur de commande (`order-editor`) :**
+  - *En-tête de commande :* sélection du client actif (avec indicateur de type et liste de prix associée), date de commande (`order_date`), date de validité pour les devis (`valid_until`), adresse de livraison, et notes libres.
+  - *Lignes d'articles (1 à 100 articles) :*
+    - Sélection de l'essence d'arbre (`species_id`) et du type de sachet (`sachet_type_id`).
+    - Quantité commandée (`quantity > 0`).
+    - Prix unitaire HT en DZD (pré-rempli automatiquement selon la liste de prix active du client pour cette essence et ce sachet, ou modifiable librement).
+    - Remise commerciale unitaire ou globale (`discount_cents`).
+    - Calcul automatique en direct du montant de ligne HT.
+  - *Assistant « Remplir depuis les lots les plus anciens » (`fill-from-oldest-dialog`) :*
+    - Boîte de dialogue d'aide à la sélection : pour une essence et une quantité données, explore le stock prêt disponible de pépinière (`nursery_stock`) et propose automatiquement les lots les plus anciens (ordre FIFO / FEFO) avec indication de leur emplacement physique et solde disponible.
+  - *Contrôle de disponibilité des plants :*
+    - Contrôle dynamique à la confirmation vérifiant pour chaque ligne que le stock disponible net (`on_hand - reserved >= ordered`) est suffisant. En cas d'insuffisance, affichage d'un message bloquant indiquant le solde disponible (`errors.sales.insufficientStock`).
+  - *Bloc des totaux financiers :*
+    - Sous-total HT, TVA calculée au taux légal selon la politique du locataire (ex. 9 % ou 19 %), droit de timbre fiscal (1 % plafonné à 10 000,00 DZD pour règlement en espèces selon l'article 353 du Code du timbre), et montant total TTC exigible en DZD.
+  - *Actions selon l'état de la commande :*
+    - **Brouillon (`draft`) :** « Enregistrer devis », « Imprimer devis » (PDF conforme avec mentions de validité), « Confirmer la commande » (`Confirm` : valide la commande, fige les prix et réserve les plants en stock), « Annuler » (`sales.create`).
+    - **Confirmée (`confirmed`) :** « Créer un bon de livraison » (`New delivery`), « Annuler la commande » (`Cancel order` : libère intégralement les plants réservés, requiert `sales.cancel` avec motif obligatoire).
+    - **Partiellement livrée (`partially_delivered`) :** « Créer un bon de livraison » (pour le reliquat restant), « Clôturer au réel » (`Close short` : passe le statut à `delivered` et libère les réservations non honorées, requiert `sales.cancel`).
+    - **Livrée (`delivered`) ou Annulée (`cancelled`) :** consultation en lecture seule.
+
+### 3. Bons de livraison (`/sales/deliveries` et `/sales/deliveries/$id`)
+- **Liste des livraisons (`deliveries-table`) :**
+  - Tableau chronologique des livraisons avec numéro séquentiel (`BL-YYYY-NNNNN`), commande associée, client, date d'expédition (`delivery_date`), transporteur/chauffeur, nombre total de plants, et badge d'état (`draft`, `prepared`, `dispatched`, `delivered`, `cancelled`).
+- **Éditeur de livraison (`delivery-editor`) :**
+  - Rattaché obligatoirement à une commande confirmée ou partiellement livrée.
+  - Sélection des articles à expédier avec quantités pré-remplies au reste à livrer de la commande (`ordered - delivered`).
+  - *Affectation des plants en pépinière :* pour chaque ligne, sélection des lots de production et des emplacements physiques réels où les plants sont prélevés.
+  - Champs logistiques : nom du transporteur, matricule du véhicule, nom du chauffeur, et date prévue d'expédition.
+- **Dialogue d'expédition (`dispatch-dialog`) :**
+  - Accessible aux utilisateurs détenteurs de la permission `delivery.approve`.
+  - Affiche un récapitulatif détaillé avec le coût unitaire calculé de chaque lot à l'instant T (`getBatchUnitCost`).
+  - **Validation d'expédition (`Confirm dispatch`) :**
+    1. Déduit physiquement les plants du stock de pépinière (`nursery_stock`) par un mouvement immuable `sale` (`quantity < 0`, `ref_type = 'delivery'`).
+    2. Libère la réservation correspondante dans `sales_reservations`.
+    3. Fige définitivement le coût unitaire dans `delivery_items.unit_cost_snapshot` (bloqué par le déclencheur `delivery_items_snapshot_frozen()`).
+    4. Génère automatiquement la facture de vente correspondante (`FAC-YYYY-NNNNN`) à l'état `issued`.
+    5. Met à jour l'avancement de la commande parente (`partially_delivered` ou `delivered`).
+- **Actions post-expédition :**
+  - **« Confirmer réception client » (`Mark delivered`) :** atteste de la remise physique effective des plants sur le site du client (`sales.create`).
+  - **« Imprimer le bon de livraison » :** document PDF officiel imprimable incluant les références de commande, le détail par essence et sachet, et l'espace pour émargement transporteur et client.
+  - *Règle stricte d'interdiction :* aucun bouton d'annulation n'est accessible après expédition ; tout désaccord ou avarie doit faire l'objet d'un bon de retour.
+
+### 4. Factures de vente (`/sales/invoices` et `/sales/invoices/$id`)
+- **Liste des factures (`invoices-table`) :**
+  - Tableau complet affichant le numéro séquentiel (`FAC-YYYY-NNNNN`), la livraison liée (`BL-...`), le client, la date d'émission (`invoice_date`), la date d'échéance (`due_date`), le montant total TTC en DZD, le montant réglé, le solde restant dû, et le badge dynamique de paiement (`unpaid`, `partially_paid`, `paid`, `overdue`, `cancelled`).
+- **Fiche détaillée de facture (`invoice-detail`) :**
+  - Document comptable complet respectant les normes fiscales algériennes : en-tête légal de la pépinière (forme juridique, RC, NIF, NIS, AI, adresse), coordonnées complètes du client, références du bon de livraison et de la commande.
+  - Tableau des articles : désignation des plants, quantité livrée, prix unitaire HT, taux de TVA appliqué, montant HT, TVA, et total TTC en DZD.
+  - Mention légale du montant en toutes lettres en français et en arabe.
+  - Historique des encaissements imputés : liste des paiements affectés à cette facture avec date, mode de règlement et montant amorti.
+- **Actions sur la facture :**
+  - **« Imprimer la facture » :** édition PDF officielle prête pour transmission au client ou à la comptabilité.
+  - **« Enregistrer un encaissement » :** ouvre le dialogue de paiement pré-rempli avec le client et le solde restant dû de cette facture.
+  - **« Annuler la facture » (`cancel-invoice-dialog`) :** réservé au rôle financier (`reports.view.finance`). Boîte de dialogue exigeant un motif écrit obligatoire (1 à 200 caractères) consigné dans le journal d'audit. L'annulation passe le statut à `cancelled`, libère les imputations de règlement éventuelles et réajuste le solde du compte client.
+
+### 5. Encaissements clients (`/sales/payments`)
+- **Journal des encaissements (`payments-table`) :**
+  - Tableau chronologique de toutes les opérations financières d'encaissement client.
+  - Colonnes : date de règlement (`payment_date`), client, montant perçu en DZD, mode de règlement (`cash`, `check`, `bank_transfer`, `other`), référence bancaire / numéro de chèque, statut actif ou contre-passé, et actions.
+- **Dialogue « Nouvel encaissement » (`new-payment-dialog`) :**
+  - Accessible aux utilisateurs détenteurs de `reports.view.finance`.
+  - Sélection du client actif (affichant son solde total exigible).
+  - Date de paiement, montant perçu en DZD (`amount > 0`), mode de règlement, référence de paiement (ex. n° de chèque ou référence de virement), et notes libres.
+  - *Tableau de prévisualisation et d'imputation (`allocation-preview`) :*
+    - Liste des factures impayées du client ordonnées de la plus ancienne à la plus récente (méthode FIFO).
+    - Pré-remplissage automatique des montants affectés par ordre d'ancienneté jusqu'à épuisement du montant encaissé.
+    - Possibilité d'ajuster manuellement la ventilation sur chaque facture ouverte (la somme des allocations ne pouvant excéder le montant perçu).
+- **Action « Contre-passer » (`reverse-payment-dialog`) :**
+  - Bouton présent sur chaque encaissement actif. Requiert `reports.view.finance`.
+  - Dialogue exigeant la saisie obligatoire d'un motif textuel (1 à 200 caractères).
+  - Émet une contre-passation immuable en écriture seule (`reverses_id`), rétablit les soldes des factures imputées et réajuste immédiatement le solde débiteur du client.
+
+### 6. Retours clients (`/sales/returns` et `/sales/returns/$id`)
+- **Liste des retours (`returns-table`) :**
+  - Tableau chronologique des retours de plants avec numéro (`RET-YYYY-NNNNN`), commande et livraison référencées, client, date de retour, nombre de plants retournés, motif principal, et badge de statut (`draft`, `received`).
+- **Formulaire de saisie d'un retour (`return-editor`) :**
+  - Sélection de la commande et du bon de livraison expédié concerné.
+  - Lignes d'articles : sélection des plants livrés, saisie de la quantité retournée (strictement plafonnée à la quantité livrée sur ce bon de livraison, `errors.sales.returnExceedsDelivery`).
+  - Motif du retour : sélection parmi `damaged_transport`, `non_conforming`, `excess`, `customer_cancelled`, `other`.
+  - *Choix du routage initial (`return_routing`) :*
+    - **Stock disponible (`stock`) :** réintégration directe dans `nursery_stock` (mouvement `return`). Bloqué si le lot parent est clôturé (`errors.sales.batchClosed`).
+    - **Contrôle agronomique (`quality_review`) :** mise en quarantaine en attente d'arbitrage par un agronome.
+    - **Rebut direct (`discard`) :** destruction des plants non viables (constaté en perte). Obligatoire si le lot de production d'origine est clôturé.
+- **Dialogue de libération de quarantaine (`release-quarantine-dialog`) :**
+  - Accessible sur les retours en quarantaine pour les détenteurs de la permission `quality.approve`.
+  - Examen agronomique des plants retournés : formulaire d'arbitrage ventilant la quantité en quarantaine entre plants sains réintégrés en pépinière (`transfer_in`) et rebuts détruits déclarés en perte (`loss` avec le motif préfixé `return:<cause>`).
 
 ## Paramètres
 

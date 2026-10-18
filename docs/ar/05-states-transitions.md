@@ -239,37 +239,98 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> draft
-  draft --> confirmed
-  draft --> cancelled
-  confirmed --> partially_delivered
-  confirmed --> delivered
-  confirmed --> cancelled
-  partially_delivered --> delivered
+  [*] --> draft : إنشاء العرض أو الطلب (sales.create)
+  draft --> confirmed : تأكيد الطلب وحجز المخزون (sales.create)
+  draft --> cancelled : إلغاء عرض السعر (sales.create)
+  confirmed --> partially_delivered : أول شحنة جزئية (delivery.approve)
+  confirmed --> delivered : تسليم كامل الكمية (delivery.approve)
+  confirmed --> cancelled : إلغاء الطلب (sales.cancel)
+  partially_delivered --> delivered : تسليم المتبقي أو إغلاق بالمنفذ الفعلي (delivery.approve / sales.cancel)
   delivered --> [*]
   cancelled --> [*]
 ```
 
-- عند التأكيد تُحجز الكميات حسب السياسة `sales.reserve_on`.
-- يجب الفصل بين: الكمية المطلوبة، المحجوزة، المسلّمة فعليًا، والمتبقية.
-- الطلب لا يصبح «مسلّمًا» عند تسليم جزء منه فقط.
+- **عرض السعر المبدئي (`draft as quote`)**: في حالة `draft`، يؤدي الطلب دور عرض سعر رسمي، قابل للطباعة مع البيانات القانونية وتاريخ الصلاحية (`valid_until`). وتكون أسطر الأصناف والخصومات قابلة للتعديل بحرية دون أي حجز للمخزون.
+- **التأكيد والحجز**: ينقل إجراء التأكيد الطلب إلى حالة `confirmed` ويُفعّل حجز الشتلات الجاهزة وفق سياسة `sales.reserve_on` (`confirmed` أو `delivery_draft`). ويتحقق النظام بدقة من التوفر: `المتاح = المخزون الفعلي - الحجوزات القائمة >= الكمية المطلوبة`.
+- **التفريق بين الكميات**: يدير النظام أربعة أبعاد كمية لكل سطر: الكمية المطلوبة (`ordered_qty`)، والمحجوزة (`reserved_qty`)، والمسلّمة (`delivered_qty`)، والمتبقية (`remaining_qty = ordered_qty - delivered_qty`).
+- **التسليم الجزئي والإغلاق بالمنفّذ (`close short`)**: ينتقل الطلب إلى `partially_delivered` بمجرد شحن أول سند تسليم جزئي. وإن تعذر تسليم المتبقي بالاتفاق مع العميل، يمكن لمستخدم يملك صلاحية `sales.cancel` إغلاق الطلب بما تم تسليمه فعليًا؛ فينتقل الطلب إلى `delivered` وتُحرَّر فورًا الحجوزات المرتبطة بالكميات غير المسلّمة.
+- **الإلغاء**: متاح من حالتي `draft` أو `confirmed` للمخولين (`sales.cancel`) مع سبب نصي إلزامي، ويحرر ذريًا كامل حجوزات الشتلات.
 
 ## التسليم
 
 ```mermaid
 stateDiagram-v2
-  [*] --> draft
-  draft --> prepared
-  draft --> cancelled
-  prepared --> dispatched
-  prepared --> cancelled
-  dispatched --> delivered
+  [*] --> draft : إنشاء سند التسليم (sales.create)
+  draft --> prepared : تحضير الشتلات في المشتل (sales.create)
+  draft --> cancelled : إلغاء قبل الشحن (sales.create)
+  prepared --> dispatched : خروج الشحنة وتجميد التكلفة (delivery.approve)
+  prepared --> cancelled : إلغاء قبل الشحن (sales.create)
+  dispatched --> delivered : تأكيد استلام العميل (sales.create)
   delivered --> [*]
   cancelled --> [*]
 ```
 
-- الإلغاء ممكن فقط قبل خروج الشحنة (`dispatched`).
-- عند `dispatched` تُخصم الكمية من `nursery_stock` ويُحرَّر الحجز المقابل.
+- **التحضير في المشتل**: في حالتي `draft` و `prepared`، يتم اختيار الدفعات والمواقع والحاويات والتحقق منها، مع إمكانية تعديل الكميات ضمن سقف المتبقي للطلب المرتبط.
+- **خروج الشحنة (`dispatched`)**: محطة مفصلية حاسمة وغير قابلة للرجوع. يتطلب إجراء الإرسال صلاحية `delivery.approve` وينفّذ ذريًا:
+  1. خصم الشتلات فعليًا من مخزون المشتل (`nursery_stock`) بحركة بيع `sale` (`quantity < 0`، `ref_type = 'delivery'`).
+  2. تحرير الحجز المقابل في `sales_reservations`.
+  3. تجميد تكلفة الوحدة نهائيًا في `delivery_items.unit_cost_snapshot` بناءً على تكلفة الدفعة الحالية (`getBatchUnitCost(batch_id)`). ويمنع مشغل قاعدة البيانات `delivery_items_snapshot_frozen()` أي تعديل أو حذف لاحق.
+  4. توليد الفاتورة المرتبطة تلقائيًا (`FAC-YYYY-NNNNN`) في الحالة الصادرة `issued`.
+  5. تحديث حالة الطلب الأصل (`partially_delivered` أو `delivered`).
+- **استلام العميل (`delivered`)**: يوثق التسليم الفعلي للشتلات إلى المستلم مع توقيع سند التسليم أو تأشيرة الناقل.
+- **قاعدة منع الإلغاء الصارمة**: يُرفض قطعيًا إلغاء أي سند تسليم بمجرد وصوله إلى حالة الشحن `dispatched`. وأي فروقات تظهر لاحقًا يجب معالجتها حصريًا عبر سند إرجاع مبيعات.
+
+## الفواتير وتحصيلات العملاء
+
+### 1. دورة حياة الفواتير (`invoices`)
+
+يولد كل سند تسليم يتم شحنه فاتورة مبيعات مستقلة. جدول الفواتير للإلحاق فقط (append-only) ومحمي ضد التعديل أو الحذف بمشغل `invoices_frozen()`:
+
+```mermaid
+stateDiagram-v2
+  [*] --> issued : إصدار تلقائي عند الشحن (delivery.approve)
+  issued --> cancelled : إلغاء مع سبب إلزامي (reports.view.finance)
+  cancelled --> [*]
+```
+
+- **حالات السداد المشتقة**: تكتمل دورة حياة الفاتورة التشغيلية (`issued` ← `cancelled`) بحالة دفع مشتقة ديناميكيًا:
+  - `unpaid` (غير مسددة): لم يُربط بها أي تحصيل (`paid_cents = 0`).
+  - `partially_paid` (مسددة جزئيًا): `0 < paid_cents < total_cents`.
+  - `paid` (مسددة بالكامل): `paid_cents >= total_cents`.
+  - `overdue` (متأخرة السداد): `paid_cents < total_cents` وتاريخ الاستحقاق انقضى (`due_date < اليوم`).
+  - `cancelled` (ملغاة): فاتورة ملغاة تسقط من رصيد العميل ومطالبات التحصيل.
+- **إلغاء الفاتورة**: مخصص للمسؤول المالي (`reports.view.finance`). يتطلب سببًا نصيًا إلزاميًا (1 إلى 200 حرف) يُسجل في التدقيق، ويلغي التخصيصات المالية المرتبطة ويعيد ضبط رصيد العميل.
+
+### 2. دورة تحصيلات العملاء (`customer_payments`)
+
+مدفوعات العملاء للإلحاق فقط (append-only)، ولا يُسمح بحذف أي قيد مالي:
+
+```mermaid
+stateDiagram-v2
+  [*] --> active : تسجيل التحصيل (reports.view.finance)
+  active --> reversed : قيد عكسي مع سبب إلزامي (reports.view.finance)
+  reversed --> [*]
+```
+
+- **تخصيص التحصيلات (`payment_allocations`)**: عند تسجيل الدفعة، تُوزع المبالغ على الفواتير المفتوحة للعميل (تلقائيًا بأسلوب FIFO من الأقدم إلى الأحدث، أو بتوزيع يدوي مخصص).
+- **العكس (`reversePayment`)**: عند حدوث خطأ أو شيك مرتد، يُعكس القيد الأصلي بإنشاء سطر عكسي مقابل يشير إلى `reverses_id` مع سبب نصي، وتُستعاد مبالغ الفواتير المخصصة ذريًا.
+
+## مرتجعات المبيعات
+
+تتيح مرتجعات المبيعات (`sales_returns`) توثيق شكاوى العملاء والشتلات غير المطابقة بعد التسليم:
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : إنشاء سند المرتجع (sales.create)
+  draft --> received : استلام الشتلات وتوجيهها (sales.create / quality.approve)
+  received --> [*]
+```
+
+- **توجيه الشتلات المرتجعة (`return_routing`)**:
+  - `stock` (إعادة للمخزون الجاهز): الشتلات السليمة المطابقة تعود فورًا لمخزون الشتلات المتاح في المشتل (`nursery_stock`، حركة `return`، `quantity > 0`، `ref_type = 'sales_return'`). ويُمنع هذا الخيار منعًا باتًا إذا كانت دفعة الإنتاج الأصلية مغلقة (`closed`).
+  - `quality_review` (حجر زراعي وفحص): الشتلات المشكوك في سلامتها توضع في حجر للمراجعة الزراعية. يقوم مهندس زراعي مخول (`quality.approve`) بفحصها واعتماد فرزها: إما إعادتها لشتلات سليمة (`transfer_out` / `transfer_in`) أو شطبها كخسارة (`loss` مع سبب `return:<cause>`).
+  - `discard` (إتلاف وإسقاط فوري): شتلات تالفة أو ميتة، لا تسجل أي حركة مخزون شتلات جاهزة وتُدرج في خسائر التلف. ويُفرض هذا الخيار إلزاميًا إذا كانت الدفعة مغلقة.
+- **الأثر المالي للمرتجع**: يؤدي اعتماد المرتجع إلى إصدار إشعار دائن (avoir) أو خفض رصيد ذمة العميل بقيمة النباتات المرتجعة.
 
 ## التكاليف والمصاريف العامة (المرحلة 5أ)
 
@@ -356,5 +417,22 @@ stateDiagram-v2
 | شهر المصاريف العامة | allocated ← open | سبب نصي إلزامي (1..200 حرف) موثق في التدقيق؛ حذف أسطر التوزيع وإلغاء قفل الشهر | `pricing.manage` و`canViewCosts` |
 | مصروف تشغيلي | إنشاء ← active | الشهر YYYY-MM يسبق أو يوافق الشهر الحالي في الجزائر، الشهر غير موزع، فئة صالحة، المبلغ بالسنتيم > 0، البيان 1..120 حرف | `pricing.manage` و`canViewCosts` |
 | مصروف تشغيلي | active ← reversed | الشهر غير موزع، المصروف غير معكوس سابقًا، ليس قيد عكس، سبب إلزامي (1..200 حرف) | `pricing.manage` و`canViewCosts` |
-| طلب بيع | draft ← confirmed | الكمية ≤ المتاح بعد الحجوزات | `sales.create` |
-| تسليم | prepared ← dispatched | الكمية ≤ المتبقي في الطلب المؤكد | `delivery.approve` |
+| طلب بيع | إنشاء ← draft | عميل نشط، تاريخ طلب صالح، سطر صنف واحد على الأقل | `sales.create` |
+| طلب بيع | draft ← confirmed | الكمية المطلوبة ≤ المخزون المتاح بعد الحجوزات (`on_hand - reserved`)؛ حجز الشتلات | `sales.create` |
+| طلب بيع | draft ← cancelled | إلغاء عرض السعر قبل التأكيد | `sales.create` |
+| طلب بيع | confirmed ← cancelled | سبب إلزامي؛ تحرير كامل حجوزات الشتلات | `sales.cancel` |
+| طلب بيع | confirmed ← partially_delivered | أول سند تسليم مشحون (`dispatched`) بتسليم جزئي للكمية | `delivery.approve` |
+| طلب بيع | confirmed / partially_delivered ← delivered | شحن كامل المتبقي أو إغلاق بالمنفّذ الفعلي (`close short`) مع تحرير الحجوزات المتبقية | `delivery.approve` أو `sales.cancel` |
+| تسليم | إنشاء ← draft | طلب بيع مؤكد، أصناف صالحة، الكمية ≤ المتبقي للتسليم | `sales.create` |
+| تسليم | draft ← prepared | اختيار مواقع ودفعات الشتلات من المشتل | `sales.create` |
+| تسليم | draft / prepared ← cancelled | إلغاء قبل خروج الشحنة؛ فك حجز التحضير | `sales.create` |
+| تسليم | prepared ← dispatched | خروج الشحنة من المشتل، خصم مادي من `nursery_stock` (`sale`)، تجميد لقطة التكلفة، توليد الفاتورة تلقائيًا | `delivery.approve` |
+| تسليم | dispatched ← delivered | تأكيد استلام العميل للشتلات | `sales.create` |
+| فاتورة | توليد ← issued | إصدار تلقائي عند خروج شحنة التسليم (`dispatched`)؛ السطر مجمد بمشغل قاعدة البيانات | `delivery.approve` |
+| فاتورة | issued ← cancelled | سبب نصي إلزامي (1..200 حرف) في التدقيق؛ إعادة احتساب رصيد العميل وإلغاء التخصيصات | `reports.view.finance` |
+| تحصيل عميل | إنشاء ← active | عميل نشط، المبلغ بالسنتيم > 0، وسيلة دفع صالحة؛ تخصيص FIFO أو يدوي على الفواتير المفتوحة | `reports.view.finance` |
+| تحصيل عميل | active ← reversed | تحصيل غير معكوس سابقًا، سبب إلزامي (1..200 حرف)؛ عكس القيد واستعادة تخصيصات الفواتير | `reports.view.finance` |
+| مرتجع مبيعات | إنشاء ← draft | طلب بيع وسند تسليم مشحون، الكمية المرتجعة ≤ الكمية المسلّمة | `sales.create` |
+| مرتجع مبيعات | draft ← received | تحديد مسار الشتلات (`stock`, `quality_review`, `discard`)؛ إعادة للمخزون أو إيداع بالحجر | `sales.create` أو `quality.approve` |
+| مرتجع بالحجر | quality_review ← release | فحص زراعي؛ مفاضلة بين الإعادة للمخزون السليم وشطب التالف كخسارة | `quality.approve` |
+
