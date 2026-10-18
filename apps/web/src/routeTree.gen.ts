@@ -31,6 +31,7 @@ import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as AdminCareIndexRouteImport } from './routes/_admin.care.index'
 import { Route as AdminCareRecordsRouteImport } from './routes/_admin.care.records'
+import { Route as AdminCostsExpensesRouteImport } from './routes/_admin.costs.expenses'
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
 import { Route as AdminStockIndexRouteImport } from './routes/_admin.stock.index'
@@ -164,6 +165,11 @@ const AdminCareIndexRoute = AdminCareIndexRouteImport.update({
 const AdminCareRecordsRoute = AdminCareRecordsRouteImport.update({
   id: '/care/records',
   path: '/care/records',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCostsExpensesRoute = AdminCostsExpensesRouteImport.update({
+  id: '/costs/expenses',
+  path: '/costs/expenses',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
+  '/costs/expenses': typeof AdminCostsExpensesRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -366,6 +373,7 @@ export interface FileRoutesByTo {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
+  '/costs/expenses': typeof AdminCostsExpensesRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -416,6 +424,7 @@ export interface FileRoutesById {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/_admin/care/records': typeof AdminCareRecordsRoute
+  '/_admin/costs/expenses': typeof AdminCostsExpensesRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/_admin/stock/lots': typeof AdminStockLotsRoute
   '/_admin/stock/movements': typeof AdminStockMovementsRoute
@@ -466,6 +475,7 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
+    | '/costs/expenses'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -514,6 +524,7 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
+    | '/costs/expenses'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -563,6 +574,7 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/_admin/care/records'
+    | '/_admin/costs/expenses'
     | '/_admin/settings/$section'
     | '/_admin/stock/lots'
     | '/_admin/stock/movements'
@@ -765,6 +777,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCareRecordsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/costs/expenses': {
+      id: '/_admin/costs/expenses'
+      path: '/costs/expenses'
+      fullPath: '/costs/expenses'
+      preLoaderRoute: typeof AdminCostsExpensesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/settings/': {
       id: '/_admin/settings/'
       path: '/settings'
@@ -951,6 +970,7 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminTeamRoute: typeof AdminTeamRoute
   AdminCareRecordsRoute: typeof AdminCareRecordsRoute
+  AdminCostsExpensesRoute: typeof AdminCostsExpensesRoute
   AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
   AdminStockLotsRoute: typeof AdminStockLotsRoute
   AdminStockMovementsRoute: typeof AdminStockMovementsRoute
@@ -985,6 +1005,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminTeamRoute: AdminTeamRoute,
   AdminCareRecordsRoute: AdminCareRecordsRoute,
+  AdminCostsExpensesRoute: AdminCostsExpensesRoute,
   AdminSettingsSectionRoute: AdminSettingsSectionRoute,
   AdminStockLotsRoute: AdminStockLotsRoute,
   AdminStockMovementsRoute: AdminStockMovementsRoute,

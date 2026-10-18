@@ -15,6 +15,7 @@ import {
   ListChecks,
   type LucideIcon,
   NotebookPen,
+  Receipt,
   Settings,
   ShoppingCart,
   Sprout,
@@ -210,6 +211,19 @@ export const navigation: readonly NavGroup[] = [
         url: "/workers/labor",
         icon: ClipboardList,
         anyPermission: ["wages.record", "wages.view"],
+      },
+    ],
+  },
+
+  {
+    label: "nav.groups.costs",
+    anyPermission: ["stock.receive", "reports.view.finance"],
+    items: [
+      {
+        title: "nav.costsExpenses",
+        url: "/costs/expenses",
+        icon: Receipt,
+        anyPermission: ["stock.receive", "reports.view.finance"],
       },
     ],
   },
