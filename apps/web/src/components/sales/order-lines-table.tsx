@@ -20,7 +20,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { formatDZD, parseDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"

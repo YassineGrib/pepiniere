@@ -6,12 +6,15 @@ import {
   createCatalogRecord,
   listCatalog,
   setCatalogRecordActive,
-  updateCatalogRecord,
-  type CatalogRow,
+  updateCatalogRecord
+  
 } from "@workspace/db"
-import { CATALOGS, NotFoundError, can, isCatalogName, type CatalogName } from "@workspace/domain"
+import type {CatalogRow} from "@workspace/db";
+import { CATALOGS, NotFoundError, can, isCatalogName  } from "@workspace/domain"
+import type {CatalogName} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 /** Wire format: bigint money → string of centimes, dates → ISO strings. */

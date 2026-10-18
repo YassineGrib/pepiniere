@@ -35,7 +35,7 @@ const activityStyles = {
 }
 
 export function ActivityCard({ activity, onView, onComplete, onDelete }: ActivityCardProps) {
-  const Icon = activityIcons[activity.type] || FileText
+  const Icon = activityIcons[activity.type]
   const iconStyle = activityStyles[activity.type] || "bg-muted text-muted-foreground"
 
   return (
@@ -87,7 +87,7 @@ export function ActivityCard({ activity, onView, onComplete, onDelete }: Activit
             <Avatar className="h-5 w-5">
               <AvatarImage src="" />
               <AvatarFallback className="text-[10px]">
-                {activity.owner?.slice(0, 2).toUpperCase()}
+                {activity.owner.slice(0, 2).toUpperCase()}
               </AvatarFallback>
             </Avatar>
             <span className="hidden sm:inline">{activity.owner}</span>

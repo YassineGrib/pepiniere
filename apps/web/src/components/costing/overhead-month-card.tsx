@@ -3,7 +3,8 @@ import { Lock, Unlock } from "lucide-react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Card } from "@workspace/ui/components/card"
 import { EXPENSE_CATEGORIES, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import type { OverheadMonthDto } from "@/server/costing"
@@ -93,7 +94,7 @@ export function OverheadMonthCard({
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
           {EXPENSE_CATEGORIES.map((cat) => {
-            const amount = BigInt(overhead.byCategory[cat] ?? "0")
+            const amount = BigInt(overhead.byCategory[cat])
             const hasAmount = amount > 0n
             return (
               <div

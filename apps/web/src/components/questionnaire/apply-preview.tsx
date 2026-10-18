@@ -13,7 +13,8 @@ import {
   Sparkles,
 } from "lucide-react"
 
-import { dirOf, formatNumber, type MessageKey } from "@workspace/i18n"
+import { dirOf, formatNumber  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import {
   AlertDialog,
@@ -32,13 +33,14 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { callAction } from "@/lib/call-action"
 import {
   applyFn,
-  previewApplyFn,
-  type ApplyPlanDto,
-  type PlannedWriteDto,
-  type PreviewApplyDataDto,
-  type QuestionDetailDto,
-  type TemplateDetailDto,
+  previewApplyFn
+  
+  
+  
+  
+  
 } from "@/server/questionnaire"
+import type {ApplyPlanDto, PlannedWriteDto, PreviewApplyDataDto, QuestionDetailDto, TemplateDetailDto} from "@/server/questionnaire";
 
 export type ApplyPreviewProps = {
   template: TemplateDetailDto
@@ -99,7 +101,7 @@ export function ApplyPreview({
     if (!q || !q.columns) return field
 
     let colKey: string | undefined
-    if (q.binding?.target === "catalog" && q.binding.mode === "rows" && q.binding.fieldMap) {
+    if (q.binding?.target === "catalog" && q.binding.mode === "rows") {
       for (const [cKey, targetField] of Object.entries(q.binding.fieldMap)) {
         if (targetField === field) {
           colKey = cKey
@@ -245,9 +247,9 @@ export function ApplyPreview({
       }
       return val
     }
-    if (typeof val === "object" && val !== null) {
+    if (typeof val === "object") {
       if ("method" in val) {
-        const m = String((val as { method: unknown }).method)
+        const m = String((val).method)
         const optKey = `settings.policies.${key}.options.${m}` as MessageKey
         const methodLabel = t(optKey)
         if ("samplePct" in val) {
@@ -436,7 +438,7 @@ export function ApplyPreview({
                     // fallback
                   }
 
-                  const oldValue = currentPolicies ? currentPolicies[pw.key] : null
+                  const oldValue = currentPolicies[pw.key] ?? null
                   const oldFormatted = formatPolicyValue(pw.key, oldValue)
                   const newFormatted = formatPolicyValue(pw.key, pw.value)
 

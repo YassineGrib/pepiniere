@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -24,18 +25,21 @@ import {
   CUSTOMER_PAYMENT_METHODS,
   formatDZD,
   parseDZD,
-  todayInAlgeria,
-  type CustomerPaymentMethod,
+  todayInAlgeria
+  
 } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import type {CustomerPaymentMethod} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
   previewAllocationFn,
-  recordPaymentFn,
-  type CustomerPaymentRowDto,
+  recordPaymentFn
+  
 } from "@/server/commerce"
+import type {CustomerPaymentRowDto} from "@/server/commerce";
 
 type ManualAlloc = {
   invoiceId: string
@@ -339,7 +343,7 @@ export function PaymentDialog({
               >
                 <SelectTrigger id="payment-method" aria-invalid={Boolean(fieldErrors.method)}>
                   <SelectValue placeholder={t("catalogs.common.choose")}>
-                    {method ? t(`sales.paymentMethods.${method}` as MessageKey) : t("catalogs.common.choose")}
+                    {t(`sales.paymentMethods.${method}` as MessageKey)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>

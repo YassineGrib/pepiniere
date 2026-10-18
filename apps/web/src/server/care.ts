@@ -20,27 +20,30 @@ import {
   skipCareTask,
   stockBalances,
   stockLocations,
-  treeSpecies,
-  type CareRecordBatchShare,
-  type CareRecordConsumedMaterial,
-  type CareRecordDetail,
-  type CareRecordTaskDone,
-  type CareTaskDetail,
-  type GrowingBatchSummary,
-  type LaborEntryDetail,
+  treeSpecies
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {CareRecordBatchShare, CareRecordConsumedMaterial, CareRecordDetail, CareRecordTaskDone, CareTaskDetail, GrowingBatchSummary, LaborEntryDetail} from "@workspace/db";
 import {
   can,
   CARE_STEP_TYPES,
   CARE_TASK_STATUSES,
   formatScaled,
-  QTY_SCALE,
-  type BaseUnit,
-  type CareStepType,
-  type CareTaskStatus,
+  QTY_SCALE
+  
+  
+  
 } from "@workspace/domain"
+import type {BaseUnit, CareStepType, CareTaskStatus} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type { ActionResult, CareStepType, CareTaskStatus }
@@ -254,7 +257,7 @@ export const getCareFormOptions = createServerFn({ method: "GET" })
 
         const matOptions: CareFormMaterialOption[] = matRows.map((m) => ({
           ...m,
-          baseUnit: (m.baseUnit === "g" || m.baseUnit === "ml" ? m.baseUnit : "unit") as BaseUnit,
+          baseUnit: (m.baseUnit === "g" || m.baseUnit === "ml" ? m.baseUnit : "unit"),
         }))
 
         // 4. Lots with onHand balances

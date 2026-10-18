@@ -6,9 +6,10 @@ import {
   listSachetTypes,
   setSachetTypeActive,
   updatePolicy,
-  updateSachetType,
-  type SachetTypeRow,
+  updateSachetType
+  
 } from "@workspace/db"
+import type {SachetTypeRow} from "@workspace/db";
 import type { Policies, SachetTypeInput } from "@workspace/domain"
 
 import { action } from "./action"

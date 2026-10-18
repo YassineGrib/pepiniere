@@ -9,12 +9,14 @@ import { Card } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table"
-import { CATALOGS, can, type CatalogName } from "@workspace/domain"
+import { CATALOGS, can  } from "@workspace/domain"
+import type {CatalogName} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
-import { getCatalog, toggleCatalogRecord, type CatalogDto, type ReferenceOption } from "@/server/catalogs"
+import { getCatalog, toggleCatalogRecord   } from "@/server/catalogs"
+import type {CatalogDto, ReferenceOption} from "@/server/catalogs";
 
 import { displayValue, fieldLabel } from "./catalog-format"
 import { CatalogRecordSheet } from "./catalog-record-sheet"

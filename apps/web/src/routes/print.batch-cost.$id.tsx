@@ -8,8 +8,10 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { BatchCostSheetDocument } from "@/components/print/batch-cost-sheet"
-import { getBatchCostFn, type BatchCostDto } from "@/server/costing"
-import { getBatchLabelFn, type BatchLabelDto } from "@/server/print-batch"
+import { getBatchCostFn  } from "@/server/costing"
+import type {BatchCostDto} from "@/server/costing";
+import { getBatchLabelFn  } from "@/server/print-batch"
+import type {BatchLabelDto} from "@/server/print-batch";
 import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/print/batch-cost/$id")({

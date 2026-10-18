@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -47,7 +48,8 @@ import {
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, type BatchStatus, type LaborStatus } from "@workspace/domain"
+import { can   } from "@workspace/domain"
+import type {BatchStatus, LaborStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -70,13 +72,14 @@ import {
   getBatchDetail,
   getLaborForSource,
   planBatchFn,
-  updateBatchFn,
-  type BatchAvailability,
-  type BatchDetailDto,
-  type BatchOperationDetailDto,
-  type LaborEntryDetailDto,
-  type ProductionFormOptions,
+  updateBatchFn
+  
+  
+  
+  
+  
 } from "@/server/production"
+import type {BatchAvailability, BatchDetailDto, BatchOperationDetailDto, LaborEntryDetailDto, ProductionFormOptions} from "@/server/production";
 import { CloseBatchDialog } from "./close-batch-dialog"
 import { FillingDialog } from "./filling-dialog"
 import { SowingDialog } from "./sowing-dialog"
@@ -186,7 +189,7 @@ export function BatchEditor({
 
       let entries: LaborEntryDetailDto[] = []
       try {
-        const opPromises = (det.operations ?? []).map((op) =>
+        const opPromises = det.operations.map((op) =>
           getLaborForSource({ data: { sourceType: "operation", sourceId: op.id } }).catch(
             () => ({ rows: [] as LaborEntryDetailDto[] })
           )
@@ -209,7 +212,7 @@ export function BatchEditor({
       }
       setLaborEntries(entries)
     } catch (err) {
-      setLoadError(rejectionKey(err) as MessageKey)
+      setLoadError(rejectionKey(err))
     } finally {
       setLoading(false)
     }
@@ -383,7 +386,7 @@ export function BatchEditor({
 
     // Prefill ready date
     const lastSowing = sowings.find((s) => s.status === "posted")
-    const profile = formOptions?.seedProfiles?.find((p) => p.speciesId === batch?.speciesId)
+    const profile = formOptions?.seedProfiles.find((p) => p.speciesId === batch?.speciesId)
     let defaultDate = batch?.expectedReadyDate ?? ""
 
     if (lastSowing?.opDate && profile?.germinationDays && profile.germinationDays > 0) {

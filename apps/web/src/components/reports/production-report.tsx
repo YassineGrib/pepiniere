@@ -4,21 +4,24 @@ import { Link } from "@tanstack/react-router"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card"
-import { rateBp, type ReportFilter } from "@workspace/domain"
+import { rateBp  } from "@workspace/domain"
+import type {ReportFilter} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatReportCell } from "@/lib/report-format"
 import {
-  getProductionReportFn,
-  type ProductionBatchRow,
-  type ProductionDayRow,
-  type ProductionReportDto,
-  type ProductionSpeciesRow,
+  getProductionReportFn
+  
+  
+  
+  
 } from "@/server/reports"
+import type {ProductionBatchRow, ProductionDayRow, ProductionReportDto, ProductionSpeciesRow} from "@/server/reports";
 import { BarChartCard } from "./bar-chart-card"
 import { KpiTile } from "./kpi-tile"
-import { ReportTable, type ReportColumn } from "./report-table"
+import { ReportTable  } from "./report-table"
+import type {ReportColumn} from "./report-table";
 
 export type ProductionReportProps = {
   filter: ReportFilter
@@ -74,14 +77,14 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
     )
   }
 
-  const batchRows = data.batches?.rows ?? []
-  const dayRows = data.days?.rows ?? []
-  const statuses = data.statuses ?? []
-  const lossCauses = data.lossCauses ?? []
+  const batchRows = data.batches.rows
+  const dayRows = data.days.rows
+  const statuses = data.statuses
+  const lossCauses = data.lossCauses
 
   // Aggregate totals for KPIs
-  const totalSown = batchRows.reduce((acc, b) => acc + (b.sown ?? 0), 0)
-  const totalHealthy = batchRows.reduce((acc, b) => acc + (b.healthy ?? 0), 0)
+  const totalSown = batchRows.reduce((acc, b) => acc + b.sown, 0)
+  const totalHealthy = batchRows.reduce((acc, b) => acc + b.healthy, 0)
   const totalGerminated = batchRows.reduce(
     (acc, b) => acc + (b.germinated ?? 0),
     0
@@ -273,36 +276,36 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       <ReportTable
         titleKey="reports.sections.productionBatches"
         columns={batchColumns}
-        table={data.batches ?? { rows: [], truncated: false }}
+        table={data.batches}
         fileStem={{ group: "production", section: "batches" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Days Table */}
       <ReportTable
         titleKey="reports.sections.productionDays"
         columns={dayColumns}
-        table={data.days ?? { rows: [], truncated: false }}
+        table={data.days}
         fileStem={{ group: "production", section: "days" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Species Table */}
       <ReportTable
         titleKey="reports.sections.productionSpecies"
         columns={speciesColumns}
-        table={data.species ?? { rows: [], truncated: false }}
+        table={data.species}
         fileStem={{ group: "production", section: "species" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Late Batches Table */}
       <ReportTable
         titleKey="reports.sections.productionLate"
         columns={lateColumns}
-        table={data.late ?? { rows: [], truncated: false }}
+        table={data.late}
         fileStem={{ group: "production", section: "late" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Batches by Status */}
@@ -340,7 +343,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
         columns={lossColumns}
         table={{ rows: lossCauses }}
         fileStem={{ group: "production", section: "losses" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
     </div>
   )

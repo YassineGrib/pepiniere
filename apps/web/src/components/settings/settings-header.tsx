@@ -5,7 +5,8 @@ import { ArrowLeft, ArrowRight, ClipboardList, SlidersHorizontal } from "lucide-
 import { dirOf } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
-import { getQuestionnaireFn, type QuestionnaireData } from "@/server/questionnaire"
+import { getQuestionnaireFn  } from "@/server/questionnaire"
+import type {QuestionnaireData} from "@/server/questionnaire";
 
 let bannerVisitCache: {
   tenantId: string

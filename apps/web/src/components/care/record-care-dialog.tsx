@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import {
   AlertCircle,
   Check,
@@ -34,25 +35,28 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import {
   CARE_STEP_TYPES,
   careWageTask,
-  todayInAlgeria,
-  type CareStepType,
-  type Unit,
+  todayInAlgeria
+  
+  
 } from "@workspace/domain"
+import type {CareStepType, Unit} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
-import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
+import { LaborSection  } from "@/components/wages/labor-section"
+import type {LaborPayload} from "@/components/wages/labor-section";
 import { formatStockNumber, getUnitLabel } from "@/components/stock/quantity-format"
 import { formatCareDate } from "./format-date"
 import {
   getCareFormOptions,
   listCareTasksFn,
   listGrowingBatchesAtLocationFn,
-  recordCareFn,
-  type CareFormOptions,
-  type CareRecordDetailDto,
-  type CareTaskDetailDto,
+  recordCareFn
+  
+  
+  
 } from "@/server/care"
+import type {CareFormOptions, CareRecordDetailDto, CareTaskDetailDto} from "@/server/care";
 
 function rekeyArrayErrors(
   fieldErrors: Record<string, string>,
@@ -496,7 +500,7 @@ export function RecordCareDialog({
                 <Select
                   value={type}
                   onValueChange={(val) => {
-                    const nextType = val ? (val as CareStepType) : ""
+                    const nextType = val ? (val) : ""
                     setType(nextType)
                     setSelectedTaskIds([])
                     setTasksForSelection([])
@@ -1008,7 +1012,7 @@ export function RecordCareDialog({
                               <Select
                                 value={line.unit}
                                 onValueChange={(val) =>
-                                  updateMaterialLine(idx, { unit: (val as Unit) ?? "" })
+                                  updateMaterialLine(idx, { unit: val as Unit })
                                 }
                               >
                                 <SelectTrigger

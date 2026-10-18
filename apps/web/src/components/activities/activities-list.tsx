@@ -52,18 +52,21 @@ export function ActivitiesList({
   }
 
   const groupedActivities = Object.entries(
-    activities.reduce<Record<string, Activity[]>>((groups, activity) => {
+    activities.reduce<Record<string, Activity[] | undefined>>((groups, activity) => {
       const date = activity.date
+      const current = groups[date]
 
-      if (!groups[date]) {
-        groups[date] = []
+      if (!current) {
+        groups[date] = [activity]
+      } else {
+        current.push(activity)
       }
-
-      groups[date].push(activity)
 
       return groups
     }, {})
-  ).sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
+  )
+    .filter((entry): entry is [string, Activity[]] => entry[1] !== undefined)
+    .sort(([dateA], [dateB]) => dateB.localeCompare(dateA))
 
   return (
     <div className="flex flex-col gap-7">

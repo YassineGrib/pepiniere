@@ -9,7 +9,8 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { PurchasesTable } from "@/components/purchasing/purchases-table"
 import { rejectionKey } from "@/lib/call-action"
-import { getPurchaseFormOptions, type PurchaseFormOptions } from "@/server/purchasing"
+import { getPurchaseFormOptions  } from "@/server/purchasing"
+import type {PurchaseFormOptions} from "@/server/purchasing";
 
 export const Route = createFileRoute("/_admin/stock/purchases/")({
   staticData: {

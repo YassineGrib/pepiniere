@@ -1,4 +1,5 @@
-import { toSheetRows, type SheetColumn } from "@workspace/domain"
+import { toSheetRows  } from "@workspace/domain"
+import type {SheetColumn} from "@workspace/domain";
 import type { Cell, Row, SheetData, SheetOptions } from "write-excel-file/browser"
 
 /** Binary content accepted by the browser build (images); not used here. */
@@ -38,14 +39,14 @@ export async function exportXlsx(input: {
           format: cell.format,
         }
       }
-      if (cell.type === "date") {
-        return {
-          type: Date,
-          value: cell.value,
-          format: cell.format,
-        }
+
+      return {
+        type: Date,
+        value: cell.value,
+        format: cell.format,
       }
-      return { type: String, value: String((cell as { value?: unknown }).value ?? "") }
+
+
     }),
   )
 

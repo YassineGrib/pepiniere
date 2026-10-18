@@ -1,4 +1,5 @@
-import { createDatabase, seedQuestionnaireV1, type Database } from "@workspace/db"
+import { createDatabase, seedQuestionnaireV1  } from "@workspace/db"
+import type {Database} from "@workspace/db";
 
 let database: Promise<Database> | undefined
 

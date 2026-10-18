@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, Loader2 } from "lucide-react"
 
@@ -22,16 +23,18 @@ import {
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
 import { formatDZD, parseDZD, todayInAlgeria } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
   createReturnFn,
   getCommerceReferenceDataFn,
-  getDeliveryFn,
-  type ReturnViewDto,
+  getDeliveryFn
+  
 } from "@/server/commerce"
+import type {ReturnViewDto} from "@/server/commerce";
 
 type ReturnLineDraft = {
   deliveryItemId: string
@@ -155,11 +158,11 @@ export function ReturnDialog({
     const allowedIds = new Set(allowedLocations.map((l) => l.id))
     const fallback = allowedLocations.length === 1 ? allowedLocations[0]?.id ?? "" : ""
     setLines((prev) => {
-      let changed = false
+      const changed = prev.some((l) => (!l.locationId || !allowedIds.has(l.locationId)) && l.locationId !== fallback)
       const next = prev.map((line) => {
         if (line.locationId && allowedIds.has(line.locationId)) return line
         if (line.locationId === fallback) return line
-        changed = true
+        // location reassigned to fallback
         return { ...line, locationId: fallback }
       })
       return changed ? next : prev
@@ -257,7 +260,7 @@ export function ReturnDialog({
               <AlertCircle className="size-4 shrink-0" />
               <span>
                 {errorParams
-                  ? t(formError as MessageKey, errorParams as Record<string, string | number>)
+                  ? t(formError as MessageKey, errorParams)
                   : t(formError as MessageKey)}
               </span>
             </div>

@@ -32,29 +32,32 @@ import {
   stockLocations,
   treeSpecies,
   updateBatch,
-  PermissionDeniedError,
-  type AddFillingResult,
-  type AddSowingResult,
-  type BatchAvailability,
-  type BatchSummaryRow,
-  type CancelOperationResult,
-  type CreateRunResult,
-  type PlanBatchResult,
-  type RunActionResult,
-  type RunSummaryRow,
+  PermissionDeniedError
+  
+  
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {AddFillingResult, AddSowingResult, BatchAvailability, BatchSummaryRow, CancelOperationResult, CreateRunResult, PlanBatchResult, RunActionResult, RunSummaryRow} from "@workspace/db";
 import {
   can,
   BATCH_STATUSES,
   RUN_STATUSES,
-  RUN_TYPES,
-  type BaseUnit,
-  type BatchStatus,
-  type RunStatus,
-  type RunType,
+  RUN_TYPES
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {BaseUnit, BatchStatus, RunStatus, RunType} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type { ActionResult, BatchAvailability, PlanBatchResult }
@@ -447,7 +450,7 @@ export const getProductionFormOptions = createServerFn({ method: "GET" })
             ? "allow"
             : "needs_approval"
 
-      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton") as "ton" | "kg"
+      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton")
 
       return {
         species: speciesRows,

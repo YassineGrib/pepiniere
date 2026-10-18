@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -18,7 +19,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { saveCatalogRecord, type CatalogDto, type ReferenceOption } from "@/server/catalogs"
+import { saveCatalogRecord   } from "@/server/catalogs"
+import type {CatalogDto, ReferenceOption} from "@/server/catalogs";
 
 import { fieldLabel, optionLabel, referenceLabel, toDraftValue } from "./catalog-format"
 

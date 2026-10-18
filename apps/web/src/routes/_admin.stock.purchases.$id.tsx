@@ -9,7 +9,8 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { PurchaseEditor } from "@/components/purchasing/purchase-editor"
 import { rejectionKey } from "@/lib/call-action"
-import { getPurchaseFormOptions, type PurchaseFormOptions } from "@/server/purchasing"
+import { getPurchaseFormOptions  } from "@/server/purchasing"
+import type {PurchaseFormOptions} from "@/server/purchasing";
 
 export type StockPurchaseDetailSearch = {
   receive?: string | number | boolean

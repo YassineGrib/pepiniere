@@ -1,6 +1,7 @@
 import { tanstackStartCookies } from "better-auth/tanstack-start"
 
-import { createAuth, type Auth } from "@workspace/auth"
+import { createAuth  } from "@workspace/auth"
+import type {Auth} from "@workspace/auth";
 
 import { getDatabase } from "./db"
 

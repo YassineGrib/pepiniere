@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Plus, Trash2 } from "lucide-react"
 
 import {
   BINDING_TARGETS,
   COLUMN_TYPES,
-  QUESTION_TYPES,
-  type ColumnType,
-  type QuestionBinding,
-  type QuestionOption,
-  type QuestionType,
-  type RepeaterColumn,
+  QUESTION_TYPES
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {QuestionBinding, QuestionOption, QuestionType, RepeaterColumn} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 import { Button } from "@workspace/ui/components/button"
@@ -37,9 +39,10 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import { callAction } from "@/lib/call-action"
 import {
   addQuestionFn,
-  updateQuestionFn,
-  type QuestionDetail,
+  updateQuestionFn
+  
 } from "@/server/questionnaire-admin"
+import type {QuestionDetail} from "@/server/questionnaire-admin";
 
 type BindingTargetType = "none" | "policy" | "catalog" | "tenant"
 type CatalogModeType = "values" | "rows"
@@ -119,11 +122,11 @@ export function QuestionSheet({
             setColumnMap({})
           } else {
             setCatalogField("")
-            setColumnMap(editing.binding.fieldMap ?? {})
+            setColumnMap(editing.binding.fieldMap)
           }
           setPolicyKey("")
           setTenantField("")
-        } else if (editing.binding.target === "tenant") {
+        } else {
           setBindingTarget("tenant")
           setTenantField(editing.binding.field)
           setPolicyKey("")
@@ -207,8 +210,9 @@ export function QuestionSheet({
 
   const catalogFieldItems = useMemo(() => {
     const chooseOpt = { value: "", label: t("platform.questionnaire.choosePlaceholder") }
-    if (!catalogName || !BINDING_TARGETS.catalogs[catalogName]) return [chooseOpt]
-    const fields = BINDING_TARGETS.catalogs[catalogName] ?? []
+    const fields = (BINDING_TARGETS.catalogs as Record<string, readonly string[] | undefined>)[catalogName]
+    if (!catalogName || !fields) return [chooseOpt]
+
     return [chooseOpt, ...fields.map((f) => ({ value: f, label: f }))]
   }, [catalogName, t])
 
@@ -289,7 +293,7 @@ export function QuestionSheet({
   }
 
   const removeColumn = (index: number) => {
-    const colToRemove = columns[index]
+    const colToRemove = columns.at(index)
     setColumns((prev) => prev.filter((_, i) => i !== index))
     if (colToRemove && colToRemove.key) {
       setColumnMap((prev) => {
@@ -317,7 +321,7 @@ export function QuestionSheet({
   }
 
   const updateColumn = (index: number, patch: Partial<RepeaterColumn>) => {
-    const oldCol = columns[index]
+    const oldCol = columns.at(index)
     setColumns((prev) =>
       prev.map((col, i) => (i === index ? { ...col, ...patch } : col))
     )
@@ -473,7 +477,7 @@ export function QuestionSheet({
                 value={type}
                 onValueChange={(val) => {
                   if (val) {
-                    const nextType = val as QuestionType
+                    const nextType = val
                     setType(nextType)
                     if (nextType === "repeater") setCatalogMode("rows")
                     else if (catalogMode === "rows") setCatalogMode("values")
@@ -789,7 +793,7 @@ export function QuestionSheet({
                           items={columnTypeItems}
                           value={col.type}
                           onValueChange={(val) =>
-                            val && updateColumn(idx, { type: val as ColumnType })
+                            val && updateColumn(idx, { type: val })
                           }
                         >
                           <SelectTrigger className="w-full">
@@ -868,7 +872,7 @@ export function QuestionSheet({
                 value={bindingTarget}
                 onValueChange={(val) => {
                   if (val) {
-                    setBindingTarget(val as BindingTargetType)
+                    setBindingTarget(val)
                     if (val === "none") {
                       setPolicyKey("")
                       setCatalogName("")
@@ -999,7 +1003,7 @@ export function QuestionSheet({
                         items={catalogModeItems}
                         value={catalogMode}
                         onValueChange={(val) =>
-                          val && setCatalogMode(val as CatalogModeType)
+                          val && setCatalogMode(val)
                         }
                       >
                         <SelectTrigger className="w-full">
@@ -1031,7 +1035,7 @@ export function QuestionSheet({
                             const mappedVal = columnMap[col.key] ?? ""
                             const colFieldItems = [
                               { value: "", label: t("platform.questionnaire.unmapped") },
-                              ...((catalogName && BINDING_TARGETS.catalogs[catalogName]) || []).map((f) => ({
+                              ...((catalogName ? (BINDING_TARGETS.catalogs as Record<string, readonly string[] | undefined>)[catalogName] : undefined) ?? []).map((f) => ({
                                 value: f,
                                 label: f,
                               })),

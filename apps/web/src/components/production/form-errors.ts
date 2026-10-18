@@ -41,12 +41,13 @@ export function processActionResultError(
 
   let bannerError: string | null = null
 
-  if (unrenderedFieldErrors.length > 0) {
+  const firstUnrendered = unrenderedFieldErrors[0] as { key: string; msgKey: string } | undefined
+  if (firstUnrendered) {
     // Show first unrendered field error with params interpolated
-    const first = unrenderedFieldErrors[0]
-    if (first) {
-      bannerError = t(first.msgKey as MessageKey, error.params)
-    }
+    bannerError = t(firstUnrendered.msgKey as MessageKey, error.params)
+
+
+
   } else if (error.key && error.key !== "errors.validation") {
     // Domain error (e.g. errors.production.fillingInUse, errors.permission)
     bannerError = t(error.key as MessageKey, error.params)

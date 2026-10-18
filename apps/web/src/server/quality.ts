@@ -30,24 +30,27 @@ import {
   runAsTenant,
   stockLocations,
   treeSpecies,
-  updateQualityCheck,
-  type CreateGerminationCountResult,
-  type GerminationCountItem,
-  type NurseryMovementRow,
-  type NurseryStockRow,
-  type PostNurseryStockRequest,
-  type PostNurseryStockResult,
-  type QualityCheckDetail,
+  updateQualityCheck
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {CreateGerminationCountResult, GerminationCountItem, NurseryMovementRow, NurseryStockRow, PostNurseryStockRequest, PostNurseryStockResult, QualityCheckDetail} from "@workspace/db";
 import {
   can,
-  resolveCountMethodPolicy,
-  type LossCause,
-  type NurseryLineKind,
-  type QualityCriteriaSnapshot,
+  resolveCountMethodPolicy
+  
+  
+  
 } from "@workspace/domain"
+import type {LossCause, QualityCriteriaSnapshot} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 // -----------------------------------------------------------------------------
@@ -255,7 +258,7 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
             )
           )
 
-        if (!batch) {
+        if (!(batch as typeof batch | undefined)) {
           throw new Error("errors.production.notFound")
         }
 
@@ -273,7 +276,7 @@ export const getQualityBatchOptionsFn = createServerFn({ method: "GET" })
             )
           )
 
-        const criteriaSnapshot: QualityCriteriaSnapshot | null = critRow
+        const criteriaSnapshot: QualityCriteriaSnapshot | null = (critRow as typeof critRow | undefined)
           ? {
               speciesId: critRow.speciesId,
               minAgeDays: critRow.minAgeDays,
@@ -717,7 +720,7 @@ export const listNurseryStockFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => listNurseryStockInput.parse(input))
   .handler(async ({ context, data }): Promise<NurseryStockRowDto[]> => {
     try {
-      return (await listNurseryStock(context.appDb, context.tenant, data.filter)) as unknown as NurseryStockRowDto[]
+      return await listNurseryStock(context.appDb, context.tenant, data.filter)
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
         throw new Error("errors.permission")
@@ -785,9 +788,9 @@ export const postNurseryStockFn = createServerFn({ method: "POST" })
       action(async () => {
         const req: PostNurseryStockRequest =
           "request" in data
-            ? (data.request as PostNurseryStockRequest)
+            ? (data.request)
             : {
-                kind: ((data.kind ?? data.type ?? "") as NurseryLineKind),
+                kind: ((data.kind ?? data.type ?? "")),
                 idempotencyKey: data.idempotencyKey,
                 batchId: data.batchId,
                 locationId: data.locationId,
@@ -951,9 +954,9 @@ export const getBatchNurseryStockFn = createServerFn({ method: "GET" })
   .validator((input: unknown) => getBatchNurseryStockInput.parse(input))
   .handler(async ({ context, data }): Promise<NurseryStockRowDto[]> => {
     try {
-      return (await listNurseryStock(context.appDb, context.tenant, {
+      return await listNurseryStock(context.appDb, context.tenant, {
         batchId: data.batchId,
-      })) as unknown as NurseryStockRowDto[]
+      })
     } catch (error) {
       if (error instanceof PermissionDeniedError) {
         throw new Error("errors.permission")

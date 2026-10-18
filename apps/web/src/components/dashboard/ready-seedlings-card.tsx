@@ -9,10 +9,11 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import {
-  getReadyStockSummaryFn,
-  type ReadyStockSpeciesSummaryDto,
-  type ReadyStockSummaryResultDto,
+  getReadyStockSummaryFn
+  
+  
 } from "@/server/quality"
+import type {ReadyStockSpeciesSummaryDto, ReadyStockSummaryResultDto} from "@/server/quality";
 import { rejectionKey } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 
@@ -29,7 +30,7 @@ export function ReadySeedlingsCard() {
       const res = await getReadyStockSummaryFn()
       setData(res)
     } catch (err) {
-      setError(rejectionKey(err) as MessageKey)
+      setError(rejectionKey(err))
     } finally {
       setLoading(false)
     }

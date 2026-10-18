@@ -6,11 +6,13 @@ import {
   parseScaled,
   COST_SCALE,
   QTY_SCALE,
-  ValidationError,
-  type BaseUnit,
-  type Unit,
+  ValidationError
+  
+  
 } from "@workspace/domain"
-import { intlLocale, type Locale, type MessageKey } from "@workspace/i18n"
+import type {BaseUnit, Unit} from "@workspace/domain";
+import { intlLocale   } from "@workspace/i18n"
+import type {Locale, MessageKey} from "@workspace/i18n";
 
 export type QuantityDisplay = {
   value: string

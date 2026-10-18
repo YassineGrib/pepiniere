@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
@@ -17,7 +18,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { saveSachetType, type SachetTypeDto } from "@/server/settings"
+import { saveSachetType  } from "@/server/settings"
+import type {SachetTypeDto} from "@/server/settings";
 
 type FieldName = Exclude<keyof SachetTypeInput, "reusable">
 

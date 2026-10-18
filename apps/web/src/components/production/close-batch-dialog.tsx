@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, AlertTriangle, Archive } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -28,9 +29,10 @@ import { formatStockNumber } from "@/components/stock/quantity-format"
 import { processActionResultError } from "./form-errors"
 import {
   closeBatchFn,
-  getBatchNurseryStockFn,
-  type NurseryStockRowDto,
+  getBatchNurseryStockFn
+  
 } from "@/server/quality"
+import type {NurseryStockRowDto} from "@/server/quality";
 
 export function CloseBatchDialog({
   open,

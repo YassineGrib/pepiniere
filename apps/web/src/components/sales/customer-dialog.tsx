@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -21,18 +22,20 @@ import {
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
-  CUSTOMER_SEGMENTS,
-  type CustomerSegment,
+  CUSTOMER_SEGMENTS
+  
 } from "@workspace/domain"
+import type {CustomerSegment} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
   createCustomerFn,
-  updateCustomerFn,
-  type CustomerRowDto,
+  updateCustomerFn
+  
 } from "@/server/sales"
+import type {CustomerRowDto} from "@/server/sales";
 
 export function CustomerDialog({
   open,

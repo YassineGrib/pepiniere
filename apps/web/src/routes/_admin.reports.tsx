@@ -1,7 +1,8 @@
 import { createFileRoute, useRouteContext } from "@tanstack/react-router"
 import { z } from "zod"
 
-import { ReportsPage, type ReportTabId } from "@/components/reports/reports-page"
+import { ReportsPage  } from "@/components/reports/reports-page"
+
 
 const reportsSearchSchema = z.object({
   tab: z.enum(["production", "workers", "stock", "finance"]).optional(),
@@ -34,17 +35,17 @@ function ReportsRoute() {
   const handleSearchChange = (nextSearch: Partial<ReportsSearch>) => {
     void navigate({
       search: (prev) => {
-        const merged: Record<string, string | undefined> = {
+        const merged: Record<string, string | undefined | null> = {
           ...prev,
           ...nextSearch,
         }
         const cleaned: Record<string, string> = {}
         for (const [k, v] of Object.entries(merged)) {
-          if (v !== undefined && v !== "" && v !== null) {
+          if (v !== undefined && v !== null && v !== "") {
             cleaned[k] = v
           }
         }
-        return cleaned as ReportsSearch
+        return cleaned
       },
     })
   }
@@ -54,7 +55,7 @@ function ReportsRoute() {
       viewer={viewer}
       search={{
         ...search,
-        tab: search.tab as ReportTabId | undefined,
+        tab: search.tab,
       }}
       onSearchChange={handleSearchChange}
     />

@@ -17,7 +17,7 @@ const ThemeContext = React.createContext<ThemeContextValue | undefined>(
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
     if (typeof window === "undefined") return "system"
-    return (localStorage.getItem("theme") as Theme) || "system"
+    return (localStorage.getItem("theme") as Theme | null) || "system"
   })
 
   React.useEffect(() => {

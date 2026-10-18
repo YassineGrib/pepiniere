@@ -38,7 +38,7 @@ export function PrintLayout({
         .replace(/^\\?n\s*/i, "")
         .replace(/\s*\\?n$/i, "")
         .trim()
-  const cleanTenantName = (tenantName ?? "")
+  const cleanTenantName = tenantName
     .replace(/^\\?n\s*/i, "")
     .trim()
 

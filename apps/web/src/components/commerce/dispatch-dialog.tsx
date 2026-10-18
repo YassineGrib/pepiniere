@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, AlertTriangle, Loader2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -17,7 +18,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { dispatchDeliveryFn, type DeliveryDetailDto } from "@/server/commerce"
+import { dispatchDeliveryFn  } from "@/server/commerce"
+import type {DeliveryDetailDto} from "@/server/commerce";
 
 export function DispatchDialog({
   open,
@@ -103,7 +105,7 @@ export function DispatchDialog({
               <AlertCircle className="size-4 shrink-0" />
               <span>
                 {errorParams
-                  ? t(formError as MessageKey, errorParams as Record<string, string | number>)
+                  ? t(formError as MessageKey, errorParams)
                   : t(formError as MessageKey)}
               </span>
             </div>

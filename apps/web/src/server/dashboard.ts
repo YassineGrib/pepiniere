@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start"
-import { getDashboard, type DashboardData } from "@workspace/db"
+import { getDashboard  } from "@workspace/db"
+import type {DashboardData} from "@workspace/db";
 
 import { tenantFn } from "./tenant"
 

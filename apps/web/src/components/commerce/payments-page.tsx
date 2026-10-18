@@ -26,14 +26,16 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import {
   getCommerceReferenceDataFn,
-  listPaymentsFn,
-  type CustomerPaymentRowDto,
+  listPaymentsFn
+  
 } from "@/server/commerce"
+import type {CustomerPaymentRowDto} from "@/server/commerce";
 import { PaymentDialog } from "./payment-dialog"
 import { ReversePaymentDialog } from "./reverse-payment-dialog"
 

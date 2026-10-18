@@ -14,7 +14,8 @@ import {
 } from "lucide-react"
 
 import type { QuestionOption, RepeaterColumn } from "@workspace/domain"
-import { formatDate, formatNumber, type MessageKey } from "@workspace/i18n"
+import { formatDate, formatNumber  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -44,11 +45,12 @@ import {
 import { ApplyPreview } from "@/components/questionnaire/apply-preview"
 import {
   getQuestionnaireFn,
-  saveSectionAnswersFn,
-  type Json,
-  type QuestionDetailDto,
-  type QuestionnaireData,
+  saveSectionAnswersFn
+  
+  
+  
 } from "@/server/questionnaire"
+import type {Json, QuestionDetailDto, QuestionnaireData} from "@/server/questionnaire";
 
 function isValueEmpty(val: unknown): boolean {
   if (val === null || val === undefined) return true
@@ -129,7 +131,7 @@ export function QuestionnaireSettings() {
   }
 
   const { template, response } = data
-  const answers = response.answers ?? {}
+  const answers = response.answers
   const hasAnswers = Object.keys(answers).length > 0
   const hasResponse = Boolean(response.id)
   const isApplied = response.status === "applied" && Boolean(response.appliedAt)
@@ -245,7 +247,7 @@ export function QuestionnaireSettings() {
                     {rIdx + 1}
                   </TableCell>
                   {cols.map((col) => {
-                    const cVal = row[col.key]
+                    const cVal: Json | undefined = row[col.key]
                     let cellDisplay = "—"
                     if (col.type === "boolean") {
                       if (cVal === true) {
@@ -256,14 +258,14 @@ export function QuestionnaireSettings() {
                         cellDisplay = t("questionnaire.notAnswered")
                       }
                     } else if (col.type === "number") {
-                      if (cVal !== null && cVal !== undefined && cVal !== "") {
+                      if (cVal !== null && cVal !== "") {
                         const num = typeof cVal === "number" ? cVal : Number(cVal)
                         cellDisplay = Number.isNaN(num) ? String(cVal) : formatNumber(num, locale)
                       }
                     } else if (col.type === "choice") {
                       const opt = (col.options ?? []).find((o: QuestionOption) => o.value === cVal)
                       cellDisplay = opt ? (locale === "ar" ? opt.labelAr : opt.labelFr) : String(cVal ?? "—")
-                    } else if (cVal !== undefined && cVal !== null && cVal !== "") {
+                    } else if (cVal !== null && cVal !== "") {
                       cellDisplay = String(cVal)
                     }
                     return (

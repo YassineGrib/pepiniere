@@ -9,11 +9,13 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { formatReportCell } from "@/lib/report-format"
 import {
-  getWorkersReportFn,
-  type WorkerLabourRowDto,
-  type WorkersReportDto,
+  getWorkersReportFn
+  
+  
 } from "@/server/reports"
-import { ReportTable, type ReportColumn } from "./report-table"
+import type {WorkerLabourRowDto, WorkersReportDto} from "@/server/reports";
+import { ReportTable  } from "./report-table"
+import type {ReportColumn} from "./report-table";
 
 export type WorkersReportProps = {
   filter: ReportFilter
@@ -141,7 +143,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
   return (
     <div className="space-y-6">
       {/* Pending approval note */}
-      {(data.pendingApproval?.entries ?? 0) > 0 ? (
+      {data.pendingApproval.entries > 0 ? (
         <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-4 text-sm">
           <div className="flex items-center gap-2">
             <Clock className="size-4 text-amber-500" />
@@ -149,7 +151,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
               {t("reports.pendingLabour", { count: data.pendingApproval.entries })}
             </span>
           </div>
-          {data.moneyVisible && data.pendingApproval?.total ? (
+          {data.moneyVisible && data.pendingApproval.total ? (
             <span className="font-mono font-medium text-foreground">
               {formatReportCell("money", data.pendingApproval.total, locale)}
             </span>
@@ -163,7 +165,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byWorkerColumns}
         table={data.byWorker}
         fileStem={{ group: "workers", section: "by-worker" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Main-d'œuvre par tâche */}
@@ -172,7 +174,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byTaskColumns}
         table={data.byTask}
         fileStem={{ group: "workers", section: "by-task" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Main-d'œuvre par ouvrier et tâche */}
@@ -181,7 +183,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byWorkerTaskColumns}
         table={data.byWorkerTask}
         fileStem={{ group: "workers", section: "worker-task" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Coût de main-d'œuvre par lot */}
@@ -190,7 +192,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byBatchColumns}
         table={data.byBatch}
         fileStem={{ group: "workers", section: "by-batch" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Bulletins de paie mensuels */}
@@ -199,7 +201,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={payrollColumns}
         table={data.payroll}
         fileStem={{ group: "workers", section: "payroll" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Soldes dus aux ouvriers */}
@@ -208,7 +210,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={balanceColumns}
         table={data.balances}
         fileStem={{ group: "workers", section: "balances" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
     </div>
   )

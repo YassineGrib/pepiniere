@@ -10,7 +10,7 @@ import { isPlatformAdminEmail } from "./platform"
 
 async function viewerState() {
   const [auth, { authDb }] = await Promise.all([getAuth(), getDatabase()])
-  const headers = new Headers(getRequestHeaders() as HeadersInit)
+  const headers = new Headers(getRequestHeaders())
   const [state, session] = await Promise.all([
     resolveViewerState(auth, authDb, headers),
     auth.api.getSession({ headers }),

@@ -31,7 +31,7 @@ export function TeamSwitcher({
 }) {
   const { isMobile } = useSidebar()
   const { t } = useI18n()
-  const [activeTeam, setActiveTeam] = React.useState(teams[0])
+  const [activeTeam, setActiveTeam] = React.useState<(typeof teams)[number] | undefined>(teams[0])
   if (!activeTeam) {
     return null
   }

@@ -19,19 +19,21 @@ import {
   computePieceAmount,
   parseDZD,
   parseUserQuantity,
-  splitTeam,
-  type PayType,
+  splitTeam
+  
 } from "@workspace/domain"
+import type {PayType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import {
   getActiveWageRules,
-  getEmployees,
-  type EmployeeListItemDto,
-  type WageRuleDto,
+  getEmployees
+  
+  
 } from "@/server/wages"
+import type {EmployeeListItemDto, WageRuleDto} from "@/server/wages";
 
 export type LaborTeamPayload = {
   mode: "team"
@@ -60,7 +62,7 @@ export type LaborSectionProps = {
   defaultQtyMilli?: bigint
   defaultAcceptedHint?: string
   defaultAcceptedMilli?: bigint
-  fieldErrors?: Record<string, string>
+  fieldErrors?: Record<string, string | undefined>
   permissions?: readonly string[]
   onChange: (labor: LaborPayload | undefined) => void
 }
@@ -85,10 +87,11 @@ export function LaborSection({
   const { t, locale } = useI18n()
 
   // Determine permissions
-  const routeContext = useRouteContext({ strict: false }) as
-    | { viewer?: { permissions?: string[] } }
-    | undefined
-  const effectivePermissions = permissions ?? routeContext?.viewer?.permissions ?? []
+  const routeContext = useRouteContext({ strict: false })
+  const viewer = routeContext.viewer
+  const effectivePermissions =
+    permissions ??
+    (viewer?.status === "ready" ? viewer.permissions : [])
   const hasWagesView = can(effectivePermissions, "wages.view")
 
   const [activeEmployees, setActiveEmployees] = useState<EmployeeListItemDto[]>([])
@@ -110,8 +113,8 @@ export function LaborSection({
       const empPromise = getEmployees({ data: { active: true } })
       const rulesPromise = hasWagesView ? getActiveWageRules() : Promise.resolve({ rules: [] })
       const [empRes, rulesRes] = await Promise.all([empPromise, rulesPromise])
-      setActiveEmployees(empRes.rows ?? [])
-      setActiveRules(rulesRes.rules ?? [])
+      setActiveEmployees(empRes.rows)
+      setActiveRules(rulesRes.rules)
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "errors.server")
     } finally {
@@ -249,7 +252,7 @@ export function LaborSection({
           if (empId) map.set(empId, null)
           continue
         }
-        const prod = producedShares[i]
+        const prod = producedShares[i] as bigint | undefined
         if (prod === undefined) continue
         const acc = acceptedShares ? (acceptedShares[i] ?? null) : null
         const amt = computePieceAmount(

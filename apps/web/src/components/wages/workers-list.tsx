@@ -21,13 +21,15 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, PAY_TYPES, type PayType } from "@workspace/domain"
+import { can, PAY_TYPES  } from "@workspace/domain"
+import type {PayType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import { rejectionKey } from "@/lib/call-action"
-import { getEmployees, type EmployeeListItemDto } from "@/server/wages"
+import { getEmployees  } from "@/server/wages"
+import type {EmployeeListItemDto} from "@/server/wages";
 
 export function WorkersList({
   permissions = [],
@@ -62,7 +64,7 @@ export function WorkersList({
         setLoading(false)
       })
       .catch((err) => {
-        setLoadError(rejectionKey(err) as MessageKey)
+        setLoadError(rejectionKey(err))
         setLoading(false)
       })
   }, [activeFilter, payTypeFilter])
@@ -145,7 +147,7 @@ export function WorkersList({
 
           <Select
             value={activeFilter}
-            onValueChange={(val) => setActiveFilter((val ?? "all") as "all" | "active" | "inactive")}
+            onValueChange={(val) => setActiveFilter((val ?? "all"))}
           >
             <SelectTrigger>
               <SelectValue>

@@ -1,7 +1,8 @@
 import { createMiddleware } from "@tanstack/react-start"
 import { getRequestHeaders, setResponseStatus } from "@tanstack/react-start/server"
 
-import { PermissionDeniedError, type PlatformContext } from "@workspace/db"
+import { PermissionDeniedError  } from "@workspace/db"
+import type {PlatformContext} from "@workspace/db";
 import { UnauthenticatedError } from "@workspace/domain"
 
 import { getAuth } from "./auth"
@@ -33,7 +34,7 @@ export function isPlatformAdminEmail(
  */
 export const platformFn = createMiddleware({ type: "function" }).server(async ({ next }) => {
   const [auth, { authDb, appDb }] = await Promise.all([getAuth(), getDatabase()])
-  const headers = new Headers(getRequestHeaders() as HeadersInit)
+  const headers = new Headers(getRequestHeaders())
   const session = await auth.api.getSession({ headers })
 
   if (!session) {

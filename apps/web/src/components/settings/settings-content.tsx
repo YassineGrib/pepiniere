@@ -1,5 +1,6 @@
 import { ProfileSettings } from "@/components/settings/profile-settings"
-import { SECTION_CATALOG, type SettingSection } from "@/components/settings/settings-sidebar"
+import { SECTION_CATALOG  } from "@/components/settings/settings-sidebar"
+import type {SettingSection} from "@/components/settings/settings-sidebar";
 import { SecuritySettings } from "@/components/settings/security-settings"
 import { NotificationsSettings } from "@/components/settings/notifications-settings"
 import { AppearanceSettings } from "@/components/settings/appearance-settings"

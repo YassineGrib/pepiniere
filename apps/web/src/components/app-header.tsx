@@ -21,7 +21,7 @@ function useCurrentTitle() {
   // 1. Check if any matched route specifies staticData.title
   for (let i = matches.length - 1; i >= 0; i--) {
     const match = matches[i]
-    const titleKey = (match?.staticData as { title?: MessageKey } | undefined)?.title
+    const titleKey = (match.staticData as { title?: MessageKey } | undefined)?.title
     if (titleKey) return t(titleKey)
   }
 
@@ -33,7 +33,8 @@ function useCurrentTitle() {
   // 3. Longest prefix match in navigation items
   const prefixMatch = entries
     .filter((entry) => pathname.startsWith(`${entry.url}/`))
-    .sort((a, b) => b.url.length - a.url.length)[0]
+    .sort((a, b) => b.url.length - a.url.length)
+    .at(0)
   if (prefixMatch) return t(prefixMatch.title)
 
   return t("app.name")

@@ -1,7 +1,7 @@
 import type { MessageKey } from "@workspace/i18n"
 
 export type FormErrorState = {
-  fieldErrors: Record<string, string>
+  fieldErrors: Record<string, string | undefined>
   bannerError: string | null
   errorParams?: Record<string, string | number>
 }
@@ -9,7 +9,7 @@ export type FormErrorState = {
 export function processActionResultError(
   error: {
     key: string
-    fieldErrors?: Record<string, string>
+    fieldErrors?: Record<string, string | undefined>
     params?: Record<string, string | number>
   },
   isFieldRendered: (fieldKey: string) => boolean,
@@ -19,7 +19,8 @@ export function processActionResultError(
   const unrenderedFieldErrors: Array<{ key: string; msgKey: string }> = []
 
   if (error.fieldErrors) {
-    for (const [fieldKey, msgKey] of Object.entries(error.fieldErrors)) {
+    for (const [fieldKey, rawMsgKey] of Object.entries(error.fieldErrors)) {
+      const msgKey = rawMsgKey ?? error.key
       if (isFieldRendered(fieldKey)) {
         renderedFieldErrors[fieldKey] = msgKey
       } else {
@@ -32,7 +33,7 @@ export function processActionResultError(
 
   if (unrenderedFieldErrors.length > 0) {
     const first = unrenderedFieldErrors[0]
-    if (first) {
+    {
       bannerError = t(first.msgKey as MessageKey, error.params)
     }
   } else if (error.key && error.key !== "errors.validation") {

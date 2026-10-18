@@ -1,4 +1,5 @@
-import { formatDate, type Locale } from "@workspace/i18n"
+import { formatDate  } from "@workspace/i18n"
+import type {Locale} from "@workspace/i18n";
 
 /**
  * Formats an ISO date string (e.g. "2026-10-14" or "2026-10-14T08:30:00Z")

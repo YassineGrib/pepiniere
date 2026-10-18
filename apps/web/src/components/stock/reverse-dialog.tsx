@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -19,9 +20,10 @@ import { useI18n } from "@workspace/i18n/react"
 import { callAction } from "@/lib/call-action"
 import {
   getMovements,
-  reverseStockFn,
-  type MovementRowDto,
+  reverseStockFn
+  
 } from "@/server/stock"
+import type {MovementRowDto} from "@/server/stock";
 import { formatQuantity, interpolateStockError } from "./quantity-format"
 
 export function ReverseDialog({

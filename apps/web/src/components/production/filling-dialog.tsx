@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -25,9 +26,11 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { addFillingFn, type ProductionFormOptions } from "@/server/production"
+import { addFillingFn  } from "@/server/production"
+import type {ProductionFormOptions} from "@/server/production";
 import { formatStockNumber } from "@/components/stock/quantity-format"
-import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
+import { LaborSection  } from "@/components/wages/labor-section"
+import type {LaborPayload} from "@/components/wages/labor-section";
 import { isLaborField, processActionResultError } from "./form-errors"
 import { parseIntegerForRender, parseNonNegativeInteger } from "./integer-parser"
 

@@ -20,15 +20,17 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, todayInAlgeria, type PaymentKind } from "@workspace/domain"
+import { can, todayInAlgeria  } from "@workspace/domain"
+import type {PaymentKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import {
-  getPieceStatementFn,
-  type PieceStatementDto,
+  getPieceStatementFn
+  
 } from "@/server/wages"
+import type {PieceStatementDto} from "@/server/wages";
 import { PaymentDialog } from "./payment-dialog"
 import { formatLaborQuantity } from "./quantity-format"
 
@@ -126,10 +128,10 @@ export function PieceStatement({
       nextDate = addDaysIso(currentDate, direction)
     } else if (policy === "weekly") {
       nextDate = addDaysIso(currentDate, direction * 7)
-    } else if (policy === "monthly") {
-      nextDate = stepMonthIso(currentDate, direction)
     } else {
-      nextDate = addDaysIso(currentDate, direction)
+      nextDate = stepMonthIso(currentDate, direction)
+      // fallback
+      void 0
     }
 
     setCurrentDate(nextDate)
@@ -174,7 +176,7 @@ export function PieceStatement({
             ) : (
               <span>{currentDate}</span>
             )}
-            {statement?.period?.policy && (
+            {statement?.period.policy && (
               <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
                 {statement.period.policy}
               </Badge>

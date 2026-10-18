@@ -7,9 +7,10 @@ import {
   listCarePrograms,
   listCatalog,
   setCareProgramActive,
-  updateCareProgram,
-  type CareProgramRow,
+  updateCareProgram
+  
 } from "@workspace/db"
+import type {CareProgramRow} from "@workspace/db";
 import type {
   CareMethod,
   CareQuantityUnit,
@@ -17,7 +18,8 @@ import type {
   GrowthStage,
 } from "@workspace/domain"
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import type { ReferenceOption } from "./catalogs"
 import { tenantFn } from "./tenant"
 
@@ -67,14 +69,14 @@ function toDto(row: CareProgramRow): CareProgramDto {
       startDay: st.startDay,
       endDay: st.endDay,
       everyDays: st.everyDays,
-      method: (st.method as CareMethod) ?? null,
+      method: (st.method as CareMethod | null) ?? null,
       materialId: st.materialId,
       treatmentProtocolId: st.treatmentProtocolId,
       quantity:
-        st.quantity === null || st.quantity === undefined
+        st.quantity === null
           ? null
           : Number(Number(st.quantity).toFixed(3)),
-      quantityUnit: (st.quantityUnit as CareQuantityUnit) ?? null,
+      quantityUnit: (st.quantityUnit as CareQuantityUnit | null) ?? null,
       notes: st.notes,
     })),
   }

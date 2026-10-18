@@ -10,7 +10,8 @@ import { useI18n } from "@workspace/i18n/react"
 import { MovementsTable } from "@/components/stock/movements-table"
 import { rejectionKey } from "@/lib/call-action"
 import { getPolicies } from "@/server/settings"
-import { getStockFormOptions, type StockFormOptions } from "@/server/stock"
+import { getStockFormOptions  } from "@/server/stock"
+import type {StockFormOptions} from "@/server/stock";
 
 export const Route = createFileRoute("/_admin/stock/movements")({
   staticData: {
@@ -40,9 +41,9 @@ function StockMovementsPage() {
     fetchOptions()
     getPolicies()
       .then((pols) => {
-        if (pols["display.weight_unit"]) {
-          setWeightUnit(pols["display.weight_unit"])
-        }
+
+        setWeightUnit(pols["display.weight_unit"])
+
       })
       .catch(() => {
         // default "ton"

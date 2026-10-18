@@ -22,21 +22,24 @@ import {
   cancelCount,
   postStock,
   reverseStock,
-  listPolicies,
-  type BalanceRow,
-  type LotRow,
-  type PostStockResult,
-  type CountDetailLine,
+  listPolicies
+  
+  
+  
+  
 } from "@workspace/db"
+import type {BalanceRow, LotRow, PostStockResult, CountDetailLine} from "@workspace/db";
 import {
   can,
   formatScaled,
-  QTY_SCALE,
-  type StockMovementKind,
-  type BaseUnit,
+  QTY_SCALE
+  
+  
 } from "@workspace/domain"
+import type {BaseUnit} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type BalanceRowDto = BalanceRow
@@ -395,7 +398,7 @@ const postStockLineInput = z
       if (
         line.newLot &&
         typeof line.newLot === "object" &&
-        line.newLot !== null &&
+
         "supplierId" in line.newLot &&
         (line.newLot as Record<string, unknown>).supplierId !== undefined
       ) {
@@ -425,7 +428,7 @@ export const postStockFn = createServerFn({ method: "POST" })
     ({ context, data }): Promise<ActionResult<PostStockResult>> =>
       action(async () => {
         return await postStock(context.appDb, context.tenant, {
-          kind: data.kind as StockMovementKind,
+          kind: data.kind,
           idempotencyKey: data.idempotencyKey,
           lines: data.lines,
         })
@@ -685,7 +688,7 @@ export const getStockAlerts = createServerFn({ method: "GET" })
         })
         .slice(0, 10)
 
-      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton") as "ton" | "kg"
+      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton")
 
       return {
         lowStock,

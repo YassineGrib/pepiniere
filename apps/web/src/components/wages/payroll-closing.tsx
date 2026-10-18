@@ -44,9 +44,10 @@ import { callAction, rejectionKey } from "@/lib/call-action"
 import { getPolicies } from "@/server/settings"
 import {
   closeMonthFn,
-  getPayrollPreview,
-  type PayrollMonthPreviewItemDto,
+  getPayrollPreview
+  
 } from "@/server/wages"
+import type {PayrollMonthPreviewItemDto} from "@/server/wages";
 import { PaymentDialog } from "./payment-dialog"
 import { ReopenDialog } from "./reopen-dialog"
 
@@ -158,7 +159,7 @@ export function PayrollClosing({
   useEffect(() => {
     getPolicies()
       .then((p) => {
-        if (p["wages.daily_rate_divisor"]) {
+        {
           setDailyRatePolicy(p["wages.daily_rate_divisor"])
         }
       })
@@ -180,7 +181,7 @@ export function PayrollClosing({
         setLoading(false)
       })
       .catch((err) => {
-        setLoadError(rejectionKey(err) as MessageKey)
+        setLoadError(rejectionKey(err))
         setLoading(false)
       })
   }, [])

@@ -32,7 +32,7 @@ export type RepeaterFieldProps = {
   onUpdateFieldErrors?: (updater: (prev: Record<string, string>) => Record<string, string>) => void
 }
 
-function formatNumberDisplay(val: Json): string {
+function formatNumberDisplay(val?: Json): string {
   if (val === null || val === undefined || val === "") return ""
   return String(val).replace(".", ",")
 }
@@ -140,7 +140,7 @@ export function RepeaterField({
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row, rIndex) => {
+              rows.map((row: Record<string, Json | undefined>, rIndex) => {
                 const rowErrorKey = `answers.${question.key}.${rIndex}`
                 const rowErrorMessage = fieldErrors[rowErrorKey]
 
@@ -152,7 +152,7 @@ export function RepeaterField({
                     {columns.map((col) => {
                       const cellErrorKey = `answers.${question.key}.${rIndex}.${col.key}`
                       const cellErrorMessage = fieldErrors[cellErrorKey]
-                      const cellValue = row[col.key]
+                      const cellValue: Json | undefined = row[col.key]
 
                       return (
                         <TableCell key={col.key} className="p-2">

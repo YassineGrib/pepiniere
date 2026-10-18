@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, Check, Layers, Plus, RotateCcw, X } from "lucide-react"
 
@@ -31,7 +32,8 @@ import {
 } from "@workspace/ui/components/table"
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, type RunStatus, type RunType } from "@workspace/domain"
+import { can   } from "@workspace/domain"
+import type {RunStatus, RunType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -40,10 +42,11 @@ import { formatQuantity } from "@/components/stock/quantity-format"
 import {
   approveRunFn,
   getRuns,
-  rejectRunFn,
-  type ProductionFormOptions,
-  type RunSummaryRowDto,
+  rejectRunFn
+  
+  
 } from "@/server/production"
+import type {ProductionFormOptions, RunSummaryRowDto} from "@/server/production";
 import { processActionResultError } from "./form-errors"
 
 export function RunsTable({

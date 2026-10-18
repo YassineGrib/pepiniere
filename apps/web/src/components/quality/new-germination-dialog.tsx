@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Calculator } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -29,9 +30,10 @@ import { formatStockNumber } from "@/components/stock/quantity-format"
 import { parseNonNegativeInteger } from "@/components/production/integer-parser"
 import { processActionResultError } from "@/components/production/form-errors"
 import {
-  createGerminationCountFn,
-  type QualityBatchOptionsDto,
+  createGerminationCountFn
+  
 } from "@/server/quality"
+import type {QualityBatchOptionsDto} from "@/server/quality";
 
 const RENDERED_FIELDS = new Set([
   "date",
@@ -75,9 +77,9 @@ export function NewGerminationDialog({
   useEffect(() => {
     if (open) {
       setDate(todayInAlgeria())
-      const defaultMethod = options?.policy?.method ?? "full"
+      const defaultMethod = options?.policy.method ?? "full"
       setMethod(defaultMethod)
-      setSamplePct(options?.policy?.samplePct ? String(options?.policy.samplePct) : "10")
+      setSamplePct(options?.policy.samplePct ? String(options.policy.samplePct) : "10")
       setInspected("")
       setGerminated("")
       setNotes("")

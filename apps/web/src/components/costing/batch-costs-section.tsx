@@ -13,11 +13,13 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { COST_COMPONENTS, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"
-import { getBatchCostFn, type BatchCostDto } from "@/server/costing"
+import { getBatchCostFn  } from "@/server/costing"
+import type {BatchCostDto} from "@/server/costing";
 
 export function BatchCostsSection({
   batchId,
@@ -129,7 +131,7 @@ export function BatchCostsSection({
       {/* 6 Component Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {COST_COMPONENTS.map((comp) => {
-          const compCentimes = BigInt(cost.components[comp] ?? "0")
+          const compCentimes = BigInt(cost.components[comp])
           const pct =
             totalCentimes > 0n
               ? Number(Number((compCentimes * 10000n) / totalCentimes) / 100).toFixed(1).replace(".", ",")

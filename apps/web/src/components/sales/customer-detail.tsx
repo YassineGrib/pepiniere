@@ -30,15 +30,17 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
   getCustomerFn,
-  setCustomerActiveFn,
-  type CustomerDetailDto,
+  setCustomerActiveFn
+  
 } from "@/server/sales"
+import type {CustomerDetailDto} from "@/server/sales";
 import { CustomerDialog } from "./customer-dialog"
 import { OrderStatusBadge } from "./order-status-badge"
 
@@ -110,7 +112,7 @@ export function CustomerDetail({
         </div>
         <h3 className="text-lg font-semibold">{t("errors.customers.notFound")}</h3>
         <p className="text-sm text-muted-foreground">
-          {t((loadError as MessageKey) ?? "errors.unexpected")}
+          {t((loadError ?? "errors.unexpected") as MessageKey)}
         </p>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RotateCcw className="me-2 size-3.5" />
@@ -544,8 +546,8 @@ export function CustomerDetail({
         open={editOpen}
         onOpenChange={setEditOpen}
         customer={
-          customer
-            ? {
+          (
+            {
                 id: customer.id,
                 name: customer.name,
                 segment: customer.segment,
@@ -559,7 +561,7 @@ export function CustomerDetail({
                 createdAt: customer.createdAt,
                 balance: customer.balance.balance,
               }
-            : null
+          )
         }
         onSuccess={() => void load()}
       />

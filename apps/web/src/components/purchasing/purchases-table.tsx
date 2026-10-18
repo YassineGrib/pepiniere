@@ -21,17 +21,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, type PurchaseStatus } from "@workspace/domain"
+import { can  } from "@workspace/domain"
+import type {PurchaseStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { rejectionKey } from "@/lib/call-action"
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import {
-  getPurchases,
-  type PurchaseFormOptions,
-  type PurchaseSummaryRowDto,
+  getPurchases
+  
+  
 } from "@/server/purchasing"
+import type {PurchaseFormOptions, PurchaseSummaryRowDto} from "@/server/purchasing";
 
 export function PurchasesTable({
   formOptions,

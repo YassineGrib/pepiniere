@@ -8,7 +8,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { QuoteDocument } from "@/components/print/quote-document"
-import { getQuotePrintFn, type QuotePrintDto } from "@/server/commerce"
+import { getQuotePrintFn  } from "@/server/commerce"
+import type {QuotePrintDto} from "@/server/commerce";
 import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/print/quote/$id")({

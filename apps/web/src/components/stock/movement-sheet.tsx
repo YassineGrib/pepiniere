@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -23,20 +24,22 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import {
   parseScaled,
   QTY_SCALE,
-  SCRAP_REASONS,
-  type ScrapReason,
-  type StockMovementKind,
-  type Unit,
+  SCRAP_REASONS
+  
+  
+  
 } from "@workspace/domain"
+import type {ScrapReason, StockMovementKind, Unit} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
-  postStockFn,
-  type StockFormOptions,
-  type StockMaterialOption,
+  postStockFn
+  
+  
 } from "@/server/stock"
+import type {StockFormOptions, StockMaterialOption} from "@/server/stock";
 import {
   formatQuantity,
   getUnitLabel,
@@ -657,7 +660,7 @@ export function MovementSheet({
                             onValueChange={(val) =>
                               setLines((prev) =>
                                 prev.map((l, i) =>
-                                  i === idx ? { ...l, unit: (val as Unit) || "" } : l
+                                  i === idx ? { ...l, unit: val as Unit | "" } : l
                                 )
                               )
                             }
@@ -703,7 +706,7 @@ export function MovementSheet({
                         <Label htmlFor={`line-${idx}-unit-price`}>
                           {line.unit
                             ? t("stock.sheet.unitPriceWithUnit", {
-                                unit: getUnitLabel(line.unit as Unit, locale),
+                                unit: getUnitLabel(line.unit, locale),
                               })
                             : t("stock.sheet.unitPrice")}
                           <span className="text-destructive"> *</span>

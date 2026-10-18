@@ -80,7 +80,7 @@ export const getBatchLabelFn = createServerFn({ method: "GET" })
             )
           )
 
-        if (!batch) {
+        if (!(batch as typeof batch | undefined)) {
           throw new NotFoundError("errors.production.notFound")
         }
 
@@ -118,7 +118,7 @@ export const getBatchLabelFn = createServerFn({ method: "GET" })
         }
         if (!firstSowingDate && sowings.length > 0) {
           const first = sowings[0]
-          if (first) {
+          {
             firstSowingDate = first.opDate
           }
         }
@@ -156,7 +156,7 @@ export const getBatchLabelFn = createServerFn({ method: "GET" })
                 eq(stockLocations.id, batch.locationId)
               )
             )
-          if (initialLoc) {
+          if (initialLoc as typeof initialLoc | undefined) {
             currentLocations = [initialLoc.name]
           }
         }
@@ -164,7 +164,7 @@ export const getBatchLabelFn = createServerFn({ method: "GET" })
         return {
           id: batch.id,
           batchId: batch.id,
-          tenantName: tenant?.name ?? "",
+          tenantName: tenant.name,
           batchNumber: batch.number,
           speciesNameFr: batch.speciesNameFr,
           speciesNameAr: batch.speciesNameAr,
