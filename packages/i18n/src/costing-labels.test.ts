@@ -239,7 +239,7 @@ describe("costing i18n messages", () => {
     expect(tAr("costs.categories.water")).toBe("الماء")
 
     expect(tFr("costs.methods.per_sachet")).toBe("Par sachet semé")
-    expect(tAr("costs.methods.per_sachet")).toBe("لكل ساشي مبذور")
+    expect(tAr("costs.methods.per_sachet")).toBe("لكل كيس مبذور")
 
     expect(tFr("errors.costs.monthAllocated")).toBe("Ce mois est déjà réparti et verrouillé.")
     expect(tAr("errors.costs.monthAllocated")).toBe("تم توزيع تكاليف هذا الشهر وهو مجمّد.")
