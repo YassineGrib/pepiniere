@@ -243,4 +243,71 @@ test("listNurseryMovements returns movement logs with filters", async () => {
   expect(lossMovements[0]?.qty).toBe(-20)
   expect(lossMovements[0]?.reason).toBe("disease")
 })
+
+test("quarantine cells show no availability", async () => {
+  const { locQuarantineId } = await testDb.asAdmin(async (admin) => {
+    const [species] = await admin
+      .insert(treeSpecies)
+      .values({
+        tenantId: A.tenantId,
+        nameAr: "صنوبر حلبي",
+        nameFr: "Pin d'Alep",
+        category: "conifere",
+        active: true,
+      })
+      .returning({ id: treeSpecies.id })
+    if (!species) throw new Error("No species")
+
+    const [sachetType] = await admin
+      .insert(sachetTypes)
+      .values({
+        tenantId: A.tenantId,
+        code: `ST-${crypto.randomUUID().slice(0, 8)}`,
+        name: "Sachet",
+        active: true,
+      })
+      .returning({ id: sachetTypes.id })
+    if (!sachetType) throw new Error("No sachetType")
+
+    const [batch] = await admin
+      .insert(productionBatches)
+      .values({
+        tenantId: A.tenantId,
+        number: `NUR-${crypto.randomUUID().slice(0, 8)}`,
+        speciesId: species.id,
+        sachetTypeId: sachetType.id,
+        plannedSachets: 100,
+        status: "ready",
+      })
+      .returning({ id: productionBatches.id })
+    if (!batch) throw new Error("No batch")
+
+    const [locQuarantine] = await admin
+      .insert(stockLocations)
+      .values({
+        tenantId: A.tenantId,
+        name: "Quarantaine",
+        type: "quarantine",
+        active: true,
+      })
+      .returning({ id: stockLocations.id })
+    if (!locQuarantine) throw new Error("No locQuarantine")
+
+    await admin.insert(nurseryStock).values({
+      tenantId: A.tenantId,
+      batchId: batch.id,
+      locationId: locQuarantine.id,
+      onHand: 100,
+      reserved: 0,
+    })
+
+    return { locQuarantineId: locQuarantine.id }
+  })
+
+  const stock = await listNurseryStock(testDb.db, agronomistA, { locationId: locQuarantineId })
+  expect(stock.length).toBe(1)
+  expect(stock[0]?.onHand).toBe(100)
+  expect(stock[0]?.reserved).toBe(0)
+  expect(stock[0]?.available).toBe(0)
+})
 })

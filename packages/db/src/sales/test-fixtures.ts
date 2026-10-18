@@ -690,10 +690,22 @@ export async function seedDispatchedDelivery(
           )
         )
 
+      // Collect stock changes per cell to update onHand and reserved together
+      const cellDeltas = new Map<string, { locationId: string; picked: number; released: number }>()
+      const getDelta = (locId: string) => {
+        let d = cellDeltas.get(locId)
+        if (!d) {
+          d = { locationId: locId, picked: 0, released: 0 }
+          cellDeltas.set(locId, d)
+        }
+        return d
+      }
+
       // Insert delivery items and post movements
       let totalItemDispatched = 0
       for (const pick of picks) {
         totalItemDispatched += pick.qty
+        getDelta(pick.locationId).picked += pick.qty
 
         const [deliveryItem] = await admin
           .insert(deliveryItems)
@@ -724,18 +736,6 @@ export async function seedDispatchedDelivery(
           idempotencyKey: `delivery:${deliveryItem.id}`,
           postedAt: dispatchDate,
         })
-
-        // Lower on_hand in nursery stock
-        await admin
-          .update(nurseryStock)
-          .set({ onHand: sql`${nurseryStock.onHand} - ${pick.qty}` })
-          .where(
-            and(
-              eq(nurseryStock.tenantId, ctx.tenantId),
-              eq(nurseryStock.batchId, salesItem.batchId),
-              eq(nurseryStock.locationId, pick.locationId)
-            )
-          )
       }
 
       // Consume reservations
@@ -763,14 +763,28 @@ export async function seedDispatchedDelivery(
         }
 
         if (released > 0) {
+          getDelta(old.locationId).released += released
+        }
+      }
+
+      // Apply unified stock updates per cell so on_hand and reserved move together
+      for (const delta of cellDeltas.values()) {
+        const setClause: Record<string, unknown> = {}
+        if (delta.picked > 0) {
+          setClause.onHand = sql`${nurseryStock.onHand} - ${delta.picked}`
+        }
+        if (delta.released > 0) {
+          setClause.reserved = sql`${nurseryStock.reserved} - ${delta.released}`
+        }
+        if (Object.keys(setClause).length > 0) {
           await admin
             .update(nurseryStock)
-            .set({ reserved: sql`${nurseryStock.reserved} - ${released}` })
+            .set(setClause)
             .where(
               and(
                 eq(nurseryStock.tenantId, ctx.tenantId),
                 eq(nurseryStock.batchId, salesItem.batchId),
-                eq(nurseryStock.locationId, old.locationId)
+                eq(nurseryStock.locationId, delta.locationId)
               )
             )
         }
@@ -972,3 +986,5 @@ export async function scenarioA(testDb: Awaited<ReturnType<typeof createTestDb>>
     priceRowId,
   }
 }
+
+export type ScenarioAContext = Awaited<ReturnType<typeof scenarioA>>
