@@ -89,6 +89,7 @@ export type DeliveryDetailDto = {
   items: DeliveryItemViewDto[]
   dispatchedAt: string | null
   dispatchedBy: string | null
+  dispatchedByName: string | null
   receivedAt: string | null
   receivedByName: string | null
   cancelledAt: string | null
@@ -167,6 +168,7 @@ export type CustomerPaymentRowDto = {
   unallocated: string
   createdAt: string
   createdBy: string | null
+  createdByName: string | null
 }
 
 export type AllocationPreviewDto = {
@@ -308,6 +310,7 @@ function toDeliveryDetailDto(detail: DeliveryDetail): DeliveryDetailDto {
     items: detail.items.map(toDeliveryItemViewDto),
     dispatchedAt: detail.dispatchedAt ? detail.dispatchedAt.toISOString() : null,
     dispatchedBy: detail.dispatchedBy,
+    dispatchedByName: detail.dispatchedByName,
     receivedAt: detail.receivedAt ? detail.receivedAt.toISOString() : null,
     receivedByName: detail.receivedByName,
     cancelledAt: detail.cancelledAt ? detail.cancelledAt.toISOString() : null,
@@ -370,6 +373,7 @@ function toCustomerPaymentRowDto(row: CustomerPaymentRow): CustomerPaymentRowDto
     unallocated: row.unallocated.toString(),
     createdAt: row.createdAt.toISOString(),
     createdBy: row.createdBy,
+    createdByName: row.createdByName,
   }
 }
 

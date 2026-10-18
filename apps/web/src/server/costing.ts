@@ -54,6 +54,7 @@ export type ExpenseRowDto = {
   reversedById: string | null
   createdAt: string
   createdBy: string | null
+  createdByName: string | null
 }
 
 export type AllocationLineDto = {
@@ -123,6 +124,7 @@ function toExpenseRowDto(row: ExpenseRow): ExpenseRowDto {
     reversedById: row.reversedById,
     createdAt: row.createdAt.toISOString(),
     createdBy: row.createdBy,
+    createdByName: row.createdByName,
   }
 }
 

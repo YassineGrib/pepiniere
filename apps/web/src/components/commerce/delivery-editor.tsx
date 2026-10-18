@@ -461,6 +461,12 @@ export function DeliveryEditor({
               <span className="font-medium">{delivery.dispatchedAt.slice(0, 10)}</span>
             </p>
           )}
+          {delivery.dispatchedByName && (
+            <p>
+              <span className="text-muted-foreground">{t("sales.deliveries.dispatchedBy")}: </span>
+              <span className="font-medium">{delivery.dispatchedByName}</span>
+            </p>
+          )}
           {delivery.receivedByName && (
             <p>
               <span className="text-muted-foreground">{t("sales.deliveries.receivedBy")}: </span>

@@ -275,6 +275,7 @@ export function ExpensesPage({
                 <TableHead>{t("costs.expenses.label")}</TableHead>
                 <TableHead className="text-end">{t("costs.expenses.amount")}</TableHead>
                 <TableHead>{t("costs.expenses.source")}</TableHead>
+                <TableHead>{t("costs.expenses.by")}</TableHead>
                 <TableHead>{t("stock.columns.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -335,6 +336,9 @@ export function ExpensesPage({
                           </Badge>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {exp.createdByName ?? "—"}
                     </TableCell>
                     <TableCell className="text-end">
                       {canReverse && (

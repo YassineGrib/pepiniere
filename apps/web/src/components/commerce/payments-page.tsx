@@ -210,6 +210,7 @@ export function PaymentsPage({
                 <TableHead>{t("sales.payments.allocations")}</TableHead>
                 <TableHead className="text-end">{t("sales.payments.unallocated")}</TableHead>
                 <TableHead>{t("sales.payments.reference")}</TableHead>
+                <TableHead>{t("sales.payments.by")}</TableHead>
                 <TableHead>{t("sales.orders.status")}</TableHead>
                 {canManagePayments && (
                   <TableHead className="text-end">{t("catalogs.common.actions")}</TableHead>
@@ -274,6 +275,9 @@ export function PaymentsPage({
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {p.reference || "—"}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {p.createdByName ?? "—"}
                     </TableCell>
                     <TableCell>
                       {isReversal ? (
