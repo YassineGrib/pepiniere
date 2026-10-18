@@ -1,25 +1,20 @@
 "use client"
 
-import * as React from "react"
+import { useEffect, useState } from "react"
+import { useNavigate, useRouteContext } from "@tanstack/react-router"
 import {
-  BellIcon,
-  BriefcaseIcon,
-  CalendarClockIcon,
-  ChevronRightIcon,
-  CheckIcon,
-  FileSignatureIcon,
-  PaperclipIcon,
-  MessageSquareIcon,
-  PlugZapIcon,
-  ZapIcon,
-  UserPlusIcon,
-  XIcon,
-  DownloadIcon
+  Bell,
+  Boxes,
+  CheckCircle2,
+  ChevronRight,
+  ListChecks,
 } from "lucide-react"
 
-import { cn } from "@workspace/ui/lib/utils"
-import { Button } from "@workspace/ui/components/button"
+import { can, todayInAlgeria } from "@workspace/domain"
+import type { MessageKey } from "@workspace/i18n"
+import { useI18n } from "@workspace/i18n/react"
 import { Badge } from "@workspace/ui/components/badge"
+import { Button } from "@workspace/ui/components/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,275 +26,73 @@ import {
 } from "@workspace/ui/components/dropdown-menu"
 import { ScrollArea } from "@workspace/ui/components/scroll-area"
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+import { listCareTasksFn } from "@/server/care"
+import type { CareTaskDetailDto } from "@/server/care"
+import { getStockAlerts } from "@/server/stock"
+import type { LowStockAlertDto } from "@/server/stock"
 
-type NotificationKind =
-  | "lead-assigned"
-  | "deal-won"
-  | "task-overdue"
-  | "mention"
-  | "contract-signed"
-  | "report-shared"   
-  | "integration-error"
-  | "usage-limit"    
-
-type NotificationItem = {
-  id: string
-  kind: NotificationKind
-  time: string
-  unread: boolean
+function calculateDaysLate(dueDate: string, today: string): number {
+  const t1 = new Date(`${dueDate}T00:00:00Z`).getTime()
+  const t2 = new Date(`${today}T00:00:00Z`).getTime()
+  const diffDays = Math.floor((t2 - t1) / (1000 * 60 * 60 * 24))
+  return diffDays > 0 ? diffDays : 0
 }
-
-// ---------------------------------------------------------------------------
-// Seed data — 8 items, new sequence
-// ---------------------------------------------------------------------------
-
-const initialNotifications: NotificationItem[] = [
-  { id: "1", kind: "lead-assigned", time: "3 min ago", unread: true },
-  { id: "2", kind: "deal-won", time: "22 min ago", unread: true },
-  { id: "3", kind: "task-overdue", time: "1 hour ago", unread: true },
-  { id: "4", kind: "mention", time: "2 hours ago", unread: true },
-  { id: "5", kind: "contract-signed", time: "4 hours ago", unread: false },
-  { id: "6", kind: "report-shared", time: "Yesterday", unread: false }, 
-  { id: "7", kind: "integration-error", time: "Yesterday", unread: false },
-  { id: "8", kind: "usage-limit", time: "2 days ago", unread: false },  
-]
-
-// ---------------------------------------------------------------------------
-// Icon + accent per kind
-// ---------------------------------------------------------------------------
-
-const iconMap: Record<
-  NotificationKind,
-  { icon: React.ElementType; className: string }
-> = {
-  "lead-assigned": { icon: UserPlusIcon, className: "text-blue-600 bg-blue-50 dark:bg-blue-500/10" },
-  "deal-won": { icon: BriefcaseIcon, className: "text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10" },
-  "task-overdue": { icon: CalendarClockIcon, className: "text-red-600 bg-red-50 dark:bg-red-500/10" },
-  mention: { icon: MessageSquareIcon, className: "text-violet-600 bg-violet-50 dark:bg-violet-500/10" },
-  "contract-signed": { icon: FileSignatureIcon, className: "text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10" },
-  "report-shared": { icon: PaperclipIcon, className: "text-slate-600 bg-slate-100 dark:bg-slate-500/10" },
-  "integration-error": { icon: PlugZapIcon, className: "text-red-600 bg-red-50 dark:bg-red-500/10" },
-  "usage-limit": { icon: ZapIcon, className: "text-amber-600 bg-amber-50 dark:bg-amber-500/10" },
-}
-
-// ---------------------------------------------------------------------------
-// Content per kind (kept separate from row shell so markup stays simple)
-// ---------------------------------------------------------------------------
-
-function NotificationContent({ kind }: { kind: NotificationKind }) {
-  switch (kind) {
-    case "lead-assigned":
-      return (
-        <>
-          <p className="text-sm leading-snug">
-            <span className="font-medium">New lead assigned</span>
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Priya Nair from Hexon Traders was routed to you — Enterprise tier.
-          </p>
-        </>
-      )
-
-    case "deal-won":
-      return (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">Deal closed-won</p>
-            <span className="text-xs font-semibold text-emerald-600">
-              $86,400
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Vantage Retail signed the annual contract. Great work!
-          </p>
-        </>
-      )
-
-    case "task-overdue":
-      return (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">Task overdue</p>
-            <Badge variant="destructive" className="h-5 px-1.5 text-[10px]">
-              Overdue
-            </Badge>
-          </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            "Send renewal proposal" for Orion Logistics was due yesterday.
-          </p>
-          <div className="mt-2 flex gap-2">
-            <Button size="sm" className="h-7 px-2.5 text-xs">
-              Complete
-            </Button>
-            <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs">
-              Reschedule
-            </Button>
-          </div>
-        </>
-      )
-
-    case "mention":
-      return (
-        <>
-          <p className="text-sm leading-snug">
-            <span className="font-medium">Daniel Cho</span> mentioned you in
-            a note
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            "@you can you confirm pricing before we send this to Fenwick Co?"
-          </p>
-        </>
-      )
-
-    case "contract-signed":
-      return (
-        <>
-          <p className="text-sm leading-snug">
-            <span className="font-medium">Contract e-signed</span>
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Blackwell & Co. signed the MSA. Onboarding can begin.
-          </p>
-        </>
-      )
-
-    case "report-shared":
-  return (
-    <>
-      <p className="text-sm leading-snug">
-        <span className="font-medium">@sarah_r</span> shared a report with you
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Q3 pipeline analysis
-      </p>
-      <div className="mt-2 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1">
-        <div className="flex items-center gap-1.5 text-xs">
-          <PaperclipIcon className="size-3.5 text-muted-foreground" />
-          <span className="font-medium">pipeline-q3.pdf</span>
-          <span className="text-muted-foreground">(3.2 MB)</span>
-        </div>
-        <Button variant="ghost" size="icon" className="size-6" aria-label="Download">
-          <DownloadIcon className="size-3.5" />
-        </Button>
-      </div>
-    </>
-  )
-
-    case "integration-error":
-      return (
-        <>
-          <p className="text-sm font-medium">Sync failed</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Gmail integration couldn't sync 4 messages. Reconnect your
-            account.
-          </p>
-        </>
-      )
-
-    case "usage-limit":
-  return (
-    <>
-      <p className="text-sm font-medium">API usage at 80%</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        You've used 80% of your monthly API quota. Consider upgrading.
-      </p>
-      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div className="h-full w-4/5 rounded-full bg-amber-500" />
-      </div>
-    </>
-  )
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Row
-// ---------------------------------------------------------------------------
-
-function NotificationRow({
-  item,
-  onMarkRead,
-  onRemove,
-}: {
-  item: NotificationItem
-  onMarkRead: (id: string) => void
-  onRemove: (id: string) => void
-}) {
-  const { icon: Icon, className } = iconMap[item.kind]
-
-  return (
-    <div className="group relative flex gap-3 px-3 py-3 hover:bg-muted/50">
-      <span
-        className={cn(
-          "mt-2 size-1.5 shrink-0 rounded-full",
-          item.unread ? "bg-primary" : "bg-transparent"
-        )}
-      />
-
-      <div
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-full",
-          className
-        )}
-      >
-        <Icon className="size-4" />
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <NotificationContent kind={item.kind} />
-        <p className="mt-1.5 text-[11px] text-muted-foreground">
-          {item.time}
-        </p>
-      </div>
-
-      {item.unread && (
-        <div className="absolute end-2 top-2 hidden items-center gap-1 rounded-md border bg-background p-0.5 shadow-sm group-hover:flex">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            aria-label="Mark as read"
-            onClick={() => onMarkRead(item.id)}
-          >
-            <CheckIcon className="size-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            aria-label="Remove"
-            onClick={() => onRemove(item.id)}
-          >
-            <XIcon className="size-3.5" />
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// Main component
-// ---------------------------------------------------------------------------
 
 export function HeaderNotifications() {
-  const [notifications, setNotifications] = React.useState(
-    initialNotifications
-  )
+  const { t, locale } = useI18n()
+  const navigate = useNavigate()
+  const { viewer } = useRouteContext({ from: "/_admin" })
 
-  const hasUnread = notifications.some((n) => n.unread)
+  const canViewCare =
+    can(viewer.permissions, "care.schedule") ||
+    can(viewer.permissions, "care.record") ||
+    can(viewer.permissions, "batch.create") ||
+    can(viewer.permissions, "reports.view.agronomy")
 
-  const markRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, unread: false } : n))
-    )
+  const canViewStock =
+    can(viewer.permissions, "stock.issue") ||
+    can(viewer.permissions, "stock.receive") ||
+    can(viewer.permissions, "stock.adjust") ||
+    can(viewer.permissions, "reports.view.stock")
+
+  const [lateTasks, setLateTasks] = useState<CareTaskDetailDto[]>([])
+  const [lowStock, setLowStock] = useState<LowStockAlertDto[]>([])
+
+  useEffect(() => {
+    if (!canViewCare && !canViewStock) return
+
+    let cancelled = false
+
+    if (canViewCare) {
+      listCareTasksFn({ data: { view: "late" } })
+        .then((res) => {
+          if (!cancelled) setLateTasks(res.tasks)
+        })
+        .catch(() => {
+          if (!cancelled) setLateTasks([])
+        })
+    }
+    if (canViewStock) {
+      getStockAlerts()
+        .then((res) => {
+          if (!cancelled) setLowStock(res.lowStock)
+        })
+        .catch(() => {
+          if (!cancelled) setLowStock([])
+        })
+    }
+
+    return () => {
+      cancelled = true
+    }
+  }, [canViewCare, canViewStock])
+
+  if (!canViewCare && !canViewStock) {
+    return null
   }
 
-  const remove = (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id))
-  }
+  const totalCount = lateTasks.length + lowStock.length
+  const today = todayInAlgeria()
 
   return (
     <DropdownMenu>
@@ -309,46 +102,104 @@ export function HeaderNotifications() {
             variant="ghost"
             size="icon"
             className="relative size-8"
-            aria-label="Notifications"
+            aria-label={t("header.notifications")}
           >
-            <BellIcon className="size-4" />
-            {hasUnread && (
-              <span className="absolute end-1.5 top-1.5 size-1.5 rounded-full bg-primary" />
+            <Bell className="size-4" />
+            {totalCount > 0 && (
+              <span className="absolute end-1.5 top-1.5 size-2 rounded-full bg-destructive ring-2 ring-background" />
             )}
           </Button>
         }
       />
 
-      <DropdownMenuContent align="end" className="w-88 p-0" sideOffset={6}>
+      <DropdownMenuContent align="end" className="w-80 p-0" sideOffset={6}>
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-2.5">
-            <span className="text-sm font-semibold">Notifications</span>
+          <DropdownMenuLabel className="flex items-center justify-between px-3 py-2.5">
+            <span className="text-sm font-semibold">{t("header.notifications")}</span>
+            {totalCount > 0 && (
+              <Badge variant="destructive" className="font-mono text-xs">
+                {totalCount}
+              </Badge>
+            )}
           </DropdownMenuLabel>
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator className="m-0" />
 
-        <ScrollArea className="h-[420px]">
-          <div className="divide-y">
-            {notifications.map((item) => (
-              <NotificationRow
-                key={item.id}
-                item={item}
-                onMarkRead={markRead}
-                onRemove={remove}
-              />
-            ))}
-          </div>
+        <ScrollArea className="max-h-[380px]">
+          {totalCount === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
+              <CheckCircle2 className="mb-2 size-8 text-emerald-500" />
+              <p className="text-sm font-medium">{t("care.dashboard.empty")}</p>
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {lateTasks.map((task) => {
+                const daysLate = calculateDaysLate(task.dueDate, today)
+                const speciesName = locale === "ar" ? task.speciesNameAr : task.speciesNameFr
+
+                return (
+                  <DropdownMenuItem
+                    key={`care-${task.id}`}
+                    onClick={() => void navigate({ to: "/care", search: { view: "late" } })}
+                    className="flex w-full items-start gap-2.5 p-3 text-start hover:bg-muted/50 cursor-pointer"
+                  >
+                    <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 mt-0.5">
+                      <ListChecks className="size-3.5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-xs font-semibold">{task.batchNumber}</span>
+                        <Badge variant="destructive" className="font-mono text-[10px] px-1 py-0">
+                          {t("care.dashboard.daysLate", { days: daysLate })}
+                        </Badge>
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground mt-0.5">
+                        {speciesName} • {t(`care.types.${task.type}` as MessageKey)}
+                      </p>
+                    </div>
+                  </DropdownMenuItem>
+                )
+              })}
+
+              {lowStock.map((item) => (
+                <DropdownMenuItem
+                  key={`stock-${item.materialId}`}
+                  onClick={() => void navigate({ to: "/stock" })}
+                  className="flex w-full items-start gap-2.5 p-3 text-start hover:bg-muted/50 cursor-pointer"
+                >
+                  <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive mt-0.5">
+                    <Boxes className="size-3.5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate text-xs font-semibold">{item.materialName}</span>
+                      <Badge variant="destructive" className="text-[10px] px-1 py-0">
+                        {t("dashboard.stockAlerts.lowStockTitle")}
+                      </Badge>
+                    </div>
+                    <p className="truncate font-mono text-[11px] text-muted-foreground mt-0.5">
+                      {item.onHand} / {item.minStock} {item.baseUnit}
+                    </p>
+                  </div>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          )}
         </ScrollArea>
 
-        <DropdownMenuSeparator className="m-0" />
-
-        <DropdownMenuGroup>
-          <DropdownMenuItem className="justify-center gap-1.5 py-2.5 text-sm font-medium">
-            View all notifications
-            <ChevronRightIcon className="rtl:-scale-x-100 size-3.5" />
-          </DropdownMenuItem>
-        </DropdownMenuGroup>
+        {canViewCare && lateTasks.length > 0 && (
+          <>
+            <DropdownMenuSeparator className="m-0" />
+            <DropdownMenuItem
+              onClick={() => void navigate({ to: "/care", search: { view: "late" } })}
+              className="flex w-full items-center justify-center gap-1 py-2 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <span>{t("care.dashboard.title")}</span>
+              <ChevronRight className="size-3 rtl:rotate-180" />
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

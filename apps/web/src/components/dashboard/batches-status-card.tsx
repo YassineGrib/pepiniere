@@ -126,7 +126,7 @@ export function BatchesStatusCard({
                   {t(item.labelKey)}
                 </Link>
                 <span className="font-semibold tabular-nums text-muted-foreground">
-                  {formatReportCell("int", count, locale)} ({pct}\u00A0%)
+                  {formatReportCell("int", count, locale)} ({pct}{"\u00A0"}%)
                 </span>
               </div>
               <div className="w-full bg-muted rounded-full h-2.5 overflow-hidden">

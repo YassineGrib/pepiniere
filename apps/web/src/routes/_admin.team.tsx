@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { MemberFormSheet } from "@/components/team/member-form-sheet"
+import { TeamChangeRoleDialog } from "@/components/team/team-change-role-dialog"
+import { TeamDeleteDialog } from "@/components/team/team-delete-dialog"
 import { TeamEmptyState } from "@/components/team/team-empty-state"
 import { TeamHeader } from "@/components/team/team-header"
 import { TeamMemberCard } from "@/components/team/team-member-card"
@@ -8,24 +10,24 @@ import { TeamStats } from "@/components/team/team-stats"
 import { TeamTable } from "@/components/team/team-table"
 import { TeamToolbar } from "@/components/team/team-toolbar"
 import { useTeam } from "@/components/team/use-team"
+import { getTeamData } from "@/server/team"
 
 export const Route = createFileRoute("/_admin/team")({
+  loader: () => getTeamData(),
   component: TeamPage,
 })
 
 function TeamPage() {
-  const team = useTeam()
-
-  const rowActions = {
-    onEdit: team.openEdit,
-    onChangeRole: team.changeRole,
-    onSetStatus: team.setStatus,
-    onRemove: team.removeMember,
-  }
+  const initialData = Route.useLoaderData()
+  const team = useTeam(initialData)
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <TeamHeader memberCount={team.members.length} onInvite={team.openInvite} />
+      <TeamHeader
+        memberCount={team.rows.length}
+        canManage={team.canManage}
+        onInvite={team.openInvite}
+      />
 
       <TeamStats stats={team.stats} />
 
@@ -45,19 +47,42 @@ function TeamPage() {
       ) : team.view === "grid" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {team.filteredMembers.map((member) => (
-            <TeamMemberCard key={member.id} member={member} {...rowActions} />
+            <TeamMemberCard
+              key={member.id}
+              member={member}
+              canManage={team.canManage}
+              onChangeRole={team.openChangeRole}
+              onRemove={team.openDelete}
+            />
           ))}
         </div>
       ) : (
-        <TeamTable members={team.filteredMembers} {...rowActions} />
+        <TeamTable
+          members={team.filteredMembers}
+          canManage={team.canManage}
+          onChangeRole={team.openChangeRole}
+          onRemove={team.openDelete}
+        />
       )}
 
       <MemberFormSheet
-        key={team.form.key}
-        open={team.form.open}
-        onOpenChange={team.setFormOpen}
-        initial={team.form.draft}
-        onSave={team.saveMember}
+        open={team.inviteOpen}
+        onOpenChange={team.setInviteOpen}
+        onInvite={team.inviteMember}
+      />
+
+      <TeamChangeRoleDialog
+        member={team.roleTarget}
+        open={team.roleDialogOpen}
+        onOpenChange={team.setRoleDialogOpen}
+        onConfirm={team.changeRole}
+      />
+
+      <TeamDeleteDialog
+        member={team.deleteTarget}
+        open={team.deleteDialogOpen}
+        onOpenChange={team.setDeleteDialogOpen}
+        onConfirm={team.removeMember}
       />
     </div>
   )

@@ -1,28 +1,88 @@
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { useRouter } from "@tanstack/react-router"
 
-import { initialMembers } from "./team-data"
-import type { TeamMember, TeamRole, TeamStatus, TeamView } from "./team-data"
-import { createDraft, draftFromMember } from "./team-draft"
-import type { MemberDraft, MemberValues } from "./team-draft"
+import { authClient } from "@/lib/auth-client"
+import { getTeamData } from "@/server/team"
+import type { TeamData } from "@/server/team"
+import type { TeamRow, TeamStatsData, TeamView } from "./team-types"
 import { DEFAULT_TEAM_FILTERS, applyTeamFilters } from "./team-utils"
 import type { TeamFilters } from "./team-utils"
 
-export function useTeam() {
-  const [members, setMembers] = useState<TeamMember[]>(initialMembers)
+const EMPTY_TEAM_DATA: TeamData = {
+  organization: {
+    id: "",
+    name: "",
+    slug: "",
+  },
+  members: [],
+  invitations: [],
+  canManage: false,
+  currentUserId: "",
+}
+
+export function useTeam(initialData?: TeamData) {
+  const router = useRouter()
+  const [data, setData] = useState<TeamData>(initialData ?? EMPTY_TEAM_DATA)
   const [search, setSearch] = useState("")
   const [filters, setFilters] = useState<TeamFilters>(DEFAULT_TEAM_FILTERS)
   const [view, setView] = useState<TeamView>("grid")
 
-  // Invite / edit sheet. `key` forces a fresh form every time it opens.
-  const [form, setForm] = useState<{
-    open: boolean
-    key: number
-    draft: MemberDraft
-  }>(() => ({ open: false, key: 0, draft: createDraft() }))
+  // Dialog controls
+  const [inviteOpen, setInviteOpen] = useState(false)
+  const [roleTarget, setRoleTarget] = useState<TeamRow | null>(null)
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<TeamRow | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+
+  // Keep state in sync with loader updates
+  useEffect(() => {
+    if (initialData) {
+      setData(initialData)
+    }
+  }, [initialData])
+
+  const refresh = useCallback(async () => {
+    try {
+      await router.invalidate()
+      const fresh = await getTeamData()
+      setData(fresh)
+    } catch {
+      // Fallback: router.invalidate will refresh route context
+    }
+  }, [router])
+
+  // Combine members and pending invitations into rows
+  const rows: TeamRow[] = useMemo(() => {
+    const memberRows: TeamRow[] = data.members.map((m) => ({
+      kind: "member" as const,
+      id: m.id,
+      userId: m.userId,
+      name: m.name,
+      email: m.email,
+      role: m.role,
+      joined: m.joined,
+      status: "active" as const,
+      isYou: m.isYou,
+    }))
+
+    const invitationRows: TeamRow[] = data.invitations.map((inv) => ({
+      kind: "invitation" as const,
+      id: inv.id,
+      name: inv.email.split("@")[0] || inv.email,
+      email: inv.email,
+      role: inv.role,
+      status: "pending" as const,
+      expiresAt: inv.expiresAt,
+      createdAt: inv.createdAt,
+      isYou: false as const,
+    }))
+
+    return [...memberRows, ...invitationRows]
+  }, [data.members, data.invitations])
 
   const filteredMembers = useMemo(
-    () => applyTeamFilters(members, search, filters),
-    [members, search, filters]
+    () => applyTeamFilters(rows, search, filters),
+    [rows, search, filters]
   )
 
   const hasActiveFilters =
@@ -35,93 +95,114 @@ export function useTeam() {
     setFilters(DEFAULT_TEAM_FILTERS)
   }
 
-  // Team-wide numbers for the stat cards (not affected by filters)
-  const stats = useMemo(() => {
-    const active = members.filter((m) => m.status === "Active").length
-    const pending = members.filter((m) => m.status === "Invited").length
-    const openDeals = members.reduce((sum, m) => sum + m.openDeals, 0)
-    const dealsWon = members.reduce((sum, m) => sum + m.dealsWon, 0)
-    const revenue = members.reduce((sum, m) => sum + m.revenue, 0)
-    const quota = members.reduce((sum, m) => sum + m.quota, 0)
-
+  const stats: TeamStatsData = useMemo(() => {
+    const active = data.members.length
+    const pending = data.invitations.length
     return {
-      total: members.length,
+      total: active + pending,
       active,
       pending,
-      openDeals,
-      dealsWon,
-      revenue,
-      quota,
-      attainment: quota > 0 ? Math.round((revenue / quota) * 100) : 0,
     }
-  }, [members])
+  }, [data.members.length, data.invitations.length])
 
-  // ----- invite / edit -----
-  const openInvite = () =>
-    setForm((f) => ({ open: true, key: f.key + 1, draft: createDraft() }))
-
-  const openEdit = (member: TeamMember) =>
-    setForm((f) => ({
-      open: true,
-      key: f.key + 1,
-      draft: draftFromMember(member),
-    }))
-
-  const setFormOpen = (open: boolean) => setForm((f) => ({ ...f, open }))
-
-  /** Returns an error message, or null when saved. */
-  const saveMember = (values: MemberValues, id?: string) => {
-    const email = values.email.toLowerCase()
-    if (members.some((m) => m.id !== id && m.email.toLowerCase() === email)) {
-      return "A team member with this email already exists."
-    }
-
-    if (id) {
-      setMembers((current) =>
-        current.map((m) => (m.id === id ? { ...m, ...values } : m))
-      )
-    } else {
-      setMembers((current) => [
-        {
-          id: `member-${Date.now()}`,
-          ...values,
-          status: "Invited",
-          joined: "Pending",
-          lastActive: "Invite sent",
-          openDeals: 0,
-          dealsWon: 0,
-          revenue: 0,
-        },
-        ...current,
-      ])
-    }
-    return null
+  // Dialog triggers
+  const openInvite = () => {
+    setInviteOpen(true)
   }
 
-  // ----- row actions -----
-  const changeRole = (id: string, role: TeamRole) =>
-    setMembers((current) =>
-      current.map((m) => (m.id === id ? { ...m, role } : m))
-    )
+  const openChangeRole = (member: TeamRow) => {
+    setRoleTarget(member)
+    setRoleDialogOpen(true)
+  }
 
-  const setStatus = (id: string, status: TeamStatus) =>
-    setMembers((current) =>
-      current.map((m) =>
-        m.id === id
-          ? {
-              ...m,
-              status,
-              lastActive: status === "Active" ? "Active now" : m.lastActive,
-            }
-          : m
-      )
-    )
+  const openDelete = (member: TeamRow) => {
+    setDeleteTarget(member)
+    setDeleteDialogOpen(true)
+  }
 
-  const removeMember = (id: string) =>
-    setMembers((current) => current.filter((m) => m.id !== id))
+  // Mutations
+  const inviteMember = async ({
+    email,
+    role,
+  }: {
+    email: string
+    role: string
+  }): Promise<{ invitationId: string } | { error: string }> => {
+    if (!data.canManage) {
+      return { error: "Permission refusée." }
+    }
+
+    const res = await authClient.organization.inviteMember({
+      email,
+      role: role as Parameters<
+        typeof authClient.organization.inviteMember
+      >[0]["role"],
+      organizationId: data.organization.id || undefined,
+    })
+
+    if (res.error) {
+      return {
+        error: res.error.message || "Impossible de créer l'invitation.",
+      }
+    }
+
+    await refresh()
+    const invitationId =
+      (res.data as { id?: string } | null | undefined)?.id || ""
+    return {
+      invitationId,
+    }
+  }
+
+  const changeRole = async (memberId: string, role: string): Promise<void> => {
+    if (!data.canManage) return
+
+    const res = await authClient.organization.updateMemberRole({
+      memberId,
+      role,
+      organizationId: data.organization.id || undefined,
+    })
+
+    if (res.error) {
+      throw new Error(res.error.message || "Impossible de modifier le rôle.")
+    }
+
+    await refresh()
+  }
+
+  const removeMember = async (
+    id: string,
+    kind: "member" | "invitation"
+  ): Promise<void> => {
+    if (!data.canManage) return
+
+    if (kind === "invitation") {
+      const res = await authClient.organization.cancelInvitation({
+        invitationId: id,
+      })
+      if (res.error) {
+        throw new Error(
+          res.error.message || "Impossible d'annuler l'invitation."
+        )
+      }
+    } else {
+      const res = await authClient.organization.removeMember({
+        memberIdOrEmail: id,
+        organizationId: data.organization.id || undefined,
+      })
+      if (res.error) {
+        throw new Error(
+          res.error.message || "Impossible de retirer ce membre."
+        )
+      }
+    }
+
+    await refresh()
+  }
 
   return {
-    members,
+    data,
+    rows,
     filteredMembers,
     stats,
     search,
@@ -132,13 +213,24 @@ export function useTeam() {
     clearFilters,
     view,
     setView,
-    form,
-    setFormOpen,
+    canManage: data.canManage,
+    // invite
+    inviteOpen,
+    setInviteOpen,
     openInvite,
-    openEdit,
-    saveMember,
+    inviteMember,
+    // change role
+    roleTarget,
+    roleDialogOpen,
+    setRoleDialogOpen,
+    openChangeRole,
     changeRole,
-    setStatus,
+    // delete
+    deleteTarget,
+    deleteDialogOpen,
+    setDeleteDialogOpen,
+    openDelete,
     removeMember,
+    refresh,
   }
 }

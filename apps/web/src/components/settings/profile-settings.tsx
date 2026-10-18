@@ -1,435 +1,163 @@
-import { useState, useRef } from "react"
-import type { FormEvent, ChangeEvent } from "react"
-import {
-  Briefcase,
-  Building2,
-  Camera,
-  Check,
-  Globe,
-  Globe2,
-  Mail,
-  MapPin,
-  Phone,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-  User,
-} from "lucide-react"
+import { useEffect, useState } from "react"
+import type { FormEvent } from "react"
+import { AlertCircle, CheckCircle2, Mail, User } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
+import { Card } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
-import { SocialProfilesSection } from "./social-profiles-section"
+import { useI18n } from "@workspace/i18n/react"
+
+import { authClient } from "@/lib/auth-client"
 
 export function ProfileSettings() {
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(
-    "https://untitledui.com/images/avatars/aliah-lane"
-  )
-  const [isSaved, setIsSaved] = useState(false)
-  const [message, setMessage] = useState("")
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const { t } = useI18n()
+  const { data: sessionData, isPending: sessionLoading } = authClient.useSession()
+  const user = sessionData?.user
 
-  function handleAvatarChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (file) {
-      const url = URL.createObjectURL(file)
-      setAvatarUrl(url)
-      setMessage("Avatar uploaded successfully!")
-      setIsSaved(false)
+  const [name, setName] = useState("")
+  const [initialName, setInitialName] = useState("")
+  const [pending, setPending] = useState(false)
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null)
+
+  useEffect(() => {
+    if (user?.name && !initialName) {
+      setName(user.name)
+      setInitialName(user.name)
+    }
+  }, [user?.name, initialName])
+
+  const initials = (name || user?.name || "").trim().slice(0, 2).toUpperCase() || "?"
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const trimmed = name.trim()
+    if (!trimmed) return
+
+    setPending(true)
+    setFeedback(null)
+    try {
+      const res = await authClient.updateUser({ name: trimmed })
+      if (res.error) {
+        setFeedback({ type: "error", text: res.error.message ?? t("settings.profile.error") })
+        return
+      }
+      setInitialName(trimmed)
+      setFeedback({ type: "success", text: t("settings.profile.saved") })
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : t("settings.profile.error") })
+    } finally {
+      setPending(false)
     }
   }
 
-  function handleRemoveAvatar() {
-    setAvatarUrl(null)
-    if (fileInputRef.current) fileInputRef.current.value = ""
-    setMessage("Avatar removed.")
-    setIsSaved(false)
-  }
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setIsSaved(true)
-    setMessage("Demo mode: backend changes simulated successfully!")
-  }
+  const isDirty = name.trim() !== initialName
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      {/* Header Banner & Overview */}
-      <div className="relative overflow-hidden rounded-2xl border bg-card shadow-xs">
-        {/* Decorative Top Accent Banner */}
-        <div className="h-28 border-b bg-gradient-to-r from-primary/10 via-primary/5 to-muted/20" />
-
-        <div className="px-6 pt-0 pb-6">
-          <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            {/* Avatar & User Details */}
-            <div className="flex items-end gap-4">
-              <div className="group relative">
-                <div className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-card bg-muted text-xl font-semibold shadow-md">
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt="Profile preview"
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-2xl font-bold text-muted-foreground">
-                      AM
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute end-1 bottom-1 flex size-7 items-center justify-center rounded-full border bg-background shadow-xs transition-transform hover:scale-105"
-                  title="Change photo"
-                >
-                  <Camera className="size-3.5 text-muted-foreground" />
-                </button>
-              </div>
-
-              <div className="mb-1 space-y-0.5">
-                <h2 className="text-xl font-bold tracking-tight">
-                  Alex Morgan
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Sales Manager • Pépinière ERP
-                </p>
-              </div>
+    <div className="mx-auto max-w-4xl space-y-6">
+      {/* Overview Card */}
+      <Card className="overflow-hidden p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex size-16 shrink-0 items-center justify-center rounded-2xl border bg-muted text-lg font-bold text-foreground shadow-xs">
+              {initials}
             </div>
-
-            {/* Quick Badges/Actions */}
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground">
-                <span className="size-1.5 rounded-full bg-emerald-500" />
-                Active Account
-              </span>
+            <div className="space-y-0.5">
+              <h2 className="text-xl font-bold tracking-tight">{user?.name ?? t("catalogs.common.loading")}</h2>
+              <p className="text-xs text-muted-foreground">{user?.email}</p>
             </div>
           </div>
+
+          <div className="flex items-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/50 px-3 py-1 text-xs font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-emerald-500" />
+              {t("settings.profile.activeAccount")}
+            </span>
+          </div>
         </div>
-      </div>
+      </Card>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Main Grid Layout */}
-        <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-          <div className="space-y-6">
-            {/* Section 1: Personal Information */}
-            <section className="space-y-6 rounded-xl border bg-card p-6 shadow-xs">
-              <div>
-                <h3 className="text-base font-semibold">Personal details</h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Update your personal info, job details, and contact details.
-                </p>
-              </div>
+      {/* Main Settings Form */}
+      <Card className="p-6">
+        <div className="mb-6">
+          <h3 className="text-base font-semibold">{t("settings.profile.title")}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("settings.profile.subtitle")}</p>
+        </div>
 
-              {/* Avatar Uploader Section */}
-              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-muted/20 p-4">
-                <div className="space-y-1">
-                  <p className="text-xs font-medium">Profile photo</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Supports JPG, PNG or WebP up to 2MB.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAvatarChange}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="gap-1.5 text-xs"
-                  >
-                    <Camera className="size-3.5" />
-                    Upload new
-                  </Button>
-
-                  {avatarUrl && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleRemoveAvatar}
-                      className="gap-1 text-xs text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="size-3.5" />
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Form Input Fields */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="full-name" className="text-xs font-medium">
-                    Full name
-                  </Label>
-                  <div className="relative">
-                    <User className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="full-name"
-                      name="fullName"
-                      defaultValue="Alex Morgan"
-                      placeholder="Enter your full name"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="job-title" className="text-xs font-medium">
-                    Job title
-                  </Label>
-                  <div className="relative">
-                    <Briefcase className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="job-title"
-                      name="jobTitle"
-                      defaultValue="Sales Manager"
-                      placeholder="Enter your job title"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="profile-email"
-                    className="text-xs font-medium"
-                  >
-                    Email address
-                  </Label>
-                  <div className="relative">
-                    <Mail className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="profile-email"
-                      name="email"
-                      type="email"
-                      defaultValue="alex@pepiniere.dz"
-                      placeholder="Enter your email"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="text-xs font-medium">
-                    Phone number
-                  </Label>
-                  <div className="relative">
-                    <Phone className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      defaultValue="+1 (555) 000-0000"
-                      placeholder="Enter phone number"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="department" className="text-xs font-medium">
-                    Department
-                  </Label>
-                  <div className="relative">
-                    <Building2 className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="department"
-                      name="department"
-                      defaultValue="Sales & Business Development"
-                      placeholder="Enter department"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="location" className="text-xs font-medium">
-                    Location / Office
-                  </Label>
-                  <div className="relative">
-                    <MapPin className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <Input
-                      id="location"
-                      name="location"
-                      defaultValue="San Francisco, CA"
-                      placeholder="Enter office location"
-                      className="ps-9 text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Bio / Summary */}
-              <div className="space-y-2">
-                <Label htmlFor="bio" className="text-xs font-medium">
-                  Bio / Summary
-                </Label>
-                <textarea
-                  id="bio"
-                  name="bio"
-                  rows={3}
-                  defaultValue="Leading the enterprise sales team at Pépinière ERP. Passionate about CRM workflows and high-converting customer pipelines."
-                  placeholder="Write a short summary about yourself..."
-                  className="w-full rounded-md border border-input bg-background p-3 text-xs ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="full-name" className="text-xs font-medium">
+                {t("settings.profile.fullName")}
+              </Label>
+              <div className="relative">
+                <User className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
+                <Input
+                  id="full-name"
+                  name="fullName"
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value)
+                    setFeedback(null)
+                  }}
+                  placeholder={t("settings.profile.fullNamePlaceholder")}
+                  className="ps-9 text-xs"
+                  required
+                  disabled={sessionLoading}
                 />
               </div>
-            </section>
-
-            {/* Section 2: Regional Preferences */}
-            <section className="space-y-6 rounded-xl border bg-card p-6 shadow-xs">
-              <div>
-                <h3 className="text-base font-semibold">
-                  Regional & Locale Preferences
-                </h3>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Tailor your date formats, time zones, and language options.
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="timezone" className="text-xs font-medium">
-                    Time zone
-                  </Label>
-                  <div className="relative">
-                    <Globe className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <select
-                      id="timezone"
-                      name="timezone"
-                      defaultValue="Asia/Kolkata"
-                      className="w-full rounded-md border border-input bg-background py-2 pe-3 ps-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <option value="Asia/Kolkata">
-                        Asia/Kolkata (GMT +05:30)
-                      </option>
-                      <option value="America/New_York">
-                        America/New York (EST)
-                      </option>
-                      <option value="Europe/London">Europe/London (GMT)</option>
-                      <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="language" className="text-xs font-medium">
-                    Language
-                  </Label>
-                  <div className="relative">
-                    <Globe2 className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
-                    <select
-                      id="language"
-                      name="language"
-                      defaultValue="English (US)"
-                      className="w-full rounded-md border border-input bg-background py-2 pe-3 ps-9 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <option value="English (US)">English (US)</option>
-                      <option value="English (UK)">English (UK)</option>
-                      <option value="Spanish">Spanish (Español)</option>
-                      <option value="French">French (Français)</option>
-                      <option value="German">German (Deutsch)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="dateFormat" className="text-xs font-medium">
-                    Date format
-                  </Label>
-                  <select
-                    id="dateFormat"
-                    name="dateFormat"
-                    defaultValue="DD/MM/YYYY"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <option value="DD/MM/YYYY">DD/MM/YYYY (31/12/2026)</option>
-                    <option value="MM/DD/YYYY">MM/DD/YYYY (12/31/2026)</option>
-                    <option value="YYYY-MM-DD">YYYY-MM-DD (2026-12-31)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="firstDay" className="text-xs font-medium">
-                    First day of week
-                  </Label>
-                  <select
-                    id="firstDay"
-                    name="firstDay"
-                    defaultValue="Monday"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    <option value="Monday">Monday</option>
-                    <option value="Sunday">Sunday</option>
-                    <option value="Saturday">Saturday</option>
-                  </select>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* Sidebar Area */}
-          <aside className="space-y-6">
-            {/* Social Links Panel */}
-            <SocialProfilesSection />
-
-            {/* Quick Tips Box */}
-            <div className="space-y-1.5 rounded-xl border bg-muted/30 p-4 text-xs text-muted-foreground">
-              <p className="flex items-center gap-1.5 font-medium text-foreground">
-                <Sparkles className="size-3.5 text-amber-500" />
-                Profile visibility
-              </p>
-              <p className="leading-relaxed">
-                Your profile information is visible to other members inside your
-                Pépinière ERP workspace. Email address is kept private except to
-                admins.
-              </p>
             </div>
-          </aside>
-        </div>
 
-        {/* Floating/Bottom Action Bar */}
-        <div className="sticky bottom-4 flex items-center justify-between gap-4 rounded-xl border bg-card/95 px-5 py-3.5 shadow-lg backdrop-blur-xs">
-          <div className="text-xs text-muted-foreground">
-            {message ? (
-              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                <Sparkles className="size-3.5 text-amber-500" />
-                {message}
-              </span>
-            ) : (
-              <span>
-                Changes made to your profile will automatically save upon
-                clicking.
-              </span>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="profile-email" className="text-xs font-medium">
+                {t("settings.profile.email")}
+              </Label>
+              <div className="relative">
+                <Mail className="absolute top-2.5 start-3 size-4 text-muted-foreground" />
+                <Input
+                  id="profile-email"
+                  name="email"
+                  type="email"
+                  dir="ltr"
+                  value={user?.email ?? ""}
+                  readOnly
+                  disabled
+                  className="ps-9 text-xs bg-muted/40 cursor-not-allowed opacity-80"
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">{t("settings.profile.emailHelp")}</p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setMessage("Reset changes.")}
-              className="gap-1 text-xs"
+          {feedback && (
+            <div
+              className={`flex items-center gap-2 rounded-lg p-3 text-xs ${
+                feedback.type === "error"
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              }`}
             >
-              <RotateCcw className="size-3.5" />
-              Reset
-            </Button>
-            <Button type="submit" size="sm" className="gap-1.5 text-xs">
-              {isSaved && <Check className="size-4" />}
-              {isSaved ? "Saved" : "Save changes"}
+              {feedback.type === "error" ? (
+                <AlertCircle className="size-4 shrink-0" />
+              ) : (
+                <CheckCircle2 className="size-4 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
+          )}
+
+          <div className="flex justify-end pt-2">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={pending || sessionLoading || !isDirty}
+              className="text-xs"
+            >
+              {pending ? t("settings.profile.saving") : t("settings.profile.save")}
             </Button>
           </div>
-        </div>
-      </form>
+        </form>
+      </Card>
     </div>
   )
 }

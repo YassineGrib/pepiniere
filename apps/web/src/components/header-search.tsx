@@ -1,81 +1,90 @@
 "use client"
 
-import { useI18n } from "@workspace/i18n/react"
 import * as React from "react"
-import {
-    Building2Icon,
-    BriefcaseBusinessIcon,
-    CalendarCheck2Icon,
-    CalendarDaysIcon,
-    CircleDollarSignIcon,
-    ClipboardCheckIcon,
-    FileTextIcon,
-    HandshakeIcon,
-    MailIcon,
-    PhoneIcon,
-    SearchIcon,
-    TargetIcon,
-    UserIcon,
-    UserRoundCheckIcon,
-    UsersIcon,
-    VideoIcon,
-} from "lucide-react"
+import { useNavigate, useRouteContext } from "@tanstack/react-router"
+import { SearchIcon } from "lucide-react"
 
+import { useI18n } from "@workspace/i18n/react"
 import { Button } from "@workspace/ui/components/button"
 import {
-    Command,
-    CommandDialog,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-    CommandSeparator,
+  Command,
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
 } from "@workspace/ui/components/command"
 
+import { navigation } from "@/config/navigation"
+
 export function HeaderSearch() {
-    const { t } = useI18n()
-    const [open, setOpen] = React.useState(false)
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const { viewer } = useRouteContext({ from: "/_admin" })
+  const [open, setOpen] = React.useState(false)
 
-    React.useEffect(() => {
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-                event.preventDefault()
-                setOpen((value) => !value)
-            }
-        }
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault()
+        setOpen((value) => !value)
+      }
+    }
 
-        document.addEventListener("keydown", handleKeyDown)
+    document.addEventListener("keydown", handleKeyDown)
 
-        return () => {
-            document.removeEventListener("keydown", handleKeyDown)
-        }
-    }, [])
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [])
 
-    return (
-        <>
-            {/* Desktop search trigger */}
-            <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="
+  const handleSelect = (url: string) => {
+    setOpen(false)
+    void navigate({ to: url })
+  }
+
+  const visibleGroups = React.useMemo(() => {
+    return navigation
+      .filter((group) => {
+        if (!group.anyPermission || group.anyPermission.length === 0) return true
+        return group.anyPermission.some((p) => viewer.permissions.includes(p))
+      })
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          if (!item.anyPermission || item.anyPermission.length === 0) return true
+          return item.anyPermission.some((p) => viewer.permissions.includes(p))
+        }),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [viewer.permissions])
+
+  return (
+    <>
+      {/* Desktop search trigger */}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="
           relative hidden w-64 md:block
           rounded-lg
           outline-none
           focus-visible:ring-1
           focus-visible:ring-ring
         "
-            >
-                <SearchIcon
-                    className="
+      >
+        <SearchIcon
+          className="
             absolute start-2.5 top-1/2
             size-4 -translate-y-1/2
             text-muted-foreground
           "
-                />
+        />
 
-                <div
-                    className="
+        <div
+          className="
             flex h-8 w-full items-center
             rounded-lg
             border border-border/70
@@ -87,12 +96,12 @@ export function HeaderSearch() {
             transition-colors
             hover:bg-muted/50
           "
-                >
-                    {t("header.search")}…
-                </div>
+        >
+          {t("header.search")}…
+        </div>
 
-                <kbd
-                    className="
+        <kbd
+          className="
             pointer-events-none
             absolute end-2 top-1/2
             flex h-5 -translate-y-1/2
@@ -104,233 +113,60 @@ export function HeaderSearch() {
             font-medium
             text-muted-foreground
           "
-                >
-                    <span>⌘</span>
-                    <span>K</span>
-                </kbd>
-            </button>
+        >
+          <span>⌘</span>
+          <span>K</span>
+        </kbd>
+      </button>
 
-            {/* Mobile search */}
-            <Button
-                variant="ghost"
-                size="icon"
-                className="
+      {/* Mobile search */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="
           size-8
           text-muted-foreground
           hover:bg-muted
           hover:text-foreground
           md:hidden
         "
-                aria-label={t("header.search")}
-                onClick={() => setOpen(true)}
-            >
-                <SearchIcon className="size-4" />
-            </Button>
+        aria-label={t("header.search")}
+        onClick={() => setOpen(true)}
+      >
+        <SearchIcon className="size-4" />
+      </Button>
 
-            {/* Search dialog */}
-            <CommandDialog open={open} onOpenChange={setOpen}>
-                <Command>
-                    <CommandInput placeholder={t("header.searchPlaceholder")} />
+      {/* Search dialog */}
+      <CommandDialog open={open} onOpenChange={setOpen}>
+        <Command>
+          <CommandInput placeholder={t("header.searchPlaceholder")} />
 
-                    <CommandList>
-                        <CommandEmpty>{t("header.noResults")}</CommandEmpty>
+          <CommandList>
+            <CommandEmpty>{t("header.noResults")}</CommandEmpty>
 
-                        <CommandGroup heading="Leads">
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <TargetIcon />
-                                <span className="min-w-0 flex-1 truncate">Sarah Miller</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Lead
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <UserRoundCheckIcon />
-                                <span className="min-w-0 flex-1 truncate">David Wilson</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Lead
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <MailIcon />
-                                <span className="min-w-0 flex-1 truncate">Emily Johnson</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Lead
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <PhoneIcon />
-                                <span className="min-w-0 flex-1 truncate">Michael Brown</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Lead
-                                </span>
-                            </CommandItem>
-                        </CommandGroup>
-
-                        <CommandSeparator />
-
-                        <CommandGroup heading="Contacts">
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <UserIcon />
-                                <span className="min-w-0 flex-1 truncate">John Anderson</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Contact
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <UsersIcon />
-                                <span className="min-w-0 flex-1 truncate">Olivia Taylor</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Contact
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <PhoneIcon />
-                                <span className="min-w-0 flex-1 truncate">James Martinez</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Contact
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <MailIcon />
-                                <span className="min-w-0 flex-1 truncate">Sophia Davis</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Contact
-                                </span>
-                            </CommandItem>
-                        </CommandGroup>
-
-                        <CommandSeparator />
-
-                        <CommandGroup heading="Companies">
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <Building2Icon />
-                                <span className="min-w-0 flex-1 truncate">Acme Corporation</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Company
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <BriefcaseBusinessIcon />
-                                <span className="min-w-0 flex-1 truncate">Horizon Technologies</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Company
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <HandshakeIcon />
-                                <span className="min-w-0 flex-1 truncate">Northstar Labs</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Company
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <FileTextIcon />
-                                <span className="min-w-0 flex-1 truncate">Vertex Solutions</span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Company
-                                </span>
-                            </CommandItem>
-                        </CommandGroup>
-
-                        <CommandSeparator />
-
-                        <CommandGroup heading="Deals">
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <CircleDollarSignIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Acme Enterprise Deal
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Deal
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <HandshakeIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Horizon Platform
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Deal
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <BriefcaseBusinessIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Northstar Renewal
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Deal
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <FileTextIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Vertex Expansion
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Deal
-                                </span>
-                            </CommandItem>
-                        </CommandGroup>
-
-                        <CommandSeparator />
-
-                        <CommandGroup heading="Activities">
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <CalendarDaysIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Client Meeting
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Activity
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <CalendarCheck2Icon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Follow-up with Acme
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Activity
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <VideoIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Product Demo
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Activity
-                                </span>
-                            </CommandItem>
-
-                            <CommandItem onSelect={() => setOpen(false)}>
-                                <ClipboardCheckIcon />
-                                <span className="min-w-0 flex-1 truncate">
-                                    Sales Follow-up
-                                </span>
-                                <span className="w-20 shrink-0 text-end text-xs text-muted-foreground">
-                                    Activity
-                                </span>
-                            </CommandItem>
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </CommandDialog>
-        </>
-    )
+            {visibleGroups.map((group, idx) => (
+              <React.Fragment key={group.label}>
+                {idx > 0 && <CommandSeparator />}
+                <CommandGroup heading={t(group.label)}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon
+                    return (
+                      <CommandItem
+                        key={item.url}
+                        value={`${t(group.label)} ${t(item.title)}`}
+                        onSelect={() => handleSelect(item.url)}
+                      >
+                        {Icon && <Icon className="size-4" />}
+                        <span className="min-w-0 flex-1 truncate">{t(item.title)}</span>
+                      </CommandItem>
+                    )
+                  })}
+                </CommandGroup>
+              </React.Fragment>
+            ))}
+          </CommandList>
+        </Command>
+      </CommandDialog>
+    </>
+  )
 }

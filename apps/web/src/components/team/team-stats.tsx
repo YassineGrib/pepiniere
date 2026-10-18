@@ -1,22 +1,12 @@
-import type { ReactNode } from "react"
-import { Handshake, Target, Trophy, Users } from "lucide-react"
+import { Clock, UserCheck, Users } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
-import { formatCompactDZD } from "@/lib/format"
 import { Card, CardContent } from "@workspace/ui/components/card"
-import { getAttainmentStyle } from "./team-utils"
+import { useI18n } from "@workspace/i18n/react"
+import type { TeamStatsData } from "./team-types"
 
 interface TeamStatsProps {
-  stats: {
-    total: number
-    active: number
-    pending: number
-    openDeals: number
-    dealsWon: number
-    revenue: number
-    quota: number
-    attainment: number
-  }
+  stats: TeamStatsData
 }
 
 function StatCard({
@@ -25,18 +15,16 @@ function StatCard({
   value,
   hint,
   iconClassName,
-  children,
 }: {
   icon: LucideIcon
   label: string
   value: string
   hint: string
   iconClassName: string
-  children?: ReactNode
 }) {
   return (
     <Card>
-      <CardContent>
+      <CardContent className="pt-6">
         <div className="flex items-start gap-3">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconClassName}`}
@@ -54,8 +42,6 @@ function StatCard({
             <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {hint}
             </p>
-
-            {children}
           </div>
         </div>
       </CardContent>
@@ -64,48 +50,33 @@ function StatCard({
 }
 
 export function TeamStats({ stats }: TeamStatsProps) {
-  const style = getAttainmentStyle(stats.attainment)
+  const { t } = useI18n()
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <StatCard
         icon={Users}
-        label="Team members"
+        label={t("team.stats.total")}
         value={String(stats.total)}
-        hint={`${stats.active} active${stats.pending ? ` · ${stats.pending} invited` : ""}`}
+        hint={`${stats.active} actifs · ${stats.pending} en attente`}
         iconClassName="bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400"
       />
 
       <StatCard
-        icon={Handshake}
-        label="Open deals"
-        value={String(stats.openDeals)}
-        hint="Across the whole team"
-        iconClassName="bg-violet-500/10 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400"
-      />
-
-      <StatCard
-        icon={Trophy}
-        label="Deals won"
-        value={String(stats.dealsWon)}
-        hint={`${formatCompactDZD(stats.revenue)} closed this quarter`}
+        icon={UserCheck}
+        label={t("team.stats.active")}
+        value={String(stats.active)}
+        hint={t("team.stats.activeHint", { count: stats.active })}
         iconClassName="bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400"
       />
 
       <StatCard
-        icon={Target}
-        label="Quota attainment"
-        value={`${stats.attainment}%`}
-        hint={`of ${formatCompactDZD(stats.quota)} target`}
+        icon={Clock}
+        label={t("team.stats.pending")}
+        value={String(stats.pending)}
+        hint={t("team.stats.pendingHint", { count: stats.pending })}
         iconClassName="bg-amber-500/10 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400"
-      >
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className={`h-full rounded-full ${style.bar}`}
-            style={{ width: `${Math.min(stats.attainment, 100)}%` }}
-          />
-        </div>
-      </StatCard>
+      />
     </div>
   )
 }

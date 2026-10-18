@@ -1,31 +1,27 @@
 import { Link, useRouteContext } from "@tanstack/react-router"
 import {
   BadgeCheck,
-  Bell,
   Boxes,
-  HandCoins,
-  MapPin,
-  Sprout,
-  TreePine,
   ChevronRight,
-  CreditCard,
-  Database,
+  ClipboardList,
   Droplets,
   FlaskConical,
   FlaskRound,
+  HandCoins,
+  MapPin,
   Package,
   Palette,
   ShieldCheck,
   SlidersHorizontal,
+  Sprout,
   Tags,
+  TreePine,
   UserRound,
-  ClipboardList
-  
 } from "lucide-react"
-import type {LucideIcon} from "lucide-react";
+import type { LucideIcon } from "lucide-react"
 
-import { CATALOGS, can  } from "@workspace/domain"
-import type {CatalogName} from "@workspace/domain";
+import { CATALOGS, can } from "@workspace/domain"
+import type { CatalogName } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -44,10 +40,7 @@ export const SETTING_SECTIONS = [
   "price-lists",
   "profile",
   "security",
-  "notifications",
   "appearance",
-  "billing",
-  "data",
   "questionnaire",
 ] as const
 
@@ -113,7 +106,6 @@ const navGroups: NavGroup[] = [
     items: [
       { id: "profile", label: "settings.sections.profile", icon: UserRound },
       { id: "security", label: "settings.sections.security", icon: ShieldCheck },
-      { id: "notifications", label: "settings.sections.notifications", icon: Bell },
       { id: "appearance", label: "settings.sections.appearance", icon: Palette },
     ],
   },
@@ -121,8 +113,6 @@ const navGroups: NavGroup[] = [
     groupLabel: "settings.groups.workspace",
     items: [
       { id: "questionnaire", label: "settings.sections.questionnaire", icon: ClipboardList },
-      { id: "billing", label: "settings.sections.billing", icon: CreditCard },
-      { id: "data", label: "settings.sections.data", icon: Database },
     ],
   },
 ]

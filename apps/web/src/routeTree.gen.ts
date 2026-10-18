@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as PlatformRouteImport } from './routes/platform'
-import { Route as AdminCalendarRouteImport } from './routes/_admin.calendar'
 import { Route as AdminDashboardRouteImport } from './routes/_admin.dashboard'
 import { Route as AdminNurseryStockRouteImport } from './routes/_admin.nursery-stock'
 import { Route as AdminQualityRouteImport } from './routes/_admin.quality'
@@ -21,14 +20,9 @@ import { Route as AdminTeamRouteImport } from './routes/_admin.team'
 import { Route as AuthAcceptInviteRouteImport } from './routes/auth.accept-invite'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/auth.login'
-import { Route as AuthPasswordSuccessRouteImport } from './routes/auth.password-success'
 import { Route as AuthRegisterRouteImport } from './routes/auth.register'
-import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
-import { Route as AuthTwoFactorRouteImport } from './routes/auth.two-factor'
-import { Route as AuthVerifyEmailRouteImport } from './routes/auth.verify-email'
 import { Route as OnboardingNurseryRouteImport } from './routes/onboarding.nursery'
 import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding.questionnaire'
-import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as AdminCareIndexRouteImport } from './routes/_admin.care.index'
 import { Route as AdminCareRecordsRouteImport } from './routes/_admin.care.records'
 import { Route as AdminCostsExpensesRouteImport } from './routes/_admin.costs.expenses'
@@ -87,11 +81,6 @@ const PlatformRoute = PlatformRouteImport.update({
   path: '/platform',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminCalendarRoute = AdminCalendarRouteImport.update({
-  id: '/calendar',
-  path: '/calendar',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -132,29 +121,9 @@ const AuthLoginRoute = AuthLoginRouteImport.update({
   path: '/auth/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthPasswordSuccessRoute = AuthPasswordSuccessRouteImport.update({
-  id: '/auth/password-success',
-  path: '/auth/password-success',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthRegisterRoute = AuthRegisterRouteImport.update({
   id: '/auth/register',
   path: '/auth/register',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
-  id: '/auth/reset-password',
-  path: '/auth/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthTwoFactorRoute = AuthTwoFactorRouteImport.update({
-  id: '/auth/two-factor',
-  path: '/auth/two-factor',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
-  id: '/auth/verify-email',
-  path: '/auth/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingNurseryRoute = OnboardingNurseryRouteImport.update({
@@ -166,11 +135,6 @@ const OnboardingQuestionnaireRoute = OnboardingQuestionnaireRouteImport.update({
   id: '/onboarding/questionnaire',
   path: '/onboarding/questionnaire',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AdminActivitiesIndexRoute = AdminActivitiesIndexRouteImport.update({
-  id: '/activities/',
-  path: '/activities/',
-  getParentRoute: () => AdminRoute,
 } as any)
 const AdminCareIndexRoute = AdminCareIndexRouteImport.update({
   id: '/care/',
@@ -399,7 +363,6 @@ const AdminWorkersContractsIdRoute = AdminWorkersContractsIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/platform': typeof PlatformRouteWithChildren
-  '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/nursery-stock': typeof AdminNurseryStockRoute
   '/quality': typeof AdminQualityRoute
@@ -408,11 +371,7 @@ export interface FileRoutesByFullPath {
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
-  '/auth/password-success': typeof AuthPasswordSuccessRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/auth/reset-password': typeof AuthResetPasswordRoute
-  '/auth/two-factor': typeof AuthTwoFactorRoute
-  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
@@ -435,7 +394,6 @@ export interface FileRoutesByFullPath {
   '/print/delivery/$id': typeof PrintDeliveryIdRoute
   '/print/invoice/$id': typeof PrintInvoiceIdRoute
   '/print/quote/$id': typeof PrintQuoteIdRoute
-  '/activities/': typeof AdminActivitiesIndexRoute
   '/care/': typeof AdminCareIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
   '/stock/': typeof AdminStockIndexRoute
@@ -463,7 +421,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/platform': typeof PlatformRouteWithChildren
-  '/calendar': typeof AdminCalendarRoute
   '/dashboard': typeof AdminDashboardRoute
   '/nursery-stock': typeof AdminNurseryStockRoute
   '/quality': typeof AdminQualityRoute
@@ -472,11 +429,7 @@ export interface FileRoutesByTo {
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
-  '/auth/password-success': typeof AuthPasswordSuccessRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/auth/reset-password': typeof AuthResetPasswordRoute
-  '/auth/two-factor': typeof AuthTwoFactorRoute
-  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
@@ -499,7 +452,6 @@ export interface FileRoutesByTo {
   '/print/delivery/$id': typeof PrintDeliveryIdRoute
   '/print/invoice/$id': typeof PrintInvoiceIdRoute
   '/print/quote/$id': typeof PrintQuoteIdRoute
-  '/activities': typeof AdminActivitiesIndexRoute
   '/care': typeof AdminCareIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
   '/stock': typeof AdminStockIndexRoute
@@ -529,7 +481,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_admin': typeof AdminRouteWithChildren
   '/platform': typeof PlatformRouteWithChildren
-  '/_admin/calendar': typeof AdminCalendarRoute
   '/_admin/dashboard': typeof AdminDashboardRoute
   '/_admin/nursery-stock': typeof AdminNurseryStockRoute
   '/_admin/quality': typeof AdminQualityRoute
@@ -538,11 +489,7 @@ export interface FileRoutesById {
   '/auth/accept-invite': typeof AuthAcceptInviteRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/login': typeof AuthLoginRoute
-  '/auth/password-success': typeof AuthPasswordSuccessRoute
   '/auth/register': typeof AuthRegisterRoute
-  '/auth/reset-password': typeof AuthResetPasswordRoute
-  '/auth/two-factor': typeof AuthTwoFactorRoute
-  '/auth/verify-email': typeof AuthVerifyEmailRoute
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/_admin/care/records': typeof AdminCareRecordsRoute
@@ -565,7 +512,6 @@ export interface FileRoutesById {
   '/print/delivery/$id': typeof PrintDeliveryIdRoute
   '/print/invoice/$id': typeof PrintInvoiceIdRoute
   '/print/quote/$id': typeof PrintQuoteIdRoute
-  '/_admin/activities/': typeof AdminActivitiesIndexRoute
   '/_admin/care/': typeof AdminCareIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
   '/_admin/stock/': typeof AdminStockIndexRoute
@@ -595,7 +541,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/platform'
-    | '/calendar'
     | '/dashboard'
     | '/nursery-stock'
     | '/quality'
@@ -604,11 +549,7 @@ export interface FileRouteTypes {
     | '/auth/accept-invite'
     | '/auth/forgot-password'
     | '/auth/login'
-    | '/auth/password-success'
     | '/auth/register'
-    | '/auth/reset-password'
-    | '/auth/two-factor'
-    | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
@@ -631,7 +572,6 @@ export interface FileRouteTypes {
     | '/print/delivery/$id'
     | '/print/invoice/$id'
     | '/print/quote/$id'
-    | '/activities/'
     | '/care/'
     | '/settings/'
     | '/stock/'
@@ -659,7 +599,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/platform'
-    | '/calendar'
     | '/dashboard'
     | '/nursery-stock'
     | '/quality'
@@ -668,11 +607,7 @@ export interface FileRouteTypes {
     | '/auth/accept-invite'
     | '/auth/forgot-password'
     | '/auth/login'
-    | '/auth/password-success'
     | '/auth/register'
-    | '/auth/reset-password'
-    | '/auth/two-factor'
-    | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
@@ -695,7 +630,6 @@ export interface FileRouteTypes {
     | '/print/delivery/$id'
     | '/print/invoice/$id'
     | '/print/quote/$id'
-    | '/activities'
     | '/care'
     | '/settings'
     | '/stock'
@@ -724,7 +658,6 @@ export interface FileRouteTypes {
     | '/'
     | '/_admin'
     | '/platform'
-    | '/_admin/calendar'
     | '/_admin/dashboard'
     | '/_admin/nursery-stock'
     | '/_admin/quality'
@@ -733,11 +666,7 @@ export interface FileRouteTypes {
     | '/auth/accept-invite'
     | '/auth/forgot-password'
     | '/auth/login'
-    | '/auth/password-success'
     | '/auth/register'
-    | '/auth/reset-password'
-    | '/auth/two-factor'
-    | '/auth/verify-email'
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/_admin/care/records'
@@ -760,7 +689,6 @@ export interface FileRouteTypes {
     | '/print/delivery/$id'
     | '/print/invoice/$id'
     | '/print/quote/$id'
-    | '/_admin/activities/'
     | '/_admin/care/'
     | '/_admin/settings/'
     | '/_admin/stock/'
@@ -793,11 +721,7 @@ export interface RootRouteChildren {
   AuthAcceptInviteRoute: typeof AuthAcceptInviteRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthLoginRoute: typeof AuthLoginRoute
-  AuthPasswordSuccessRoute: typeof AuthPasswordSuccessRoute
   AuthRegisterRoute: typeof AuthRegisterRoute
-  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
-  AuthTwoFactorRoute: typeof AuthTwoFactorRoute
-  AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute
   OnboardingNurseryRoute: typeof OnboardingNurseryRoute
   OnboardingQuestionnaireRoute: typeof OnboardingQuestionnaireRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -830,13 +754,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/platform'
       preLoaderRoute: typeof PlatformRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_admin/calendar': {
-      id: '/_admin/calendar'
-      path: '/calendar'
-      fullPath: '/calendar'
-      preLoaderRoute: typeof AdminCalendarRouteImport
-      parentRoute: typeof AdminRoute
     }
     '/_admin/dashboard': {
       id: '/_admin/dashboard'
@@ -894,39 +811,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/auth/password-success': {
-      id: '/auth/password-success'
-      path: '/auth/password-success'
-      fullPath: '/auth/password-success'
-      preLoaderRoute: typeof AuthPasswordSuccessRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/auth/register': {
       id: '/auth/register'
       path: '/auth/register'
       fullPath: '/auth/register'
       preLoaderRoute: typeof AuthRegisterRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/reset-password': {
-      id: '/auth/reset-password'
-      path: '/auth/reset-password'
-      fullPath: '/auth/reset-password'
-      preLoaderRoute: typeof AuthResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/two-factor': {
-      id: '/auth/two-factor'
-      path: '/auth/two-factor'
-      fullPath: '/auth/two-factor'
-      preLoaderRoute: typeof AuthTwoFactorRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth/verify-email': {
-      id: '/auth/verify-email'
-      path: '/auth/verify-email'
-      fullPath: '/auth/verify-email'
-      preLoaderRoute: typeof AuthVerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding/nursery': {
@@ -942,13 +831,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/onboarding/questionnaire'
       preLoaderRoute: typeof OnboardingQuestionnaireRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/_admin/activities/': {
-      id: '/_admin/activities/'
-      path: '/activities'
-      fullPath: '/activities/'
-      preLoaderRoute: typeof AdminActivitiesIndexRouteImport
-      parentRoute: typeof AdminRoute
     }
     '/_admin/care/': {
       id: '/_admin/care/'
@@ -1255,7 +1137,6 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
-  AdminCalendarRoute: typeof AdminCalendarRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminNurseryStockRoute: typeof AdminNurseryStockRoute
   AdminQualityRoute: typeof AdminQualityRoute
@@ -1274,7 +1155,6 @@ interface AdminRouteChildren {
   AdminWorkersLaborRoute: typeof AdminWorkersLaborRoute
   AdminWorkersPaymentsRoute: typeof AdminWorkersPaymentsRoute
   AdminWorkersPayrollRoute: typeof AdminWorkersPayrollRoute
-  AdminActivitiesIndexRoute: typeof AdminActivitiesIndexRoute
   AdminCareIndexRoute: typeof AdminCareIndexRoute
   AdminSettingsIndexRoute: typeof AdminSettingsIndexRoute
   AdminStockIndexRoute: typeof AdminStockIndexRoute
@@ -1300,7 +1180,6 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminCalendarRoute: AdminCalendarRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminNurseryStockRoute: AdminNurseryStockRoute,
   AdminQualityRoute: AdminQualityRoute,
@@ -1319,7 +1198,6 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminWorkersLaborRoute: AdminWorkersLaborRoute,
   AdminWorkersPaymentsRoute: AdminWorkersPaymentsRoute,
   AdminWorkersPayrollRoute: AdminWorkersPayrollRoute,
-  AdminActivitiesIndexRoute: AdminActivitiesIndexRoute,
   AdminCareIndexRoute: AdminCareIndexRoute,
   AdminSettingsIndexRoute: AdminSettingsIndexRoute,
   AdminStockIndexRoute: AdminStockIndexRoute,
@@ -1367,11 +1245,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthAcceptInviteRoute: AuthAcceptInviteRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthLoginRoute: AuthLoginRoute,
-  AuthPasswordSuccessRoute: AuthPasswordSuccessRoute,
   AuthRegisterRoute: AuthRegisterRoute,
-  AuthResetPasswordRoute: AuthResetPasswordRoute,
-  AuthTwoFactorRoute: AuthTwoFactorRoute,
-  AuthVerifyEmailRoute: AuthVerifyEmailRoute,
   OnboardingNurseryRoute: OnboardingNurseryRoute,
   OnboardingQuestionnaireRoute: OnboardingQuestionnaireRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

@@ -1,11 +1,14 @@
 import { CircleDot, LayoutGrid, List, Search, Shield, X } from "lucide-react"
 
+import { ROLE_KEYS } from "@workspace/domain"
+import type { MessageKey } from "@workspace/i18n"
+import { useI18n } from "@workspace/i18n/react"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui/components/tabs"
-import { TEAM_ROLES, TEAM_STATUSES } from "./team-data"
-import type { TeamRole, TeamStatus, TeamView } from "./team-data"
+
 import { TeamFilterMenu } from "./team-filter-menu"
+import type { TeamView } from "./team-types"
 import type { TeamFilters } from "./team-utils"
 
 interface TeamToolbarProps {
@@ -19,16 +22,6 @@ interface TeamToolbarProps {
   onViewChange: (view: TeamView) => void
 }
 
-const ROLE_OPTIONS = [
-  { value: "all", label: "Any role" },
-  ...TEAM_ROLES.map((role) => ({ value: role, label: role })),
-]
-
-const STATUS_OPTIONS = [
-  { value: "all", label: "Any status" },
-  ...TEAM_STATUSES.map((status) => ({ value: status, label: status })),
-]
-
 export function TeamToolbar({
   search,
   onSearchChange,
@@ -39,6 +32,27 @@ export function TeamToolbar({
   view,
   onViewChange,
 }: TeamToolbarProps) {
+  const { t } = useI18n()
+
+  const roleOptions = [
+    { value: "all", label: t("team.allRoles") },
+    ...ROLE_KEYS.map((key) => {
+      let label: string = key
+      try {
+        label = t(`team.roles.${key}` as MessageKey) || key
+      } catch {
+        label = key
+      }
+      return { value: key, label }
+    }),
+  ]
+
+  const statusOptions = [
+    { value: "all", label: t("team.allStatuses") },
+    { value: "active", label: t("team.status.active") },
+    { value: "pending", label: t("team.status.pending") },
+  ]
+
   return (
     <div className="flex flex-col gap-3 border-b pb-4 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-1 flex-wrap items-center gap-2">
@@ -46,7 +60,7 @@ export function TeamToolbar({
           <Search className="absolute top-2.5 start-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Search by name, email, title..."
+            placeholder={t("team.searchPlaceholder")}
             className="h-9 w-full bg-background ps-9"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -54,21 +68,22 @@ export function TeamToolbar({
         </div>
 
         <TeamFilterMenu
-          label="Role"
+          label={t("team.roleFilter")}
           icon={Shield}
           value={filters.role}
-          options={ROLE_OPTIONS}
-          onChange={(value) =>
-            onFiltersChange({ ...filters, role: value as "all" | TeamRole })
-          }
+          options={roleOptions}
+          onChange={(value) => onFiltersChange({ ...filters, role: value })}
         />
         <TeamFilterMenu
-          label="Status"
+          label={t("team.statusFilter")}
           icon={CircleDot}
           value={filters.status}
-          options={STATUS_OPTIONS}
+          options={statusOptions}
           onChange={(value) =>
-            onFiltersChange({ ...filters, status: value as "all" | TeamStatus })
+            onFiltersChange({
+              ...filters,
+              status: value as "all" | "active" | "pending",
+            })
           }
         />
 
@@ -80,7 +95,7 @@ export function TeamToolbar({
             onClick={onClearFilters}
           >
             <X className="h-4 w-4" />
-            Clear
+            <span>{t("team.clearFilters")}</span>
           </Button>
         )}
       </div>

@@ -53,7 +53,7 @@ export function BarChartCard({
     series.forEach((s, idx) => {
       config[s.key] = {
         label: s.label,
-        color: s.color ?? `hsl(var(--chart-${(idx % 5) + 1}))`,
+        color: s.color ?? `var(--chart-${(idx % 5) + 1})`,
       }
     })
     return config

@@ -1,163 +1,349 @@
 import { useState } from "react"
 import type { FormEvent } from "react"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { AnimatePresence, motion } from "motion/react"
-import { Eye, EyeOff, GalleryVerticalEnd, UserPlus } from "lucide-react"
+import { UserPlus } from "lucide-react"
 
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
+import type { MessageKey } from "@workspace/i18n"
+import { useI18n } from "@workspace/i18n/react"
 
-import { pressable, step } from "../landing/motion"
+import { authClient } from "@/lib/auth-client"
 
-const LOGOS = ["google", "slack", "openai", "claude"]
-const FOOTER_LINKS = ["Documentation", "Support", "Privacy"]
-const STRENGTH = [
-  { label: "Too weak", color: "bg-rose-500" },
-  { label: "Weak", color: "bg-rose-500" },
-  { label: "Fair", color: "bg-amber-500" },
-  { label: "Good", color: "bg-blue-500" },
-  { label: "Strong", color: "bg-emerald-500" },
+import { pressable } from "../landing/motion"
+import { AuthMessage, AuthShell, PasswordToggle } from "./auth-shell"
+
+const linkClass = "font-medium text-foreground underline underline-offset-4 hover:text-primary"
+
+const STRENGTH: readonly { key: MessageKey; color: string }[] = [
+  { key: "auth.strength.tooWeak", color: "bg-rose-500" },
+  { key: "auth.strength.weak", color: "bg-rose-500" },
+  { key: "auth.strength.fair", color: "bg-amber-500" },
+  { key: "auth.strength.good", color: "bg-blue-500" },
+  { key: "auth.strength.strong", color: "bg-emerald-500" },
 ]
 
 const getScore = (p: string) =>
-  [
-    p.length >= 8,
-    /[a-z]/.test(p) && /[A-Z]/.test(p),
-    /\d/.test(p),
-    /[^A-Za-z0-9]/.test(p),
-  ].filter(Boolean).length
+  [p.length >= 8, /[a-z]/.test(p) && /[A-Z]/.test(p), /\d/.test(p), /[^A-Za-z0-9]/.test(p)].filter(Boolean).length
 
-export function AcceptInvite() {
+function mapInvitationError(
+  err: { message?: string; code?: string } | null | undefined,
+  t: (key: MessageKey, params?: Record<string, string | number>) => string,
+  userEmail?: string,
+): string {
+  if (!err) return t("auth.invite.errors.failed")
+  const msg = (err.message ?? "").toLowerCase()
+  const code = (err.code ?? "").toUpperCase()
+
+  if (
+    code.includes("RECIPIENT") ||
+    msg.includes("recipient") ||
+    msg.includes("not for you") ||
+    msg.includes("destinataire")
+  ) {
+    return t("auth.invite.errors.wrongEmail", { email: userEmail ?? "" })
+  }
+  if (
+    code.includes("EXPIRED") ||
+    code.includes("NOT_FOUND") ||
+    code.includes("CANCEL") ||
+    msg.includes("expired") ||
+    msg.includes("not found") ||
+    msg.includes("invalid") ||
+    msg.includes("expiré")
+  ) {
+    return t("auth.invite.errors.expired")
+  }
+  if (
+    code.includes("ALREADY_A_MEMBER") ||
+    code.includes("ALREADY_MEMBER") ||
+    msg.includes("already a member") ||
+    msg.includes("déjà membre")
+  ) {
+    return t("auth.invite.errors.alreadyMember")
+  }
+  return err.message ?? t("auth.invite.errors.failed")
+}
+
+export function AcceptInvite({ invitationId: propInvitationId }: { invitationId?: string }) {
+  const { t } = useI18n()
+  const navigate = useNavigate()
+  const { data: sessionData, isPending: sessionLoading } = authClient.useSession()
+
+  const [mode, setMode] = useState<"register" | "login">("register")
   const [showPassword, setShowPassword] = useState(false)
   const [password, setPassword] = useState("")
   const [message, setMessage] = useState("")
+  const [pending, setPending] = useState(false)
 
-  const score = getScore(password)
-  const strength = STRENGTH[score]
+  // Fallback to window search param if not supplied via props
+  const invitationId =
+    propInvitationId ||
+    (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") ?? undefined : undefined)
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    setMessage("Invite acceptance is not connected yet.")
+  const score = Math.max(getScore(password), 1)
+  const strength = STRENGTH[getScore(password)] ?? STRENGTH[0]
+
+  const completeAcceptance = async (targetInvitationId: string, currentEmail?: string) => {
+    const res = await authClient.organization.acceptInvitation({ invitationId: targetInvitationId })
+    if (res.error) {
+      setMessage(mapInvitationError(res.error, t, currentEmail))
+      return false
+    }
+
+    const orgId =
+      (res.data as { organizationId?: string } | null | undefined)?.organizationId ??
+      (res.data as { member?: { organizationId?: string } } | null | undefined)?.member?.organizationId ??
+      (res.data as { invitation?: { organizationId?: string } } | null | undefined)?.invitation?.organizationId
+
+    if (orgId) {
+      try {
+        await authClient.organization.setActive({ organizationId: orgId })
+      } catch {
+        // Continue even if setActive was already applied
+      }
+    }
+
+    await navigate({ to: "/dashboard" })
+    return true
   }
 
+  const handleAcceptSignedIn = async () => {
+    if (!invitationId) {
+      setMessage(t("auth.invite.missingId"))
+      return
+    }
+    setPending(true)
+    setMessage("")
+    try {
+      await completeAcceptance(invitationId, sessionData?.user.email)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const handleSwitchAccount = async () => {
+    setPending(true)
+    try {
+      await authClient.signOut()
+      setMessage("")
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const handleRegisterSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!invitationId) {
+      setMessage(t("auth.invite.missingId"))
+      return
+    }
+    const form = e.currentTarget
+    const field = (id: string) => (form.elements.namedItem(id) as HTMLInputElement).value.trim()
+    const name = field("name")
+    const email = field("email")
+
+    setPending(true)
+    setMessage("")
+    try {
+      const signUp = await authClient.signUp.email({ name, email, password })
+      if (signUp.error) {
+        setMessage(signUp.error.message ?? t("auth.register.failed"))
+        return
+      }
+      await completeAcceptance(invitationId, email)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : t("auth.register.failed"))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const handleLoginSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!invitationId) {
+      setMessage(t("auth.invite.missingId"))
+      return
+    }
+    const form = e.currentTarget
+    const field = (id: string) => (form.elements.namedItem(id) as HTMLInputElement).value.trim()
+    const email = field("email")
+    const loginPassword = field("password")
+
+    setPending(true)
+    setMessage("")
+    try {
+      const signIn = await authClient.signIn.email({ email, password: loginPassword })
+      if (signIn.error) {
+        setMessage(signIn.error.message ?? t("auth.login.failed"))
+        return
+      }
+      await completeAcceptance(invitationId, email)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : t("auth.login.failed"))
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const asideContent = sessionData?.user ? (
+    <span>{t("auth.invite.signedInAs", { email: sessionData.user.email })}</span>
+  ) : mode === "register" ? (
+    <>
+      {t("auth.invite.haveAccount")}{" "}
+      <button
+        type="button"
+        onClick={() => {
+          setMode("login")
+          setMessage("")
+        }}
+        className={linkClass}
+      >
+        {t("auth.invite.loginTab")}
+      </button>
+    </>
+  ) : (
+    <>
+      {t("auth.invite.needAccount")}{" "}
+      <button
+        type="button"
+        onClick={() => {
+          setMode("register")
+          setMessage("")
+        }}
+        className={linkClass}
+      >
+        {t("auth.invite.registerTab")}
+      </button>
+    </>
+  )
+
   return (
-    <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
-      {/* Dot pattern */}
-      <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)] [background-size:16px_16px] text-neutral-400/70" />
+    <AuthShell aside={asideContent}>
+      <div className="mb-6 flex size-12 items-center justify-center rounded-xl border bg-muted/50">
+        <UserPlus className="size-5" />
+      </div>
 
-      <header className="relative z-20 flex h-20 items-center justify-between px-6 lg:px-12">
-        <Link
-          to="/"
-          className="hero-in flex items-center gap-2 text-sm font-semibold"
-          style={step(0)}
-        >
-          <div className="flex size-8 items-center justify-center rounded-lg bg-foreground text-background">
-            <GalleryVerticalEnd className="size-4" />
+      <div className="mb-6">
+        <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-primary" />
+          {t("auth.invite.badge")}
+        </div>
+        <h2 className="text-xl font-semibold tracking-tight">{t("auth.invite.title")}</h2>
+        <p className="mt-1.5 text-sm text-muted-foreground">{t("auth.invite.subtitle")}</p>
+      </div>
+
+      {!invitationId ? (
+        <div className="grid gap-5">
+          <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-center">
+            <p className="text-sm text-destructive">{t("auth.invite.missingId")}</p>
           </div>
-          Pépinière ERP
-        </Link>
-        <p className="hero-in text-sm text-muted-foreground" style={step(1)}>
-          Already have an account?{" "}
-          <Link
-            to="/auth/login"
-            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
-          >
-            Sign in
-          </Link>
-        </p>
-      </header>
-
-      <main className="relative z-10 flex flex-1 items-center justify-center px-6 py-8">
-        <div className="grid w-full max-w-5xl items-center gap-12 lg:grid-cols-[1fr_380px] lg:gap-16">
-          <section className="hidden lg:block">
-            <div
-              className="hero-in mb-5 inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1.5 text-xs text-muted-foreground backdrop-blur-sm"
-              style={step(1)}
-            >
-              <span className="size-1.5 rounded-full bg-primary" />
-              You're invited
-            </div>
-            <h1
-              className="hero-in max-w-xl text-4xl font-semibold tracking-tight xl:text-5xl"
-              style={step(2)}
-            >
-              Join your team on{" "}
-              <span className="text-primary">Pépinière ERP.</span>
-            </h1>
-            <p
-              className="hero-in mt-6 max-w-lg text-base leading-7 text-muted-foreground"
-              style={step(3)}
-            >
-              Set up your account to start working on leads, deals and
-              activities together with your team.
+          <motion.div {...pressable}>
+            <Link to="/auth/login" className={buttonVariants({ className: "w-full" })}>
+              {t("auth.login.submit")}
+            </Link>
+          </motion.div>
+        </div>
+      ) : sessionLoading ? (
+        <div className="py-8 text-center text-sm text-muted-foreground">{t("catalogs.common.loading")}</div>
+      ) : sessionData?.user ? (
+        <div className="grid gap-5">
+          <div className="rounded-xl border bg-muted/30 p-4 text-center">
+            <p className="text-sm font-medium text-foreground">
+              {t("auth.invite.signedInAs", { email: sessionData.user.email })}
             </p>
+          </div>
 
-            <div className="hero-in" style={step(5)}>
-              <p className="mt-16 mb-5 text-sm font-medium text-muted-foreground">
-                Trusted by leading teams
-              </p>
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-4 opacity-80 dark:opacity-100">
-                {LOGOS.map((logo) => (
-                  <img
-                    key={logo}
-                    src={`https://store.codervent.com/logos/${logo}.svg`}
-                    alt={logo}
-                    className={`${logo === "google" ? "h-6" : "h-5"} w-auto object-contain grayscale dark:brightness-0 dark:invert`}
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <div
-            className="hero-in w-full rounded-2xl border bg-background/90 p-7 shadow-xl backdrop-blur-md sm:p-8"
-            style={step(2)}
-          >
-            <div className="mb-6 flex size-12 items-center justify-center rounded-xl border bg-muted/50">
-              <UserPlus className="size-5" />
-            </div>
-            <h2 className="text-xl font-semibold tracking-tight">
-              Accept your invite
-            </h2>
-            <p className="mt-1.5 mb-7 text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">Alex Morgan</span>{" "}
-              invited you to join the team as a Sales Rep.
-            </p>
-
-            <form
-              className="grid gap-5"
-              onSubmit={handleSubmit}
-              onChange={() => setMessage("")}
+          <motion.div {...pressable}>
+            <Button
+              type="button"
+              className="w-full"
+              disabled={pending}
+              onClick={handleAcceptSignedIn}
             >
+              {pending ? t("auth.invite.joining") : t("auth.invite.joinButton")}
+            </Button>
+          </motion.div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full text-xs text-muted-foreground hover:text-foreground"
+            disabled={pending}
+            onClick={handleSwitchAccount}
+          >
+            {t("auth.invite.switchAccount")}
+          </Button>
+
+          <AuthMessage message={message} />
+        </div>
+      ) : (
+        <div>
+          <div className="mb-6 flex rounded-lg border bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("register")
+                setMessage("")
+              }}
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-all ${
+                mode === "register" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t("auth.invite.registerTab")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("login")
+                setMessage("")
+              }}
+              className={`flex-1 rounded-md py-1.5 text-xs font-medium transition-all ${
+                mode === "login" ? "bg-background text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t("auth.invite.loginTab")}
+            </button>
+          </div>
+
+          {mode === "register" ? (
+            <form className="grid gap-5" onSubmit={handleRegisterSubmit} onChange={() => setMessage("")}>
               <div className="grid gap-2">
-                <Label htmlFor="name">Full name</Label>
+                <Label htmlFor="name">{t("auth.register.fullName")}</Label>
                 <Input
                   id="name"
-                  defaultValue="Aisha Khan"
+                  name="name"
                   autoComplete="name"
+                  placeholder={t("auth.register.fullNamePlaceholder")}
                   required
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="email">Work email</Label>
+                <Label htmlFor="email">{t("auth.register.email")}</Label>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
-                  value="aisha@pepiniere.dz"
-                  readOnly
-                  disabled
+                  dir="ltr"
+                  autoComplete="email"
+                  placeholder="vous@exemple.com"
+                  required
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="password">Create a password</Label>
+                <Label htmlFor="password">{t("auth.register.password")}</Label>
                 <div className="relative">
                   <Input
                     id="password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create a password"
+                    dir="ltr"
+                    placeholder={t("auth.register.passwordPlaceholder")}
                     autoComplete="new-password"
                     className="pe-10"
                     value={password}
@@ -165,32 +351,7 @@ export function AcceptInvite() {
                     minLength={8}
                     required
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute top-1/2 end-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    aria-pressed={showPassword}
-                  >
-                    <AnimatePresence mode="wait" initial={false}>
-                      <motion.span
-                        key={showPassword ? "hide" : "show"}
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
-                        transition={{ duration: 0.12 }}
-                        className="flex"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="size-4" />
-                        ) : (
-                          <Eye className="size-4" />
-                        )}
-                      </motion.span>
-                    </AnimatePresence>
-                  </button>
+                  <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />
                 </div>
 
                 <AnimatePresence mode="wait" initial={false}>
@@ -207,12 +368,14 @@ export function AcceptInvite() {
                         {[1, 2, 3, 4].map((i) => (
                           <div
                             key={i}
-                            className={`h-1 flex-1 rounded-full transition-colors duration-300 ${i <= Math.max(score, 1) ? strength.color : "bg-muted"}`}
+                            className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                              i <= score ? strength.color : "bg-muted"
+                            }`}
                           />
                         ))}
                       </div>
-                      <span className="w-14 text-end text-xs font-medium text-muted-foreground">
-                        {strength.label}
+                      <span className="w-16 text-end text-xs font-medium text-muted-foreground">
+                        {t(strength.key)}
                       </span>
                     </motion.div>
                   ) : (
@@ -224,82 +387,63 @@ export function AcceptInvite() {
                       transition={{ duration: 0.15 }}
                       className="text-xs text-muted-foreground"
                     >
-                      Use 8+ characters with letters, numbers and a symbol.
+                      {t("auth.register.passwordHint")}
                     </motion.p>
                   )}
                 </AnimatePresence>
               </div>
 
               <motion.div {...pressable}>
-                <Button type="submit" className="w-full">
-                  Accept invite &amp; join
+                <Button type="submit" className="w-full" disabled={pending}>
+                  {pending ? t("catalogs.common.loading") : t("auth.invite.submitRegister")}
                 </Button>
               </motion.div>
 
-              <AnimatePresence>
-                {message && (
-                  <motion.p
-                    key={message}
-                    role="status"
-                    aria-live="polite"
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={{ duration: 0.2 }}
-                    className="text-center text-sm text-muted-foreground"
-                  >
-                    {message}
-                  </motion.p>
-                )}
-              </AnimatePresence>
+              <AuthMessage message={message} />
             </form>
+          ) : (
+            <form className="grid gap-5" onSubmit={handleLoginSubmit} onChange={() => setMessage("")}>
+              <div className="grid gap-2">
+                <Label htmlFor="email">{t("auth.login.email")}</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  dir="ltr"
+                  autoComplete="email"
+                  placeholder={t("auth.login.emailPlaceholder")}
+                  required
+                />
+              </div>
 
-            <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
-              By joining, you agree to our{" "}
-              <a
-                href="#"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                Terms
-              </a>{" "}
-              and{" "}
-              <a
-                href="#"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                Privacy Policy
-              </a>
-              .
-            </p>
-          </div>
+              <div className="grid gap-2">
+                <Label htmlFor="password">{t("auth.login.password")}</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    dir="ltr"
+                    placeholder={t("auth.login.passwordPlaceholder")}
+                    autoComplete="current-password"
+                    className="pe-10"
+                    required
+                  />
+                  <PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />
+                </div>
+              </div>
+
+              <motion.div {...pressable}>
+                <Button type="submit" className="w-full" disabled={pending}>
+                  {pending ? t("catalogs.common.loading") : t("auth.invite.submitLogin")}
+                </Button>
+              </motion.div>
+
+              <AuthMessage message={message} />
+            </form>
+          )}
         </div>
-      </main>
-
-      <footer
-        className="hero-in relative z-20 flex flex-col items-center justify-between gap-4 px-6 pt-4 pb-6 text-xs text-muted-foreground sm:flex-row sm:px-10 lg:px-12"
-        style={step(6)}
-      >
-        <p>
-          Developed by{" "}
-          <a
-            href="https://codervent.com/"
-            className="font-medium text-foreground transition-colors hover:text-primary"
-          >
-            Codervent
-          </a>
-        </p>
-        <nav className="flex items-center gap-5">
-          {FOOTER_LINKS.map((item) => (
-            <a
-              key={item}
-              href="#"
-              className="transition-colors hover:text-foreground"
-            >
-              {item}
-            </a>
-          ))}
-        </nav>
-      </footer>
-    </div>
+      )}
+    </AuthShell>
   )
 }

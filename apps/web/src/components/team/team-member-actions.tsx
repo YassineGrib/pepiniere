@@ -1,131 +1,119 @@
 import { useState } from "react"
-import {
-  ArrowRightLeft,
-  MoreHorizontal,
-  Pencil,
-  Trash2,
-  UserCheck,
-  UserX,
-} from "lucide-react"
+import { Check, Copy, MoreHorizontal, Trash2, UserCog } from "lucide-react"
 
+import { useI18n } from "@workspace/i18n/react"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu"
-import { TEAM_ROLES } from "./team-data"
-import type { TeamMember, TeamRole, TeamStatus } from "./team-data"
-import { TeamDeleteDialog } from "./team-delete-dialog"
+import type { TeamRow } from "./team-types"
 
 interface TeamMemberActionsProps {
-  member: TeamMember
-  onEdit: (member: TeamMember) => void
-  onChangeRole: (id: string, role: TeamRole) => void
-  onSetStatus: (id: string, status: TeamStatus) => void
-  onRemove: (id: string) => void
+  member: TeamRow
+  canManage: boolean
+  onChangeRole: (member: TeamRow) => void
+  onRemove: (member: TeamRow) => void
 }
 
 export function TeamMemberActions({
   member,
-  onEdit,
+  canManage,
   onChangeRole,
-  onSetStatus,
   onRemove,
 }: TeamMemberActionsProps) {
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
 
-  const isInvited = member.status === "Invited"
-  const isDeactivated = member.status === "Deactivated"
+  // Actions are only visible if the viewer has members.manage permission
+  if (!canManage) {
+    return null
+  }
+
+  const isOwner = member.role === "owner"
+  const isInvited = member.status === "pending"
+
+  // Owner cannot be removed or demoted; self cannot be removed
+  const canChangeRole = !isOwner && !isInvited
+  const canRemove = !isOwner && !member.isYou
+
+  const copyInviteLink = async () => {
+    const origin = typeof window !== "undefined" ? window.location.origin : ""
+    const link = `${origin}/auth/accept-invite?id=${member.id}`
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // fallback
+    }
+  }
+
+  if (isOwner && !isInvited) {
+    // Owner has no mutating actions
+    return null
+  }
 
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Actions for ${member.name}`}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </DropdownMenuTrigger>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Actions pour ${member.name}`}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground data-[popup-open]:bg-muted"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </DropdownMenuTrigger>
 
-        <DropdownMenuContent align="end" className="w-52">
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => onEdit(member)}>
-              <Pencil /> Edit details
-            </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("team.actionsMenu")}</DropdownMenuLabel>
 
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <ArrowRightLeft /> Change role
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuRadioGroup
-                  value={member.role}
-                  onValueChange={(role) =>
-                    onChangeRole(member.id, role as TeamRole)
-                  }
-                >
-                  {TEAM_ROLES.map((role) => (
-                    <DropdownMenuRadioItem key={role} value={role}>
-                      {role}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </DropdownMenuGroup>
-
-          {!member.isYou && (
-            <>
-              <DropdownMenuSeparator />
-
-              {!isInvited && (
-                <DropdownMenuItem
-                  onClick={() =>
-                    onSetStatus(
-                      member.id,
-                      isDeactivated ? "Active" : "Deactivated"
-                    )
-                  }
-                >
-                  {isDeactivated ? (
-                    <>
-                      <UserCheck /> Reactivate
-                    </>
-                  ) : (
-                    <>
-                      <UserX /> Deactivate
-                    </>
-                  )}
-                </DropdownMenuItem>
+          {isInvited && (
+            <DropdownMenuItem onClick={copyInviteLink}>
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-500" />
+                  <span className="font-medium text-emerald-600">
+                    {t("team.copied")}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" />
+                  <span>{t("team.copyInviteLink")}</span>
+                </>
               )}
-
-              <DropdownMenuItem
-                className="text-destructive focus:text-destructive"
-                onClick={() => setIsDeleteOpen(true)}
-              >
-                <Trash2 /> {isInvited ? "Cancel invite" : "Remove from team"}
-              </DropdownMenuItem>
-            </>
+            </DropdownMenuItem>
           )}
-        </DropdownMenuContent>
-      </DropdownMenu>
 
-      <TeamDeleteDialog
-        member={member}
-        open={isDeleteOpen}
-        onOpenChange={setIsDeleteOpen}
-        onConfirm={onRemove}
-      />
-    </>
+          {canChangeRole && (
+            <DropdownMenuItem onClick={() => onChangeRole(member)}>
+              <UserCog className="h-4 w-4" />
+              <span>{t("team.changeRole")}</span>
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuGroup>
+
+        {canRemove && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              onClick={() => onRemove(member)}
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>
+                {isInvited
+                  ? t("team.cancelInvitation")
+                  : t("team.removeMember")}
+              </span>
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

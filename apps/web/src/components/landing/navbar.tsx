@@ -3,21 +3,21 @@
 import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
 import { AnimatePresence, motion, useScroll, useSpring } from "motion/react"
-import { ArrowUpRight, Menu, X } from "lucide-react"
+import { ArrowUpRight, Menu, Sprout, X } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { ThemeToggle } from "@workspace/ui/components/theme-toggle"
+import { useI18n } from "@workspace/i18n/react"
 
+import { LocaleSwitcher } from "@/components/locale-switcher"
 import { EASE, pressable } from "./motion"
 
-const navItems = [
-  { label: "Home", href: "#home" },
-  { label: "Product", href: "#product" },
-  { label: "Features", href: "#features" },
-  { label: "Testimonials", href: "#testimonials" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "FAQs", href: "#faqs" },
+const NAV_ANCHORS = [
+  { key: "landing.nav.features" as const, href: "#features" },
+  { key: "landing.nav.howItWorks" as const, href: "#how-it-works" },
+  { key: "landing.nav.roles" as const, href: "#roles" },
+  { key: "landing.nav.faqs" as const, href: "#faqs" },
 ]
 
 const menuItem = {
@@ -25,13 +25,13 @@ const menuItem = {
   show: { opacity: 1, x: 0, transition: { duration: 0.25, ease: EASE } },
 }
 
-// Stagger step for the CSS entrance animation (60ms each)
 const step = (i: number) => ({ "--i": i }) as CSSProperties
 
-export function Navbar() {
+export function Navbar({ isSignedIn = false }: { isSignedIn?: boolean }) {
+  const { t } = useI18n()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [activeSection, setActiveSection] = useState("home")
+  const [activeSection, setActiveSection] = useState("")
 
   const { scrollYProgress } = useScroll()
   const progress = useSpring(scrollYProgress, {
@@ -41,24 +41,26 @@ export function Navbar() {
   })
 
   useEffect(() => {
-    const sections = navItems
-      .map((item) => document.querySelector(item.href))
-      .filter(Boolean) as HTMLElement[]
+    const sections = NAV_ANCHORS.map((item) =>
+      document.querySelector(item.href)
+    ).filter((el): el is HTMLElement => el !== null)
 
     const handleScroll = () => {
       const scrollTop = window.scrollY
       setScrolled(scrollTop > 20)
 
       if (scrollTop < 100) {
-        setActiveSection("home")
+        setActiveSection("")
         return
       }
 
-      const position = scrollTop + 120
-      let current = "home"
+      const position = scrollTop + 140
+      let current = ""
 
       for (const section of sections) {
-        if (section.offsetTop <= position) current = section.id
+        if (section.offsetTop <= position) {
+          current = section.id
+        }
       }
 
       setActiveSection(current)
@@ -91,14 +93,14 @@ export function Navbar() {
         <Link
           to="/"
           onClick={closeMobileMenu}
-          className="nav-in flex items-center gap-2"
+          className="nav-in flex items-center gap-2.5"
           style={step(0)}
         >
-          <div className="flex size-9 items-center justify-center rounded-xl bg-foreground text-sm font-semibold text-background shadow-sm">
-            N
+          <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <Sprout className="size-5" />
           </div>
           <span className="text-lg font-semibold tracking-tight">
-            Pépinière ERP
+            {t("app.name")}
           </span>
         </Link>
 
@@ -107,7 +109,7 @@ export function Navbar() {
           className="nav-in hidden items-center gap-1 rounded-full border bg-background/60 px-2 py-1.5 shadow-sm backdrop-blur-md lg:flex"
           style={step(1)}
         >
-          {navItems.map((item) => {
+          {NAV_ANCHORS.map((item) => {
             const isActive = activeSection === item.href.slice(1)
 
             return (
@@ -128,7 +130,7 @@ export function Navbar() {
                     className="absolute inset-0 rounded-full bg-foreground shadow-sm"
                   />
                 )}
-                <span className="relative">{item.label}</span>
+                <span className="relative">{t(item.key)}</span>
               </a>
             )
           })}
@@ -139,61 +141,73 @@ export function Navbar() {
           className="nav-in hidden items-center gap-2 md:flex"
           style={step(2)}
         >
+          <LocaleSwitcher />
           <ThemeToggle compact />
 
-          <motion.div {...pressable}>
-            <Button
-              variant="outline"
-              size="sm"
-              className="bg-background"
-              onClick={() =>
-                window.open(`${import.meta.env.BASE_URL}dashboard`, "_blank")
-              }
-            >
-              Live Preview
-            </Button>
-          </motion.div>
+          {isSignedIn ? (
+            <motion.div {...pressable}>
+              <Link
+                to="/dashboard"
+                className={`${buttonVariants({ size: "sm" })} gap-1.5`}
+              >
+                {t("landing.nav.dashboard")}
+                <ArrowUpRight className="rtl:-scale-x-100 size-4" />
+              </Link>
+            </motion.div>
+          ) : (
+            <>
+              <motion.div {...pressable}>
+                <Link
+                  to="/auth/login"
+                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                >
+                  {t("landing.nav.login")}
+                </Link>
+              </motion.div>
 
-          <motion.div {...pressable}>
-            <Link
-              to="/auth/login"
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${buttonVariants({ size: "sm" })} gap-1.5`}
-            >
-              SignIn
-              <ArrowUpRight className="size-4" />
-            </Link>
-          </motion.div>
+              <motion.div {...pressable}>
+                <Link
+                  to="/auth/register"
+                  className={`${buttonVariants({ size: "sm" })} gap-1.5 shadow-xs`}
+                >
+                  {t("landing.nav.register")}
+                  <ArrowUpRight className="rtl:-scale-x-100 size-4" />
+                </Link>
+              </motion.div>
+            </>
+          )}
         </div>
 
         {/* Mobile Menu Button */}
-        <Button
-          variant="outline"
-          size="icon"
-          className="nav-in border bg-background/70 backdrop-blur-md md:hidden"
-          style={step(2)}
-          onClick={() => setMobileMenuOpen((open) => !open)}
-          aria-expanded={mobileMenuOpen}
-          aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.span
-              key={mobileMenuOpen ? "close" : "open"}
-              initial={{ rotate: -90, opacity: 0 }}
-              animate={{ rotate: 0, opacity: 1 }}
-              exit={{ rotate: 90, opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="inline-flex"
-            >
-              {mobileMenuOpen ? (
-                <X className="size-5" />
-              ) : (
-                <Menu className="size-5" />
-              )}
-            </motion.span>
-          </AnimatePresence>
-        </Button>
+        <div className="flex items-center gap-1 md:hidden">
+          <LocaleSwitcher />
+          <Button
+            variant="outline"
+            size="icon"
+            className="nav-in border bg-background/70 backdrop-blur-md"
+            style={step(2)}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-expanded={mobileMenuOpen}
+            aria-label={mobileMenuOpen ? "Close navigation" : "Open navigation"}
+          >
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={mobileMenuOpen ? "close" : "open"}
+                initial={{ rotate: -90, opacity: 0 }}
+                animate={{ rotate: 0, opacity: 1 }}
+                exit={{ rotate: 90, opacity: 0 }}
+                transition={{ duration: 0.15 }}
+                className="inline-flex"
+              >
+                {mobileMenuOpen ? (
+                  <X className="size-5" />
+                ) : (
+                  <Menu className="size-5" />
+                )}
+              </motion.span>
+            </AnimatePresence>
+          </Button>
+        </div>
       </div>
 
       {/* Mobile Navigation */}
@@ -217,7 +231,7 @@ export function Navbar() {
               className="p-3"
             >
               <div className="flex flex-col">
-                {navItems.map((item) => {
+                {NAV_ANCHORS.map((item) => {
                   const isActive = activeSection === item.href.slice(1)
 
                   return (
@@ -227,13 +241,13 @@ export function Navbar() {
                       variants={menuItem}
                       onClick={closeMobileMenu}
                       className={[
-                        "rounded-lg px-3 py-3 text-sm font-medium transition-colors",
+                        "rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                         isActive
                           ? "bg-muted text-foreground"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground",
                       ].join(" ")}
                     >
-                      {item.label}
+                      {t(item.key)}
                     </motion.a>
                   )
                 })}
@@ -241,32 +255,43 @@ export function Navbar() {
 
               <motion.div
                 variants={menuItem}
-                className="mt-2 flex gap-2 border-t pt-3"
+                className="mt-2 flex flex-col gap-2 border-t pt-3"
               >
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  onClick={() => {
-                    window.open(
-                      `${import.meta.env.BASE_URL}dashboard`,
-                      "_blank"
-                    )
-                    closeMobileMenu()
-                  }}
-                >
-                  Live Preview
-                </Button>
+                <div className="flex items-center justify-between px-2 py-1">
+                  <span className="text-xs text-muted-foreground">
+                    {t("settings.sections.appearance")}
+                  </span>
+                  <ThemeToggle compact />
+                </div>
 
-                <Link
-                  to="/auth/login"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={closeMobileMenu}
-                  className={`${buttonVariants({ size: "default" })} flex-1 gap-1.5`}
-                >
-                  SignIn
-                  <ArrowUpRight className="size-4" />
-                </Link>
+                {isSignedIn ? (
+                  <Link
+                    to="/dashboard"
+                    onClick={closeMobileMenu}
+                    className={`${buttonVariants({ size: "default" })} w-full justify-center gap-1.5`}
+                  >
+                    {t("landing.nav.dashboard")}
+                    <ArrowUpRight className="rtl:-scale-x-100 size-4" />
+                  </Link>
+                ) : (
+                  <div className="flex gap-2">
+                    <Link
+                      to="/auth/login"
+                      onClick={closeMobileMenu}
+                      className={`${buttonVariants({ variant: "outline", size: "default" })} flex-1 justify-center`}
+                    >
+                      {t("landing.nav.login")}
+                    </Link>
+                    <Link
+                      to="/auth/register"
+                      onClick={closeMobileMenu}
+                      className={`${buttonVariants({ size: "default" })} flex-1 justify-center gap-1.5`}
+                    >
+                      {t("landing.nav.register")}
+                      <ArrowUpRight className="rtl:-scale-x-100 size-4" />
+                    </Link>
+                  </div>
+                )}
               </motion.div>
             </motion.nav>
           </motion.div>
@@ -277,7 +302,7 @@ export function Navbar() {
       <motion.div
         aria-hidden
         style={{ scaleX: progress }}
-        className="absolute bottom-0 start-0 h-[2px] w-full origin-left bg-primary"
+        className="absolute bottom-0 start-0 h-[2px] w-full origin-start bg-primary"
       />
     </header>
   )

@@ -1,3 +1,4 @@
+import { useState } from "react"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,13 +9,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui/components/alert-dialog"
-import type { TeamMember } from "./team-data"
+import { useI18n } from "@workspace/i18n/react"
+import type { TeamRow } from "./team-types"
 
 interface TeamDeleteDialogProps {
-  member: TeamMember
+  member: TeamRow | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (id: string) => void
+  onConfirm: (id: string, kind: "member" | "invitation") => Promise<void>
 }
 
 export function TeamDeleteDialog({
@@ -23,30 +25,62 @@ export function TeamDeleteDialog({
   onOpenChange,
   onConfirm,
 }: TeamDeleteDialogProps) {
-  const isInvited = member.status === "Invited"
+  const { t } = useI18n()
+  const [loading, setLoading] = useState(false)
+
+  if (!member) return null
+
+  const isInvited = member.status === "pending"
+
+  const handleConfirm = async () => {
+    setLoading(true)
+    try {
+      await onConfirm(member.id, member.kind)
+      onOpenChange(false)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {isInvited ? "Cancel this invite?" : "Remove from team?"}
+            {isInvited
+              ? t("team.cancelInviteModal.title")
+              : t("team.removeModal.title")}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <span className="font-medium text-foreground">{member.name}</span> (
-            {member.email}){" "}
             {isInvited
-              ? "will no longer be able to join with the invitation that was sent."
-              : "will lose access to Pépinière ERP. Their deals and leads will need to be reassigned."}
+              ? t("team.cancelInviteModal.description", { email: member.email })
+              : t("team.removeModal.description", {
+                  name: member.name,
+                  email: member.email,
+                })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep</AlertDialogCancel>
+          <AlertDialogCancel disabled={loading}>
+            {isInvited
+              ? t("team.cancelInviteModal.cancel")
+              : t("team.removeModal.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
+            disabled={loading}
             className="bg-destructive text-white hover:bg-destructive/90"
-            onClick={() => onConfirm(member.id)}
+            onClick={(e) => {
+              e.preventDefault()
+              void handleConfirm()
+            }}
           >
-            {isInvited ? "Cancel invite" : "Remove"}
+            {loading
+              ? isInvited
+                ? t("team.cancelInviteModal.confirming")
+                : t("team.removeModal.confirming")
+              : isInvited
+                ? t("team.cancelInviteModal.confirm")
+                : t("team.removeModal.confirm")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
