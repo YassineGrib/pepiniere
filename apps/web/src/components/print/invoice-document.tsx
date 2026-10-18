@@ -53,7 +53,7 @@ export function InvoiceDocument({
         <div className="rounded-lg border p-4 bg-neutral-50/50 print:bg-transparent space-y-1.5 text-xs">
           <p>
             <span className="text-neutral-500 font-medium">
-              {t("sales.deliveries.deliveryNote")} :{" "}
+              {t("print.deliveryNote")} :{" "}
             </span>
             <span className="font-semibold text-neutral-900">
               {invoice.delivery.number}
@@ -61,7 +61,7 @@ export function InvoiceDocument({
           </p>
           <p>
             <span className="text-neutral-500 font-medium">
-              {t("sales.orders.title")} :{" "}
+              {t("print.orderNumber")} :{" "}
             </span>
             <span className="font-semibold text-neutral-900">
               {invoice.orderNumber}
@@ -129,8 +129,8 @@ export function InvoiceDocument({
           <div className="flex justify-between py-1 border-b text-neutral-700">
             <span>
               {hasTva
-                ? `${t("sales.invoices.tva")} (${(invoice.tvaRateBp / 100).toFixed(2)} %)`
-                : t("sales.invoices.tvaExempt")} :
+                ? `${t("print.tva")} (${(invoice.tvaRateBp / 100).toFixed(2)} %)`
+                : t("print.tvaExempt")} :
             </span>
             <span className="font-mono">
               {formatDZD(BigInt(invoice.tvaAmount), iloc)}

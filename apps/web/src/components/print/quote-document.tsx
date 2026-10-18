@@ -73,10 +73,10 @@ export function QuoteDocument({
           </p>
           {quote.tvaRateBp > 0 ? (
             <p>
-              TVA : {(quote.tvaRateBp / 100).toFixed(2)} %
+              {t("print.tva")} : {(quote.tvaRateBp / 100).toFixed(2)} %
             </p>
           ) : (
-            <p>{t("sales.invoices.tvaExempt")}</p>
+            <p>{t("print.tvaExempt")}</p>
           )}
           {quote.notes && <p className="italic">{quote.notes}</p>}
         </div>

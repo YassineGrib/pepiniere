@@ -365,6 +365,7 @@ export const fr = {
       yes: "Oui",
       no: "Non",
       choose: "Choisir…",
+      loading: "Chargement…",
     },
     materials: {
       title: "Matières",
@@ -2908,6 +2909,8 @@ export const fr = {
       creditWarning: "Dépassement du plafond de crédit client",
       acknowledge: "Confirmer malgré le dépassement",
       newDelivery: "Nouvelle livraison",
+      addLine: "Ajouter une ligne",
+      noLines: "Aucune ligne pour l'instant.",
       empty: "Aucune commande enregistrée.",
     },
     orderStatuses: {
@@ -2919,6 +2922,8 @@ export const fr = {
     },
     deliveries: {
       title: "Livraisons",
+      create: "Créer la livraison",
+      logistics: "Logistique",
       number: "N° de bon de livraison",
       deliveryDate: "Date de livraison",
       recipient: "Destinataire",
@@ -3005,6 +3010,8 @@ export const fr = {
       reason: "Motif du retour",
       routing: "Destination du retour",
       credit: "Montant de l'avoir",
+      defaultCredit: "Avoir calculé",
+      selectDeliveryHint: "Sélectionnez un bon de livraison pour afficher les articles éligibles au retour.",
       location: "Emplacement de stockage",
       release: "Libérer le retour",
       healthy: "Plants sains réintégrés",
@@ -3200,6 +3207,13 @@ export const fr = {
     },
   },
   print: {
+    back: "Retour",
+    date: "Date",
+    tva: "TVA",
+    tvaExempt: "Exonéré de TVA",
+    deliveryNote: "Bon de livraison",
+    orderNumber: "N° de commande",
+    nursery: "Pépinière",
     batchLabel: {
       title: "Étiquette de lot",
       copies: "Nombre d'exemplaires",

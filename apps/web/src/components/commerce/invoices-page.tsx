@@ -227,12 +227,13 @@ export function InvoicesPage({
               {filtered.map((inv) => (
                 <TableRow key={inv.id}>
                   <TableCell className="font-semibold">
-                    <a
-                      href={`/_admin/sales/invoices/${inv.id}`}
+                    <Link
+                      to="/sales/invoices/$id"
+                      params={{ id: inv.id }}
                       className="text-primary hover:underline"
                     >
                       {inv.number}
-                    </a>
+                    </Link>
                   </TableCell>
                   <TableCell>{inv.invoiceDate}</TableCell>
                   <TableCell>{inv.dueDate}</TableCell>

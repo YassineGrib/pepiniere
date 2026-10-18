@@ -364,6 +364,7 @@ export const ar = {
       yes: "نعم",
       no: "لا",
       choose: "اختر…",
+      loading: "جارٍ التحميل…",
     },
     materials: {
       title: "المواد",
@@ -2907,6 +2908,8 @@ export const ar = {
       creditWarning: "تجاوز سقف ائتمان العميل",
       acknowledge: "تأكيد رغم تجاوز السقف",
       newDelivery: "تسليم جديد",
+      addLine: "إضافة سطر",
+      noLines: "لا توجد أسطر بعد.",
       empty: "لا توجد طلبات بيع مسجلة.",
     },
     orderStatuses: {
@@ -2918,6 +2921,8 @@ export const ar = {
     },
     deliveries: {
       title: "التسليمات",
+      create: "إنشاء التسليم",
+      logistics: "اللوجستيات",
       number: "رقم وصل التسليم",
       deliveryDate: "تاريخ التسليم",
       recipient: "المستلم",
@@ -3004,6 +3009,8 @@ export const ar = {
       reason: "سبب الإرجاع",
       routing: "وجهة المرتجع",
       credit: "مبلغ الرصيد الدائن",
+      defaultCredit: "المبلغ المحسوب",
+      selectDeliveryHint: "اختر وصل تسليم لعرض البنود المؤهلة للإرجاع.",
       location: "موقع التخزين",
       release: "فرز وإفراج المرتجع",
       healthy: "شتلات سليمة مسترجعة",
@@ -3199,6 +3206,13 @@ export const ar = {
     },
   },
   print: {
+    back: "رجوع",
+    date: "التاريخ",
+    tva: "الرسم على القيمة المضافة",
+    tvaExempt: "معفى من الرسم على القيمة المضافة",
+    deliveryNote: "وصل تسليم",
+    orderNumber: "رقم الطلب",
+    nursery: "المشتل",
     batchLabel: {
       title: "ملصق الدفعة",
       copies: "عدد النسخ",

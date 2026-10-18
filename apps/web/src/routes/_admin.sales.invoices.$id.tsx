@@ -1,4 +1,4 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router"
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router"
 import { useCallback, useEffect, useState } from "react"
 import {
   AlertCircle,
@@ -159,12 +159,13 @@ function SalesInvoiceDetailRoute() {
             {t("sales.orders.customer")}
           </span>
           <p className="font-bold text-base">
-            <a
-              href={`/_admin/sales/customers/${invoice.customer.id}`}
+            <Link
+              to="/sales/customers/$id"
+              params={{ id: invoice.customer.id }}
               className="text-primary hover:underline"
             >
               {invoice.customer.name}
-            </a>
+            </Link>
           </p>
           {invoice.customer.address && (
             <p className="text-xs text-muted-foreground">{invoice.customer.address}</p>
@@ -186,12 +187,13 @@ function SalesInvoiceDetailRoute() {
           </span>
           <p>
             <span className="text-muted-foreground">{t("sales.deliveries.deliveryNote")} : </span>
-            <a
-              href={`/_admin/sales/deliveries/${invoice.delivery.id}`}
+            <Link
+              to="/sales/deliveries/$id"
+              params={{ id: invoice.delivery.id }}
               className="font-semibold text-primary hover:underline"
             >
               {invoice.delivery.number}
-            </a>
+            </Link>
           </p>
           <p>
             <span className="text-muted-foreground">{t("sales.orders.title")} : </span>

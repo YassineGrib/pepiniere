@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react"
 
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 
 import { Badge } from "@workspace/ui/components/badge"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -53,6 +53,7 @@ import {
   type DeliveryListItemDto,
   type OrderForDeliveryDto,
 } from "@/server/commerce"
+import { listOrdersFn } from "@/server/sales"
 
 const DELIVERY_STATUSES: DeliveryStatus[] = [
   "draft",
@@ -78,6 +79,7 @@ export function DeliveriesPage({
   openCreateImmediately?: boolean
 }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
 
   const canCreate =
     can(permissions, "sales.create") || can(permissions, "delivery.approve")
@@ -95,6 +97,10 @@ export function DeliveriesPage({
   // Create Dialog state
   const [createOpen, setCreateOpen] = useState(openCreateImmediately)
   const [createOrderId, setCreateOrderId] = useState(initialOrderId ?? "")
+  const [eligibleOrders, setEligibleOrders] = useState<
+    Array<{ id: string; number: string; customerName: string }>
+  >([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
   const [orderData, setOrderData] = useState<OrderForDeliveryDto | null>(null)
   const [orderLoading, setOrderLoading] = useState(false)
   const [deliveryDate, setDeliveryDate] = useState<string>(() => todayInAlgeria())
@@ -163,10 +169,36 @@ export function DeliveriesPage({
   }, [])
 
   useEffect(() => {
-    if (createOpen && createOrderId) {
-      void loadOrderData(createOrderId)
+    if (initialOrderId) {
+      setCreateOrderId(initialOrderId)
     }
-  }, [createOpen, createOrderId, loadOrderData])
+  }, [initialOrderId])
+
+  useEffect(() => {
+    if (createOpen) {
+      if (initialOrderId) {
+        setCreateOrderId(initialOrderId)
+        void loadOrderData(initialOrderId)
+      } else {
+        setOrdersLoading(true)
+        listOrdersFn({ data: {} })
+          .then((ords) => {
+            const eligible = ords
+              .filter(
+                (o) => o.status === "confirmed" || o.status === "partially_delivered"
+              )
+              .map((o) => ({ id: o.id, number: o.number, customerName: o.customerName }))
+            setEligibleOrders(eligible)
+          })
+          .catch((err) => {
+            setCreateFormError(err instanceof Error ? err.message : "errors.unexpected")
+          })
+          .finally(() => {
+            setOrdersLoading(false)
+          })
+      }
+    }
+  }, [createOpen, initialOrderId, loadOrderData])
 
   const handleCreateSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -212,7 +244,7 @@ export function DeliveriesPage({
       }
 
       setCreateOpen(false)
-      window.location.href = `/_admin/sales/deliveries/${res.data.id}`
+      void navigate({ to: "/sales/deliveries/$id", params: { id: res.data.id } })
     } finally {
       setCreatePending(false)
     }
@@ -253,7 +285,7 @@ export function DeliveriesPage({
         {canCreate && (
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="me-1.5 size-4" />
-            {t("sales.deliveries.title")}
+            {t("sales.deliveries.create")}
           </Button>
         )}
       </div>
@@ -371,12 +403,13 @@ export function DeliveriesPage({
               {filtered.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell className="font-semibold">
-                    <a
-                      href={`/_admin/sales/deliveries/${d.id}`}
+                    <Link
+                      to="/sales/deliveries/$id"
+                      params={{ id: d.id }}
                       className="text-primary hover:underline"
                     >
                       {d.number}
-                    </a>
+                    </Link>
                   </TableCell>
                   <TableCell>{d.deliveryDate}</TableCell>
                   <TableCell>{d.orderNumber}</TableCell>
@@ -438,34 +471,49 @@ export function DeliveriesPage({
               </div>
             )}
 
-            {/* Order ID Input / Load */}
-            <div className="space-y-1.5">
-              <Label htmlFor="create-order-id">
-                {t("sales.orders.number")} / Order ID
-                <span className="text-destructive"> *</span>
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  id="create-order-id"
-                  placeholder="UUID de la commande"
+            {/* When opened from an order, order is known: hide. When from list: show SELECT */}
+            {!initialOrderId && (
+              <div className="space-y-1.5">
+                <Label htmlFor="create-order-id">
+                  {t("sales.orders.number")}
+                  <span className="text-destructive"> *</span>
+                </Label>
+                <Select
                   value={createOrderId}
-                  onChange={(e) => setCreateOrderId(e.target.value)}
-                  className="font-mono text-xs"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => void loadOrderData(createOrderId)}
-                  disabled={orderLoading || !createOrderId.trim()}
+                  onValueChange={(val) => {
+                    const id = val ?? ""
+                    setCreateOrderId(id)
+                    void loadOrderData(id)
+                  }}
+                  disabled={ordersLoading}
                 >
-                  {orderLoading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    "Charger"
-                  )}
-                </Button>
+                  <SelectTrigger id="create-order-id">
+                    <SelectValue placeholder={t("catalogs.common.choose")}>
+                      {(() => {
+                        const found = eligibleOrders.find((o) => o.id === createOrderId)
+                        return found
+                          ? `${found.number} — ${found.customerName}`
+                          : t("catalogs.common.choose")
+                      })()}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {eligibleOrders.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.number} — {o.customerName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            </div>
+            )}
+
+            {orderLoading && (
+              <div className="flex items-center justify-center p-6 text-sm text-muted-foreground">
+                <Loader2 className="me-2 size-4 animate-spin" />
+                {t("catalogs.common.loading")}
+              </div>
+            )}
 
             {orderData && (
               <div className="p-3 bg-muted/40 rounded-lg space-y-3">
@@ -643,7 +691,7 @@ export function DeliveriesPage({
                 disabled={createPending || !orderData || createItems.length === 0}
               >
                 {createPending && <Loader2 className="me-2 size-4 animate-spin" />}
-                {t("sales.deliveries.title")}
+                {t("sales.deliveries.create")}
               </Button>
             </DialogFooter>
           </form>

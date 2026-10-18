@@ -38,7 +38,7 @@ export function DeliveryNote({
         <div className="rounded-lg border p-4 bg-neutral-50/50 print:bg-transparent space-y-1 text-xs">
           <p>
             <span className="text-neutral-500 font-medium">
-              {t("sales.orders.title")} :{" "}
+              {t("print.orderNumber")} :{" "}
             </span>
             <span className="font-semibold text-neutral-900">
               {delivery.order.number}

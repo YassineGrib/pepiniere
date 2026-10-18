@@ -107,6 +107,20 @@ export function DeliveryEditor({
     }
   }, [deliveryId, canSeeFinance])
 
+  const refreshMargin = useCallback(
+    async (orderId?: string) => {
+      const oid = orderId ?? delivery?.order?.id
+      if (!canSeeFinance || !oid) return
+      try {
+        const m = await getOrderMarginFn({ data: { orderId: oid } })
+        setMargin(m)
+      } catch {
+        // Margin might not be available or order not dispatched
+      }
+    },
+    [delivery?.order?.id, canSeeFinance]
+  )
+
   useEffect(() => {
     void loadData()
   }, [loadData])
@@ -385,12 +399,13 @@ export function DeliveryEditor({
             {t("sales.orders.customer")}
           </span>
           <p className="font-semibold text-base">
-            <a
-              href={`/sales/customers/${delivery.customer.id}`}
+            <Link
+              to="/sales/customers/$id"
+              params={{ id: delivery.customer.id }}
               className="text-primary hover:underline"
             >
               {delivery.customer.name}
-            </a>
+            </Link>
           </p>
         </Card>
 
@@ -400,12 +415,13 @@ export function DeliveryEditor({
             {t("sales.orders.title")}
           </span>
           <div className="flex items-center gap-2">
-            <a
-              href={`/sales/orders/${delivery.order.id}`}
+            <Link
+              to="/sales/orders/$id"
+              params={{ id: delivery.order.id }}
               className="font-semibold text-base text-primary hover:underline"
             >
               {delivery.order.number}
-            </a>
+            </Link>
             <Badge variant="outline" className="text-xs">
               {t(`sales.orderStatuses.${delivery.order.status}` as MessageKey)}
             </Badge>
@@ -415,7 +431,7 @@ export function DeliveryEditor({
         {/* Logistics Card */}
         <Card className="p-4 space-y-1.5 text-xs">
           <span className="font-medium text-muted-foreground uppercase tracking-wider block mb-1">
-            Logistique
+            {t("sales.deliveries.logistics")}
           </span>
           {delivery.recipient && (
             <p>
@@ -435,10 +451,10 @@ export function DeliveryEditor({
               <span className="font-medium">{delivery.driver}</span>
             </p>
           )}
-          {delivery.dispatchedBy && (
+          {delivery.dispatchedAt && (
             <p>
-              <span className="text-muted-foreground">Dispatched by: </span>
-              <span className="font-medium font-mono text-[11px]">{delivery.dispatchedBy}</span>
+              <span className="text-muted-foreground">{t("sales.deliveries.dispatchDate")}: </span>
+              <span className="font-medium">{delivery.dispatchedAt.slice(0, 10)}</span>
             </p>
           )}
           {delivery.receivedByName && (
@@ -541,7 +557,10 @@ export function DeliveryEditor({
         onOpenChange={setDispatchOpen}
         deliveryId={delivery.id}
         deliveryNumber={delivery.number}
-        onSuccess={(updated) => setDelivery(updated)}
+        onSuccess={(updated) => {
+          setDelivery(updated)
+          void refreshMargin(updated.order?.id)
+        }}
       />
 
       <CancelDeliveryDialog
@@ -561,6 +580,7 @@ export function DeliveryEditor({
           setDelivery((prev) =>
             prev ? { ...prev, invoice: { id: inv.id, number: inv.number } } : null
           )
+          void refreshMargin(delivery.order?.id)
         }}
       />
 

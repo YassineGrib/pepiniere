@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react"
 
+import { Link } from "@tanstack/react-router"
+
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
@@ -231,12 +233,13 @@ export function ReturnsPage({
                 <TableRow key={ret.id}>
                   <TableCell>{ret.returnDate}</TableCell>
                   <TableCell className="font-semibold">
-                    <a
-                      href={`/_admin/sales/deliveries/${ret.delivery.id}`}
+                    <Link
+                      to="/sales/deliveries/$id"
+                      params={{ id: ret.delivery.id }}
                       className="text-primary hover:underline"
                     >
                       {ret.delivery.number}
-                    </a>
+                    </Link>
                   </TableCell>
                   <TableCell>{ret.customer.name}</TableCell>
                   <TableCell>

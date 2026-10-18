@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -27,8 +27,8 @@ import { useI18n } from "@workspace/i18n/react"
 import { callAction } from "@/lib/call-action"
 import {
   createReturnFn,
+  getCommerceReferenceDataFn,
   getDeliveryFn,
-  type DeliveryDetailDto,
   type ReturnViewDto,
 } from "@/server/commerce"
 
@@ -65,6 +65,9 @@ export function ReturnDialog({
   const [reason, setReason] = useState("")
   const [creditAmountStr, setCreditAmountStr] = useState("")
   const [lines, setLines] = useState<ReturnLineDraft[]>([])
+  const [referenceLocations, setReferenceLocations] = useState<
+    Array<{ id: string; name: string; type: string }>
+  >([])
 
   const [deliveryLoading, setDeliveryLoading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -72,52 +75,65 @@ export function ReturnDialog({
   const [errorParams, setErrorParams] = useState<Record<string, string | number> | undefined>()
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
-  // Reset when dialog opens
-  useEffect(() => {
-    if (open) {
-      setRequestId(crypto.randomUUID())
-      const initial = initialDeliveryId ?? (deliveries.length === 1 ? deliveries[0]?.id ?? "" : "")
-      setDeliveryId(initial)
-      setReturnDate(todayInAlgeria())
-      setReason("")
-      setCreditAmountStr("")
-      setLines([])
-      setFormError(null)
-      setErrorParams(undefined)
-      setFieldErrors({})
-    }
-  }, [open, initialDeliveryId, deliveries])
-
-  // Load delivery items when deliveryId changes
-  useEffect(() => {
-    if (!deliveryId) {
+  const loadDeliveryItems = useCallback(async (delivId: string) => {
+    if (!delivId) {
       setLines([])
       return
     }
 
     setDeliveryLoading(true)
-    getDeliveryFn({ data: { id: deliveryId } })
-      .then((del: DeliveryDetailDto) => {
-        const drafts: ReturnLineDraft[] = del.items.map((it) => {
-          const max = Math.max(0, it.qty - it.returnedQty)
-          return {
-            deliveryItemId: it.id,
-            batchNumber: it.batchNumber,
-            unitPrice: it.unitPrice,
-            maxReturnable: max,
-            qty: "0",
-            locationId: it.locationId,
-          }
-        })
-        setLines(drafts)
+    try {
+      const del = await getDeliveryFn({ data: { id: delivId } })
+      const drafts: ReturnLineDraft[] = del.items.map((it) => {
+        const max = Math.max(0, it.qty - it.returnedQty)
+        return {
+          deliveryItemId: it.id,
+          batchNumber: it.batchNumber,
+          unitPrice: it.unitPrice,
+          maxReturnable: max,
+          qty: "0",
+          locationId: it.locationId,
+        }
       })
-      .catch((err) => {
-        setFormError(err instanceof Error ? err.message : "errors.unexpected")
-      })
-      .finally(() => {
-        setDeliveryLoading(false)
-      })
-  }, [deliveryId])
+      setLines(drafts)
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "errors.unexpected")
+    } finally {
+      setDeliveryLoading(false)
+    }
+  }, [])
+
+  // Reset and load delivery items when dialog opens
+  useEffect(() => {
+    if (open) {
+      setRequestId(crypto.randomUUID())
+      const initial =
+        initialDeliveryId ?? (deliveries.length === 1 ? deliveries[0]?.id ?? "" : "")
+      setDeliveryId(initial)
+      setReturnDate(todayInAlgeria())
+      setReason("")
+      setCreditAmountStr("")
+      setFormError(null)
+      setErrorParams(undefined)
+      setFieldErrors({})
+
+      if (initial) {
+        void loadDeliveryItems(initial)
+      } else {
+        setLines([])
+      }
+
+      if (locations.length === 0) {
+        getCommerceReferenceDataFn()
+          .then((ref) => {
+            setReferenceLocations(ref.locations)
+          })
+          .catch((err) => {
+            setFormError(err instanceof Error ? err.message : "errors.unexpected")
+          })
+      }
+    }
+  }, [open, initialDeliveryId, deliveries, locations, loadDeliveryItems])
 
   // Calculate default credit whenever lines change
   const defaultCredit = lines.reduce((sum, line) => {
@@ -226,7 +242,9 @@ export function ReturnDialog({
               <Select
                 value={deliveryId}
                 onValueChange={(val) => {
-                  setDeliveryId(val ?? "")
+                  const id = val ?? ""
+                  setDeliveryId(id)
+                  void loadDeliveryItems(id)
                   if (fieldErrors.deliveryId) {
                     setFieldErrors((prev) => {
                       const next = { ...prev }
@@ -290,7 +308,7 @@ export function ReturnDialog({
             {/* Credit Amount */}
             <div className="space-y-1.5">
               <Label htmlFor="return-credit">
-                {t("sales.returns.credit")} ({t("sales.orders.total")}: {formatDZD(defaultCredit, iloc)})
+                {t("sales.returns.credit")} ({t("sales.returns.defaultCredit")}: {formatDZD(defaultCredit, iloc)})
               </Label>
               <Input
                 id="return-credit"
@@ -356,18 +374,19 @@ export function ReturnDialog({
             {deliveryLoading ? (
               <div className="flex items-center justify-center p-4 text-xs text-muted-foreground">
                 <Loader2 className="me-2 size-4 animate-spin" />
-                Chargement des articles...
+                {t("catalogs.common.loading")}
               </div>
             ) : lines.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Sélectionnez un bon de livraison pour afficher les articles éligibles au retour.
+                {t("sales.returns.selectDeliveryHint")}
               </p>
             ) : (
               <div className="border rounded-lg overflow-hidden divide-y">
                 {lines.map((line, idx) => {
+                  const locs = locations.length > 0 ? locations : referenceLocations
                   const lineError = fieldErrors[`items.${idx}.qty`]
                   const locError = fieldErrors[`items.${idx}.locationId`]
-                  const selectedLoc = locations.find((l) => l.id === line.locationId)
+                  const selectedLoc = locs.find((l) => l.id === line.locationId)
                   return (
                     <div
                       key={line.deliveryItemId}
@@ -423,7 +442,7 @@ export function ReturnDialog({
                               </SelectValue>
                             </SelectTrigger>
                             <SelectContent>
-                              {locations.map((loc) => (
+                              {locs.map((loc) => (
                                 <SelectItem key={loc.id} value={loc.id}>
                                   {loc.name}
                                 </SelectItem>

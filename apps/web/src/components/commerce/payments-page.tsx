@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react"
 
+import { Link } from "@tanstack/react-router"
+
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
@@ -227,12 +229,13 @@ export function PaymentsPage({
                       {p.payDate}
                     </TableCell>
                     <TableCell className="font-semibold">
-                      <a
-                        href={`/_admin/sales/customers/${p.customerId}`}
+                      <Link
+                        to="/sales/customers/$id"
+                        params={{ id: p.customerId }}
                         className="text-primary hover:underline"
                       >
                         {p.customerName}
-                      </a>
+                      </Link>
                     </TableCell>
                     <TableCell>
                       {t(`sales.paymentMethods.${p.method}` as MessageKey)}

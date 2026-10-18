@@ -250,7 +250,7 @@ export function OrderLinesTable({
           disabled={draftLines.length >= 100}
         >
           <Plus className="me-1.5 size-3.5" />
-          {t("costs.expenses.add")}
+          {t("sales.orders.addLine")}
         </Button>
       </div>
 
@@ -277,7 +277,7 @@ export function OrderLinesTable({
             {draftLines.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-24 text-center text-muted-foreground">
-                  {t("sales.orders.empty")}
+                  {t("sales.orders.noLines")}
                 </TableCell>
               </TableRow>
             ) : (

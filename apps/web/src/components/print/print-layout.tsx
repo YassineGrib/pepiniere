@@ -62,8 +62,8 @@ export function PrintLayout({
             size="sm"
             onClick={() => window.history.back()}
           >
-            <ArrowLeft className="me-1.5 size-4" />
-            Retour
+            <ArrowLeft className="me-1.5 size-4 rtl:rotate-180" />
+            {t("print.back")}
           </Button>
           <div className="h-4 w-px bg-border" />
           <span className="font-semibold text-sm">
@@ -84,7 +84,7 @@ export function PrintLayout({
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b pb-6">
             <div className="space-y-1 max-w-[60%]">
               <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-                {tenantName || "Pépinière"}
+                {tenantName || t("print.nursery")}
               </h2>
               {headerText && (
                 <p className="text-xs text-neutral-600 whitespace-pre-line leading-relaxed">
@@ -101,7 +101,7 @@ export function PrintLayout({
                 {number}
               </p>
               <p className="text-xs text-neutral-500">
-                Date : {date}
+                {t("print.date")} : {date}
               </p>
             </div>
           </div>
