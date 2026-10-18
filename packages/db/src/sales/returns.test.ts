@@ -18,6 +18,7 @@ import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenan
 import {
   createReturn,
   getReturn,
+  listReturns,
   releaseReturnItem,
 } from "./returns.ts"
 import {
@@ -777,5 +778,51 @@ describe("DB — sales returns", () => {
       expect(err).toBeInstanceOf(ValidationError)
       expect((err as ValidationError).fieldErrors.requestId).toBe("errors.field.reference")
     }
+  })
+
+  test("an agronomist can list returns and release from quarantine", async () => {
+    await setReturnsPolicy("quality_review")
+    const { deliveryId, deliveryItemId, locA, locQ } = await setupDeliveryAndInvoice()
+
+    const ret = await createReturn(testDb.db, sales, {
+      deliveryId,
+      returnDate: "2026-12-02",
+      reason: "Retour pour revue qualité",
+      items: [{ deliveryItemId, qty: 100, locationId: locQ }],
+    })
+
+    const returnItemId = ret.items[0]?.id
+    if (!returnItemId) throw new Error("return item id not found")
+
+    // Agronomist can list returns
+    const list = await listReturns(testDb.db, agronomist)
+    expect(list.some((r) => r.id === ret.id)).toBe(true)
+
+    // Agronomist can get return
+    const fetched = await getReturn(testDb.db, agronomist, ret.id)
+    expect(fetched.id).toBe(ret.id)
+
+    // Agronomist can release return from quarantine
+    const released = await releaseReturnItem(testDb.db, agronomist, {
+      returnItemId,
+      healthyQty: 80,
+      toLocationId: locA,
+      lossCause: "damage",
+    })
+    const firstItem = released.items[0]
+    expect(firstItem?.releasedQty).toBe(100)
+
+    // Viewer cannot list returns
+    const viewer: TenantContext = {
+      tenantId: A.tenantId,
+      userId: "viewer-a",
+      permissions: [],
+    }
+    await expect(listReturns(testDb.db, viewer)).rejects.toThrow(
+      PermissionDeniedError
+    )
+    await expect(getReturn(testDb.db, viewer, ret.id)).rejects.toThrow(
+      PermissionDeniedError
+    )
   })
 })

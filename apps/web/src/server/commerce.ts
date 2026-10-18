@@ -42,6 +42,7 @@ import {
   type ReturnView,
 } from "@workspace/db"
 import {
+  can,
   type CustomerPaymentMethod,
   type DeliveryStatus,
   type InvoicePayState,
@@ -988,9 +989,17 @@ export const getInvoicePrintFn = createServerFn({ method: "GET" })
 export const getCommerceReferenceDataFn = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .handler(async ({ context }): Promise<CommerceReferenceDataDto> => {
-    const custs = await listCustomers(context.appDb, context.tenant, {
-      active: true,
-    })
+    const hasSalesRead =
+      can(context.tenant.permissions, "sales.create") ||
+      can(context.tenant.permissions, "delivery.approve") ||
+      can(context.tenant.permissions, "reports.view.sales") ||
+      can(context.tenant.permissions, "reports.view.finance")
+
+    const custs = hasSalesRead
+      ? await listCustomers(context.appDb, context.tenant, {
+          active: true,
+        })
+      : []
 
     const { locs, returnsGoTo } = await runAsTenant(
       context.appDb,

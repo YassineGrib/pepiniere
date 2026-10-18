@@ -267,6 +267,13 @@ export function assertCanReadSales(ctx: TenantContext): void {
   }
 }
 
+export function assertCanReadReturns(ctx: TenantContext): void {
+  if (can(ctx.permissions, "quality.approve")) {
+    return
+  }
+  assertCanReadSales(ctx)
+}
+
 export function canSeeMargin(ctx: TenantContext): boolean {
   return can(ctx.permissions, "reports.view.finance")
 }

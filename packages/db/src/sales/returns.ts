@@ -35,7 +35,7 @@ import {
 } from "../tenant.ts"
 import {
   assertCanDispatch,
-  assertCanReadSales,
+  assertCanReadReturns,
   canViewCosts,
   DeliveryAlreadyReleasedError,
   DeliveryNotDispatchedError,
@@ -708,7 +708,7 @@ export async function getReturn(
   ctx: TenantContext,
   id: string
 ): Promise<ReturnView> {
-  assertCanReadSales(ctx)
+  assertCanReadReturns(ctx)
   if (!isUuid(id)) {
     throw new DeliveryNotFoundError()
   }
@@ -829,7 +829,7 @@ export async function listReturns(
   ctx: TenantContext,
   filter?: { customerId?: string; pendingRelease?: boolean }
 ): Promise<ReturnView[]> {
-  assertCanReadSales(ctx)
+  assertCanReadReturns(ctx)
   if (filter?.customerId && !isUuid(filter.customerId)) {
     return []
   }

@@ -32,6 +32,7 @@ import {
   getCommerceReferenceDataFn,
   listDeliveriesFn,
   listReturnsFn,
+  type DeliveryListItemDto,
   type ReturnViewDto,
 } from "@/server/commerce"
 import { ReleaseReturnDialog } from "./release-return-dialog"
@@ -86,12 +87,14 @@ export function ReturnsPage({
           },
         }),
         getCommerceReferenceDataFn(),
-        listDeliveriesFn({
-          data: {
-            // Only dispatched or delivered can take returns
-            status: "dispatched",
-          },
-        }),
+        canCreateReturn
+          ? listDeliveriesFn({
+              data: {
+                // Only dispatched or delivered can take returns
+                status: "dispatched",
+              },
+            })
+          : Promise.resolve([] as DeliveryListItemDto[]),
       ])
       setReturns(rets)
       setLocations(refData.locations)
@@ -107,7 +110,7 @@ export function ReturnsPage({
     } finally {
       setLoading(false)
     }
-  }, [customerId, pendingReleaseOnly])
+  }, [customerId, pendingReleaseOnly, canCreateReturn])
 
   useEffect(() => {
     void fetchReturns()
