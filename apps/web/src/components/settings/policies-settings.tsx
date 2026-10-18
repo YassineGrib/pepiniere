@@ -184,7 +184,9 @@ export function PoliciesSettings() {
                         onValueChange={(option) => option !== null && void save(key, fromOption(key, String(option)))}
                       >
                         <SelectTrigger id={id} className="w-full">
-                          <SelectValue />
+                          <SelectValue>
+                            {optionLabel(key, toOption(value))}
+                          </SelectValue>
                         </SelectTrigger>
                         <SelectContent>
                           {control.options.map((option) => (
@@ -278,7 +280,9 @@ function CountMethodControl({
         }
       >
         <SelectTrigger id={id} className="w-full">
-          <SelectValue />
+          <SelectValue>
+            {optionLabel(value.method)}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
