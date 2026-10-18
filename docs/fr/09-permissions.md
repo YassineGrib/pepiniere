@@ -63,7 +63,7 @@ Les rôles sont **modifiables pour chaque pépinière** (Paramètres → Pépini
 | Enregistrement et annulation des soins (care.record) | Oui | Oui | Non | Saisie | Oui | Lecture | Non | Lecture |
 | Contrôles qualité et germination (quality.approve) | Oui | Oui | Non | Non | Oui | Lecture | Non | Lecture |
 | Mouvements de stock prêt et clôture de lot (batch.approve) | Oui | Oui | Non | Non | Non | Lecture | Non | Lecture |
-| Gestion des prix et coûts | Oui | Lecture | Lecture | Non | Lecture | Oui | Sur délégation | Non |
+| Gestion des prix et coûts | Oui | Non | Lecture | Non | Non | Oui | Sur délégation | Non |
 | Création des commandes (Phase 5) | Oui | Lecture | Non | Non | Non | Lecture | Oui | Lecture |
 | Validation des livraisons (Phase 5) | Oui | Non | Sur délégation | Non | Non | Lecture | Oui | Non |
 | Rapports | Tous | Production | Stock | Production | Agronomiques | Financiers | Ventes | Tous (lecture) |
@@ -161,6 +161,21 @@ Toutes les opérations d'évaluation de la qualité, de qualification des plants
 | Contre-passation d'un mouvement de pépinière (`reverse`) | `batch.approve` | Inversion atomique d'un groupe de mouvements de pépinière avec motif obligatoire, bloquée si elle engendre un solde négatif. |
 | Clôture normale ou forcée d'un lot (`closeBatch`) | `batch.approve` | Clôture normale lorsque le stock physique est nul, ou clôture forcée avec note de réconciliation obligatoire apurant le stock disponible restant en perte (`loss` avec le motif `"closing"`). |
 
+## Permissions des actions de coûts et frais généraux
+
+Toutes les opérations d'analyse financière des lots, de saisie des charges d'exploitation et de répartition des frais généraux sont protégées par les clés de permission suivantes, contrôlées rigoureusement côté serveur :
+
+| Action de coûts et frais généraux | Permission requise | Description |
+|---|---|---|
+| Consultation des coûts d'un lot (`getBatchCosts`) | `stock.receive` ou `reports.view.finance` (`canViewCosts`) | Affichage des 6 composantes de coût du lot, du tableau des 5 étapes cumulées, des coûts unitaires (sachet semé, plant sain, effet de perte) et des liaisons opérationnelles. Masqué et exclu des réponses API sans l'une de ces clés. |
+| Consultation des charges et mois de frais (`listExpenses`, `listOverheadMonths`) | `stock.receive` ou `reports.view.finance` (`canViewCosts`) | Consultation du journal des charges d'exploitation, des mois de frais généraux et de la prévisualisation de répartition. |
+| Saisie d'une charge d'exploitation (`recordExpense`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Enregistrement d'une nouvelle charge dans l'un des 8 postes de dépenses autorisés sur un mois ouvert. Exige le cumul strict des permissions de gestion des prix et de visibilité financière. |
+| Contre-passation d'une charge (`reverseExpense`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Annulation d'une charge par émission d'une ligne d'inversion immuable avec motif obligatoire (1..200 caractères) sur un mois ouvert. |
+| Import mensuel de la masse salariale (`importPayrollExpenses`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Création automatique d'une charge `permanent_staff` cumulant le brut des salaires d'un mois de paie clôturé (`payroll_months.status = 'closed'`). |
+| Répartition des frais généraux (`allocateOverheadMonth`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Calcul et ventilation de l'assiette brute sur les lots éligibles au plus fort reste (Hare-Niemeyer), création des lignes `overhead_allocation_lines` et verrouillage du mois à `allocated`. |
+| Réouverture d'un mois alloué (`reopenOverheadMonth`) | `pricing.manage` ET (`stock.receive` ou `reports.view.finance`) | Déverrouillage d'un mois de frais généraux avec motif obligatoire, suppression sous verrou atomique des lignes de répartition et retour à l'état `open`. |
+| Calcul interne du coût de revient unitaire (`getBatchUnitCost`) | Aucun contrôle (interne) | Fonction interne de calcul analytique du coût unitaire par plant sain disponible, appelée automatiquement par le module d'expédition commerciale lors du dispatch d'une livraison pour figer `unit_cost_snapshot`. |
+
 ## Règles de sécurité
 
 - Masquer un bouton ne suffit pas : le serveur vérifie la permission à **chaque** lecture, modification ou validation, même lors d’un appel direct à la fonction serveur (AC-12).
@@ -176,6 +191,10 @@ Toutes les opérations d'évaluation de la qualité, de qualification des plants
 - Les contrôles de non-négativité sur `nursery_stock` sont systématiques et atomiques sous verrouillage `FOR UPDATE` ; aucune permission ne permet de forcer un solde négatif de plants prêts.
 - Toutes les écritures de gestion de main-d'œuvre et de paie (fiches ouvriers, conditions de rémunération, pointage des présences, clôture et réouverture de mois, contrats à la tâche, saisies et approbations de travail au rendement, avances, paiements et contre-passations) exigent la permission `wages.record`, contrôlée côté serveur.
 - Les données de coût unitaire, de prix d'achat, de frais de transport, de coût de revient de production et de valorisation globale ne sont accessibles qu'avec la clé `stock.receive` ou `reports.view.finance` ; pour tous les autres rôles, ces champs sont expurgés des réponses serveur.
+- La visibilité des coûts de lot, des charges d'exploitation et des frais généraux exige rigoureusement le prédicat `canViewCosts` (`stock.receive` ou `reports.view.finance`). Le rôle de responsable de production (`production_manager`) n'a aucun accès aux coûts. Le responsable de stock (`stock_manager`) dispose d'un accès en lecture seule via `stock.receive`, mais ne peut ni saisir ni contre-passer de charges sans `pricing.manage`. Le comptable (`accountant`) dispose d'un accès complet en lecture et écriture.
+- La saisie, la contre-passation, l'import de paie et la répartition ou réouverture des frais généraux exigent le contrôle de sécurité combiné : `pricing.manage` ET `canViewCosts(ctx)`. Détenir `pricing.manage` seul sans permission financière est insuffisant et rejeté par le serveur.
+- La fonction interne `getBatchUnitCost` contourne intentionnellement les contrôles de permission utilisateur afin de permettre au sous-système de vente/livraison de capturer l'instantané du coût unitaire (`unit_cost_snapshot`) lors du dispatch de commande sans nécessiter que l'agent d'expédition détienne des droits d'accès financier.
+- Toutes les opérations de répartition et réouverture de mois de frais généraux verrouillent le mois de manière atomique sous `FOR UPDATE` dans la même transaction.
 - Les montants financiers liés aux ouvriers (salaires contractuels, montants convenus de contrats, tarifs unitaires de rendement, gains calculés, compléments journaliers garantis, avances, paiements, montants bruts/nets et soldes dus) ne sont accessibles qu'avec la clé `wages.view` ; un utilisateur ne possédant que `wages.record` peut pointer les présences, gérer les contrats et enregistrer les prestations sans pouvoir consulter les montants financiers.
 - Un ouvrier ne voit ni salaires ni prix sans la clé `wages.view`.
 - Les rapports financiers (`reports.view.finance` : prix, coûts, marges, salaires) ne sont accordés par défaut qu’à l’administrateur et au comptable ; une « Lecture » dans la matrice donne le groupe de rapports de la ligne « Rapports », jamais les rapports financiers.

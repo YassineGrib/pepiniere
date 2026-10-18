@@ -271,6 +271,40 @@ stateDiagram-v2
 - L’annulation n’est possible qu’avant l’expédition (`dispatched`).
 - À `dispatched`, la quantité est déduite de `nursery_stock` et la réservation correspondante est libérée.
 
+## Coûts et frais généraux (Phase 5a)
+
+### 1. Cycle de vie des mois de frais généraux (`overhead_months`)
+
+Chaque mois civil possède un enregistrement de gestion des frais généraux par locataire. Le mois est initialement ouvert (`open`) pour l'enregistrement des charges. La répartition des frais fige les montants et verrouille le mois au statut `allocated`.
+
+```mermaid
+stateDiagram-v2
+  [*] --> open : Début du mois (saisie des charges)
+  open --> allocated : Répartition mensuelle (pricing.manage)
+  allocated --> open : Réouverture avec motif (pricing.manage)
+```
+
+| État | Signification |
+|---|---|
+| `open` ouvert | État opérationnel normal. Les charges de ce mois peuvent être saisies ou contre-passées. Le pool net est recalculé dynamiquement. Aucune ligne d'allocation n'est active. |
+| `allocated` alloué | La répartition mensuelle a été exécutée (`allocateOverhead`). La quote-part de chaque lot actif éligible est figée dans `overhead_allocation_lines`. Le mois est verrouillé : toute création ou contre-passation de charge sur ce mois est strictement bloquée (`errors.costs.monthAllocated`). |
+
+### 2. Cycle de vie des charges et frais (`expenses`)
+
+Le journal des charges d'exploitation (`expenses`) est strictement append-only :
+
+```mermaid
+stateDiagram-v2
+  [*] --> active : Saisie de la charge ou import des salaires (pricing.manage)
+  active --> reversed : Contre-passation avec motif obligatoire (pricing.manage)
+  reversed --> [*]
+```
+
+| État | Signification |
+|---|---|
+| `active` actif | Charge créée et prise en compte dans le pool net du mois. |
+| `reversed` contre-passé | La charge a fait l'objet d'une contre-passation (`reverseExpense`) créant une ligne d'inversion portant `reverses_id` avec motif obligatoire (1 à 200 caractères). Le montant n'est plus comptabilisé dans le pool net du mois. Une charge ne peut être contre-passée qu'une seule fois, et une inversion ne peut elle-même être contre-passée. |
+
 ## Tableau des transitions, conditions et permissions
 
 | Entité | Transition | Condition | Permission |
@@ -318,5 +352,9 @@ stateDiagram-v2
 | Tâche d'entretien | done → due | Annulation du registre d'entretien lié ayant clôturé la tâche | `care.record` |
 | Registre d'entretien | création → posted | 1 à 200 lots éligibles (`growing`, `quality_review`, `ready`), stock disponible, ouvriers valides, clé d'idempotence | `care.record` |
 | Registre d'entretien | posted → cancelled | Motif textuel obligatoire ; contre-passe le stock, annule la main-d'œuvre et réouvre les tâches à `due` | `care.record` |
+| Mois de frais généraux | open → allocated | Pool net > 0, au moins un lot actif éligible, politique `costing.overhead_allocation` active (`per_sachet` ou `per_batch_days`), mois non alloué ; verrouille le mois | `pricing.manage` et `canViewCosts` |
+| Mois de frais généraux | allocated → open | Motif textuel obligatoire (1..200 car.) consigné en audit ; supprime les lignes d'allocation et déverrouille le mois | `pricing.manage` et `canViewCosts` |
+| Charge d'exploitation | création → active | Mois YYYY-MM ≤ mois civil courant en Algérie, mois non alloué, catégorie valide, montant centimes > 0, libellé 1..120 car. | `pricing.manage` et `canViewCosts` |
+| Charge d'exploitation | active → reversed | Mois non alloué, charge non encore contre-passée, charge non issue d'une contre-passation, motif obligatoire (1..200 car.) | `pricing.manage` et `canViewCosts` |
 | Commande | draft → confirmed | Quantité ≤ disponible après réservations | `sales.create` |
 | Livraison | prepared → dispatched | Quantité ≤ reste de la commande confirmée | `delivery.approve` |

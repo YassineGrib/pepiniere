@@ -9,37 +9,133 @@ lang: fr
 
 ## Composantes du coût
 
-| # | Composante | Détail |
-|---|---|---|
-| 1 | Matières premières | Terre + sable + engrais et amendements + sachets + semences + produits de traitement |
-| 2 | Main-d’œuvre directe | Salaires de criblage, mélange, remplissage, semis, arrosage, traitement et tri |
-| 3 | Entretien agronomique | Matières et travail consommés par les programmes d’entretien |
-| 4 | Frais d’exploitation | Eau, énergie, carburant, entretien du matériel, selon la politique `costing.overhead_allocation` |
-| 5 | Effet des pertes | Répartition du coût du lot sur la quantité valide finale, avec les causes des pertes |
+Toutes les composantes de coût d'un lot de production sont calculées à la lecture à partir des données réelles validées (mouvements de stock, saisies de travail approuvées, contrats et allocations de frais). Aucune écriture antérieure des phases 2 à 4 n'est réécrite.
 
-**Règle fondamentale :** le système calcule le coût à partir des **mouvements réels validés** et des instantanés de coût (`unit_cost_snapshot`), pas des prix actuels. Le coût **se cumule** d’une étape à l’autre sans recalculer ce qui a déjà été enregistré.
+| # | Composante (`key`) | Source de données | Règle de calcul et valorisation |
+|---|---|---|---|
+| 1 | Matières premières (`materials`) | Mouvements `stock_movements` avec `ref_type = 'batch_operation'` et `ref_id` parmi les opérations du lot (remplissage : sachets vides et substrat ; semis : semences) | `−Σ value`. Les mouvements de sortie portent une valeur négative ; les contre-passations portent le même `ref_type`/`ref_id` avec la valeur opposée, de sorte qu'une opération annulée s'annule strictement à 0. |
+| 2 | Matières d'entretien (`care_materials`) | Mouvements `stock_movements` avec `ref_type = 'care_record'` pour chaque registre d'entretien couvrant le lot | Par registre : `total = −Σ value`, ventilé sur les lots du registre selon `care_record_batches.share_micro` par la méthode du plus fort reste (Hare-Niemeyer) ; le lot prend sa part exacte au centime près. |
+| 3 | Main-d’œuvre directe (`labour`) | Saisies `labor_entries` avec `status = 'approved'`, `source_type = 'operation'` et `source_id` dans les opérations du lot ; plus `wage_contracts` liés au lot avec statut `completed` ou `settled` | `Σ (amount + bonus)` + `Σ agreed_amount`. Les ouvriers mensualisés ou contractuels consignés sur les opérations à 0 / `paid = false` n'ajoutent rien (leur rémunération passe par le journal des charges, catégorie `permanent_staff`). |
+| 4 | Main-d’œuvre d'entretien (`care_labour`) | Saisies `labor_entries` approuvées avec `source_type = 'care'` et `source_id` = registre d'entretien | Par registre : `Σ (amount + bonus)` ventilé selon `share_micro` par la méthode du plus fort reste, de la même manière que la composante 2. |
+| 5 | Main-d’œuvre amont (`upstream_labour`) | Saisies `labor_entries` approuvées avec `source_type = 'run'` (criblage, mélange) et `wage_contracts` liés à une campagne, portées par les lots de substrat consommés | Reporté à la lecture à travers le graphe de transformation des lots (jusqu'à 3 niveaux de dérivation, voir formule ci-dessous). |
+| 6 | Frais généraux répartis (`overhead`) | Lignes d'allocation `overhead_allocation_lines` rattachées à des mois de frais au statut `allocated` | `Σ amount` des quotes-parts allouées au lot pour les mois clôturés et répartis. |
+
+**Règles de délimitation et exclusions :**
+- **Main-d'œuvre en attente (`pendingLabour`) :** les saisies de travail encore à l'état brouillon (`draft`) ne sont jamais incluses dans le total du lot ; elles sont signalées séparément dans l'interface sous forme d'avertissement informatif (nombre d'entrées et montant estimé).
+- **Compléments au minimum journalier (`daily top-ups`) :** les compléments garantis versés aux ouvriers au rendement ne sont pas rattachés à un lot spécifique et sont exclus du coût de revient des lots (ils demeurent visibles dans les décomptes d'ouvriers ; une pépinière qui souhaite les intégrer aux coûts les enregistre dans le journal des charges).
+- **Effet des pertes (`lossEffect`) :** ce n'est pas un montant monétaire distinct mais l'incidence de la mortalité sur le coût unitaire : le total des coûts est réparti sur les seuls plants sains reconnus. L'effet de perte par plant sain s'établit par : `coût par plant sain − coût par sachet semé`.
 
 ## Formules de coût
 
 ```
-Coût matières        = Σ (quantité consommée × coût unitaire au moment de la consommation)
-Coût main-d’œuvre    = Σ montants des saisies de travail validées
-Coût total           = matières + main-d’œuvre + entretien + frais répartis
-Coût par sachet      = coût total ÷ nombre de sachets semés
-Coût du plant sain   = coût total ÷ nombre de plants sains validés
-Marge                = chiffre d’affaires − (quantité vendue × coût du plant sain à la vente)
+Total des coûts du lot    = Σ composantes (materials + care_materials + labour + care_labour + upstream_labour + overhead)
+Coût par sachet semé      = roundHalfAwayFromZero(total ÷ Σ sachets semés initiaux validés)      [null si 0]
+Coût par plant sain       = roundHalfAwayFromZero(total ÷ Σ plants sains estimés des contrôles approuvés) [null si 0]
+Effet de perte par plant  = coût par plant sain − coût par sachet semé                           [null si l'un est null]
 ```
 
-**Exemple illustratif :** un lot dont le coût cumulé est de 180 000 DZD (matières 110 000 + main-d’œuvre 52 000 + entretien 18 000) donne 9 000 plants sains :
-coût du plant sain = 180 000 ÷ 9 000 = **20 DZD**.
+### 1. Main-d’œuvre amont (criblage et mélange)
 
-**Étapes de calcul :** le coût peut être affiché après le mélange, après remplissage et semis, pendant la croissance et à la clôture.
+Le coût des matières d'une campagne de préparation de substrat est déjà incorporé dans le coût unitaire de son lot de sortie (`unit_cost`). En revanche, la main-d'œuvre directe de la campagne n'y figure pas ; elle est donc reportée dynamiquement à travers les lots lors de la consultation :
 
-**Valorisation du stock :** selon la politique `costing.valuation` :
-- `weighted_average` (par défaut) : coût unitaire = valeur du stock ÷ quantité en stock, recalculé à chaque réception.
-- `fifo` : la consommation prend d’abord le coût du lot de matière disponible le plus ancien.
+```
+labourPerUnitMicro(run) = round( ownLabour(run) × 10^9 ÷ outputMilli(run) )
+                        + Σ [ round( inputMilli × labourPerUnitMicro(sourceRun) ÷ outputMilli(run) ) ]
+batch upstream_labour   = Σ [ movementValue(−qtyMilli, labourPerUnitMicro(run)) ]
+```
 
-**Sous-lots :** lors d’une division, le coût cumulé est réparti au prorata du nombre de sachets transférés.
+- `ownLabour(run)` : somme des saisies de travail approuvées (`amount + bonus`) plus les contrats achevés ou soldés rattachés à la campagne. L'unité est en micro-centimes par unité de base (identique à `stock_movements.unit_cost`).
+- La chaîne de transformation est bornée (au maximum criblage → mélange → lot), avec mémoïsation et protection contre les dépendances cycliques.
+
+**Exemple chiffré de référence (campagnes et lot A) :**
+- **Terre brute :** stock initial de 12 000 kg à 1,00 DA/kg.
+- **Campagne de criblage S :** 12 000 kg de terre brute consommés → 8 000 kg de terre criblée produite (coût matières 12 000,00 DA → 1,50 DA/kg). Main-d'œuvre : 4 800,00 DA (ouvrier W1 rémunéré pour 12 t à 400,00 DA/t).
+  `labourPerUnitMicro(S) = 480 000 × 10^9 ÷ 8 000 000 000 = 60 000` (soit 0,60 DA/kg).
+- **Campagne de mélange M :** 6 000 kg de terre criblée issue de S (9 000,00 DA) + 4 000 kg de tourbe à 7,75 DA/kg (31 000,00 DA) → 10 000 kg de mélange terreau à 4,00 DA/kg. Main-d'œuvre : 8 000,00 DA (équipe de deux ouvriers W2 et W3 sur 10 t à 800,00 DA/t, soit 4 000,00 DA chacun).
+  `labourPerUnitMicro(M) = (800 000 × 10^9 ÷ 10^10) + (6 × 10^9 × 60 000 ÷ 10^10) = 80 000 + 36 000 = 116 000` (soit 1,16 DA/kg).
+- **Remplissage du lot A :** le lot consomme 3 000 kg de mélange M :
+  `upstream_labour = 3 × 10^9 × 116 000 ÷ 10^9 = 348 000 centimes` = **3 480,00 DA**.
+
+### 2. Journal des charges d'exploitation (`expenses`)
+
+Le journal des charges capture les frais généraux d'exploitation de la pépinière par mois civil.
+
+- **Immutabilité stricte (append-only) :** la table `expenses` n'autorise que les opérations `SELECT` et `INSERT`. Toute modification ou suppression physique est interdite par un déclencheur en base de données.
+- **Correction par contre-passation :** une écriture erronée est corrigée par l'émission d'une ligne d'inversion portant la référence unique `reverses_id`, recopiant le mois, la catégorie et le montant d'origine, avec saisie obligatoire d'un motif textuel (1 à 200 caractères). Une charge ne peut être contre-passée qu'une seule fois, et une inversion ne peut elle-même être contre-passée.
+- **Plafond calendaire :** le mois ciblé (`YYYY-MM`) ne peut être postérieur au mois civil courant en Algérie (`Africa/Algiers`).
+- **Catégories standardisées :** `water` (eau), `energy` (énergie Sonelgaz), `fuel` (carburant), `equipment` (entretien du matériel), `rent` (loyer du terrain), `permanent_staff` (salaires du personnel permanent), `transport` (transport non affecté aux achats), `other` (autres charges).
+- **Importation des salaires permanents :** l'action « Importer les salaires du mois » totalise la somme des salaires bruts (`payroll_months.gross`) des ouvriers mensualisés dont le mois de paie est clôturé (`status = 'closed'`). Elle crée une écriture sous la catégorie `permanent_staff` avec le libellé `"Salaires mensuels YYYY-MM"` et la source `payroll`. L'importation est refusée s'il n'existe aucun mois de paie clôturé ou si un import non contre-passé existe déjà pour ce mois. Comme les ouvriers mensualisés sont enregistrés à montant nul sur les opérations d'atelier, ce mécanisme évite tout double comptage.
+- **Masse commune nette du mois (Pool) :** égale à la somme des montants des écritures dont `reverses_id` est nul et qui n'ont pas fait l'objet d'une contre-passation ultérieure.
+
+### 3. Répartition mensuelle des frais généraux (`overhead_months` et `overhead_allocation_lines`)
+
+À la fin de chaque mois, la masse des charges nettes est répartie sur les lots actifs selon la politique configurée (`costing.overhead_allocation`) :
+
+- **Politiques d'allocation :**
+  - `per_sachet` (par défaut) : répartition proportionnelle au nombre de sachets semés initiaux (`resowing = false`).
+  - `per_batch_days` : répartition proportionnelle aux « sachets-jours », calculée par `sachets_semés × jours_actifs_dans_le_mois`. Les jours actifs correspondent au nombre de jours inclus entre le début du mois (ou la première date de semis si ultérieure) et la fin du mois (ou la date de clôture du lot si antérieure).
+  - `none` : répartition désactivée. Les charges demeurent des coûts de période visibles dans les rapports comptables mais ne sont jamais imputées aux lots.
+- **Conditions d'éligibilité d'un lot pour le mois M :**
+  - Statut de lot différent de `draft`, `planned` et `cancelled`.
+  - Au moins une opération de semis initial validée (`type = 'sowing'`, `status = 'posted'`, `resowing = false`) datée au plus tard du dernier jour du mois M, avec un nombre de sachets semés > 0.
+  - Date de clôture (`closed_at`) nulle ou dont la date calendaire en Algérie est supérieure ou égale au premier jour du mois M.
+- **Méthode du plus fort reste (Hare-Niemeyer) :** les montants d'allocation en centimes et les quotes-parts en millionnièmes (`share_micro` sur 1 000 000) sont répartis avec attribution des centimes résiduels selon les plus forts restes, les égalités étant départagées par l'ordre croissant du numéro de lot (`number`). La somme des lignes allouées est rigoureusement égale au montant total du pool au centime près.
+- **Gel et réouverture :** une fois le mois alloué (`status = 'allocated'`), la création ou la contre-passation de toute charge sur ce mois est strictement bloquée (`errors.costs.monthAllocated`). En cas d'omission (ex. facture tardive), un utilisateur autorisé (`pricing.manage`) peut rouvrir le mois (`reopenOverheadMonth`) avec motif obligatoire : les lignes d'allocation sont supprimées (leur instantané est archivé dans le journal d'audit) et le mois repasse à l'état `open`. La prochaine allocation recalculera l'intégralité du mois.
+
+**Exemple chiffré de répartition (Novembre 2026, 30 jours) :**
+Charges enregistrées : eau 1 200,00 DA + énergie 1 800,00 DA + carburant 500,00 DA (contre-passé pour montant erroné) + carburant 600,00 DA + salaires permanents 8 500,00 DA → Pool net = **12 100,00 DA** (soit 1 210 000 centimes).
+
+Lots actifs éligibles :
+- Lot A (NUR-2026-00012) : 6 000 sachets semés le 2026-10-06 (30 jours actifs en novembre).
+- Lot B (NUR-2026-00013) : 4 000 sachets semés le 2026-11-16 (15 jours actifs du 16 au 30 novembre inclus).
+- Lot C (NUR-2026-00011) : 2 000 sachets semés le 2026-09-01, clôturé le 2026-11-10 (10 jours actifs du 1er au 10 novembre inclus).
+
+| Lot | Poids `per_sachet` | Part `per_sachet` | Montant `per_sachet` | Poids `per_batch_days` | Part `per_batch_days` | Montant `per_batch_days` |
+|---|---|---|---|---|---|---|
+| A | 6 000 | 500 000 | 605 000 centimes → **6 050,00 DA** | 6 000 × 30 = 180 000 | 692 308 | 837 692 centimes → **8 376,92 DA** |
+| B | 4 000 | 333 333 | 403 333 centimes → **4 033,33 DA** | 4 000 × 15 = 60 000 | 230 769 | 279 231 centimes → **2 792,31 DA** |
+| C | 2 000 | 166 667 | 201 667 centimes → **2 016,67 DA** | 2 000 × 10 = 20 000 | 76 923 | 93 077 centimes → **930,77 DA** |
+| **Total** | **12 000** | **1 000 000** | **1 210 000 centimes = 12 100,00 DA** | **260 000** | **1 000 000** | **1 210 000 centimes = 12 100,00 DA** |
+
+*(Sous `per_sachet`, les restes de B et C attribuent le centime résiduel à C. Sous `per_batch_days`, les restes attribuent les deux centimes résiduels à C et B).*
+
+### 4. Réconciliation complète du coût de revient : Exemple du Lot A
+
+Soit le lot A (NUR-2026-00012, essence Pin d'Alep) suivi sur l'ensemble de son cycle de production :
+
+| Poste de coût | Détail des consommations | Montant (DZD) |
+|---|---|---|
+| Remplissage (2026-10-05) | 6 100 sachets consommés à 1,50 DA (6 000 bons + 100 abîmés) | 9 150,00 DA |
+| Remplissage | 3 000 kg de mélange M à 4,00 DA/kg | 12 000,00 DA |
+| Semis initial (2026-10-06) | 0,8 kg de semences de Pin d'Alep à 15 000,00 DA/kg (6 000 sachets) | 12 000,00 DA |
+| **Sous-total matières premières (`materials`)** | **Somme des mouvements des opérations** | **33 150,00 DA** |
+| Main-d’œuvre remplissage | Ouvrier W1 : 6 000 saches acceptés × 2,00 DA | 12 000,00 DA |
+| Main-d’œuvre semis | Ouvrier W1 : 6 000 sachets semés × 1,00 DA | 6 000,00 DA |
+| **Sous-total main-d’œuvre directe (`labour`)** | **Saisies approuvées rattachées aux opérations** | **18 000,00 DA** |
+| Matières d'entretien (`care_materials`) | Registre 2026-10-20 (fertilisation A + B) : 25 kg engrais à 300,00 DA = 7 500,00 DA → part lot A (60 %) | **4 500,00 DA** |
+| Main-d’œuvre d'entretien (`care_labour`) | Même registre : 2 ouvriers à 1 250,00 DA = 2 500,00 DA → part lot A (60 %) | **1 500,00 DA** |
+| Main-d’œuvre amont (`upstream_labour`) | Quote-part de travail sur les 3 000 kg de mélange M (1,16 DA/kg) | **3 480,00 DA** |
+| Frais généraux (`overhead`) | Allocation du mois de novembre sous méthode `per_sachet` | **6 050,00 DA** |
+| **Coût total de revient du lot** | **Somme des 6 composantes de coût** | **66 680,00 DA** |
+
+**Ventilation par étape de culture :**
+Les coûts sont structurés en 5 étapes ordonnées avec total cumulé progressif :
+1. **Substrat (`substrate`) :** main-d'œuvre amont de criblage et mélange = 3 480,00 DA (cumul : **3 480,00 DA**).
+2. **Remplissage (`filling`) :** sachets, terreau et main-d'œuvre de remplissage = 33 150,00 DA (cumul : **36 630,00 DA**).
+3. **Semis (`sowing`) :** semences, main-d'œuvre de semis et contrats éventuels = 18 000,00 DA (cumul : **54 630,00 DA**).
+4. **Entretien (`care`) :** matières et main-d'œuvre d'entretien agronomique = 6 000,00 DA (cumul : **60 630,00 DA**).
+5. **Frais généraux (`overhead`) :** quotes-parts des frais généraux mensuels alloués = 6 050,00 DA (cumul : **66 680,00 DA**).
+*(La dernière ligne affiche « Coût à date » tant que le lot est en culture, et « Coût final » dès que le lot passe à l'état `closed`).*
+
+**Indicateurs et coûts unitaires :**
+- Sachets semés initiaux : **6 000 sachets**.
+- Contrôles qualité approuvés : 3 200 + 2 000 = **5 200 plants sains estimés**.
+- **Coût unitaire par sachet semé :** 66 680,00 DA ÷ 6 000 = 1 111,33 centimes → **11,11 DA**.
+- **Coût unitaire par plant sain :** 66 680,00 DA ÷ 5 200 = 1 282,31 centimes → **12,82 DA**.
+- **Effet de perte par plant sain :** 12,82 DA − 11,11 DA = **1,71 DA** par plant.
+
+**Instantané de coût unitaire pour le commerce (Phase 5b) :**
+La fonction `getBatchUnitCost` renvoie la valeur actuelle du coût par plant sain (**12,82 DA**). Lors d'une expédition de vente (`dispatched`), cette valeur est figée dans la ligne de livraison (`delivery_items.unit_cost_snapshot`). Toute dépense ultérieure constatée sur le lot (soin tardif, frais généraux d'un mois suivant) réajuste le coût en direct de la fiche de lot mais n'altère jamais les instantanés figés des livraisons antérieures.
 
 ## Calcul des salaires
 

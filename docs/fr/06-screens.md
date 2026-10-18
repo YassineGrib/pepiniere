@@ -22,6 +22,7 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Qualité (Phase 4b) | File d'approbation (`/quality`), comptages et contrôles | File des brouillons à approuver, formulaires de comptage de levée et de contrôle qualité avec liste de vérification des critères et répartition en stock prêt | `activities/*`, `components/quality/*` |
 | Stock et Plants prêts | Soldes matières (`/stock`), lots, mouvements, inventaires, achats, fournisseurs, stock de plants prêts (`/nursery-stock` avec transferts, pertes, ajustements et journal) | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*`, `components/purchasing/*`, `components/nursery-stock/*` |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
+| Coûts (Phase 5a) | Charges et frais (`/costs/expenses`), onglet Coûts de la fiche de lot | Journal des charges d'exploitation, clôture et répartition mensuelle des frais généraux, vue financière détaillée des lots | `leads/leads-table.tsx` + dialogues de répartition |
 | Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
 | Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
@@ -140,6 +141,13 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
     - Contrôle strict d'égalité : la somme des quantités réparties doit égaler exactement le nombre de plants sains estimés (`errors.quality.splitMismatch`).
     - La validation émet les mouvements de stock `ready_in` vers `nursery_stock` et passe le lot à l'état `ready` (ou le retourne à `growing` si le nombre de plants sains est nul). Requiert `quality.approve`.
   - *Action « Annuler le contrôle » (`Cancel`) :* ouvre une boîte de dialogue exigeant un motif textuel obligatoire. Passe le contrôle à `cancelled` et rétablit le lot à `growing` s'il n'avait pas d'autre contrôle validé. Requiert `quality.approve`.
+- **Onglet « Coûts » (`costs-tab`) :**
+  - Accessible aux utilisateurs disposant de la permission financière (`stock.receive` ou `reports.view.finance`) ; masqué pour les autres rôles (les données de coût sont également exclues de la réponse API).
+  - *Cartes des 6 composantes :* 6 cartes de synthèse affichant les montants en DZD des composantes de coût du lot : matières directes (`materials`), matières d'entretien (`care_materials`), main-d'œuvre directe (`labour`), main-d'œuvre d'entretien (`care_labour`), main-d'œuvre amont de criblage et mélange du terreau (`upstream_labour`), et quote-part de frais généraux alloués (`overhead`).
+  - *Tableau des 5 étapes cumulées :* tableau d'analyse détaillant le coût cumulé par stade de production avec cumul progressif (`running total`) : substrat (`substrate`), remplissage (`filling`), semis (`sowing`), entretien (`care`), et frais généraux (`overhead`).
+  - *Indicateurs de coût unitaire :* affichage du coût unitaire par sachet semé (`perSown`), du coût unitaire par plant sain disponible (`perHealthy`), et de l'effet de perte (`lossEffect = perHealthy − perSown`).
+  - *Bannière d'avertissement main-d'œuvre en attente :* si des pointages de travail rattachés au lot ou à ses campagnes amont sont encore à l'état `draft`, un bandeau d'alerte jaune prévient que le coût de main-d'œuvre affiché est provisoire et exclut les saisies non encore approuvées.
+  - *Traçabilité et liaisons :* liens cliquables vers les registres d'entretien (`care_records`), les contrats de travail (`contracts`), les campagnes en vrac (`runs`), et les mois de frais généraux (`overhead_months`) ayant alloué des charges au lot.
 
 ### 3. Liste des campagnes (`/production/runs`) et file d'approbation
 - **Tableau chronologique des campagnes :** liste paginée affichant le numéro séquentiel (`RUN-{YYYY}-{#####}`), le type (`sieving` pour criblage, `mixing` pour mélange), la date d'exécution, la matière et quantité produite en sortie, le badge de statut (`pending_approval`, `posted`, `cancelled`), et un badge d'avertissement en cas de surconsommation d'ingrédients (`over_consumption`).
@@ -322,6 +330,41 @@ Le menu **Qualité et Stock** regroupe la validation des contrôles de germinati
 - **Traçabilité en écriture seule (Append-only) :** tableau chronologique immuable accessible via l'onglet « Mouvements » de `/nursery-stock`, répertoriant tous les mouvements physiques ayant affecté le stock de plants prêts (`ready_in`, `transfer_out`, `transfer_in`, `loss`, `adjustment_in`, `adjustment_out`, `sale_out`).
 - **Colonnes :** horodatage, lot, essence, emplacement, type de mouvement, quantité (avec indicateur de signe et code couleur), motif / raison, et auteur de l'opération.
 - **Action de contre-passation (`reverse`) :** bouton sur chaque mouvement actif ouvrant un dialogue avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Émet les mouvements inverses atomiques pour l'ensemble du groupe. L'action est strictement refusée si elle conduit à un stock négatif sur l'un des emplacements concernés (`errors.nurseryStock.insufficient`). Le bouton « Contrepasser » est expressément absent et masqué sur les mouvements d'apurement de clôture de lot (`ref_type = 'batch'` pour motif `closing`), l'apurement de clôture étant strictement irréversible. Requiert `batch.approve`.
+
+## Détail du groupe Coûts
+
+Le menu **Coûts** (ou onglet financier) permet le suivi comptable analytique, la saisie des charges d'exploitation et la répartition mensuelle des frais généraux sur les lots de production. Accessible en consultation aux utilisateurs possédant `stock.receive` ou `reports.view.finance`, et en gestion/saisie à ceux possédant `pricing.manage` en plus :
+
+### 1. Charges et frais d'exploitation (`/costs/expenses`)
+- **Sélecteur de période :** sélection du mois au format `YYYY-MM`. La sélection d'un mois futur (postérieur au mois courant en Algérie) est strictement désactivée (`errors.costs.futureMonth`).
+- **Fiche du mois de frais généraux (`overhead-month-card`) :**
+  - Affiche le statut du mois (`open` ou `allocated`).
+  - Bloc de synthèse financière : assiette brute des charges (`pool`), politique de répartition active (`per_sachet`, `per_batch_days` ou `none`), nombre de lots éligibles actifs sur la période, et montant total effectivement réparti.
+  - Si le statut est `allocated`, un badge vert verrouille le mois en lecture seule.
+- **Tableau des charges d'exploitation (`expenses-table`) :**
+  - Tableau chronologique des charges rattachées au mois sélectionné.
+  - Colonnes : date de la dépense (`expense_date`), catégorie normalisée (`category` : intrants, semences, eau, énergie, outillage, entretien des installations, personnel permanent, ou divers), libellé / description (`label`), montant en DZD, source (`manual` ou `payroll_import`), statut actif ou contre-passé, et actions.
+  - Les écritures contre-passées sont barrées visuellement (`strikethrough`) avec affichage du motif de contre-passation et horodatage.
+- **Dialogue « Ajouter une charge » (`add-expense-dialog`) :**
+  - Disponible lorsque le mois est à l'état `open`. Requiert `pricing.manage`.
+  - Champs obligatoires : date de la charge (appartenant obligatoirement au mois sélectionné), catégorie parmi les 8 catégories autorisées, libellé (1 à 120 caractères), montant en DZD (`amount > 0`), et notes libres optionnelles (jusqu'à 500 caractères).
+  - Contrôle d'idempotence : génération d'un identifiant `request_id` unique pour éviter tout double enregistrement.
+- **Action « Contre-passer » (`reverse-expense-dialog`) :**
+  - Bouton présent sur chaque ligne active (non contre-passée). Disponible sur un mois `open`. Requiert `pricing.manage`.
+  - Modale exigeant la saisie obligatoire d'un motif textuel (1 à 200 caractères).
+  - Émet une contre-passation immuable en écriture seule (`reverses_id`), qui ne supprime pas la ligne d'origine. Une écriture de contre-passation ne peut être elle-même contre-passée.
+- **Action « Importer les salaires du mois » (`import-payroll-button`) :**
+  - Bouton d'action rapide interrogeant le module Main-d'œuvre (`payroll_months`).
+  - Récupère la somme des salaires bruts (`gross`) de tous les ouvriers mensualisés pour ce mois, à la condition stricte que la paie du mois soit clôturée (`status = 'closed'`, `errors.costs.noPayroll` sinon).
+  - Crée une charge dans la catégorie « Personnel permanent » (`permanent_staff`) avec le libellé « Masse salariale mensuelle YYYY-MM ».
+  - Un contrôle d'unicité bloque tout réimport si une charge de masse salariale non contre-passée existe déjà pour ce mois (`errors.costs.payrollAlreadyImported`). Requiert `pricing.manage`.
+- **Tableau de prévisualisation et répartition (`allocation-preview`) :**
+  - Tableau des lots éligibles au prorata des sachets semés ou des jours-lots actifs, affichant pour chaque lot son poids, sa quote-part en micro-parts (`share_micro`) et le montant exact attribué en DZD selon la méthode des plus forts restes (Hare-Niemeyer).
+  - **Bouton « Répartir les frais » (`Allocate`) :** disponible sur un mois `open` ayant une assiette positive et au moins un lot actif. Verrouille atomiquement le mois (`FOR UPDATE`), enregistre les lignes de répartition `overhead_allocation_lines`, et passe le statut à `allocated`. Requiert `pricing.manage`.
+- **Dialogue « Rouvrir le mois » (`reopen-month-dialog`) :**
+  - Disponible lorsque le mois est à l'état `allocated`. Requiert `pricing.manage`.
+  - Boîte de dialogue exigeant un motif écrit obligatoire (1 à 200 caractères) consigné dans le journal d'audit.
+  - Supprime les lignes de ventilation rattachées (`overhead_allocation_lines`) après avoir capturé un instantané d'audit, et repasse le mois à l'état `open` pour permettre des corrections.
 
 ## Paramètres
 
