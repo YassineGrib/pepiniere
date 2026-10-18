@@ -19,11 +19,13 @@ import {
   SlidersHorizontal,
   Tags,
   UserRound,
-  ClipboardList,
-  type LucideIcon,
+  ClipboardList
+  
 } from "lucide-react"
+import type {LucideIcon} from "lucide-react";
 
-import { CATALOGS, can, type CatalogName } from "@workspace/domain"
+import { CATALOGS, can  } from "@workspace/domain"
+import type {CatalogName} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 

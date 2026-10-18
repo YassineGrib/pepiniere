@@ -1,5 +1,5 @@
 import { Badge } from "@workspace/ui/components/badge"
-import { type OrderStatus } from "@workspace/domain"
+import type {OrderStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 

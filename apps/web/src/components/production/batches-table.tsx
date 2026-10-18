@@ -21,17 +21,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, type BatchStatus } from "@workspace/domain"
+import { can  } from "@workspace/domain"
+import type {BatchStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { rejectionKey } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import {
-  getBatches,
-  type BatchSummaryRowDto,
-  type ProductionFormOptions,
+  getBatches
+  
+  
 } from "@/server/production"
+import type {BatchSummaryRowDto, ProductionFormOptions} from "@/server/production";
 
 export function BatchesTable({
   formOptions,

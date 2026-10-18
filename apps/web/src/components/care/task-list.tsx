@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import {
   AlertCircle,
   Calendar,
@@ -44,10 +45,11 @@ import { useRouteContext } from "@tanstack/react-router"
 import {
   can,
   CARE_STEP_TYPES,
-  todayInAlgeria,
-  type CareStepType,
-  type CareTaskStatus,
+  todayInAlgeria
+  
+  
 } from "@workspace/domain"
+import type {CareStepType, CareTaskStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -56,9 +58,10 @@ import { formatCareDate } from "./format-date"
 import {
   listCareTasksFn,
   postponeCareTaskFn,
-  skipCareTaskFn,
-  type CareTaskDetailDto,
+  skipCareTaskFn
+  
 } from "@/server/care"
+import type {CareTaskDetailDto} from "@/server/care";
 
 export function TaskList({
   view = "all",
@@ -76,10 +79,11 @@ export function TaskList({
   onOpenRecord?: (task: CareTaskDetailDto) => void
 }) {
   const { t, locale } = useI18n()
-  const routeContext = useRouteContext({ strict: false }) as
-    | { viewer?: { permissions?: string[] } }
-    | undefined
-  const effectivePermissions = propPermissions ?? routeContext?.viewer?.permissions ?? []
+  const routeContext = useRouteContext({ strict: false })
+  const viewer = routeContext.viewer
+  const effectivePermissions =
+    propPermissions ??
+    (viewer?.status === "ready" ? viewer.permissions : [])
 
   const canRecord = can(effectivePermissions, "care.record")
   const canSchedule = can(effectivePermissions, "care.schedule")

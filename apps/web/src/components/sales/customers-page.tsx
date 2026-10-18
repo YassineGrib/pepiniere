@@ -22,10 +22,12 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, CUSTOMER_SEGMENTS, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
-import { listCustomersFn, type CustomerRowDto } from "@/server/sales"
+import { listCustomersFn  } from "@/server/sales"
+import type {CustomerRowDto} from "@/server/sales";
 import { CustomerDialog } from "./customer-dialog"
 
 export function CustomersPage({

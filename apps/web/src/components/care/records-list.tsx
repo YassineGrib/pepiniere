@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -51,9 +52,10 @@ import {
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
-  CARE_STEP_TYPES,
-  type CareStepType,
+  CARE_STEP_TYPES
+  
 } from "@workspace/domain"
+import type {CareStepType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -65,9 +67,10 @@ import { formatCareDate } from "./format-date"
 import {
   cancelCareRecordFn,
   getCareRecordDetail,
-  listCareRecordsFn,
-  type CareRecordDetailDto,
+  listCareRecordsFn
+  
 } from "@/server/care"
+import type {CareRecordDetailDto} from "@/server/care";
 
 export function RecordsList({
   batchId,

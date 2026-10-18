@@ -19,12 +19,14 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { CancelInvoiceDialog } from "@/components/commerce/cancel-invoice-dialog"
 import { InvoiceStateBadge } from "@/components/commerce/invoice-state-badge"
-import { getInvoiceFn, type InvoiceViewDto } from "@/server/commerce"
+import { getInvoiceFn  } from "@/server/commerce"
+import type {InvoiceViewDto} from "@/server/commerce";
 
 export const Route = createFileRoute("/_admin/sales/invoices/$id")({
   staticData: {

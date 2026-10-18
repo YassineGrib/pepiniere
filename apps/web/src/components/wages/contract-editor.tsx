@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -41,10 +42,11 @@ import {
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   can,
-  todayInAlgeria,
-  type ContractStatus,
-  type PaymentKind,
+  todayInAlgeria
+  
+  
 } from "@workspace/domain"
+import type {ContractStatus, PaymentKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -56,11 +58,13 @@ import {
   createContractFn,
   getContractFn,
   getEmployees,
-  updateContractFn,
-  type ContractDetailDto,
-  type EmployeeListItemDto,
+  updateContractFn
+  
+  
 } from "@/server/wages"
-import { processActionResultError, type FormErrorState } from "./form-errors"
+import type {ContractDetailDto, EmployeeListItemDto} from "@/server/wages";
+import { processActionResultError  } from "./form-errors"
+import type {FormErrorState} from "./form-errors";
 import { PaymentDialog } from "./payment-dialog"
 
 const CONTRACT_RENDERED_FIELDS = new Set([
@@ -128,7 +132,7 @@ export function ContractEditor({
 
       if (!isNew) {
         const detailRes = await getContractFn({ data: { id: contractId } })
-        if (detailRes?.detail) {
+        {
           const detail = detailRes.detail
           setContract(detail)
           setEmployeeId(detail.employeeId)
@@ -139,7 +143,7 @@ export function ContractEditor({
             : ""
           setAgreedAmountDzd(agreedDzd)
           setStartDate(detail.startDate)
-          setDeadline(detail.deadline ?? "")
+          setDeadline(detail.deadline)
           setTargetType(
             detail.runId ? "run" : detail.batchId ? "batch" : "none"
           )
@@ -584,7 +588,7 @@ export function ContractEditor({
               <Label htmlFor="contract-target-type">{t("wages.contracts.linkType")}</Label>
               <Select
                 value={targetType}
-                onValueChange={(val) => setTargetType((val ?? "none") as "none" | "run" | "batch")}
+                onValueChange={(val) => setTargetType((val ?? "none"))}
                 disabled={!canRecord || isClosed}
               >
                 <SelectTrigger id="contract-target-type">

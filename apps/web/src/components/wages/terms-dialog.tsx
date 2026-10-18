@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -19,13 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { PAY_TYPES, todayInAlgeria, type PayType } from "@workspace/domain"
+import { PAY_TYPES, todayInAlgeria  } from "@workspace/domain"
+import type {PayType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { addPayTermsFn, type PayTermRowDto } from "@/server/wages"
-import { processActionResultError, type FormErrorState } from "./form-errors"
+import { addPayTermsFn  } from "@/server/wages"
+import type {PayTermRowDto} from "@/server/wages";
+import { processActionResultError  } from "./form-errors"
+import type {FormErrorState} from "./form-errors";
 
 const TERMS_RENDERED_FIELDS = new Set(["payType", "monthlySalaryDzd", "monthlySalary", "effectiveFrom"])
 
@@ -128,7 +132,7 @@ export function TermsDialog({
             <Select
               value={payType}
               onValueChange={(val) => {
-                const next = (val ?? "") as PayType | ""
+                const next = (val ?? "")
                 setPayType(next)
                 if (next !== "monthly") {
                   setMonthlySalary("")

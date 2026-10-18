@@ -21,13 +21,13 @@ import { RepeaterField } from "./repeater-field"
 
 export type QuestionFieldProps = {
   question: QuestionDetailDto
-  value: Json
+  value?: Json
   onChange: (value: Json) => void
   fieldErrors?: Record<string, string>
   onUpdateFieldErrors?: (updater: (prev: Record<string, string>) => Record<string, string>) => void
 }
 
-function formatNumberDisplay(val: Json): string {
+function formatNumberDisplay(val?: Json): string {
   if (val === null || val === undefined || val === "") return ""
   return String(val).replace(".", ",")
 }

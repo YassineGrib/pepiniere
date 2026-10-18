@@ -3,18 +3,20 @@ import { useNavigate } from "@tanstack/react-router"
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2 } from "lucide-react"
 
 import { valuesEqual } from "@workspace/domain"
-import { dirOf, type MessageKey } from "@workspace/i18n"
+import { dirOf  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import { Button } from "@workspace/ui/components/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@workspace/ui/components/card"
 
 import { callAction } from "@/lib/call-action"
 import {
-  saveSectionAnswersFn,
-  type Json,
-  type QuestionnaireResponseDto,
-  type TemplateDetailDto,
+  saveSectionAnswersFn
+  
+  
+  
 } from "@/server/questionnaire"
+import type {Json, QuestionnaireResponseDto, TemplateDetailDto} from "@/server/questionnaire";
 import { QuestionField } from "./question-field"
 
 export type WizardProps = {
@@ -48,7 +50,7 @@ function findStartingSection(
 
   // 1. Open first section with an unanswered required question
   for (let sIdx = 0; sIdx < template.sections.length; sIdx++) {
-    const section = template.sections[sIdx]
+    const section = template.sections.at(sIdx)
     if (!section) continue
     for (const q of section.questions) {
       if (!q.required || q.type === "file") continue
@@ -60,7 +62,7 @@ function findStartingSection(
 
   // 2. When no required question is unanswered, open the first section with no answers at all
   for (let sIdx = 0; sIdx < template.sections.length; sIdx++) {
-    const section = template.sections[sIdx]
+    const section = template.sections.at(sIdx)
     if (!section || section.questions.length === 0) continue
     const hasAnyAnswer = section.questions.some((q) => isAnswered(answers[q.key]))
     if (!hasAnyAnswer) {
@@ -94,13 +96,13 @@ export function QuestionnaireWizard({
   const [pending, startTransition] = useTransition()
 
   const sections = template.sections
-  const currentSection = sections[currentSectionIndex] ?? sections[0]
+  const currentSection = sections.at(currentSectionIndex) ?? sections.at(0)
   if (!currentSection) return null
 
   const isLastSection = currentSectionIndex === sections.length - 1
 
   const isSectionDirty = (secIndex: number = currentSectionIndex): boolean => {
-    const sec = sections[secIndex]
+    const sec = sections.at(secIndex)
     if (!sec) return false
     return sec.questions.some((q) => !valuesEqual(answers[q.key], savedAnswers[q.key]))
   }
@@ -128,7 +130,7 @@ export function QuestionnaireWizard({
 
     const sectionAnswers: Record<string, Json> = {}
     for (const q of currentSection.questions) {
-      const val = answers[q.key]
+      const val = (answers as Record<string, Json | undefined>)[q.key]
       sectionAnswers[q.key] = val !== undefined ? val : null
     }
 

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, RotateCcw } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -24,12 +25,13 @@ import {
   currentMonthInAlgeria,
   PAYMENT_KINDS,
   PAYMENT_METHODS,
-  todayInAlgeria,
-  type PaymentKind,
-  type PaymentMethod,
-  type PaymentTarget,
-  type PayType,
+  todayInAlgeria
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {PaymentKind, PaymentMethod, PaymentTarget, PayType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -39,13 +41,15 @@ import {
   getContracts,
   getEmployees,
   getPieceBalances,
-  recordPaymentFn,
-  type ContractListItemDto,
-  type EmployeeListItemDto,
-  type PieceBalanceItemDto,
-  type WagePaymentDetailDto,
+  recordPaymentFn
+  
+  
+  
+  
 } from "@/server/wages"
-import { processActionResultError, type FormErrorState } from "./form-errors"
+import type {ContractListItemDto, EmployeeListItemDto, PieceBalanceItemDto, WagePaymentDetailDto} from "@/server/wages";
+import { processActionResultError  } from "./form-errors"
+import type {FormErrorState} from "./form-errors";
 
 const PAYMENT_RENDERED_FIELDS = new Set([
   "employeeId",
@@ -243,11 +247,11 @@ export function PaymentDialog({
 
   useEffect(() => {
     if (availableTargets.length > 0 && !availableTargets.includes(targetType)) {
-      const fallback = availableTargets[0]
+      const fallback = availableTargets[0] as PaymentTarget | undefined
       if (fallback) {
         setTargetType(fallback)
         if (fallback === "contract") {
-          const first = eligibleContracts[0]
+          const first = eligibleContracts[0] as ContractListItemDto | undefined
           setTargetRef(first ? first.id : "")
         } else if (fallback === "piece") {
           setTargetRef("")
@@ -287,11 +291,18 @@ export function PaymentDialog({
       onOpenChange(false)
       onSuccess(result.data)
     } else {
-      const errorParams = { ...result.error.params }
-      if (errorParams.remaining !== undefined) {
-        const raw = String(errorParams.remaining).trim()
+      const rawParams: Record<string, string | number | undefined> = { ...result.error.params }
+      if (rawParams.remaining !== undefined) {
+        const raw = String(rawParams.remaining).trim()
         if (/^-?\d+$/.test(raw)) {
-          errorParams.remaining = formatStockPrice(BigInt(raw), locale)
+          rawParams.remaining = formatStockPrice(BigInt(raw), locale)
+        }
+      }
+
+      const errorParams: Record<string, string | number> = {}
+      for (const [k, v] of Object.entries(rawParams)) {
+        if (v !== undefined) {
+          errorParams[k] = v
         }
       }
 
@@ -399,7 +410,7 @@ export function PaymentDialog({
                 value={kind}
                 onValueChange={(val) => {
                   if (val) {
-                    const nextKind = val as PaymentKind
+                    const nextKind = val
                     setKind(nextKind)
                     setErrorState((prev) => ({
                       ...prev,
@@ -407,7 +418,7 @@ export function PaymentDialog({
                     }))
                     if (nextKind === "payment") {
                       if (targetType === "contract") {
-                        const sel = eligibleContracts.find((c) => c.id === targetRef) ?? eligibleContracts[0]
+                        const sel = (eligibleContracts.find((c) => c.id === targetRef) ?? eligibleContracts[0]) as ContractListItemDto | undefined
                         if (sel?.remaining && BigInt(sel.remaining) > 0n) {
                           setAmountDzd(String(Number(BigInt(sel.remaining)) / 100))
                         }
@@ -421,7 +432,7 @@ export function PaymentDialog({
               >
                 <SelectTrigger id="kind">
                   <SelectValue>
-                    {kind ? t(`wages.paymentKinds.${kind}` as MessageKey) : undefined}
+                    {t(`wages.paymentKinds.${kind}` as MessageKey)}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -493,7 +504,7 @@ export function PaymentDialog({
               <Select
                 value={method}
                 onValueChange={(val) => {
-                  setMethod((val ?? "") as PaymentMethod | "")
+                  setMethod((val ?? ""))
                   setErrorState((prev) => ({
                     ...prev,
                     fieldErrors: { ...prev.fieldErrors, method: "" },
@@ -534,7 +545,7 @@ export function PaymentDialog({
                   fieldErrors: { ...prev.fieldErrors, targetType: "", targetRef: "" },
                 }))
                 if (nextType === "contract") {
-                  const firstEligible = eligibleContracts[0]
+                  const firstEligible = eligibleContracts[0] as ContractListItemDto | undefined
                   const nextRef = firstEligible ? firstEligible.id : ""
                   setTargetRef(nextRef)
                   if (kind === "payment" && firstEligible?.remaining) {
@@ -548,14 +559,14 @@ export function PaymentDialog({
                   if (kind === "payment" && workerPieceBalance > 0n) {
                     setAmountDzd(String(Number(workerPieceBalance) / 100))
                   }
-                } else if (nextType === "month") {
+                } else {
                   setTargetRef(prefilledMonth ?? currentMonthInAlgeria())
                 }
               }}
             >
               <SelectTrigger id="targetType">
                 <SelectValue>
-                  {targetType ? t(`wages.paymentTargets.${targetType}` as MessageKey) : undefined}
+                  {t(`wages.paymentTargets.${targetType}` as MessageKey)}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>

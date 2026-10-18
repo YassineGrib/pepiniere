@@ -14,7 +14,8 @@ import { LowStockCard } from "@/components/dashboard/low-stock-card"
 import { ExpiringLotsCard } from "@/components/dashboard/expiring-lots-card"
 import { LateCareCard } from "@/components/dashboard/late-care-card"
 import { ReadySeedlingsCard } from "@/components/dashboard/ready-seedlings-card"
-import { getDashboardFn, type DashboardDataDto } from "@/server/dashboard"
+import { getDashboardFn  } from "@/server/dashboard"
+import type {DashboardDataDto} from "@/server/dashboard";
 import { rejectionKey } from "@/lib/call-action"
 
 export const Route = createFileRoute("/_admin/dashboard")({
@@ -35,7 +36,7 @@ function DashboardPage() {
       const res = await getDashboardFn()
       setData(res)
     } catch (err) {
-      setError(rejectionKey(err) as string)
+      setError(rejectionKey(err))
     } finally {
       setLoading(false)
     }

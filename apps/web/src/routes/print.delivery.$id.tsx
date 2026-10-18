@@ -8,7 +8,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { DeliveryNote } from "@/components/print/delivery-note"
-import { getDeliveryPrintFn, type DeliveryPrintDto } from "@/server/commerce"
+import { getDeliveryPrintFn  } from "@/server/commerce"
+import type {DeliveryPrintDto} from "@/server/commerce";
 import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/print/delivery/$id")({

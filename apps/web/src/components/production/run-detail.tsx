@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -31,7 +32,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, type RunStatus } from "@workspace/domain"
+import { can  } from "@workspace/domain"
+import type {RunStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -47,11 +49,12 @@ import {
   cancelRunFn,
   getLaborForSource,
   getRunDetail,
-  rejectRunFn,
-  type LaborEntryDetailDto,
-  type ProductionFormOptions,
-  type RunDetailDto,
+  rejectRunFn
+  
+  
+  
 } from "@/server/production"
+import type {LaborEntryDetailDto, ProductionFormOptions, RunDetailDto} from "@/server/production";
 import { processActionResultError } from "./form-errors"
 
 export function RunDetail({

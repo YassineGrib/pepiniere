@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useRouteContext } from "@tanstack/react-router"
-import { Coins, Factory, Hash, Package, ShieldCheck, ShoppingCart, Users, type LucideIcon } from "lucide-react"
+import { Coins, Factory, Hash, Package, ShieldCheck, ShoppingCart, Users  } from "lucide-react"
+import type {LucideIcon} from "lucide-react";
 
 import { Card } from "@workspace/ui/components/card"
 import { Input } from "@workspace/ui/components/input"
@@ -8,7 +9,8 @@ import { Label } from "@workspace/ui/components/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui/components/select"
 import { Switch } from "@workspace/ui/components/switch"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { parseDZD, type Policies, type PolicyKey, type StampDutyPolicy } from "@workspace/domain"
+import { parseDZD    } from "@workspace/domain"
+import type {Policies, PolicyKey, StampDutyPolicy} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -443,7 +445,7 @@ function StampDutyControl({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <Label htmlFor={`${id}-enabled`} className="text-xs">
-          {t("settings.policies.sales.stamp_duty.enabled" as MessageKey)}
+          {t("settings.policies.sales.stamp_duty.enabled")}
         </Label>
         <Switch
           id={`${id}-enabled`}
@@ -458,7 +460,7 @@ function StampDutyControl({
         <div className="space-y-2 pt-1">
           <div className="space-y-1">
             <Label htmlFor={`${id}-rate`} className="text-xs">
-              {t("settings.policies.sales.stamp_duty.rate" as MessageKey)}
+              {t("settings.policies.sales.stamp_duty.rate")}
             </Label>
             <div className="relative">
               <Input
@@ -478,7 +480,7 @@ function StampDutyControl({
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-min`} className="text-xs">
-              {t("settings.policies.sales.stamp_duty.min" as MessageKey)}
+              {t("settings.policies.sales.stamp_duty.min")}
             </Label>
             <Input
               id={`${id}-min`}
@@ -492,7 +494,7 @@ function StampDutyControl({
           </div>
           <div className="space-y-1">
             <Label htmlFor={`${id}-max`} className="text-xs">
-              {t("settings.policies.sales.stamp_duty.max" as MessageKey)}
+              {t("settings.policies.sales.stamp_duty.max")}
             </Label>
             <Input
               id={`${id}-max`}

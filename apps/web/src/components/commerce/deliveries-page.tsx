@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import {
   AlertCircle,
   Check,
@@ -41,7 +42,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { can, todayInAlgeria, type DeliveryStatus } from "@workspace/domain"
+import { can, todayInAlgeria  } from "@workspace/domain"
+import type {DeliveryStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -49,10 +51,11 @@ import { callAction } from "@/lib/call-action"
 import {
   createDeliveryFn,
   getOrderForDeliveryFn,
-  listDeliveriesFn,
-  type DeliveryListItemDto,
-  type OrderForDeliveryDto,
+  listDeliveriesFn
+  
+  
 } from "@/server/commerce"
+import type {DeliveryListItemDto, OrderForDeliveryDto} from "@/server/commerce";
 import { listOrdersFn } from "@/server/sales"
 
 const DELIVERY_STATUSES: DeliveryStatus[] = [
@@ -307,7 +310,7 @@ export function DeliveriesPage({
           <div className="w-44">
             <Select
               value={statusFilter}
-              onValueChange={(val) => setStatusFilter((val as DeliveryStatus | "all") || "all")}
+              onValueChange={(val) => setStatusFilter(val as DeliveryStatus | "all")}
             >
               <SelectTrigger>
                 <SelectValue placeholder={t("sales.orders.status")}>
@@ -417,8 +420,8 @@ export function DeliveriesPage({
                   <TableCell className="text-end font-semibold">{d.qty}</TableCell>
                   <TableCell>
                     <Badge
-                      variant={statusColors[d.status]?.variant ?? "default"}
-                      className={statusColors[d.status]?.extra}
+                      variant={statusColors[d.status].variant}
+                      className={statusColors[d.status].extra}
                     >
                       {t(`sales.deliveryStatuses.${d.status}` as MessageKey)}
                     </Badge>

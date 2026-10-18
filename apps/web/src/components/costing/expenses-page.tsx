@@ -15,7 +15,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, currentMonthInAlgeria, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
@@ -24,11 +25,12 @@ import {
   getOverheadMonthFn,
   importPayrollExpenseFn,
   listExpensesFn,
-  previewOverheadFn,
-  type AllocationLineDto,
-  type ExpenseRowDto,
-  type OverheadMonthDto,
+  previewOverheadFn
+  
+  
+  
 } from "@/server/costing"
+import type {AllocationLineDto, ExpenseRowDto, OverheadMonthDto} from "@/server/costing";
 import { AllocationTable } from "./allocation-table"
 import { ExpenseDialog } from "./expense-dialog"
 import { OverheadMonthCard } from "./overhead-month-card"
@@ -273,6 +275,7 @@ export function ExpensesPage({
                 <TableHead>{t("costs.expenses.label")}</TableHead>
                 <TableHead className="text-end">{t("costs.expenses.amount")}</TableHead>
                 <TableHead>{t("costs.expenses.source")}</TableHead>
+                <TableHead>{t("costs.expenses.by")}</TableHead>
                 <TableHead>{t("stock.columns.actions")}</TableHead>
               </TableRow>
             </TableHeader>
@@ -334,6 +337,9 @@ export function ExpensesPage({
                         )}
                       </div>
                     </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {exp.createdByName ?? "—"}
+                    </TableCell>
                     <TableCell className="text-end">
                       {canReverse && (
                         <Button
@@ -358,7 +364,7 @@ export function ExpensesPage({
       <AllocationTable
         month={month}
         status={overhead?.status ?? "open"}
-        lines={overhead?.status === "allocated" ? (overhead.lines ?? []) : previewLines}
+        lines={overhead?.status === "allocated" ? overhead.lines : previewLines}
         loading={loading}
         error={overhead?.status === "open" ? previewError : null}
         canManage={canManage}

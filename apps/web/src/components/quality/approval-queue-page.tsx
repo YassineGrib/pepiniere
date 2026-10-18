@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, BadgeCheck, Check, RotateCcw, X } from "lucide-react"
 import { Link } from "@tanstack/react-router"
 
@@ -33,10 +34,11 @@ import {
   approveGerminationCountFn,
   cancelGerminationCountFn,
   cancelQualityCheckFn,
-  listApprovalQueueFn,
-  type DraftApprovalQueueItemDto,
-  type QualityLossDetailDto,
+  listApprovalQueueFn
+  
+  
 } from "@/server/quality"
+import type {DraftApprovalQueueItemDto, QualityLossDetailDto} from "@/server/quality";
 import { SplitReadyDialog } from "./split-ready-dialog"
 
 const KNOWN_LOSS_CAUSES = new Set<string>([
@@ -86,7 +88,7 @@ export function ApprovalQueuePage({
       setDraftChecks(res.checks)
       setLocations(res.locations)
     } catch (err) {
-      setError(rejectionKey(err) as MessageKey)
+      setError(rejectionKey(err))
     } finally {
       setLoading(false)
     }

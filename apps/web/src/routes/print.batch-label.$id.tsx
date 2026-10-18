@@ -8,7 +8,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { BatchLabelDocument } from "@/components/print/batch-label"
-import { getBatchLabelFn, type BatchLabelDto } from "@/server/print-batch"
+import { getBatchLabelFn  } from "@/server/print-batch"
+import type {BatchLabelDto} from "@/server/print-batch";
 import { getViewer } from "@/server/tenant"
 
 export const Route = createFileRoute("/print/batch-label/$id")({

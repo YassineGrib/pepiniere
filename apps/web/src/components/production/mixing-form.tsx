@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import { AlertCircle, AlertTriangle, ArrowLeft, Info, Plus, Trash2 } from "lucide-react"
 
@@ -14,18 +15,21 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { entryQtyToMilli, expectedIngredients, roundHalfAwayFromZero, todayInAlgeria, type Unit } from "@workspace/domain"
+import { entryQtyToMilli, expectedIngredients, roundHalfAwayFromZero, todayInAlgeria  } from "@workspace/domain"
+import type {Unit} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import {
-  createMixingRunFn,
-  type ProductionFormOptions,
-  type ProductionFormRecipeOption,
+  createMixingRunFn
+  
+  
 } from "@/server/production"
-import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
+import type {ProductionFormOptions, ProductionFormRecipeOption} from "@/server/production";
+import { LaborSection  } from "@/components/wages/labor-section"
+import type {LaborPayload} from "@/components/wages/labor-section";
 import { isLaborField, processActionResultError } from "./form-errors"
 
 type MixingInputLine = {
@@ -76,7 +80,7 @@ function computeDefaultOutputQty(
   let totalInputMilli = 0n
   let hasValidInput = false
   for (const l of inputLines) {
-    if (!l.actualQty || !l.unit) continue
+    if (!l.actualQty) continue
     try {
       const milli = entryQtyToMilli(l.actualQty, l.unit, "g")
       if (milli > 0n) {
@@ -218,7 +222,7 @@ export function MixingForm({
   const totalInputKg = useMemo(() => {
     let sum = 0
     for (const l of lines) {
-      if (!l.actualQty || !l.unit) continue
+      if (!l.actualQty) continue
       try {
         const milli = entryQtyToMilli(l.actualQty, l.unit, "g")
         sum += Number(milli) / 1_000_000
@@ -231,7 +235,7 @@ export function MixingForm({
 
   // Live output in kg
   const outKg = useMemo(() => {
-    if (!outputQty || !outputUnit) return 0
+    if (!outputQty) return 0
     try {
       const milli = entryQtyToMilli(outputQty, outputUnit, "g")
       return Number(milli) / 1_000_000
@@ -250,7 +254,7 @@ export function MixingForm({
   const actualByMaterial = useMemo(() => {
     const map = new Map<string, bigint>()
     for (const l of lines) {
-      if (!l.materialId || !l.actualQty || !l.unit) continue
+      if (!l.materialId || !l.actualQty) continue
       try {
         const milli = entryQtyToMilli(l.actualQty, l.unit, "g")
         const matKey = l.materialId.toLowerCase()
@@ -378,19 +382,19 @@ export function MixingForm({
       runDate: runDate.trim() || undefined,
       recipeId: recipeId || undefined,
       batchSize: batchSize.trim() || undefined,
-      batchSizeUnit: batchUnit || undefined,
-      batchUnit: batchUnit || undefined,
+      batchSizeUnit: batchUnit,
+      batchUnit: batchUnit,
       inputs: lines.map((l) => ({
         materialId: l.materialId || undefined,
         locationId: l.locationId || undefined,
         lotId: l.lotId || undefined,
         qty: l.actualQty || undefined,
-        unit: l.unit || undefined,
+        unit: l.unit,
       })),
       outputMaterialId: outputMaterialId || undefined,
       outputLocationId: outputLocationId || undefined,
       outputQty: outputQty.trim() || undefined,
-      outputUnit: outputUnit || undefined,
+      outputUnit: outputUnit,
       notes: notes.trim() || undefined,
       labor: labor ?? undefined,
       idempotencyKey,
@@ -545,7 +549,7 @@ export function MixingForm({
                 <Select
                   value={batchUnit}
                   onValueChange={(val) => {
-                    const u = (val || "kg") as Unit
+                    const u = (val || "kg")
                     setBatchUnit(u)
                     handleRecipeOrSizeChange(recipeId, batchSize, u)
                   }}
@@ -714,7 +718,7 @@ export function MixingForm({
                       />
                       <Select
                         value={line.unit}
-                        onValueChange={(val) => updateLine(idx, { unit: (val || "kg") as Unit })}
+                        onValueChange={(val) => updateLine(idx, { unit: (val || "kg") })}
                       >
                         <SelectTrigger className="w-16">
                           <SelectValue>{line.unit}</SelectValue>
@@ -880,7 +884,7 @@ export function MixingForm({
                 />
                 <Select
                   value={outputUnit}
-                  onValueChange={(val) => setOutputUnit((val || "kg") as Unit)}
+                  onValueChange={(val) => setOutputUnit((val || "kg"))}
                 >
                   <SelectTrigger className="w-16">
                     <SelectValue>{outputUnit}</SelectValue>

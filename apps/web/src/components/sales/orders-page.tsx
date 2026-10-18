@@ -20,12 +20,15 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, formatDZD, ORDER_STATUSES, type OrderStatus } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { can, formatDZD, ORDER_STATUSES  } from "@workspace/domain"
+import type {OrderStatus} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"
-import { listOrdersFn, type OrderListRowDto } from "@/server/sales"
+import { listOrdersFn  } from "@/server/sales"
+import type {OrderListRowDto} from "@/server/sales";
 import { OrderStatusBadge } from "./order-status-badge"
 
 export function OrdersPage({

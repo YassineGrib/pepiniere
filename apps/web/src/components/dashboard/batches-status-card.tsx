@@ -112,7 +112,7 @@ export function BatchesStatusCard({
       </CardHeader>
       <CardContent className="space-y-4 pt-2">
         {STATUS_ITEMS.map((item) => {
-          const count = data[item.status as keyof DashboardBatchesByStatusDto] ?? 0
+          const count = data[item.status]
           const pct = total > 0 ? Math.round((count / total) * 100) : 0
 
           return (
@@ -123,7 +123,7 @@ export function BatchesStatusCard({
                   search={{ status: item.status }}
                   className="font-medium text-foreground hover:underline transition-colors"
                 >
-                  {t(item.labelKey as MessageKey)}
+                  {t(item.labelKey)}
                 </Link>
                 <span className="font-semibold tabular-nums text-muted-foreground">
                   {formatReportCell("int", count, locale)} ({pct}\u00A0%)

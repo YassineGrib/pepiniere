@@ -12,9 +12,10 @@ import {
   ChartLegend,
   ChartLegendContent,
   ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
+  ChartTooltipContent
+  
 } from "@workspace/ui/components/chart"
+import type {ChartConfig} from "@workspace/ui/components/chart";
 import type { SheetColumnKind } from "@workspace/domain"
 import { useI18n } from "@workspace/i18n/react"
 

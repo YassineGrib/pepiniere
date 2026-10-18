@@ -1,6 +1,7 @@
 import { SettingsContent } from "@/components/settings/settings-content"
 import { SettingsHeader } from "@/components/settings/settings-header"
-import { SettingsSidebar, type SettingSection } from "@/components/settings/settings-sidebar"
+import { SettingsSidebar  } from "@/components/settings/settings-sidebar"
+import type {SettingSection} from "@/components/settings/settings-sidebar";
 
 export function Settings({ section }: { section: SettingSection }) {
   return (

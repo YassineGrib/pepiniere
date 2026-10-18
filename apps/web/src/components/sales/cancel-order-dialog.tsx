@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -16,7 +17,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { cancelOrderFn, type OrderDetailDto } from "@/server/sales"
+import { cancelOrderFn  } from "@/server/sales"
+import type {OrderDetailDto} from "@/server/sales";
 
 export function CancelOrderDialog({
   open,

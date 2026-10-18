@@ -10,11 +10,13 @@ import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table"
 import { formatDZD } from "@workspace/domain"
-import { formatNumber, intlLocale, type MessageKey } from "@workspace/i18n"
+import { formatNumber, intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
-import { getSachetTypes, toggleSachetType, type SachetTypeDto } from "@/server/settings"
+import { getSachetTypes, toggleSachetType  } from "@/server/settings"
+import type {SachetTypeDto} from "@/server/settings";
 
 import { SachetTypeSheet } from "./sachet-type-sheet"
 

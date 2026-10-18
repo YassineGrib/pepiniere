@@ -1,5 +1,6 @@
 import { formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import type { InvoicePrintDto } from "@/server/commerce"
@@ -22,7 +23,7 @@ export function InvoiceDocument({
       title={t("sales.print.invoiceTitle")}
       number={invoice.number}
       date={invoice.invoiceDate}
-      locale={locale as "ar" | "fr"}
+      locale={locale}
       tenantName={invoice.tenantName}
       headerText={invoice.headerText}
     >

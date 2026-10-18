@@ -9,7 +9,8 @@ import { cn } from "@workspace/ui/lib/utils"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
-import { getStockAlerts, type ExpiringLotAlertDto } from "@/server/stock"
+import { getStockAlerts  } from "@/server/stock"
+import type {ExpiringLotAlertDto} from "@/server/stock";
 import { rejectionKey } from "@/lib/call-action"
 import { formatQuantity } from "@/components/stock/quantity-format"
 

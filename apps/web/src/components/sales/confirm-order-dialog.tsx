@@ -12,11 +12,13 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 import { formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { confirmOrderFn, type OrderDetailDto } from "@/server/sales"
+import { confirmOrderFn  } from "@/server/sales"
+import type {OrderDetailDto} from "@/server/sales";
 
 export function ConfirmOrderDialog({
   open,
@@ -76,14 +78,14 @@ export function ConfirmOrderDialog({
           fieldError === "errors.sales.creditLimitExceeded"
 
         if (isCreditWarning && res.error.params) {
-          const params = res.error.params as Record<string, string>
+          const params = res.error.params as Record<string, string | undefined>
           setCreditWarning({
             balance: String(params.balance ?? "0"),
             limit: String(params.limit ?? "0"),
             projected: String(params.projected ?? "0"),
           })
         } else {
-          const params = res.error.params as Record<string, string | number> | undefined
+          const params = res.error.params
           setErrorBanner(
             params?.available !== undefined
               ? t("errors.sales.insufficient", { available: params.available })

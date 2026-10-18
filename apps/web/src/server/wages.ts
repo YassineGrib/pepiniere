@@ -31,38 +31,41 @@ import {
   updateContract,
   updateEmployee,
   updateLaborEntry,
-  PermissionDeniedError,
-  type AttendanceSheet,
-  type AttendanceSheetItem,
-  type ContractDetail,
-  type EmployeeDetail,
-  type EmployeeListItem,
-  type EmployeeMonthSummary,
-  type EmployeePaymentSummary,
-  type LaborEntryDetail,
-  type PayTermRow,
-  type PayrollMonthClosedItem,
-  type PayrollMonthPreviewItem,
-  type PieceStatement,
-  type WagePaymentDetail,
+  PermissionDeniedError
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {AttendanceSheet, AttendanceSheetItem, ContractDetail, EmployeeDetail, EmployeeListItem, EmployeeMonthSummary, EmployeePaymentSummary, LaborEntryDetail, PayTermRow, PayrollMonthClosedItem, PayrollMonthPreviewItem, PieceStatement, WagePaymentDetail} from "@workspace/db";
 import {
   ATTENDANCE_STATUSES,
   CONTRACT_STATUSES,
   LABOR_STATUSES,
   PAY_TYPES,
   PAYMENT_KINDS,
-  PAYMENT_METHODS,
-  type ContractStatus,
-  type LaborStatus,
-  type PayPeriodPolicy,
-  type PayType,
-  type PaymentKind,
-  type PaymentMethod,
-  type PaymentTarget,
+  PAYMENT_METHODS
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {ContractStatus, LaborStatus, PayPeriodPolicy, PayType, PaymentKind, PaymentMethod, PaymentTarget} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type { ActionResult }
@@ -1118,7 +1121,7 @@ export const getActiveWageRules = createServerFn({ method: "GET" })
           basis: r.basis,
           rate: toBigIntStr(r.rate),
           payOn: r.payOn,
-          dailyTarget: r.dailyTarget !== null && r.dailyTarget !== undefined ? String(r.dailyTarget) : null,
+          dailyTarget: r.dailyTarget !== null ? String(r.dailyTarget) : null,
           minDaily: toBigIntStr(r.minDaily),
           bonusRule: r.bonusRule,
         })),

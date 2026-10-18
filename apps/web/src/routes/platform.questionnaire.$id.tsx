@@ -14,7 +14,8 @@ import {
   Trash2Icon,
 } from "lucide-react"
 
-import { dirOf, type MessageKey } from "@workspace/i18n"
+import { dirOf  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import {
   AlertDialog,
@@ -39,11 +40,12 @@ import {
   getTemplateFn,
   moveQuestionFn,
   moveSectionFn,
-  publishTemplateFn,
-  type QuestionDetail,
-  type SectionDetail,
-  type TemplateDetail,
+  publishTemplateFn
+  
+  
+  
 } from "@/server/questionnaire-admin"
+import type {QuestionDetail, SectionDetail, TemplateDetail} from "@/server/questionnaire-admin";
 
 export const Route = createFileRoute("/platform/questionnaire/$id")({
   loader: async ({ params }) => {
@@ -74,8 +76,8 @@ function QuestionnaireBuilderPage() {
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
     template.sections[0]?.id ?? ""
   )
-  const [sectionErrors, setSectionErrors] = useState<Record<string, Record<string, string>>>({})
-  const [questionErrors, setQuestionErrors] = useState<Record<string, Record<string, string>>>({})
+  const [sectionErrors, setSectionErrors] = useState<Record<string, Record<string, string> | undefined>>({})
+  const [questionErrors, setQuestionErrors] = useState<Record<string, Record<string, string> | undefined>>({})
   const [bannerItems, setBannerItems] = useState<BannerItem[]>([])
   const [toast, setToast] = useState<ToastState>(null)
   const [publishing, setPublishing] = useState(false)
@@ -136,7 +138,8 @@ function QuestionnaireBuilderPage() {
     return idx >= 0 ? idx : 0
   }, [template.sections, selectedSectionId])
 
-  const selectedSection = template.sections[selectedSectionIndex] ?? template.sections[0]
+  const selectedSection = template.sections.at(selectedSectionIndex) ?? template.sections.at(0)
+  const currentSecErrors = selectedSection ? sectionErrors[selectedSection.id] : undefined
 
   const handlePublish = async () => {
     setPublishing(true)
@@ -151,8 +154,8 @@ function QuestionnaireBuilderPage() {
       await reload()
     } else {
       if (result.error.fieldErrors) {
-        const newSecErrors: Record<string, Record<string, string>> = {}
-        const newQErrors: Record<string, Record<string, string>> = {}
+        const newSecErrors: Record<string, Record<string, string> | undefined> = {}
+        const newQErrors: Record<string, Record<string, string> | undefined> = {}
         const newBanner: BannerItem[] = []
 
         for (const [rawKey, errVal] of Object.entries(result.error.fieldErrors)) {
@@ -162,13 +165,13 @@ function QuestionnaireBuilderPage() {
           if (matchQuestion) {
             const secIdx = Number(matchQuestion[1])
             const qIdx = Number(matchQuestion[2])
-            const field = matchQuestion[3] ?? ""
-            const sec = template.sections[secIdx]
-            const q = sec?.questions[qIdx]
+            const field = matchQuestion[3]
+            const sec = template.sections.at(secIdx)
+            const q = sec?.questions.at(qIdx)
 
             if (sec && q) {
-              if (!newQErrors[q.id]) newQErrors[q.id] = {}
-              newQErrors[q.id][field] = errVal
+              const qMap = newQErrors[q.id]
+              if (!qMap) newQErrors[q.id] = { [field]: errVal }; else qMap[field] = errVal
               newBanner.push({
                 id: rawKey,
                 sectionId: sec.id,
@@ -182,12 +185,12 @@ function QuestionnaireBuilderPage() {
 
           if (matchSection) {
             const secIdx = Number(matchSection[1])
-            const field = matchSection[2] ?? ""
-            const sec = template.sections[secIdx]
+            const field = matchSection[2]
+            const sec = template.sections.at(secIdx)
 
             if (sec) {
-              if (!newSecErrors[sec.id]) newSecErrors[sec.id] = {}
-              newSecErrors[sec.id][field] = errVal
+              const sMap = newSecErrors[sec.id]
+              if (!sMap) newSecErrors[sec.id] = { [field]: errVal }; else sMap[field] = errVal
               newBanner.push({
                 id: rawKey,
                 sectionId: sec.id,
@@ -448,10 +451,10 @@ function QuestionnaireBuilderPage() {
             ) : (
               template.sections.map((sec, secIdx) => {
                 const isSelected = sec.id === selectedSection?.id
-                const hasSecError = Boolean(
-                  (sectionErrors[sec.id] && Object.keys(sectionErrors[sec.id]).length > 0) ||
-                  sec.questions.some((q) => questionErrors[q.id] && Object.keys(questionErrors[q.id]).length > 0)
-                )
+                const sErr = sectionErrors[sec.id]
+                const hasSecError = Boolean((sErr && Object.keys(sErr).length > 0) || sec.questions.some((q) => { const qErr = questionErrors[q.id]; return Boolean(qErr && Object.keys(qErr).length > 0) }))
+
+
 
                 return (
                   <div
@@ -574,10 +577,10 @@ function QuestionnaireBuilderPage() {
                 </div>
 
                 {/* Section-level errors (e.g. no questions, invalid titles) */}
-                {sectionErrors[selectedSection.id] &&
-                  Object.keys(sectionErrors[selectedSection.id]).length > 0 && (
+                {currentSecErrors && Object.keys(currentSecErrors).length > 0 && (
+
                     <div className="rounded border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive space-y-1">
-                      {Object.entries(sectionErrors[selectedSection.id]).map(
+                      {Object.entries(currentSecErrors).map(
                         ([fieldName, errVal]) => (
                           <div key={fieldName} className="flex items-center gap-1.5">
                             <AlertTriangleIcon className="size-3.5 shrink-0" />

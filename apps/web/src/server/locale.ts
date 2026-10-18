@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start"
 import { getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server"
 
-import { LOCALE_COOKIE, isLocale, resolveLocale, type Locale } from "@workspace/i18n"
+import { LOCALE_COOKIE, isLocale, resolveLocale  } from "@workspace/i18n"
+import type {Locale} from "@workspace/i18n";
 
 /** Cookie → Accept-Language → Arabic. Read on the server so the first paint has the right lang/dir. */
 export const getLocale = createServerFn({ method: "GET" }).handler(

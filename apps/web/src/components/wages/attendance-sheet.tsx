@@ -14,16 +14,18 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, todayInAlgeria, type AttendanceStatus } from "@workspace/domain"
+import { can, todayInAlgeria  } from "@workspace/domain"
+import type {AttendanceStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
   getAttendanceSheetFn,
-  setAttendanceFn,
-  type AttendanceSheetItemDto,
+  setAttendanceFn
+  
 } from "@/server/wages"
+import type {AttendanceSheetItemDto} from "@/server/wages";
 
 export function AttendanceSheet({
   permissions = [],
@@ -54,7 +56,7 @@ export function AttendanceSheet({
         setLoading(false)
       })
       .catch((err) => {
-        setLoadError(rejectionKey(err) as MessageKey)
+        setLoadError(rejectionKey(err))
         setLoading(false)
       })
   }, [])

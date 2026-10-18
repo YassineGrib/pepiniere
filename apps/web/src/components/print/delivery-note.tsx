@@ -18,7 +18,7 @@ export function DeliveryNote({
       title={t("sales.print.deliveryTitle")}
       number={delivery.number}
       date={delivery.deliveryDate}
-      locale={locale as "ar" | "fr"}
+      locale={locale}
       tenantName={delivery.tenantName}
       headerText={delivery.headerText}
     >

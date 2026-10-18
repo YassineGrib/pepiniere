@@ -26,14 +26,16 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import {
   getCommerceReferenceDataFn,
-  listPaymentsFn,
-  type CustomerPaymentRowDto,
+  listPaymentsFn
+  
 } from "@/server/commerce"
+import type {CustomerPaymentRowDto} from "@/server/commerce";
 import { PaymentDialog } from "./payment-dialog"
 import { ReversePaymentDialog } from "./reverse-payment-dialog"
 
@@ -208,6 +210,7 @@ export function PaymentsPage({
                 <TableHead>{t("sales.payments.allocations")}</TableHead>
                 <TableHead className="text-end">{t("sales.payments.unallocated")}</TableHead>
                 <TableHead>{t("sales.payments.reference")}</TableHead>
+                <TableHead>{t("sales.payments.by")}</TableHead>
                 <TableHead>{t("sales.orders.status")}</TableHead>
                 {canManagePayments && (
                   <TableHead className="text-end">{t("catalogs.common.actions")}</TableHead>
@@ -272,6 +275,9 @@ export function PaymentsPage({
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {p.reference || "—"}
+                    </TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                      {p.createdByName ?? "—"}
                     </TableCell>
                     <TableCell>
                       {isReversal ? (

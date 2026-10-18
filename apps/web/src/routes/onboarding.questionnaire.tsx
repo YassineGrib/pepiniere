@@ -10,7 +10,8 @@ import { Button } from "@workspace/ui/components/button"
 import { LocaleSwitcher } from "@/components/locale-switcher"
 import { ApplyPreview } from "@/components/questionnaire/apply-preview"
 import { QuestionnaireWizard } from "@/components/questionnaire/wizard"
-import { getQuestionnaireFn, type QuestionnaireData } from "@/server/questionnaire"
+import { getQuestionnaireFn  } from "@/server/questionnaire"
+import type {QuestionnaireData} from "@/server/questionnaire";
 import { getViewer } from "@/server/tenant"
 
 const searchSchema = z.object({

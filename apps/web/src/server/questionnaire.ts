@@ -4,13 +4,14 @@ import { z } from "zod"
 
 import {
   NotFoundError,
-  missingRequired,
-  type ApplyPlan,
-  type QuestionBinding,
-  type QuestionOption,
-  type QuestionType,
-  type RepeaterColumn,
+  missingRequired
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {ApplyPlan, QuestionBinding, QuestionOption, QuestionType, RepeaterColumn} from "@workspace/domain";
 import {
   PermissionDeniedError,
   applyResponse,
@@ -21,13 +22,15 @@ import {
   previewApply,
   qResponses,
   runAsTenant,
-  saveAnswers,
-  type PreviewApplyResult,
-  type QuestionnaireResponseResult,
-  type TemplateDetail,
+  saveAnswers
+  
+  
+  
 } from "@workspace/db"
+import type {PreviewApplyResult, QuestionnaireResponseResult, TemplateDetail} from "@workspace/db";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type { ActionResult }
@@ -309,7 +312,7 @@ export const getQuestionnaireFn = createServerFn({ method: "GET" })
       throw new Error("errors.permission")
     }
 
-    const [existing] = await runAsTenant(context.appDb, context.tenant, null, (tx) =>
+    const rows = await runAsTenant(context.appDb, context.tenant, null, (tx) =>
       tx
         .select({ templateId: qResponses.templateId })
         .from(qResponses)
@@ -317,6 +320,7 @@ export const getQuestionnaireFn = createServerFn({ method: "GET" })
         .orderBy(desc(qResponses.updatedAt))
         .limit(1)
     )
+    const existing = rows.at(0)
 
     const latest = await getLatestPublished(context.appDb)
 

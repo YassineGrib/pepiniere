@@ -9,7 +9,8 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { CountsTable } from "@/components/stock/counts-table"
 import { rejectionKey } from "@/lib/call-action"
-import { getStockFormOptions, type StockFormOptions } from "@/server/stock"
+import { getStockFormOptions  } from "@/server/stock"
+import type {StockFormOptions} from "@/server/stock";
 
 export const Route = createFileRoute("/_admin/stock/counts/")({
   staticData: {

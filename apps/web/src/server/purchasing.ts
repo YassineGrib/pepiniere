@@ -17,17 +17,20 @@ import {
   stockLocations,
   suppliers,
   PermissionDeniedError,
-  runAsTenant,
-  type PurchaseDetailItem,
-  type PurchaseDetailReceiptLine,
-  type PurchaseSummaryRow,
-  type PurchaseTotals,
-  type ReceivePurchaseInput,
-  type ReceivePurchaseResult,
+  runAsTenant
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
-import { can, PURCHASE_STATUSES, type BaseUnit, type PurchaseStatus } from "@workspace/domain"
+import type {PurchaseDetailItem, PurchaseDetailReceiptLine, PurchaseSummaryRow, PurchaseTotals, ReceivePurchaseInput, ReceivePurchaseResult} from "@workspace/db";
+import { can, PURCHASE_STATUSES   } from "@workspace/domain"
+import type {BaseUnit, PurchaseStatus} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 export type { ActionResult }
@@ -210,7 +213,7 @@ export const getPurchaseFormOptions = createServerFn({ method: "GET" })
         .orderBy(asc(stockLocations.name))
 
       const policies = await readPolicies(tx)
-      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton") as "ton" | "kg"
+      const weightUnit = (policies["display.weight_unit"] === "kg" ? "kg" : "ton")
       const includeTransportInMaterial = Boolean(policies["costing.include_transport_in_material"])
 
       return {

@@ -10,9 +10,10 @@ import { useI18n } from "@workspace/i18n/react"
 import { RunsTable } from "@/components/production/runs-table"
 import { rejectionKey } from "@/lib/call-action"
 import {
-  getProductionFormOptions,
-  type ProductionFormOptions,
+  getProductionFormOptions
+  
 } from "@/server/production"
+import type {ProductionFormOptions} from "@/server/production";
 
 export const Route = createFileRoute("/_admin/production/runs/")({
   staticData: {

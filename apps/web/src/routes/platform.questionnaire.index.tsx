@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from "react"
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ArchiveIcon, CheckCircle2Icon, ExternalLinkIcon, PlusIcon, SendIcon } from "lucide-react"
 
-import { formatDate, type MessageKey } from "@workspace/i18n"
+import { formatDate  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
@@ -20,9 +21,10 @@ import {
   createDraftFn,
   listTemplatesFn,
   publishTemplateFn,
-  retireTemplateFn,
-  type TemplateSummary,
+  retireTemplateFn
+  
 } from "@/server/questionnaire-admin"
+import type {TemplateSummary} from "@/server/questionnaire-admin";
 
 export const Route = createFileRoute("/platform/questionnaire/")({
   loader: async () => {

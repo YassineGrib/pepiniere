@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Calculator, CheckSquare, Plus, Trash2 } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -24,9 +25,10 @@ import {
 import { Textarea } from "@workspace/ui/components/textarea"
 import {
   LOSS_CAUSES,
-  todayInAlgeria,
-  type LossCause,
+  todayInAlgeria
+  
 } from "@workspace/domain"
+import type {LossCause} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -35,9 +37,10 @@ import { formatStockNumber } from "@/components/stock/quantity-format"
 import { parseNonNegativeInteger } from "@/components/production/integer-parser"
 import { processActionResultError } from "@/components/production/form-errors"
 import {
-  createQualityCheckFn,
-  type QualityBatchOptionsDto,
+  createQualityCheckFn
+  
 } from "@/server/quality"
+import type {QualityBatchOptionsDto} from "@/server/quality";
 
 function rekeyArrayErrors(
   fieldErrors: Record<string, string>,
@@ -119,9 +122,9 @@ export function NewQualityDialog({
   useEffect(() => {
     if (open) {
       setDate(todayInAlgeria())
-      const defaultMethod = options?.policy?.method ?? "full"
+      const defaultMethod = options?.policy.method ?? "full"
       setMethod(defaultMethod)
-      setSamplePct(options?.policy?.samplePct ? String(options?.policy.samplePct) : "10")
+      setSamplePct(options?.policy.samplePct ? String(options.policy.samplePct) : "10")
       setInspected("")
       setHealthy("")
       setWeak("")

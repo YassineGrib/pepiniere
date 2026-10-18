@@ -508,6 +508,10 @@ describe("DB — customer payments", () => {
     const bList = await listPayments(testDb.db, B)
     expect(bList).toEqual([])
 
+    const aList = await listPayments(testDb.db, accountant)
+    expect(aList).toHaveLength(1)
+    expect(aList[0]?.createdByName).toBeNull()
+
     await expect(
       reversePayment(testDb.db, B, {
         paymentId: pay.id,

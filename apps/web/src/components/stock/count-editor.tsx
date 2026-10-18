@@ -2,9 +2,10 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useState,
-  type FormEvent,
+  useState
+  
 } from "react"
+import type {FormEvent} from "react";
 import { Link } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -50,9 +51,10 @@ import {
   formatScaled,
   parseScaled,
   QTY_SCALE,
-  ValidationError,
-  type BaseUnit,
+  ValidationError
+  
 } from "@workspace/domain"
+import type {BaseUnit} from "@workspace/domain";
 import type { Locale, MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -63,12 +65,13 @@ import {
   getCountDetail,
   getLots,
   postCountFn,
-  setCountedQtyFn,
-  type CountDetailDto,
-  type CountDetailLineDto,
-  type LotRowDto,
-  type StockFormOptions,
+  setCountedQtyFn
+  
+  
+  
+  
 } from "@/server/stock"
+import type {CountDetailDto, CountDetailLineDto, LotRowDto, StockFormOptions} from "@/server/stock";
 import {
   baseQtyToDisplayValue,
   formatLineDifference,
@@ -233,7 +236,7 @@ export function CountEditor({
             (l) => l.difference !== null && parseScaled(l.difference, QTY_SCALE) !== 0n
           )
           const match = /^lines\.(\d+)/.exec(fieldKey)
-          const lineIdx = match && match[1] !== undefined ? Number(match[1]) : -1
+          const lineIdx = match ? Number(match[1]) : -1
           const targetLine = lineIdx >= 0 && lineIdx < diffLines.length ? diffLines[lineIdx] : undefined
 
           const errorMsg = interpolateStockError(

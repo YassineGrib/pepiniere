@@ -10,7 +10,7 @@ export type ActivityTab = "all" | ActivityStatus
 type ActivitiesTabsProps = {
   value: ActivityTab
   onValueChange: (value: ActivityTab) => void
-  counts: Record<ActivityTab, number>
+  counts: Partial<Record<ActivityTab, number>>
 }
 
 const tabs: { value: ActivityTab; label: string }[] = [

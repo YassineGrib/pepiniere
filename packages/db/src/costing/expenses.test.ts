@@ -162,6 +162,7 @@ describe("expenses repository", () => {
 
     const listedFuelWrong = list.find((e) => e.id === fuelWrong.id)
     expect(listedFuelWrong?.reversedById).toBe(reversal.id)
+    expect(listedFuelWrong?.createdByName).toBeNull()
 
     const listedReversal = list.find((e) => e.id === reversal.id)
     expect(listedReversal?.reversesId).toBe(fuelWrong.id)

@@ -18,31 +18,32 @@ import {
 } from "@workspace/ui/components/table"
 import {
   REPORT_ROW_LIMIT,
-  sheetFileName,
-  type SheetColumn,
-  type SheetColumnKind,
+  sheetFileName
+  
+  
 } from "@workspace/domain"
+import type {SheetColumn, SheetColumnKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatReportCell } from "@/lib/report-format"
 import { ExportButton } from "./export-button"
 
-export type ReportColumn<Row> = {
+export type ReportColumn<TRow> = {
   key: string
   header: MessageKey
   kind: SheetColumnKind
   align?: "start" | "end"
   width?: number
-  render?: (row: Row) => React.ReactNode
-  exportValue?: (row: Row) => unknown
+  render?: (row: TRow) => React.ReactNode
+  exportValue?: (row: TRow) => unknown
 }
 
-export type ReportTableProps<Row extends Record<string, unknown>> = {
+export type ReportTableProps<TRow extends Record<string, unknown>> = {
   title?: string | React.ReactNode
   titleKey?: MessageKey
-  columns: ReportColumn<Row>[]
-  table: { rows: Row[]; truncated?: boolean } | null | undefined
+  columns: ReportColumn<TRow>[]
+  table: { rows: TRow[]; truncated?: boolean } | null | undefined
   fileStem: { group: string; section: string }
   filter: { from: string; to: string }
   emptyKey?: MessageKey
@@ -74,7 +75,7 @@ function isNumericKind(kind: SheetColumnKind): boolean {
   return kind === "money" || kind === "rate" || kind === "int" || kind === "decimal"
 }
 
-export function ReportTable<Row extends Record<string, unknown>>({
+export function ReportTable<TRow extends Record<string, unknown>>({
   title,
   titleKey,
   columns,
@@ -83,7 +84,7 @@ export function ReportTable<Row extends Record<string, unknown>>({
   filter,
   emptyKey,
   className,
-}: ReportTableProps<Row>) {
+}: ReportTableProps<TRow>) {
   const { t, locale } = useI18n()
 
   // Columns whose key is absent from every row (restricted fields) are dropped from screen and export

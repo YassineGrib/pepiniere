@@ -33,10 +33,11 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import {
-  suggestLinesFn,
-  type OldestSuggestionDto,
-  type SpeciesOptionDto,
+  suggestLinesFn
+  
+  
 } from "@/server/sales"
+import type {OldestSuggestionDto, SpeciesOptionDto} from "@/server/sales";
 
 export function FillFromOldestDialog({
   open,

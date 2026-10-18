@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -33,7 +34,8 @@ import {
   TableRow,
 } from "@workspace/ui/components/table"
 import { can, formatDZD, todayInAlgeria } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"
@@ -45,21 +47,23 @@ import {
   listCustomersFn,
   listSpeciesFn,
   reserveOrderFn,
-  updateOrderFn,
-  type BatchAvailabilityDto,
-  type CustomerRowDto,
-  type OrderDetailDto,
-  type SpeciesOptionDto,
+  updateOrderFn
+  
+  
+  
+  
 } from "@/server/sales"
+import type {BatchAvailabilityDto, CustomerRowDto, OrderDetailDto, SpeciesOptionDto} from "@/server/sales";
 import { CancelOrderDialog } from "./cancel-order-dialog"
 import { CloseShortDialog } from "./close-short-dialog"
 import { ConfirmOrderDialog } from "./confirm-order-dialog"
 import { FillFromOldestDialog } from "./fill-from-oldest-dialog"
 import {
   OrderLinesTable,
-  rekeyArrayErrors,
-  type OrderLineDraft,
+  rekeyArrayErrors
+  
 } from "./order-lines-table"
+import type {OrderLineDraft} from "./order-lines-table";
 import { OrderStatusBadge } from "./order-status-badge"
 
 export function OrderEditor({
@@ -293,7 +297,7 @@ export function OrderEditor({
       if (res.ok) {
         setOrder(res.data)
       } else {
-        const params = res.error.params as Record<string, string | number> | undefined
+        const params = res.error.params
         setErrorBanner(
           params?.available !== undefined
             ? t("errors.sales.insufficient", { available: params.available })

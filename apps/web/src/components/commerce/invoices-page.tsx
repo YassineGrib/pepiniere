@@ -29,11 +29,14 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { formatDZD, type InvoicePayState } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { formatDZD  } from "@workspace/domain"
+import type {InvoicePayState} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
-import { listInvoicesFn, type InvoiceViewDto } from "@/server/commerce"
+import { listInvoicesFn  } from "@/server/commerce"
+import type {InvoiceViewDto} from "@/server/commerce";
 import { InvoiceStateBadge } from "./invoice-state-badge"
 
 const INVOICE_STATES: InvoicePayState[] = [
@@ -129,7 +132,7 @@ export function InvoicesPage({
           <div className="w-44">
             <Select
               value={stateFilter}
-              onValueChange={(val) => setStateFilter((val as InvoicePayState | "all") || "all")}
+              onValueChange={(val) => setStateFilter(val as InvoicePayState | "all")}
             >
               <SelectTrigger>
                 <SelectValue placeholder={t("sales.orders.status")}>

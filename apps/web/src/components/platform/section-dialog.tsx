@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
@@ -18,9 +19,10 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import { callAction } from "@/lib/call-action"
 import {
   addSectionFn,
-  updateSectionFn,
-  type SectionDetail,
+  updateSectionFn
+  
 } from "@/server/questionnaire-admin"
+import type {SectionDetail} from "@/server/questionnaire-admin";
 
 export function SectionDialog({
   open,

@@ -26,10 +26,11 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { rejectionKey } from "@/lib/call-action"
 import {
-  getLots,
-  type LotRowDto,
-  type StockFormOptions,
+  getLots
+  
+  
 } from "@/server/stock"
+import type {LotRowDto, StockFormOptions} from "@/server/stock";
 import { formatQuantity, formatUnitCost } from "./quantity-format"
 
 export function LotsTable({

@@ -24,17 +24,20 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, formatDZD, type ReturnRouting } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { can, formatDZD  } from "@workspace/domain"
+import type {ReturnRouting} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import {
   getCommerceReferenceDataFn,
   listDeliveriesFn,
-  listReturnsFn,
-  type DeliveryListItemDto,
-  type ReturnViewDto,
+  listReturnsFn
+  
+  
 } from "@/server/commerce"
+import type {DeliveryListItemDto, ReturnViewDto} from "@/server/commerce";
 import { ReleaseReturnDialog } from "./release-return-dialog"
 import { ReturnDialog } from "./return-dialog"
 
@@ -247,8 +250,8 @@ export function ReturnsPage({
                   <TableCell>{ret.customer.name}</TableCell>
                   <TableCell>
                     <Badge
-                      variant={routingColors[ret.routing]?.variant ?? "default"}
-                      className={routingColors[ret.routing]?.extra}
+                      variant={routingColors[ret.routing].variant}
+                      className={routingColors[ret.routing].extra}
                     >
                       {t(`sales.routings.${ret.routing}` as MessageKey)}
                     </Badge>

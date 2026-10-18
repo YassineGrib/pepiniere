@@ -3,7 +3,8 @@ import { AlertCircle, ArrowRight, RotateCcw } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 import { Link } from "@tanstack/react-router"
 
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 import { Button, buttonVariants } from "@workspace/ui/components/button"
 import {
@@ -15,9 +16,10 @@ import {
 import {
   ChartContainer,
   ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
+  ChartTooltipContent
+  
 } from "@workspace/ui/components/chart"
+import type {ChartConfig} from "@workspace/ui/components/chart";
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
 import { formatReportCell } from "@/lib/report-format"
@@ -162,7 +164,7 @@ export function SalesMonthCard({
                 <ChartTooltipContent
                   formatter={(_val, _name, item) => {
                     const raw =
-                      (item?.payload as { rawCentimes?: string } | undefined)
+                      (item.payload as { rawCentimes?: string } | undefined)
                         ?.rawCentimes ?? "0"
                     return (
                       <div className="flex min-w-[120px] items-center justify-between gap-2">

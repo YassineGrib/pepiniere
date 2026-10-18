@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -35,8 +36,10 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, formatDZD, type DeliveryStatus } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { can, formatDZD  } from "@workspace/domain"
+import type {DeliveryStatus} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
@@ -44,10 +47,11 @@ import {
   getDeliveryFn,
   getOrderMarginFn,
   markDeliveredFn,
-  prepareDeliveryFn,
-  type DeliveryDetailDto,
-  type OrderMarginResultDto,
+  prepareDeliveryFn
+  
+  
 } from "@/server/commerce"
+import type {DeliveryDetailDto, OrderMarginResultDto} from "@/server/commerce";
 import { CancelDeliveryDialog } from "./cancel-delivery-dialog"
 import { DispatchDialog } from "./dispatch-dialog"
 import { IssueInvoiceDialog } from "./issue-invoice-dialog"
@@ -92,7 +96,7 @@ export function DeliveryEditor({
       const del = await getDeliveryFn({ data: { id: deliveryId } })
       setDelivery(del)
 
-      if (canSeeFinance && del.order?.id) {
+      if (canSeeFinance && del.order.id) {
         try {
           const m = await getOrderMarginFn({ data: { orderId: del.order.id } })
           setMargin(m)
@@ -109,7 +113,7 @@ export function DeliveryEditor({
 
   const refreshMargin = useCallback(
     async (orderId?: string) => {
-      const oid = orderId ?? delivery?.order?.id
+      const oid = orderId ?? delivery?.order.id
       if (!canSeeFinance || !oid) return
       try {
         const m = await getOrderMarginFn({ data: { orderId: oid } })
@@ -118,7 +122,7 @@ export function DeliveryEditor({
         // Margin might not be available or order not dispatched
       }
     },
-    [delivery?.order?.id, canSeeFinance]
+    [delivery?.order.id, canSeeFinance]
   )
 
   useEffect(() => {
@@ -209,8 +213,8 @@ export function DeliveryEditor({
               {delivery.number}
             </h1>
             <Badge
-              variant={statusColors[delivery.status]?.variant ?? "default"}
-              className={statusColors[delivery.status]?.extra}
+              variant={statusColors[delivery.status].variant}
+              className={statusColors[delivery.status].extra}
             >
               {t(`sales.deliveryStatuses.${delivery.status}` as MessageKey)}
             </Badge>
@@ -457,6 +461,12 @@ export function DeliveryEditor({
               <span className="font-medium">{delivery.dispatchedAt.slice(0, 10)}</span>
             </p>
           )}
+          {delivery.dispatchedByName && (
+            <p>
+              <span className="text-muted-foreground">{t("sales.deliveries.dispatchedBy")}: </span>
+              <span className="font-medium">{delivery.dispatchedByName}</span>
+            </p>
+          )}
           {delivery.receivedByName && (
             <p>
               <span className="text-muted-foreground">{t("sales.deliveries.receivedBy")}: </span>
@@ -559,7 +569,7 @@ export function DeliveryEditor({
         deliveryNumber={delivery.number}
         onSuccess={(updated) => {
           setDelivery(updated)
-          void refreshMargin(updated.order?.id)
+          void refreshMargin(updated.order.id)
         }}
       />
 
@@ -580,7 +590,7 @@ export function DeliveryEditor({
           setDelivery((prev) =>
             prev ? { ...prev, invoice: { id: inv.id, number: inv.number } } : null
           )
-          void refreshMargin(delivery.order?.id)
+          void refreshMargin(delivery.order.id)
         }}
       />
 

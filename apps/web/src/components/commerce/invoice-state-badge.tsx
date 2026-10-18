@@ -41,7 +41,7 @@ export function InvoiceStateBadge({
     },
   }
 
-  const conf = colorStyles[state] ?? { variant: "outline" }
+  const conf = colorStyles[state]
 
   return (
     <Badge

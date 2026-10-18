@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -20,22 +21,24 @@ import {
   CARE_QUANTITY_UNITS,
   CARE_STEP_TYPES,
   GROWTH_STAGES,
-  IRRIGATION_METHODS,
-  type CareMethod,
-  type CareQuantityUnit,
-  type CareStepType,
-  type GrowthStage,
-  type IrrigationMethod,
+  IRRIGATION_METHODS
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {CareMethod, CareQuantityUnit, CareStepType, GrowthStage, IrrigationMethod} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import {
-  saveCareProgram,
-  type CareProgramDto,
-  type ReferenceOption,
+  saveCareProgram
+  
+  
 } from "@/server/care-programs"
+import type {CareProgramDto, ReferenceOption} from "@/server/care-programs";
 
 type StepDraft = {
   id?: string
@@ -498,7 +501,7 @@ export function CareProgramSheet({
                 items={growthStageItems}
                 value={draft.growthStage}
                 onValueChange={(val) =>
-                  val && setDraft((d) => ({ ...d, growthStage: val as GrowthStage }))
+                  val && setDraft((d) => ({ ...d, growthStage: val }))
                 }
               >
                 <SelectTrigger
@@ -657,7 +660,7 @@ export function CareProgramSheet({
                           items={stepTypeItems}
                           value={step.type}
                           onValueChange={(val) =>
-                            val && updateStep(index, { type: val as CareStepType })
+                            val && updateStep(index, { type: val })
                           }
                         >
                           <SelectTrigger
@@ -693,7 +696,7 @@ export function CareProgramSheet({
                           items={stepMethodItems}
                           value={step.method || null}
                           onValueChange={(val) =>
-                            updateStep(index, { method: (val as CareMethod) || "" })
+                            updateStep(index, { method: val || "" })
                           }
                         >
                           <SelectTrigger
@@ -900,7 +903,7 @@ export function CareProgramSheet({
                           value={step.quantityUnit || null}
                           onValueChange={(val) =>
                             updateStep(index, {
-                              quantityUnit: (val as CareQuantityUnit) || "",
+                              quantityUnit: val || "",
                             })
                           }
                         >

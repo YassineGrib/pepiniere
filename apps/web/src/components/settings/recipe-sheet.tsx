@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Plus, Trash2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -14,12 +15,14 @@ import {
   SheetTitle,
 } from "@workspace/ui/components/sheet"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { FERTILIZER_STAGES, type FertilizerStage } from "@workspace/domain"
+import { FERTILIZER_STAGES  } from "@workspace/domain"
+import type {FertilizerStage} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { saveRecipe, type RecipeDto, type ReferenceOption } from "@/server/recipes"
+import { saveRecipe   } from "@/server/recipes"
+import type {RecipeDto, ReferenceOption} from "@/server/recipes";
 
 type ItemDraft = {
   materialId: string
@@ -250,7 +253,7 @@ export function RecipeSheet({
                 items={stageItems}
                 value={draft.fertilizerStage}
                 onValueChange={(val) =>
-                  val && setDraft((d) => ({ ...d, fertilizerStage: val as FertilizerStage }))
+                  val && setDraft((d) => ({ ...d, fertilizerStage: val }))
                 }
               >
                 <SelectTrigger id="recipe-fertilizer-stage" className="w-full" aria-invalid={Boolean(fieldErrors.fertilizerStage)}>

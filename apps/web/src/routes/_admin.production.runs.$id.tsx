@@ -12,9 +12,10 @@ import { RunDetail } from "@/components/production/run-detail"
 import { SievingForm } from "@/components/production/sieving-form"
 import { rejectionKey } from "@/lib/call-action"
 import {
-  getProductionFormOptions,
-  type ProductionFormOptions,
+  getProductionFormOptions
+  
 } from "@/server/production"
+import type {ProductionFormOptions} from "@/server/production";
 
 export const Route = createFileRoute("/_admin/production/runs/$id")({
   staticData: {

@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react"
+import { useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -24,7 +25,8 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
-import { issueInvoiceFn, type InvoiceViewDto } from "@/server/commerce"
+import { issueInvoiceFn  } from "@/server/commerce"
+import type {InvoiceViewDto} from "@/server/commerce";
 
 export function IssueInvoiceDialog({
   open,
@@ -146,7 +148,7 @@ export function IssueInvoiceDialog({
             <Select
               value={paymentTerms}
               onValueChange={(val) => {
-                const terms = (val as "cash" | "credit") || "cash"
+                const terms = val as "cash" | "credit"
                 setPaymentTerms(terms)
                 if (terms === "cash") {
                   setDueDate(invoiceDate)
@@ -162,7 +164,7 @@ export function IssueInvoiceDialog({
             >
               <SelectTrigger id="issue-payment-terms" aria-invalid={Boolean(fieldErrors.paymentTerms)}>
                 <SelectValue placeholder={t("catalogs.common.choose")}>
-                  {paymentTerms ? t(`sales.paymentTerms.${paymentTerms}` as MessageKey) : t("catalogs.common.choose")}
+                  {t(`sales.paymentTerms.${paymentTerms}` as MessageKey)}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>

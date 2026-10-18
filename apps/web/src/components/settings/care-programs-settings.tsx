@@ -9,16 +9,17 @@ import { Card } from "@workspace/ui/components/card"
 import { Label } from "@workspace/ui/components/label"
 import { Switch } from "@workspace/ui/components/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@workspace/ui/components/table"
-import { type MessageKey } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
 import {
   getCarePrograms,
-  setCareProgramActiveFn,
-  type CareProgramDto,
-  type ReferenceOption,
+  setCareProgramActiveFn
+  
+  
 } from "@/server/care-programs"
+import type {CareProgramDto, ReferenceOption} from "@/server/care-programs";
 
 import { CareProgramSheet } from "./care-program-sheet"
 

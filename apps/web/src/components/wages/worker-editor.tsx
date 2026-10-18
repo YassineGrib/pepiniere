@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -40,10 +41,11 @@ import {
   can,
   PAY_TYPES,
   termsOn,
-  todayInAlgeria,
-  type PayType,
-  type PaymentKind,
+  todayInAlgeria
+  
+  
 } from "@workspace/domain"
+import type {PayType, PaymentKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -53,11 +55,13 @@ import {
   createEmployeeFn,
   getContracts,
   getEmployeeDetail,
-  updateEmployeeFn,
-  type ContractListItemDto,
-  type EmployeeDetailDto,
+  updateEmployeeFn
+  
+  
 } from "@/server/wages"
-import { processActionResultError, type FormErrorState } from "./form-errors"
+import type {ContractListItemDto, EmployeeDetailDto} from "@/server/wages";
+import { processActionResultError  } from "./form-errors"
+import type {FormErrorState} from "./form-errors";
 import { PaymentDialog } from "./payment-dialog"
 import { PieceStatement } from "./piece-statement"
 import { ReopenDialog } from "./reopen-dialog"
@@ -172,7 +176,7 @@ export function WorkerEditor({
         fetchWorkerContracts()
       })
       .catch((err) => {
-        setLoadError(rejectionKey(err) as MessageKey)
+        setLoadError(rejectionKey(err))
         setLoading(false)
       })
   }, [workerId, isNew, fetchWorkerContracts])
@@ -441,7 +445,7 @@ export function WorkerEditor({
                   <Select
                     value={newPayType}
                     onValueChange={(val) => {
-                      const next = (val ?? "") as PayType | ""
+                      const next = (val ?? "")
                       setNewPayType(next)
                       if (next !== "monthly") setNewSalary("")
                       setErrorState((prev) => ({
@@ -688,7 +692,7 @@ export function WorkerEditor({
                             {c.remaining ? formatStockPrice(c.remaining, locale) : "—"}
                           </TableCell>
                           <TableCell className="text-xs text-muted-foreground">
-                            {c.deadline ?? "—"}
+                            {c.deadline || "—"}
                           </TableCell>
                           <TableCell>
                             <Badge variant={c.status === "open" ? "default" : c.status === "settled" ? "outline" : "secondary"}>
@@ -899,7 +903,7 @@ export function WorkerEditor({
                       const isCancelled = p.isReversed
                       const isReversal = Boolean(p.reversesId)
                       const rawCentimes = (() => {
-                        if (p.amount === null || p.amount === undefined) {
+                        if (p.amount === null) {
                           return null
                         }
                         try {

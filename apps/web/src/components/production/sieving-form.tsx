@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react"
+import { useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import { AlertCircle, ArrowLeft, Plus, Trash2 } from "lucide-react"
 
@@ -14,17 +15,20 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { entryQtyToMilli, todayInAlgeria, type Unit } from "@workspace/domain"
+import { entryQtyToMilli, todayInAlgeria  } from "@workspace/domain"
+import type {Unit} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import {
-  createSievingRunFn,
-  type ProductionFormOptions,
+  createSievingRunFn
+  
 } from "@/server/production"
-import { LaborSection, type LaborPayload } from "@/components/wages/labor-section"
+import type {ProductionFormOptions} from "@/server/production";
+import { LaborSection  } from "@/components/wages/labor-section"
+import type {LaborPayload} from "@/components/wages/labor-section";
 import { isLaborField, processActionResultError } from "./form-errors"
 
 type SievingInputLine = {
@@ -88,7 +92,7 @@ export function SievingForm({
   const totalInputKg = useMemo(() => {
     let sumKg = 0
     for (const l of lines) {
-      if (!l.qty || !l.unit) continue
+      if (!l.qty) continue
       try {
         const milli = entryQtyToMilli(l.qty, l.unit, "g")
         sumKg += Number(milli) / 1_000_000
@@ -101,7 +105,7 @@ export function SievingForm({
 
   // Usable in kg (live calculation)
   const usableKg = useMemo(() => {
-    if (!usableQty || !usableUnit) return 0
+    if (!usableQty) return 0
     try {
       const milli = entryQtyToMilli(usableQty, usableUnit, "g")
       return Number(milli) / 1_000_000
@@ -192,12 +196,12 @@ export function SievingForm({
         locationId: l.locationId || undefined,
         lotId: l.lotId || undefined,
         qty: l.qty || undefined,
-        unit: l.unit || undefined,
+        unit: l.unit,
       })),
       outputMaterialId: outputMaterialId || undefined,
       outputLocationId: outputLocationId || undefined,
       usableQty: usableQty.trim() || undefined,
-      usableUnit: usableUnit || undefined,
+      usableUnit: usableUnit,
       notes: notes.trim() || undefined,
       labor: labor ?? undefined,
       idempotencyKey,
@@ -407,7 +411,7 @@ export function SievingForm({
                       />
                       <Select
                         value={line.unit}
-                        onValueChange={(val) => updateLine(idx, { unit: (val || "kg") as Unit })}
+                        onValueChange={(val) => updateLine(idx, { unit: (val || "kg") })}
                       >
                         <SelectTrigger className="w-16">
                           <SelectValue>{line.unit}</SelectValue>
@@ -566,7 +570,7 @@ export function SievingForm({
                 />
                 <Select
                   value={usableUnit}
-                  onValueChange={(val) => setUsableUnit((val || "kg") as Unit)}
+                  onValueChange={(val) => setUsableUnit((val || "kg"))}
                 >
                   <SelectTrigger className="w-16">
                     <SelectValue>{usableUnit}</SelectValue>

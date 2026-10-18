@@ -13,6 +13,7 @@ import type { Db, Tx } from "../client.ts"
 import { expenses, payrollMonths } from "../schema.ts"
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import type { TenantContext } from "../tenant.ts"
+import { loadUserNames } from "../users/names.ts"
 import {
   assertCanManageCosts,
   assertCanViewCosts,
@@ -43,11 +44,13 @@ export type ExpenseRow = {
   reversedById: string | null
   createdAt: Date
   createdBy: string | null
+  createdByName: string | null
 }
 
 function toExpenseRow(
   row: typeof expenses.$inferSelect,
-  reversedById: string | null
+  reversedById: string | null,
+  createdByName: string | null = null
 ): ExpenseRow {
   return {
     id: row.id,
@@ -62,6 +65,7 @@ function toExpenseRow(
     reversedById,
     createdAt: row.createdAt,
     createdBy: row.createdBy,
+    createdByName,
   }
 }
 
@@ -448,8 +452,17 @@ export async function listExpenses(
       }
     }
 
+    const userNames = await loadUserNames(
+      tx,
+      rows.map((r) => r.createdBy)
+    )
+
     return rows.map((r) =>
-      toExpenseRow(r, reversalMap.get(r.id) ?? null)
+      toExpenseRow(
+        r,
+        reversalMap.get(r.id) ?? null,
+        r.createdBy ? (userNames.get(r.createdBy) ?? null) : null
+      )
     )
   })
 }

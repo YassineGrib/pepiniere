@@ -8,11 +8,13 @@ import { useI18n } from "@workspace/i18n/react"
 
 import { formatReportCell } from "@/lib/report-format"
 import {
-  getStockReportFn,
-  type StockReportDto,
+  getStockReportFn
+  
 } from "@/server/reports"
+import type {StockReportDto} from "@/server/reports";
 import { KpiTile } from "./kpi-tile"
-import { ReportTable, type ReportColumn } from "./report-table"
+import { ReportTable  } from "./report-table"
+import type {ReportColumn} from "./report-table";
 
 export type StockReportProps = {
   filter: ReportFilter
@@ -167,7 +169,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={balanceColumns}
         table={data.balances}
         fileStem={{ group: "stock", section: "balances" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Matières les plus consommées */}
@@ -176,7 +178,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={consumptionColumns}
         table={data.consumption}
         fileStem={{ group: "stock", section: "consumption" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Mouvements de stock */}
@@ -185,7 +187,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={movementColumns}
         table={data.movements}
         fileStem={{ group: "stock", section: "movements" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Achats par fournisseur */}
@@ -194,7 +196,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={purchaseColumns}
         table={data.purchases}
         fileStem={{ group: "stock", section: "purchases" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Matières sous le stock minimum */}
@@ -203,7 +205,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={lowStockColumns}
         table={data.lowStock}
         fileStem={{ group: "stock", section: "low" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
 
       {/* Lots proches de la péremption */}
@@ -212,7 +214,7 @@ export function StockReportView({ filter, onError }: StockReportProps) {
         columns={expiringColumns}
         table={data.expiringLots}
         fileStem={{ group: "stock", section: "expiring" }}
-        filter={data.filter ?? filter}
+        filter={data.filter}
       />
     </div>
   )

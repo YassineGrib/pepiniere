@@ -1,5 +1,7 @@
-import { convert, formatDZD, type CatalogSpec, type FieldSpec } from "@workspace/domain"
-import { formatNumber, intlLocale, type Locale, type MessageKey, type Translator } from "@workspace/i18n"
+import { convert, formatDZD   } from "@workspace/domain"
+import type {CatalogSpec, FieldSpec} from "@workspace/domain";
+import { formatNumber, intlLocale    } from "@workspace/i18n"
+import type {Locale, MessageKey, Translator} from "@workspace/i18n";
 
 import type { ReferenceOption } from "@/server/catalogs"
 
@@ -19,7 +21,7 @@ export function displayValue(
   spec: CatalogSpec,
   field: FieldSpec,
   value: unknown,
-  ctx: { t: Translator; locale: Locale; references: Record<string, ReferenceOption[]> }
+  ctx: { t: Translator; locale: Locale; references: Record<string, ReferenceOption[] | undefined> }
 ): string {
   if (value === null || value === undefined || value === "") {
     if (field.kind === "reference" && !field.required) {
@@ -33,7 +35,7 @@ export function displayValue(
     case "number":
       return formatNumber(Number(value), ctx.locale)
     case "boolean":
-      return value ? ctx.t("catalogs.common.yes") : ctx.t("catalogs.common.no")
+      return value === true ? ctx.t("catalogs.common.yes") : ctx.t("catalogs.common.no")
     case "enum":
       return ctx.t(optionLabel(spec, field, String(value)))
     case "reference":

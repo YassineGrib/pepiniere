@@ -1,5 +1,6 @@
 import { COST_COMPONENTS, formatDZD } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockNumber } from "@/components/stock/quantity-format"
@@ -26,7 +27,7 @@ export function BatchCostSheetDocument({
       title={t("print.batchCost.title")}
       number={label.batchNumber}
       date={generationDate}
-      locale={locale as "ar" | "fr"}
+      locale={locale}
       tenantName={label.tenantName}
       headerText={`${label.speciesNameFr} / ${label.speciesNameAr} · ${label.sachetType}`}
     >
@@ -166,7 +167,7 @@ export function BatchCostSheetDocument({
             </thead>
             <tbody className="divide-y divide-neutral-200">
               {COST_COMPONENTS.map((comp) => {
-                const compCentimes = BigInt(cost.components[comp] ?? "0")
+                const compCentimes = BigInt(cost.components[comp])
                 const pct =
                   totalCentimes > 0n
                     ? Number(Number((compCentimes * 10000n) / totalCentimes) / 100)

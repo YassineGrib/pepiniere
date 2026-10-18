@@ -20,17 +20,19 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, CONTRACT_STATUSES, type ContractStatus } from "@workspace/domain"
+import { can, CONTRACT_STATUSES  } from "@workspace/domain"
+import type {ContractStatus} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { formatStockPrice } from "@/components/stock/quantity-format"
 import {
   getContracts,
-  getEmployees,
-  type ContractListItemDto,
-  type EmployeeListItemDto,
+  getEmployees
+  
+  
 } from "@/server/wages"
+import type {ContractListItemDto, EmployeeListItemDto} from "@/server/wages";
 
 export function ContractsList({
   permissions,
@@ -38,10 +40,11 @@ export function ContractsList({
   permissions?: readonly string[]
 }) {
   const { t, locale } = useI18n()
-  const routeContext = useRouteContext({ strict: false }) as
-    | { viewer?: { permissions?: string[] } }
-    | undefined
-  const effectivePermissions = permissions ?? routeContext?.viewer?.permissions ?? []
+  const routeContext = useRouteContext({ strict: false })
+  const viewer = routeContext.viewer
+  const effectivePermissions =
+    permissions ??
+    (viewer?.status === "ready" ? viewer.permissions : [])
   const canRecord = can(effectivePermissions, "wages.record")
 
   const [contracts, setContracts] = useState<ContractListItemDto[]>([])

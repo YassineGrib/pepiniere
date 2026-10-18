@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -12,17 +13,18 @@ import {
 } from "@workspace/ui/components/dialog"
 import { Label } from "@workspace/ui/components/label"
 import { Textarea } from "@workspace/ui/components/textarea"
-import type { BaseUnit } from "@workspace/domain"
+
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction } from "@/lib/call-action"
 import { formatQuantity, interpolateStockError } from "@/components/stock/quantity-format"
 import {
-  reverseReceiptFn,
-  type PurchaseDetailItemDto,
-  type PurchaseDetailReceiptDto,
+  reverseReceiptFn
+  
+  
 } from "@/server/purchasing"
+import type {PurchaseDetailItemDto, PurchaseDetailReceiptDto} from "@/server/purchasing";
 
 export function ReverseReceiptDialog({
   open,
@@ -121,7 +123,7 @@ export function ReverseReceiptDialog({
             <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/40 p-2 text-xs divide-y divide-border/50">
               {receipt.lines.map((l, idx) => {
                 const item = items?.find((it) => it.id === l.itemId)
-                const baseUnit = (item?.baseUnit ?? "g") as BaseUnit
+                const baseUnit = (item?.baseUnit ?? "g")
                 return (
                   <div
                     key={`${l.itemId}-${idx}`}

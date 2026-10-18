@@ -36,7 +36,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@workspace/ui/components/tabs"
-import { can, NURSERY_MOVEMENT_TYPES, type NurseryMovementType } from "@workspace/domain"
+import { can, NURSERY_MOVEMENT_TYPES  } from "@workspace/domain"
+import type {NurseryMovementType} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -45,10 +46,11 @@ import { rejectionKey } from "@/lib/call-action"
 import {
   getNurseryStockOptionsFn,
   listNurseryMovementsFn,
-  listNurseryStockFn,
-  type NurseryMovementRowDto,
-  type NurseryStockRowDto,
+  listNurseryStockFn
+  
+  
 } from "@/server/quality"
+import type {NurseryMovementRowDto, NurseryStockRowDto} from "@/server/quality";
 import { AdjustDialog } from "./adjust-dialog"
 import { LossDialog } from "./loss-dialog"
 import { ReverseDialog } from "./reverse-dialog"
@@ -107,7 +109,7 @@ export function NurseryStockPage({
       setLocations(res.locations.map((l: { id: string; name: string }) => ({ id: l.id, name: l.name })))
       setSpecies(res.species.map((s: { id: string; nameFr: string; nameAr: string }) => ({ id: s.id, nameFr: s.nameFr, nameAr: s.nameAr })))
     } catch (err) {
-      setStockError(rejectionKey(err) as MessageKey)
+      setStockError(rejectionKey(err))
     }
   }, [])
 
@@ -121,7 +123,7 @@ export function NurseryStockPage({
       const res = await listNurseryStockFn({ data: { filter } })
       setStockRows(res)
     } catch (err) {
-      setStockError(rejectionKey(err) as MessageKey)
+      setStockError(rejectionKey(err))
     } finally {
       setStockLoading(false)
     }
@@ -149,7 +151,7 @@ export function NurseryStockPage({
       const res = await listNurseryMovementsFn({ data: { filter } })
       setMovements(res)
     } catch (err) {
-      setMovementsError(rejectionKey(err) as MessageKey)
+      setMovementsError(rejectionKey(err))
     } finally {
       setMovementsLoading(false)
     }

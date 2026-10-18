@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -20,7 +21,8 @@ import {
   SelectValue,
 } from "@workspace/ui/components/select"
 import { Textarea } from "@workspace/ui/components/textarea"
-import { parseScaled, QTY_SCALE, type Unit } from "@workspace/domain"
+import { parseScaled, QTY_SCALE  } from "@workspace/domain"
+import type {Unit} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -31,11 +33,12 @@ import {
   getUnitLabel,
 } from "@/components/stock/quantity-format"
 import {
-  receivePurchaseFn,
-  type PurchaseDetailDto,
-  type PurchaseDetailItemDto,
-  type PurchaseFormLocationOption,
+  receivePurchaseFn
+  
+  
+  
 } from "@/server/purchasing"
+import type {PurchaseDetailDto, PurchaseDetailItemDto, PurchaseFormLocationOption} from "@/server/purchasing";
 
 export type ReceiveDialogLineDraft = {
   itemId: string
@@ -72,7 +75,7 @@ export function ReceiveDialog({
   const [lines, setLines] = useState<ReceiveDialogLineDraft[]>([])
   const [pending, setPending] = useState<boolean>(false)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [errorParams, setErrorParams] = useState<Record<string, string | number>>({})
+  const [errorParams, setErrorParams] = useState<Record<string, string | number | undefined>>({})
   const [formError, setFormError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -94,7 +97,7 @@ export function ReceiveDialog({
 
       const initialLines: ReceiveDialogLineDraft[] = snap.map((it) => {
         const entryUnit =
-          (it.entryUnit as Unit) ||
+          (it.entryUnit as Unit | null | undefined) ||
           (it.baseUnit === "g" ? "kg" : it.baseUnit === "ml" ? "l" : "unit")
         const defaultQtyVal = baseQtyToDisplayValue(it.remainingQty, entryUnit)
         return {
@@ -153,7 +156,7 @@ export function ReceiveDialog({
     lines.forEach((line, idx) => {
       const trimmedQty = line.qty.trim()
       if (trimmedQty !== "" && trimmedQty !== "0") {
-        const item = items[idx]
+        const item = items.at(idx)
         if (!item) return
         sentLines.push({
           purchaseItemId: line.itemId,
@@ -211,7 +214,8 @@ export function ReceiveDialog({
     }
 
     setFieldErrors(remappedErrors)
-    const params = result.error.params ?? {}
+    const rawParams = result.error.params ?? {}
+    const params: Record<string, string | number> = { ...rawParams }
     setErrorParams(params)
 
     const isFieldRendered = (key: string): boolean => {
@@ -219,7 +223,7 @@ export function ReceiveDialog({
       if (!match || !match[1] || !match[2]) return false
       const idx = Number(match[1])
       const prop = match[2]
-      const item = items[idx]
+      const item = items.at(idx)
       if (!item) return false
       if (prop === "qty" || prop === "locationId") return true
       if (prop === "lotCode" && item.tracksLots) return true
@@ -234,8 +238,8 @@ export function ReceiveDialog({
       const unrenderedMsgs = unrenderedKeys.map((k) => {
         const errKey = remappedErrors[k]
         if (errKey === "errors.purchase.overReceipt") {
-          const rem = params.remaining ?? ""
-          return t("errors.purchase.overReceipt", { remaining: String(rem) })
+          const remText = Object.hasOwn(params, "remaining") ? String(params.remaining) : ""
+          return t("errors.purchase.overReceipt", { remaining: remText })
         }
         return t(errKey as MessageKey, params)
       })
@@ -294,7 +298,7 @@ export function ReceiveDialog({
               </p>
             ) : (
               items.map((item, idx) => {
-                const line = lines[idx]
+                const line = lines.at(idx)
                 if (!line) return null
 
                 const qtyError = fieldErrors[`lines.${idx}.qty`]
@@ -335,7 +339,7 @@ export function ReceiveDialog({
                         <Label htmlFor={`receive-line-${idx}-qty`}>
                           {t("purchasing.receiveDialog.qtyToReceive")} (
                           {getUnitLabel(
-                            (item.entryUnit as Unit) ||
+                            (item.entryUnit as Unit | null | undefined) ||
                               (item.baseUnit === "g" ? "kg" : item.baseUnit === "ml" ? "l" : "unit"),
                             locale
                           )}
@@ -346,7 +350,7 @@ export function ReceiveDialog({
                           id={`receive-line-${idx}-qty`}
                           placeholder={baseQtyToDisplayValue(
                             item.remainingQty,
-                            (item.entryUnit as Unit) ||
+                            (item.entryUnit as Unit | null | undefined) ||
                               (item.baseUnit === "g" ? "kg" : item.baseUnit === "ml" ? "l" : "unit")
                           )}
                           value={line.qty}

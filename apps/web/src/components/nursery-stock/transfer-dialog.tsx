@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, ArrowRightLeft } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -26,7 +27,8 @@ import { callAction } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import { parseNonNegativeInteger } from "@/components/production/integer-parser"
 import { processActionResultError } from "@/components/production/form-errors"
-import { postNurseryStockFn, type NurseryStockRowDto } from "@/server/quality"
+import { postNurseryStockFn  } from "@/server/quality"
+import type {NurseryStockRowDto} from "@/server/quality";
 
 export function TransferDialog({
   open,

@@ -9,7 +9,8 @@ import { todayInAlgeria } from "@workspace/domain"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
-import { listCareTasksFn, type CareTaskDetailDto } from "@/server/care"
+import { listCareTasksFn  } from "@/server/care"
+import type {CareTaskDetailDto} from "@/server/care";
 
 function calculateDaysLate(dueDate: string, today: string): number {
   const t1 = new Date(`${dueDate}T00:00:00Z`).getTime()

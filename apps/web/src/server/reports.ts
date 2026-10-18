@@ -8,30 +8,32 @@ import {
   getSalesReport,
   getStockReport,
   getWorkersReport,
-  PermissionDeniedError,
-  type AgronomyReport,
-  type FinanceReport,
-  type LossCauseRow,
-  type ProductionBatchRow,
-  type ProductionDayRow,
-  type ProductionReport,
-  type ProductionSpeciesRow,
-  type ReportTable,
-  type SalesAggRow,
-  type SalesReport,
-  type SpeciesRef,
-  type StockReport,
-  type WorkersReport,
+  PermissionDeniedError
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {AgronomyReport, FinanceReport, LossCauseRow, ProductionBatchRow, ProductionDayRow, ProductionReport, ProductionSpeciesRow, ReportTable, SalesAggRow, SalesReport, SpeciesRef, StockReport, WorkersReport} from "@workspace/db";
 import {
-  ValidationError,
-  type BatchStatus,
-  type CostComponent,
-  type CustomerSegment,
-  type ExpenseCategory,
-  type OrderStatus,
-  type ReportFilter,
+  ValidationError
+  
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {BatchStatus, CostComponent, CustomerSegment, ExpenseCategory, OrderStatus, ReportFilter} from "@workspace/domain";
 
 import { tenantFn } from "./tenant"
 
@@ -614,10 +616,11 @@ export const getProductionReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }
@@ -637,10 +640,11 @@ export const getWorkersReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }
@@ -660,10 +664,11 @@ export const getStockReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }
@@ -683,10 +688,11 @@ export const getFinanceReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }
@@ -706,10 +712,11 @@ export const getSalesReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }
@@ -729,10 +736,11 @@ export const getAgronomyReportFn = createServerFn({ method: "GET" })
         throw new Error("errors.permission")
       }
       if (error instanceof ValidationError) {
+        const fieldErrors: Record<string, string | undefined> = error.fieldErrors
         const fieldKey =
-          error.fieldErrors.to ??
-          error.fieldErrors.from ??
-          Object.values(error.fieldErrors)[0] ??
+          fieldErrors.to ??
+          fieldErrors.from ??
+          Object.values(fieldErrors)[0] ??
           error.key
         throw new Error(JSON.stringify({ key: fieldKey, params: error.params }))
       }

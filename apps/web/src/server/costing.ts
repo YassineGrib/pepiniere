@@ -15,23 +15,26 @@ import {
   reopenOverheadMonth,
   reverseExpense,
   runAsTenant,
-  treeSpecies,
-  type BatchCost,
-  type Db,
-  type ExpenseRow,
-  type OverheadMonthView,
-  type TenantContext,
+  treeSpecies
+  
+  
+  
+  
+  
 } from "@workspace/db"
+import type {BatchCost, Db, ExpenseRow, OverheadMonthView, TenantContext} from "@workspace/db";
 import {
-  EXPENSE_CATEGORIES,
-  type AllocationLine,
-  type CostComponent,
-  type CostStage,
-  type ExpenseCategory,
-  type OverheadMethod,
+  EXPENSE_CATEGORIES
+  
+  
+  
+  
+  
 } from "@workspace/domain"
+import type {AllocationLine, CostComponent, CostStage, ExpenseCategory, OverheadMethod} from "@workspace/domain";
 
-import { action, type ActionResult } from "./action"
+import { action  } from "./action"
+import type {ActionResult} from "./action";
 import { tenantFn } from "./tenant"
 
 // -----------------------------------------------------------------------------
@@ -51,6 +54,7 @@ export type ExpenseRowDto = {
   reversedById: string | null
   createdAt: string
   createdBy: string | null
+  createdByName: string | null
 }
 
 export type AllocationLineDto = {
@@ -120,6 +124,7 @@ function toExpenseRowDto(row: ExpenseRow): ExpenseRowDto {
     reversedById: row.reversedById,
     createdAt: row.createdAt.toISOString(),
     createdBy: row.createdBy,
+    createdByName: row.createdByName,
   }
 }
 
@@ -136,8 +141,8 @@ function toOverheadMonthDto(view: OverheadMonthView): OverheadMonthDto {
   }
 
   for (const cat of EXPENSE_CATEGORIES) {
-    const val = view.byCategory?.[cat]
-    if (val !== undefined && val !== null) {
+    const val = view.byCategory[cat]
+    {
       byCategory[cat] = val.toString()
     }
   }
@@ -149,12 +154,12 @@ function toOverheadMonthDto(view: OverheadMonthView): OverheadMonthDto {
     pool: view.pool ? view.pool.toString() : "0",
     byCategory,
     policy: view.policy,
-    lines: (view.lines ?? []).map((l) => ({
+    lines: view.lines.map((l) => ({
       batchId: l.batchId,
-      batchNumber: l.batchNumber ?? l.batchId,
-      speciesName: l.speciesNameFr ?? l.speciesName ?? "—",
-      speciesNameFr: l.speciesNameFr ?? l.speciesName ?? "",
-      speciesNameAr: l.speciesNameAr ?? "",
+      batchNumber: l.batchNumber,
+      speciesName: l.speciesNameFr || l.speciesName || "—",
+      speciesNameFr: l.speciesNameFr || l.speciesName,
+      speciesNameAr: l.speciesNameAr,
       weight: l.weight.toString(),
       shareMicro: l.shareMicro.toString(),
       amount: l.amount.toString(),
@@ -174,7 +179,7 @@ function toBatchCostDto(cost: BatchCost): BatchCostDto {
     overhead: "0",
   }
 
-  for (const [k, v] of Object.entries(cost.components ?? {})) {
+  for (const [k, v] of Object.entries(cost.components)) {
     components[k as CostComponent] = v ? v.toString() : "0"
   }
 
@@ -184,7 +189,7 @@ function toBatchCostDto(cost: BatchCost): BatchCostDto {
     status: cost.status,
     components,
     total: cost.total.toString(),
-    stages: (cost.stages ?? []).map((s) => ({
+    stages: cost.stages.map((s) => ({
       stage: s.stage,
       amount: s.amount.toString(),
       cumulative: s.cumulative.toString(),
@@ -195,14 +200,14 @@ function toBatchCostDto(cost: BatchCost): BatchCostDto {
     perHealthy: cost.perHealthy !== null ? cost.perHealthy.toString() : null,
     lossEffect: cost.lossEffect !== null ? cost.lossEffect.toString() : null,
     pendingLabour: {
-      count: cost.pendingLabour?.count ?? 0,
-      amount: cost.pendingLabour?.amount ? cost.pendingLabour.amount.toString() : "0",
+      count: cost.pendingLabour.count,
+      amount: cost.pendingLabour.amount.toString(),
     },
-    overheadMonths: (cost.overheadMonths ?? []).map((m) => ({
+    overheadMonths: cost.overheadMonths.map((m) => ({
       month: m.month,
       amount: m.amount.toString(),
     })),
-    careRecords: (cost.careRecords ?? []).map((c) => ({
+    careRecords: cost.careRecords.map((c) => ({
       id: c.id,
       recordDate: c.recordDate,
       type: c.type,
@@ -210,7 +215,7 @@ function toBatchCostDto(cost: BatchCost): BatchCostDto {
       materials: c.materials.toString(),
       labour: c.labour.toString(),
     })),
-    contracts: (cost.contracts ?? []).map((con) => ({
+    contracts: cost.contracts.map((con) => ({
       id: con.id,
       description: con.description,
       amount: con.amount.toString(),

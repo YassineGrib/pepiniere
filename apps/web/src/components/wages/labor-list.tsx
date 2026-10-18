@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useRouteContext } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -47,12 +48,33 @@ import { Textarea } from "@workspace/ui/components/textarea"
 import {
   can,
   LABOR_STATUSES,
-  todayInAlgeria,
-  type LaborStatus,
-  type PaymentKind,
+  todayInAlgeria
+  
+  
 } from "@workspace/domain"
+import type {LaborStatus, PaymentKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
+
+import { formatStockPrice } from "@/components/stock/quantity-format"
+import { callAction } from "@/lib/call-action"
+import {
+  approveLaborEntriesFn,
+  cancelLaborEntryFn,
+  createManualLaborFn,
+  getEmployees,
+  getLaborEntries,
+  getPieceBalances,
+  getPieceStatementFn,
+  updateLaborEntryFn
+  
+  
+  
+} from "@/server/wages"
+import type {EmployeeListItemDto, LaborEntryDetailDto, PieceBalanceItemDto} from "@/server/wages";
+import { PaymentDialog } from "./payment-dialog"
+import { PieceStatement } from "./piece-statement"
+import { formatLaborInputQuantity, formatLaborQuantity } from "./quantity-format"
 
 const WAGE_TASKS = [
   "sieving",
@@ -66,25 +88,6 @@ const WAGE_TASKS = [
   "misc",
 ] as const
 
-import { formatStockPrice } from "@/components/stock/quantity-format"
-import { callAction } from "@/lib/call-action"
-import {
-  approveLaborEntriesFn,
-  cancelLaborEntryFn,
-  createManualLaborFn,
-  getEmployees,
-  getLaborEntries,
-  getPieceBalances,
-  getPieceStatementFn,
-  updateLaborEntryFn,
-  type EmployeeListItemDto,
-  type LaborEntryDetailDto,
-  type PieceBalanceItemDto,
-} from "@/server/wages"
-import { PaymentDialog } from "./payment-dialog"
-import { PieceStatement } from "./piece-statement"
-import { formatLaborInputQuantity, formatLaborQuantity } from "./quantity-format"
-
 export function LaborList({
   permissions,
 }: {
@@ -93,10 +96,11 @@ export function LaborList({
   const { t, locale } = useI18n()
   const today = todayInAlgeria()
 
-  const routeContext = useRouteContext({ strict: false }) as
-    | { viewer?: { permissions?: string[] } }
-    | undefined
-  const effectivePermissions = permissions ?? routeContext?.viewer?.permissions ?? []
+  const routeContext = useRouteContext({ strict: false })
+  const viewer = routeContext.viewer
+  const effectivePermissions =
+    permissions ??
+    (viewer?.status === "ready" ? viewer.permissions : [])
   const canRecord = can(effectivePermissions, "wages.record")
   const hasWagesView = can(effectivePermissions, "wages.view")
 
@@ -149,7 +153,7 @@ export function LaborList({
   const [manualSubmitting, setManualSubmitting] = useState(false)
   const [manualError, setManualError] = useState<string | null>(null)
   const [manualRequestId, setManualRequestId] = useState<string>("")
-  const [manualFieldErrors, setManualFieldErrors] = useState<Record<string, string>>({})
+  const [manualFieldErrors, setManualFieldErrors] = useState<Record<string, string | undefined>>({})
 
   // Balances Tab State
   const [balances, setBalances] = useState<PieceBalanceItemDto[]>([])
@@ -389,7 +393,7 @@ export function LaborList({
     setManualWorkers((prev) => prev.filter((i) => i !== id))
     setManualPerWorker((prev) => prev.filter((w) => w.employeeId !== id))
     setManualFieldErrors((prev) => {
-      const next: Record<string, string> = {}
+      const next: Record<string, string | undefined> = {}
       for (const [key, val] of Object.entries(prev)) {
         if (
           key === `employeeIds.${idx}` ||
@@ -410,7 +414,7 @@ export function LaborList({
         if (pwMatch && pwMatch[1]) {
           const num = parseInt(pwMatch[1], 10)
           if (num > idx) {
-            next[`perWorker.${num - 1}${pwMatch[2] ?? ""}`] = val
+            next[`perWorker.${num - 1}${pwMatch.at(2) ?? ""}`] = val
             continue
           }
         }

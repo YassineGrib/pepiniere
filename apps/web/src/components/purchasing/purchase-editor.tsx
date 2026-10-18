@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState  } from "react"
+import type {FormEvent} from "react";
 import { Link, useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -48,12 +49,14 @@ import {
   movementValue,
   parseDZD,
   parseScaled,
-  QTY_SCALE,
-  type BaseUnit,
-  type PurchaseStatus,
-  type Unit,
+  QTY_SCALE
+  
+  
+  
 } from "@workspace/domain"
-import { intlLocale, type MessageKey } from "@workspace/i18n"
+import type {BaseUnit, PurchaseStatus, Unit} from "@workspace/domain";
+import { intlLocale  } from "@workspace/i18n"
+import type {MessageKey} from "@workspace/i18n";
 import { useI18n } from "@workspace/i18n/react"
 
 import { callAction, rejectionKey } from "@/lib/call-action"
@@ -70,12 +73,13 @@ import {
   createPurchaseFn,
   getPurchaseDetail,
   orderPurchaseFn,
-  updatePurchaseFn,
-  type PurchaseDetailDto,
-  type PurchaseDetailReceiptDto,
-  type PurchaseFormMaterialOption,
-  type PurchaseFormOptions,
+  updatePurchaseFn
+  
+  
+  
+  
 } from "@/server/purchasing"
+import type {PurchaseDetailDto, PurchaseDetailReceiptDto, PurchaseFormMaterialOption, PurchaseFormOptions} from "@/server/purchasing";
 import { ReceiveDialog } from "./receive-dialog"
 import { ReverseReceiptDialog } from "./reverse-receipt-dialog"
 
@@ -221,7 +225,7 @@ export function PurchaseEditor({
       if (det.status === "draft") {
         setLines(
           det.items.map((it) => {
-            const entryUnit = (it.entryUnit as Unit) || getDefaultUnit(it.baseUnit)
+            const entryUnit = (it.entryUnit as Unit | null | undefined) || getDefaultUnit(it.baseUnit)
             const qtyVal = baseQtyToDisplayValue(it.qty, entryUnit)
             let priceVal = ""
             if (it.unitPrice) {
@@ -265,7 +269,7 @@ export function PurchaseEditor({
         }
       }
     } catch (err) {
-      setLoadError(rejectionKey(err) as MessageKey)
+      setLoadError(rejectionKey(err))
     } finally {
       setLoading(false)
     }
@@ -352,7 +356,7 @@ export function PurchaseEditor({
       const mat = materialMap.get(line.materialId)
       return computeLineTotal(
         line.qty,
-        line.unit as Unit,
+        line.unit,
         line.unitPrice,
         mat?.baseUnit ?? ""
       )
@@ -547,7 +551,7 @@ export function PurchaseEditor({
         setReceiveNowMode(true)
         setReceiveDialogOpen(true)
       } catch (err) {
-        setFormError(t(rejectionKey(err) as MessageKey))
+        setFormError(t(rejectionKey(err)))
       } finally {
         setPendingAction(null)
       }
@@ -1052,7 +1056,7 @@ export function PurchaseEditor({
 
               const lineTotalCentimes = computeLineTotal(
                 line.qty,
-                line.unit as Unit,
+                line.unit,
                 line.unitPrice,
                 selectedMat?.baseUnit ?? ""
               )
@@ -1154,7 +1158,7 @@ export function PurchaseEditor({
                             onValueChange={(val) => {
                               setLines((prev) =>
                                 prev.map((l, i) =>
-                                  i === idx ? { ...l, unit: (val as Unit) || "" } : l
+                                  i === idx ? { ...l, unit: val as Unit | "" } : l
                                 )
                               )
                               setFieldErrors((prev) => {
@@ -1200,7 +1204,7 @@ export function PurchaseEditor({
                       <Label htmlFor={`item-${idx}-price`}>
                         {line.unit
                           ? t("stock.sheet.unitPriceWithUnit", {
-                              unit: getUnitLabel(line.unit as Unit, locale),
+                              unit: getUnitLabel(line.unit, locale),
                             })
                           : t("purchasing.editor.unitPrice")}
                         <span className="text-destructive"> *</span>
@@ -1390,8 +1394,8 @@ export function PurchaseEditor({
 
                     <div className="divide-y divide-border/50 text-xs">
                       {rcpt.lines.map((l, lIdx) => {
-                        const item = purchase?.items.find((it) => it.id === l.itemId)
-                        const baseUnit = (item?.baseUnit ?? "g") as BaseUnit
+                        const item = purchase.items.find((it) => it.id === l.itemId)
+                        const baseUnit = (item?.baseUnit ?? "g")
                         return (
                           <div
                             key={`${l.itemId}-${lIdx}`}

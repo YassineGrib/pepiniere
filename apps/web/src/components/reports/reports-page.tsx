@@ -12,15 +12,17 @@ import {
   can,
   periodPreset,
   REPORT_MAX_DAYS,
-  todayInAlgeria,
-  type ReportFilter,
+  todayInAlgeria
+  
 } from "@workspace/domain"
+import type {ReportFilter} from "@workspace/domain";
 import type { MessageKey, Translator } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { FinanceReportView } from "./finance-report"
 import { ProductionReportView } from "./production-report"
-import { ReportFilters, type FilterField } from "./report-filters"
+import { ReportFilters  } from "./report-filters"
+import type {FilterField} from "./report-filters";
 import { StockReportView } from "./stock-report"
 import { WorkersReportView } from "./workers-report"
 
@@ -54,7 +56,7 @@ function parseErrorMessage(
     const parsed = JSON.parse(raw) as {
       key?: string
       params?: Record<string, string | number>
-    }
+    } | null
     if (parsed && typeof parsed.key === "string") {
       const p = parsed.params ?? (parsed.key === "errors.reports.periodTooLong" ? { max: REPORT_MAX_DAYS } : undefined)
       return t(parsed.key as MessageKey, p)
@@ -67,7 +69,7 @@ function parseErrorMessage(
     return t("errors.reports.periodTooLong", { max: REPORT_MAX_DAYS })
   }
   if (raw === "errors.permission") {
-    return t("errors.permission" as MessageKey)
+    return t("errors.permission")
   }
 
   return raw

@@ -13,7 +13,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
-  type LucideIcon,
+  
   NotebookPen,
   Receipt,
   RotateCcw,
@@ -25,8 +25,9 @@ import {
   Trees,
   Truck,
   Users,
-  Wallet,
+  Wallet
 } from "lucide-react"
+import type {LucideIcon} from "lucide-react";
 
 import type { MessageKey } from "@workspace/i18n"
 

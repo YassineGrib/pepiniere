@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useState  } from "react"
+import type {FormEvent} from "react";
 import { AlertCircle, AlertOctagon } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -19,7 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
-import { NURSERY_LOSS_REASONS, type NurseryLossReason } from "@workspace/domain"
+import { NURSERY_LOSS_REASONS  } from "@workspace/domain"
+import type {NurseryLossReason} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -27,7 +29,8 @@ import { callAction } from "@/lib/call-action"
 import { formatStockNumber } from "@/components/stock/quantity-format"
 import { parseNonNegativeInteger } from "@/components/production/integer-parser"
 import { processActionResultError } from "@/components/production/form-errors"
-import { postNurseryStockFn, type NurseryStockRowDto } from "@/server/quality"
+import { postNurseryStockFn  } from "@/server/quality"
+import type {NurseryStockRowDto} from "@/server/quality";
 
 export function LossDialog({
   open,

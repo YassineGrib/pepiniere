@@ -19,7 +19,7 @@ export function QuoteDocument({
       title={t("sales.print.quoteTitle")}
       number={quote.number}
       date={quote.orderDate}
-      locale={locale as "ar" | "fr"}
+      locale={locale}
       tenantName={quote.tenantName}
       headerText={quote.headerText}
     >

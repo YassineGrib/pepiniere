@@ -21,7 +21,8 @@ import {
   TableHeader,
   TableRow,
 } from "@workspace/ui/components/table"
-import { can, PAYMENT_KINDS, type PaymentKind } from "@workspace/domain"
+import { can, PAYMENT_KINDS  } from "@workspace/domain"
+import type {PaymentKind} from "@workspace/domain";
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
@@ -29,10 +30,11 @@ import { formatStockPrice } from "@/components/stock/quantity-format"
 import { rejectionKey } from "@/lib/call-action"
 import {
   getEmployees,
-  getWagePayments,
-  type EmployeeListItemDto,
-  type WagePaymentDetailDto,
+  getWagePayments
+  
+  
 } from "@/server/wages"
+import type {EmployeeListItemDto, WagePaymentDetailDto} from "@/server/wages";
 import { PaymentDialog } from "./payment-dialog"
 import { ReverseDialog } from "./reverse-dialog"
 
@@ -70,7 +72,7 @@ export function PaymentsList({
         setEmployees(res.rows)
       })
       .catch((err) => {
-        setEmployeesError(rejectionKey(err) as MessageKey)
+        setEmployeesError(rejectionKey(err))
       })
   }, [])
 
@@ -102,7 +104,7 @@ export function PaymentsList({
         setLoading(false)
       })
       .catch((err) => {
-        setLoadError(rejectionKey(err) as MessageKey)
+        setLoadError(rejectionKey(err))
         setLoading(false)
       })
   }, [employeeIdFilter, kindFilter, fromDate, toDate])
@@ -303,7 +305,7 @@ export function PaymentsList({
                   const isCancelled = p.isReversed
                   const isReversal = p.isReversal
                   const rawCentimes = (() => {
-                    if (p.amount === null || p.amount === undefined) {
+                    if (p.amount === null) {
                       return null
                     }
                     try {
