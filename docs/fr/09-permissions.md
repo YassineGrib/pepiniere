@@ -205,6 +205,41 @@ Toutes les opérations commerciales, de la relation client à l'encaissement et 
 | Contre-passation d'un encaissement (`reversePayment`) | `reports.view.finance` | Annulation d'un règlement erroné ou d'un chèque rejeté par émission d'une ligne d'inversion immuable avec motif obligatoire, rouvrant les factures lettrées. |
 | Enregistrement d'un retour client (`createReturn`) | `delivery.approve` | Réception de plants retournés adossée à un BL expédié, avec routage immédiat (`stock`, `quality_review` ou `discard`) et génération de l'avoir financier. |
 | Déblocage de quarantaine d'un retour (`releaseReturnItem`) | `quality.approve` | Examen agronomique d'une ligne en revue qualité : transfert des plants sains vers les planches prêtes et mise au rebut (`loss`) des plants avariés. |
+## Permissions des rapports et du tableau de bord
+
+L'accès aux états consolidés et aux indicateurs de pilotage est strictement compartimenté selon la nature opérationnelle ou financière des données.
+
+### 1. Accès aux groupes de rapports (`assertReportAccess`)
+
+| Groupe de rapport | Permission requise | Règles de confidentialité et champs restreints |
+|---|---|---|
+| `production` | `reports.view.production` | Aucun champ financier (effectifs et pourcentages uniquement). |
+| `workers` | `wages.view` ou `wages.record` | Les montants financiers (salaires, primes, bruts, nets, soldes) sont réservés aux porteurs de `wages.view` (`canViewWagesMoney`). La permission `wages.record` permet de consulter les heures, pointages et volumes physiques sans affichage des montants. |
+| `stock` | `reports.view.stock` | Les prix unitaires, coûts et valorisations globales sont réservés aux porteurs de `stock.receive` ou `reports.view.finance` (`canViewCosts`). |
+| `finance` | `reports.view.finance` | Accès intégral aux coûts des lots, décomposition analytique, frais généraux et balance âgée des créances. |
+| `sales` | `reports.view.sales` ou `reports.view.finance` | Les coûts des ventes, marges brutes et taux de marge sont réservés à `reports.view.finance` (`canSeeMargin`). Le profil commercial consulte les volumes, commandes et chiffres d'affaires sans les marges. |
+| `agronomy` | `reports.view.agronomy` | Données culturales, taux de germination, bilans de soins et prévisions de plants. |
+
+- **Règle d'omission stricte :** les champs restreints sont **totalement omis** du corps de la réponse serveur (propriété absente de l'objet JSON, et non pas définie à `null` ou `undefined`), accompagnés d'un indicateur booléen (`moneyVisible`, `valuesVisible`, `marginVisible`) permettant à l'interface d'adapter l'affichage des colonnes et à l'export Excel de ne jamais inclure ces données.
+- **Ventilation du 4e groupe :** l'onglet « Financier et agronomique » réunit trois modèles de lecture distincts (`finance`, `sales`, `agronomy`). Chaque section de la page est verrouillée individuellement par sa permission propre : une section non autorisée n'est pas rendue (aucun composant vide).
+
+### 2. Permissions des sections et tuiles du tableau de bord (`getDashboard`)
+
+Chaque bloc de données du tableau de bord n'est calculé et renvoyé par le serveur que si l'utilisateur possède l'habilitation correspondante :
+
+| Élément du tableau de bord | Clé DTO | Permission requise |
+|---|---|---|
+| Tuile et carte Production du jour | `productionToday` | `reports.view.production` ou `batch.create` |
+| Tuile et carte Lots par statut | `batchesByStatus` | `reports.view.production` |
+| Tuile et carte Commandes à livrer | `ordersToDeliver` | `sales.create` ou `reports.view.sales` |
+| Tuile et histogramme Ventes du mois | `salesMonth` | `reports.view.sales` |
+| Tuile et carte Créances clients | `receivables` | `reports.view.finance` |
+| Carte Coût et marge par essence | `costMargin` | `reports.view.finance` |
+| Carte Soins en retard (`late-care-card`) | — | `care.schedule`, `care.record` ou `reports.view.agronomy` |
+| Carte Plants prêts (`ready-seedlings-card`) | — | `reports.view.agronomy`, `sales.create` ou `reports.view.production` |
+| Cartes Stock bas et Lots expirants | — | Toute clé `stock.*` ou `reports.view.stock` |
+
+Si l'utilisateur ne détient aucun droit financier, les clés `receivables` et `costMargin` sont totalement absentes de la réponse de `getDashboard`.
 
 ## Règles de sécurité
 
@@ -233,6 +268,10 @@ Toutes les opérations commerciales, de la relation client à l'encaissement et 
 - L'expédition d'un bon de livraison (`dispatchDelivery`) est strictement irréversible ; la capture du coût unitaire instantané (`unit_cost_snapshot`) est exécutée de façon transparente sous privilèges système et demeure masquée aux utilisateurs sans habilitation financière.
 - Toute écriture commerciale modifiant le stock ou les créances respecte un ordre d'acquisition des verrous immuable (Client -> Commande -> BL -> Lignes BL -> Factures -> Lignes retour -> Emplacements de stock pépinière) sous clause `FOR UPDATE` pour immuniser la base contre les interblocages (deadlocks).
 - Le déblocage des retours de plants consignés en quarantaine exige rigoureusement la compétence agronomique `quality.approve` ; un agent commercial ne peut pas réintégrer arbitrairement des végétaux suspects dans le stock commercialisable.
+- La consultation des rapports (`getProductionReportFn`, `getWorkersReportFn`, `getStockReportFn`, `getFinanceReportFn`, `getSalesReportFn`, `getAgronomyReportFn`) et du tableau de bord (`getDashboardFn`) s'exécute sous `runAsTenant` avec vérification stricte des permissions de groupe (`assertReportAccess`).
+- Toute tentative d'accès à un groupe de rapports non autorisé est rejetée immédiatement par une erreur `PermissionDeniedError`.
+- Les champs financiers restreints sont physiquement omis des réponses JSON du serveur (propriétés absentes) : aucune donnée financière ne transite vers le client pour un utilisateur non autorisé.
+- L'export Excel étant généré côté client à partir des données transmises à l'écran, il ne peut en aucun cas faire fuiter des colonnes ou montants restreints.
 - Le passage en stock négatif exige `stock.negative` lorsque la politique `stock.allow_negative = with_permission` est activée ; chaque mouvement sous zéro est tracé dans le journal d'audit.
 - Chaque validation, modification, annulation et correction est enregistrée dans le journal d’audit avec l’utilisateur, la date et la référence (AC-14).
 - L’isolement des pépinières est garanti par RLS dans la base de données, pas uniquement par le code.

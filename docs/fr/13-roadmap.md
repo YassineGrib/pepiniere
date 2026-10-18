@@ -16,7 +16,7 @@ Chaque phase a son propre plan d’implémentation dans `docs/superpowers/plans/
 | 2 | Stock et achats | AC-01, AC-02, AC-13 | Terminée |
 | 3 | Production : lots, criblage, mélange, remplissage, semis, ouvriers et salaires | AC-03, AC-04, AC-05, AC-06 | Terminée |
 | 4 | Programmes et plannings d’entretien, contrôles qualité | AC-07, AC-08 | Terminée |
-| 5 | Coûts, stock de plants, ventes, livraisons, paiements, tableau de bord et rapports, exports | AC-09, AC-10, AC-11, AC-15 + scénario de bout en bout | En cours (Phases 5a et 5b terminées lors de la fusion ; 5c rapports à suivre) |
+| 5 | Coûts, stock de plants, ventes, livraisons, paiements, tableau de bord et rapports, exports | AC-09, AC-10, AC-11, AC-15 + scénario de bout en bout | Terminée (5a coûts, 5b commerce, 5c tableau de bord, rapports, exports et sauvegardes) |
 
 ## La phase 0 en détail
 

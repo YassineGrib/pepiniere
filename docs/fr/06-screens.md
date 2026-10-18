@@ -13,9 +13,9 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 |---|---|---|---|
 | Public | Connexion, inscription, récupération, 2FA, acceptation d’invitation | Authentification et adhésion à une pépinière | `components/auth/*` |
 | Public | Questionnaire de démarrage | Sections, progression « 3 / 27 », enregistrer et reprendre, appliquer | `leads/new-leads/*` (formulaire par sections) |
-| Vue d’ensemble | Tableau de bord | Sachets remplis aujourd’hui, lots en croissance, tâches d’entretien en retard, alertes stock bas (`low-stock-card`), lots expirant bientôt (`expiring-lots-card`), plants prêts par essence (`ready-seedlings-card`), graphique de production, tâches à venir | `components/dashboard/*` |
+| Vue d’ensemble | Tableau de bord (`/dashboard`) | KPIs temps réel (production du jour, lots actifs, commandes à expédier, chiffre d'affaires du mois, créances clients) et cartes modulaires soumises aux permissions (`production-today-card`, `batches-status-card`, `orders-to-deliver-card`, `sales-month-card`, `receivables-card`, `cost-margin-card`, `late-care-card`, `ready-seedlings-card`, `low-stock-card`, `expiring-lots-card`) | `components/dashboard/*` |
 | Production | Liste des lots (`/production/batches`) | Tableau avec filtres par statut et essence, recherche et pagination | `leads/leads-table.tsx` + toolbar + columns |
-| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, entretien, onglet Germination, onglet Qualité, clôture de lot, annulation | `companies/details/*` + tables dédiées |
+| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, entretien, onglet Germination, onglet Qualité, onglet Coûts, clôture de lot, annulation, liens d'impression d'étiquette et de fiche de coût | `companies/details/*` + tables dédiées |
 | Production | Liste des campagnes (`/production/runs`) | Tableau des campagnes de criblage/mélange, file d'approbation des surconsommations | `leads/leads-table.tsx` + tabs + badges |
 | Production | Formulaires de campagne (`/production/runs/new-*`) | Formulaires de criblage (entrées, utilisable, déchet) et mélange (recette, taille, pesées réelles) | `leads/new-leads/*` |
 | Entretien | Tâches d'entretien (`/care`), Registre d'entretien (`/care/records`) | Vue des tâches du jour, en retard et à venir, filtrage par zone et lot, dialogue d'enregistrement de l'entretien (eau, matières sorties du stock, ouvriers), historique des registres et annulation | `components/care/*`, `apps/web/src/routes/_admin.care.*` |
@@ -23,8 +23,8 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 | Stock et Plants prêts | Soldes matières (`/stock`), lots, mouvements, inventaires, achats, fournisseurs, stock de plants prêts (`/nursery-stock` avec transferts, pertes, ajustements et journal) | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*`, `components/purchasing/*`, `components/nursery-stock/*` |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
 | Coûts (Phase 5a) | Charges et frais (`/costs/expenses`), onglet Coûts de la fiche de lot | Journal des charges d'exploitation, clôture et répartition mensuelle des frais généraux, vue financière détaillée des lots | `leads/leads-table.tsx` + dialogues de répartition |
-| Commerce (Phase 5b) | Clients (`/sales/customers`), devis et commandes (`/sales/orders`), livraisons (`/sales/deliveries`), factures (`/sales/invoices`), encaissements (`/sales/payments`), retours clients (`/sales/returns`) | Tableaux récapitulatifs + formulaires d'édition + assistants de sélection et dialogue d'imputation financière + documents d'impression PDF | `deals/*`, `contacts/*` |
-| Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
+| Commerce (Phase 5b) | Clients (`/sales/customers`), devis et commandes (`/sales/orders`), livraisons (`/sales/deliveries`), factures (`/sales/invoices`), encaissements (`/sales/payments`), retours clients (`/sales/returns`) | Tableaux récapitulatifs + formulaires d'édition + assistants de sélection et dialogue d'imputation financière + documents d'impression PDF (devis `/print/quote/$id`, BL `/print/delivery/$id`, facture `/print/invoice/$id`) | `deals/*`, `contacts/*` |
+| Analyse | Rapports (`/reports`) | 4 onglets : Production, Ouvriers, Stock et achats, Financier et agronomique avec filtres, limitation à 2 000 lignes et bouton d'export Excel (.xlsx) sur chaque tableau | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
 | Administration | Journal d’audit | Tableau filtrable | `leads/leads-table.tsx` |
 
@@ -480,6 +480,57 @@ Le menu **Commerce** (groupe de navigation `nav.groups.sales`) centralise la rel
 - **Dialogue de libération de quarantaine (`release-quarantine-dialog`) :**
   - Accessible sur les retours en quarantaine pour les détenteurs de la permission `quality.approve`.
   - Examen agronomique des plants retournés : formulaire d'arbitrage ventilant la quantité en quarantaine entre plants sains réintégrés en pépinière (`transfer_in`) et rebuts détruits déclarés en perte (`loss` avec le motif préfixé `return:<cause>`).
+## Détail du Tableau de bord, des Rapports et des Impressions
+
+Le tableau de bord et les rapports fournissent les indicateurs clés de performance et les états consolidés pour piloter la pépinière.
+
+### 1. Tableau de bord opérationnel et financier (`/dashboard`)
+- **En-tête (`dashboard-header`) :**
+  - Titre et sous-titre de l'application, affichage de la date du jour selon le fuseau horaire de la pépinière (`Africa/Algiers`).
+  - Lien contextuel « Voir les rapports » affiché dès que l'utilisateur détient au moins une permission de lecture de rapport (`reports.view.*` ou `wages.*`).
+  - Aucun sélecteur de date : le tableau de bord reflète l'activité immédiate et du mois civil en cours.
+- **Ligne de tuiles KPI (`kpi-row`) :**
+  - *Production du jour :* sachets remplis (bons et abîmés), sachets semés et nombre de lots traités aujourd'hui (`reports.view.production` ou `batch.create`).
+  - *Lots actifs par statut :* nombre de lots en production, en croissance, en revue qualité et prêts (`reports.view.production`).
+  - *Commandes à livrer :* nombre de commandes confirmées et restant à livrer, avec total des plants en attente (`sales.create` ou `reports.view.sales`).
+  - *Ventes du mois :* chiffre d'affaires expédié net des retours sur le mois courant en Algérie et variation en pourcentage par rapport au mois précédent (`reports.view.sales`).
+  - *Créances clients :* solde débiteur total échu et non échu, avec mise en évidence du nombre de factures en retard (`reports.view.finance`). Cette tuile financière est strictement omise sans la permission requise.
+- **Cartes graphiques et alertes :**
+  - *Lots par statut (`batches-status-card`) :* barres de progression horizontales cliquables menant à la liste filtrée (`/production/batches?status=...`). Requiert `reports.view.production`.
+  - *Commandes à expédier (`orders-to-deliver-card`) :* liste des 5 commandes les plus anciennes ayant un reliquat avec lien direct vers le détail. Requiert `sales.create` ou `reports.view.sales`.
+  - *Ventes des 6 derniers mois (`sales-month-card`) :* histogramme mensuel du chiffre d'affaires (Recharts, axe horizontal inversé en RTL). Requiert `reports.view.sales`.
+  - *Créances clients (`receivables-card`) :* synthèse de l'encours et des factures échues impayées, avec lien direct vers l'onglet financier des rapports. Requiert `reports.view.finance`.
+  - *Coût et marge par essence (`cost-margin-card`) :* comparatif graphique du coût unitaire moyen par plant sain et de la marge commerciale par essence sur les 12 derniers mois. Requiert `reports.view.finance`.
+  - *Alertes opérationnelles intégrées :*
+    - Tâches d'entretien en retard (`late-care-card`) : requiert `care.schedule`, `care.record` ou `reports.view.agronomy`.
+    - Plants prêts ventilés (`ready-seedlings-card`) : affiche le disponible net face aux réservations commerciales. Requiert `reports.view.agronomy`, `sales.create` ou `reports.view.production`.
+    - Stock bas (`low-stock-card`) : matières sous le seuil `min_stock`. Requiert `stock.*` ou `reports.view.stock`.
+    - Lots expirant bientôt (`expiring-lots-card`) : matières avec péremption sous 30 jours. Requiert `stock.*` ou `reports.view.stock`.
+
+### 2. Écran des rapports consolidés (`/reports`)
+- **Navigation par onglets :** 4 onglets opérationnels et analytiques. L'URL synchronise en direct l'onglet actif et les paramètres de filtre (`tab`, `from`, `to`, `speciesId`, `batchId`, `customerId`, `employeeId`, `materialId`, `supplierId`). À l'ouverture, l'application oriente automatiquement vers le premier onglet autorisé.
+- **Barre d'outils et filtres (`ReportFilters`) :** présets rapides de dates (ce mois, mois dernier, cette année, 12 derniers mois), sélecteurs de date ISO avec contrôle de plage (durée maximale de 366 jours), et listes déroulantes de sélection d'entités avec gestion d'erreur et réessai.
+- **Tableaux de rapports (`ReportTable`) :** conteneur avec défilement horizontal fluide (`overflow-x-auto`), chiffres alignés à droite (`tabular-nums`), et bandeau d'avertissement de troncature au-delà de 2 000 lignes (`reports.truncated`).
+- **Export Excel (`ExportButton`) :** bouton d'export dans l'en-tête de chaque tableau déclenchant la génération d'un fichier `.xlsx` typé au nom normalisé `<groupe>-<section>-<de>_<à>.xlsx` (ex. `finance-batch-costs-2026-10-01_2026-11-30.xlsx`).
+- **Contenu des 4 onglets :**
+  - *Production (`reports.view.production`) :* tableaux des lots de production (`production-batches`), de la cadence journalière (`production-days`), de la synthèse par essence (`production-species`), des lots en retard (`production-late`) et des causes de pertes (`production-losses`).
+  - *Ouvriers (`wages.view` ou `wages.record`) :* tableaux de la main-d'œuvre par ouvrier (`workers-by-worker`), par tâche (`workers-by-task`), ouvrier × tâche (`workers-worker-task`), coût direct par lot (`workers-by-batch`), mois de paie (`workers-payroll`), soldes nets dus (`workers-balances`) et note des pointages en attente. Sans `wages.view`, les colonnes financières sont absentes (`moneyVisible: false`).
+  - *Stock et achats (`reports.view.stock`) :* tableaux des soldes matières (`stock-balances`, valeurs soumises à `canViewCosts`), des consommations en production (`stock-consumption`), des mouvements de stock (`stock-movements`), des achats par fournisseur (`stock-purchases`), du stock bas (`stock-low`) et des lots expirants (`stock-expiring`).
+  - *Financier et agronomique :*
+    - Section Financière (`reports.view.finance`) : coûts complets des lots (`finance-batch-costs`), coût de revient par essence (`finance-species-costs`), charges par catégorie (`finance-overhead`), clôture des mois de frais (`finance-overhead-months`) et balance âgée des créances (`finance-receivables`).
+    - Section Ventes (`reports.view.sales` ou `reports.view.finance`) : ventes par client (`sales-customers`), par essence (`sales-species`), par lot (`sales-batches`) et carnet de commandes (`sales-orders`). Marge et coût des ventes visibles uniquement avec `reports.view.finance`.
+    - Section Agronomique (`reports.view.agronomy`) : taux de germination et pertes (`agronomy-germination`), suivi de l'entretien (`agronomy-care`), dépouillement des pertes (`agronomy-losses`) et plants prêts et prévus (`agronomy-ready`).
+
+### 3. Documents d'impression et étiquettes
+- **Étiquette de lot (`/print/batch-label/$id`) :**
+  - Mise en page normalisée au format A4 en grille de 2 colonnes × 4 lignes (8 étiquettes par page par défaut, réglable via `?copies=1..48`).
+  - Affiche en caractères très lisibles le numéro de lot (`NUR-YYYY-NNNNN`), l'essence en français et en arabe, le format de sachet, la date de premier semis, le nombre de sachets semés, les planches/serres de culture et la date prévisionnelle de disponibilité.
+  - Styles CSS d'impression avec marges de 10 mm et saut de page sécurisé (`break-inside: avoid`). Requiert la lecture du lot (`batch.create`, `batch.approve` ou `reports.view.production`).
+- **Fiche de coût analytique (`/print/batch-cost/$id`) :**
+  - Document analytique réservé aux utilisateurs détenteurs de `canViewCosts` (`stock.receive` ou `reports.view.finance`).
+  - En-tête officiel de la pépinière avec identification du lot et mention « Coût final » (lot clôturé) ou « Coût à date » avec horodatage d'édition.
+  - Tableau détaillé des 6 composantes de coût analytique, tableau chronologique des 5 stades avec coût cumulé progressif (`running total`), indicateurs de coût unitaire (au sachet semé et au plant sain disponible), impact financier des pertes et mois de charges inclus.
+- **Documents commerciaux existants :** bon de livraison (`/print/delivery/$id`), facture de vente (`/print/invoice/$id`) et devis (`/print/quote/$id`).
 
 ## Paramètres
 
@@ -509,9 +560,9 @@ Chaque page de catalogue suit le modèle : tableau + barre d’outils + formulai
 
 - **Cartes d'alertes du tableau de bord :**
   - *Tâches d'entretien en retard (`late-care-card`)* : affiche le nombre total de tâches d'entretien en retard (`countLateCareTasks`), regroupées par essence et par zone/emplacement. Alerte visuelle orange/rouge si au moins une tâche est en retard, avec lien direct vers `/care` (onglet « En retard »). Masquée sans permission de lecture de l'entretien (`care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`) ; état vide explicite lorsque toutes les tâches sont à jour.
-  - *Plants prêts à la vente (`ready-seedlings-card`)* : affiche le nombre total de plants sains prêts (`Σ on_hand` de `nursery_stock`), regroupés par essence et par emplacement de pépinière. Alerte ou indicateur visuel de disponibilité avec lien direct vers `/nursery-stock`. Masquée sans permission de lecture de la production ou de la qualité (`batch.create`, `quality.approve` ou `reports.view.production`) ; état vide explicite lorsqu'aucun plant n'est encore prêt.
+  - *Plants prêts à la vente (`ready-seedlings-card`)* : affiche le nombre total de plants sains prêts (`Σ on_hand` de `nursery_stock`), regroupés par essence et par emplacement de pépinière, avec distinction entre disponible net et réservations commerciales. Alerte ou indicateur visuel de disponibilité avec lien direct vers `/nursery-stock`. Masquée sans permission de lecture de la production ou de la qualité (`batch.create`, `quality.approve` ou `reports.view.production`) ; état vide explicite lorsqu'aucun plant n'est encore prêt.
   - *Stock bas (`low-stock-card`)* : affiche les matières dont le solde total disponible est inférieur au seuil `min_stock`, avec le stock actuel, le seuil d'alerte et un lien rapide vers `/stock?material=...`. Masquée sans permission de lecture du stock ; état vide explicite lorsque tous les stocks sont satisfaisants.
   - *Lots expirant bientôt (`expiring-lots-card`)* : répertorie les lots en stock (`on_hand > 0`) arrivant à péremption sous 30 jours, avec mise en évidence rouge pour les lots périmés. Masquée sans permission de lecture du stock ; état vide explicite en l'absence d'échéance proche.
-- Tous les écrans sont responsives ; les formulaires d’opérations sont conçus pour une utilisation sur mobile sur le terrain.
-- L’interface s’affiche selon les permissions, mais c’est le serveur qui les impose rigoureusement.
-- L’export Excel/PDF et l’impression des étiquettes de lot sont prévus en phase 5.
+- Tous les écrans sont responsives : sur mobile (390 px), les tableaux disposent d'un conteneur avec défilement horizontal isolé (`overflow-x-auto`) sans défilement de page, les filtres s'empilent verticalement, et la grille KPI bascule en 2 colonnes (`grid-cols-2`).
+- L’interface s’affiche selon les permissions, mais c’est le serveur qui les impose rigoureusement (les données restreintes sont expurgées des réponses serveur).
+- L’export Excel (.xlsx) est généré entièrement côté client avec `write-excel-file`, et l’impression des documents (devis, BL, facture, étiquette de lot, fiche de coût) s’effectue via le dialogue d'impression du navigateur avec mise en page A4 (`PrintLayout`).

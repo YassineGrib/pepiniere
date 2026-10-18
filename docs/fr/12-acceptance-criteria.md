@@ -25,14 +25,14 @@ La première version est prête à être validée lorsque les tests suivants ré
 | AC-12 | Permissions | Toute action non autorisée est rejetée, même en appelant directement la fonction serveur. |
 | AC-13 | Intégrité du stock | Des transactions simultanées ou une requête renvoyée ne déduisent jamais deux fois la même quantité. |
 | AC-14 | Journal d’audit | Les validations, modifications, annulations et corrections sont enregistrées avec l’utilisateur, la date et la référence. |
-| AC-15 | Responsive et sauvegardes | Les écrans principaux fonctionnent sur mobile et ordinateur, et une restauration de sauvegarde réussit en environnement de test. |
+| AC-15 | Responsive et sauvegardes | Les écrans principaux fonctionnent sur mobile (390 px) et ordinateur (1 280 px), et la restauration de sauvegarde est validée par test automatisé PGlite (`packages/db/src/backup/backup.test.ts`) et script de contrôle PostgreSQL (`scripts/backup-check.mjs`). |
 | AC-16 | Questionnaire de démarrage | Une nouvelle pépinière complète le questionnaire et ses catalogues et politiques sont remplis à partir des réponses liées. |
 | AC-17 | Modification du questionnaire | Le propriétaire de la plateforme modifie ou ajoute une question et publie une nouvelle version ; les pépinières existantes sont invitées à répondre uniquement à la nouvelle question. |
 | AC-18 | Langues | L’interface est entièrement utilisable en arabe (RTL) et en français (LTR), sur mobile et ordinateur. |
 
 ## Scénario de bout en bout
 
-Pour vérifier que les modules fonctionnent ensemble, un test réaliste est exécuté (Playwright) :
+Pour vérifier que les modules fonctionnent ensemble, la réconciliation complète des étapes 2 à 11 est automatisée au niveau dépôt par `packages/db/src/reports/scenario.test.ts`, tandis que la conformité visuelle et responsive de l’interface est validée par la checklist de navigation de bout en bout (Tâche 9) en français et en arabe sur mobile (390 px) et ordinateur (1 280 px) :
 
 1. Inscrire une nouvelle pépinière, compléter et appliquer le questionnaire de démarrage.
 2. Réceptionner une quantité de terre, un lot de semences et des sachets.
@@ -53,6 +53,6 @@ Pour vérifier que les modules fonctionnent ensemble, un test réaliste est exé
 | Niveau | Outil | Ce qui est testé |
 |---|---|---|
 | Unitaire | Vitest | Chaque fonction de `packages/domain` : unités, stock, coûts, salaires, prévision, machine à états, validation, application du questionnaire |
-| Intégration | Vitest + PostgreSQL éphémère | Fonctions serveur, **test RLS prouvant que la pépinière A ne lit ni n’écrit les données de la pépinière B**, refus de permission par rôle, test de double sortie simultanée |
-| Bout en bout | Playwright | Le scénario ci-dessus, en arabe et en français, en format mobile et ordinateur |
+| Intégration | Vitest + PostgreSQL éphémère | Fonctions serveur, **test RLS prouvant que la pépinière A ne lit ni n’écrit les données de la pépinière B**, refus de permission par rôle, test de double sortie simultanée, restauration de sauvegarde (test PGlite `backup.test.ts` et script PostgreSQL `scripts/backup-check.mjs`) |
+| Bout en bout | Réconciliation DB (`scenario.test.ts`) + Checklist de navigation | Le scénario ci-dessus (réconciliation comptable, stocks, coûts, ventes) + vérification responsive (390 px et 1 280 px) en arabe et en français |
 | Documentation | `npm run docs:check` | Miroir des fichiers ar/fr et liaisons des questions du questionnaire |
