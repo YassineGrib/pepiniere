@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm"
 import { ValidationError } from "@workspace/domain"
 
 import { createTestDb } from "../client.ts"
-import { productionBatches } from "../schema.ts"
+import { postNurseryStock, reverseNurseryMovement } from "../nursery-stock/posting.ts"
+import { nurseryStockMovements, productionBatches } from "../schema.ts"
 import { PermissionDeniedError } from "../tenant.ts"
 import { getProductionReport } from "./production.ts"
 import { seedReportScenario } from "./test-fixtures.ts"
@@ -173,6 +174,93 @@ describe("Production report (Task 3a)", () => {
     expect(report.lossCauses).toEqual([
       { source: "nursery", cause: "drought", qty: 100 },
     ])
+  })
+
+  test("a reversed loss is not a loss", async () => {
+    const scenario = await seedReportScenario(testDb)
+
+    // a manual disease loss of 50 on A, then reversed: it must not show in loss causes
+    const loss = await postNurseryStock(testDb.db, scenario.ctx.A, {
+      kind: "loss",
+      idempotencyKey: `loss-reversed-${crypto.randomUUID()}`,
+      batchId: scenario.batchA.id,
+      locationId: scenario.bedLocationId,
+      qty: 50,
+      reason: "disease",
+    })
+    const lossId = loss.movementIds[0]
+    if (!lossId) throw new Error("loss movement missing")
+    await reverseNurseryMovement(testDb.db, scenario.ctx.A, lossId, "saisie erronée")
+
+    // the batch-closing write-off (reason closing, ref_type batch) is not a loss cause either
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStockMovements).values({
+        tenantId: scenario.ctx.A.tenantId,
+        groupId: crypto.randomUUID(),
+        batchId: scenario.batchC.id,
+        locationId: scenario.bedLocationId,
+        type: "loss",
+        qty: -40,
+        reason: "closing",
+        refType: "batch",
+        refId: scenario.batchC.id,
+        postedAt: new Date("2026-12-15T12:00:00Z"),
+        createdBy: scenario.ctx.A.userId,
+      })
+    )
+
+    const report = await getProductionReport(testDb.db, scenario.ctx.A, {
+      from: "2026-12-01",
+      to: "2026-12-31",
+    })
+
+    expect(report.lossCauses).toEqual([
+      { source: "nursery", cause: "drought", qty: 100 },
+    ])
+  })
+
+  test("a reversed ready entry is not counted", async () => {
+    const scenario = await seedReportScenario(testDb)
+
+    // an extra ready_in of 300 on A, reversed: readyIn stays 5 200
+    const groupId = crypto.randomUUID()
+    const [readyIn] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(nurseryStockMovements)
+        .values({
+          tenantId: scenario.ctx.A.tenantId,
+          groupId,
+          batchId: scenario.batchA.id,
+          locationId: scenario.bedLocationId,
+          type: "ready_in",
+          qty: 300,
+          postedAt: new Date("2026-11-20T12:00:00Z"),
+          createdBy: scenario.ctx.A.userId,
+        })
+        .returning({ id: nurseryStockMovements.id })
+    )
+    if (!readyIn) throw new Error("ready_in movement missing")
+    await testDb.asAdmin((admin) =>
+      admin.insert(nurseryStockMovements).values({
+        tenantId: scenario.ctx.A.tenantId,
+        groupId: crypto.randomUUID(),
+        batchId: scenario.batchA.id,
+        locationId: scenario.bedLocationId,
+        type: "reversal",
+        qty: -300,
+        reason: "erreur",
+        reversesId: readyIn.id,
+        postedAt: new Date("2026-11-21T12:00:00Z"),
+        createdBy: scenario.ctx.A.userId,
+      })
+    )
+
+    const report = await getProductionReport(testDb.db, scenario.ctx.A, {
+      from: "2026-10-01",
+      to: "2026-11-30",
+    })
+    const batchA = report.batches.rows.find((r) => r.batchId === scenario.batchA.id)
+    expect(batchA?.readyIn).toBe(5200)
   })
 
   test("production report needs reports.view.production", async () => {

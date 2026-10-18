@@ -7,7 +7,12 @@ import {
   restoreArgs,
   psqlArgs,
   maskUrl,
+  maskText,
+  commandError,
   compareOutputs,
+  privilegeCheckArgs,
+  parsePrivilegeCheck,
+  assertPrivileged,
 } from "./backup-check.mjs"
 
 test("arguments are parsed and required", () => {
@@ -74,5 +79,62 @@ test("outputs compare line by line", () => {
     resDiff.diff.some(
       (line) => line.includes("money_totals") || line.includes("99999") || line.includes("67890")
     )
+  )
+})
+
+test("passwords are masked inside any text", () => {
+  const text =
+    'pg_dump --dbname postgres://app:secret@h/src failed; target postgresql://u:p%40ss@h:5432/tgt'
+  const masked = maskText(text)
+  assert.ok(!masked.includes("secret"))
+  assert.ok(!masked.includes("p%40ss"))
+  assert.ok(masked.includes("postgres://app:***@h/src"))
+  assert.ok(masked.includes("postgresql://u:***@h:5432/tgt"))
+  assert.equal(maskText("no url here"), "no url here")
+})
+
+test("command errors never print passwords", () => {
+  const err = commandError(
+    "psql",
+    psqlArgs("postgres://app:secret@h/src", "/tmp/reconcile.sql"),
+    2,
+    'connection to "postgres://app:secret@h/src" failed'
+  )
+  assert.ok(!err.message.includes("secret"))
+  assert.ok(err.message.includes("postgres://app:***@h/src"))
+  assert.ok(err.message.includes("exited with code 2"))
+  assert.equal(err.code, 2)
+})
+
+test("the privilege check asks for superuser or BYPASSRLS and the tenant count", () => {
+  const args = privilegeCheckArgs("postgres://app:secret@h/src")
+  assert.ok(args.includes("ON_ERROR_STOP=1"))
+  assert.ok(args.includes("postgres://app:secret@h/src"))
+  const query = args[args.indexOf("-c") + 1]
+  assert.match(query, /rolsuper or rolbypassrls/)
+  assert.match(query, /current_user/)
+  assert.match(query, /from tenants/)
+
+  assert.deepEqual(parsePrivilegeCheck("t|2\n"), { privileged: true, tenants: 2 })
+  assert.deepEqual(parsePrivilegeCheck("f|0"), { privileged: false, tenants: 0 })
+})
+
+test("a superuser URL is required", () => {
+  assert.throws(
+    () => assertPrivileged({ privileged: false, tenants: 2 }, "source"),
+    /a superuser URL is required/
+  )
+  assert.throws(
+    () => assertPrivileged({ privileged: true, tenants: 0 }, "source"),
+    /a superuser URL is required/
+  )
+  assert.doesNotThrow(() => assertPrivileged({ privileged: true, tenants: 2 }, "source"))
+  // the restored target only needs the privilege (its count is reconciled afterwards)
+  assert.doesNotThrow(() =>
+    assertPrivileged({ privileged: true, tenants: 0 }, "target", { requireTenants: false })
+  )
+  assert.throws(
+    () => assertPrivileged({ privileged: false, tenants: 2 }, "target", { requireTenants: false }),
+    /a superuser URL is required/
   )
 })

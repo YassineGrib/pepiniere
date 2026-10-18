@@ -80,6 +80,61 @@ export function maskUrl(urlString) {
 }
 
 /**
+ * Masks the password of every connection URL found anywhere in a text
+ * (command lines, stderr, error messages).
+ */
+export function maskText(text) {
+  if (!text) return ""
+  return String(text).replace(
+    /([a-z][a-z0-9+.-]*:\/\/[^\s:/@"']+):([^\s@"']+)@/gi,
+    "$1:***@"
+  )
+}
+
+/**
+ * Builds the error of a failed child process with every URL argument masked.
+ */
+export function commandError(cmd, args, code, output) {
+  const shown = args.map((a) => maskUrl(a)).join(" ")
+  const err = new Error(maskText(`Command "${cmd} ${shown}" exited with code ${code}: ${output ?? ""}`))
+  err.code = code
+  return err
+}
+
+const PRIVILEGE_QUERY =
+  "select coalesce((select rolsuper or rolbypassrls from pg_roles where rolname = current_user), false)::text" +
+  " || '|' || (select count(*) from tenants)::text"
+
+/**
+ * psql arguments for the privilege check: superuser/BYPASSRLS flag and tenant count.
+ * Row-level security would otherwise hide every tenant row and the reconciliation would compare empty totals.
+ */
+export function privilegeCheckArgs(dbUrl) {
+  return ["-X", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", PRIVILEGE_QUERY, "--dbname", dbUrl]
+}
+
+export function parsePrivilegeCheck(output) {
+  const [flag, count] = (output ?? "").trim().split("|")
+  return {
+    privileged: flag === "t" || flag === "true",
+    tenants: Number.parseInt(count ?? "0", 10) || 0,
+  }
+}
+
+export function assertPrivileged(check, label, { requireTenants = true } = {}) {
+  if (!check.privileged) {
+    throw new Error(
+      `The ${label} role is neither superuser nor BYPASSRLS: a superuser URL is required (row-level security would hide tenant rows).`
+    )
+  }
+  if (requireTenants && check.tenants <= 0) {
+    throw new Error(
+      `The ${label} database shows no tenants: a superuser URL is required (or the database is empty).`
+    )
+  }
+}
+
+/**
  * Compares two command outputs line by line.
  */
 export function compareOutputs(a, b) {
@@ -128,15 +183,11 @@ function runProcess(cmd, args) {
       if (code === 0) {
         resolvePromise({ stdout, stderr })
       } else {
-        const err = new Error(
-          `Command "${cmd} ${args.join(" ")}" exited with code ${code}: ${stderr || stdout}`
-        )
-        err.code = code
-        rejectPromise(err)
+        rejectPromise(commandError(cmd, args, code, stderr || stdout))
       }
     })
     child.on("error", (err) => {
-      rejectPromise(err)
+      rejectPromise(new Error(maskText(`Command "${cmd}" could not start: ${err.message}`)))
     })
   })
 }
@@ -150,6 +201,10 @@ export async function main(argv = process.argv.slice(2)) {
   const dumpFile = keep ?? join(tempDir, "backup.dump")
 
   try {
+    console.log(`Checking the source role...`)
+    const { stdout: sourceCheck } = await runProcess("psql", privilegeCheckArgs(source))
+    assertPrivileged(parsePrivilegeCheck(sourceCheck), "source")
+
     console.log(`Dumping database to ${dumpFile}...`)
     await runProcess("pg_dump", dumpArgs(source, dumpFile))
 
@@ -158,6 +213,10 @@ export async function main(argv = process.argv.slice(2)) {
 
     const __dirname = dirname(fileURLToPath(import.meta.url))
     const sqlPath = resolve(__dirname, "../packages/db/src/backup/reconcile.sql")
+
+    console.log(`Checking the target role...`)
+    const { stdout: targetCheck } = await runProcess("psql", privilegeCheckArgs(target))
+    assertPrivileged(parsePrivilegeCheck(targetCheck), "target", { requireTenants: false })
 
     console.log(`Running reconciliation queries on source...`)
     const { stdout: sourceOut } = await runProcess("psql", psqlArgs(source, sqlPath))
@@ -193,7 +252,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     await main()
   } catch (err) {
-    console.error(err.message)
+    console.error(maskText(err?.message ?? String(err)))
     process.exit(1)
   }
 }

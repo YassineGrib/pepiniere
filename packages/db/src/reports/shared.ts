@@ -107,6 +107,11 @@ export async function withReportTx<T>(
   })
 }
 
+/** `not exists` a reversal row (`reverses_id = id`) for a nursery stock movement id column. */
+export function notReversed(movementId: SQL | AnyPgColumn): SQL {
+  return sql`not exists (select 1 from nursery_stock_movements r where r.reverses_id = ${movementId})`
+}
+
 export type SpeciesRef = {
   speciesId: string
   speciesNameAr: string
@@ -166,10 +171,14 @@ export async function loadLossCauses(
     .where(and(...qualityConditions))
     .groupBy(qualityCheckLosses.cause)
 
-  // Query 2: nursery loss movements posted in period
+  // Query 2: nursery loss movements posted in period. A reversed loss is not a loss, and the
+  // batch-closing write-off (reason "closing", ref_type "batch") clears the remaining balance of a
+  // closed batch: it is not a loss cause and is excluded from the production/agronomy causes.
   const nurseryConditions = [
     eq(nurseryStockMovements.tenantId, ctx.tenantId),
     eq(nurseryStockMovements.type, "loss"),
+    notReversed(nurseryStockMovements.id),
+    sql`not (${nurseryStockMovements.refType} is not distinct from 'batch' and ${nurseryStockMovements.reason} is not distinct from 'closing')`,
     gte(algeriaDate(nurseryStockMovements.postedAt), filter.from),
     lte(algeriaDate(nurseryStockMovements.postedAt), filter.to),
   ]

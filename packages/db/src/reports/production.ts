@@ -21,6 +21,7 @@ import {
 import type { TenantContext } from "../tenant.ts"
 import {
   loadLossCauses,
+  notReversed,
   toReportTable,
   withReportTx,
   type LossCauseRow,
@@ -287,6 +288,7 @@ export async function getProductionReport(
           and(
             eq(nurseryStockMovements.tenantId, ctx.tenantId),
             eq(nurseryStockMovements.type, "ready_in"),
+            notReversed(nurseryStockMovements.id),
             inArray(nurseryStockMovements.batchId, allBatchIds)
           )
         )
