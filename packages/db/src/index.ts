@@ -111,3 +111,23 @@ export {
 } from "./sales/payments.ts"
 export * from "./sales/returns.ts"
 export * from "./sales/margin.ts"
+// reports/shared.ts re-exports canViewWagesMoney, canViewCosts and canSeeMargin (already exported
+// above from wages, production/costing and sales) and its tx helpers are internal, so only the
+// access helpers and the report types are exported.
+export {
+  assertReportAccess,
+  canReadReport,
+  LOSS_CAUSES,
+  type LossCause,
+  type LossCauseRow,
+  type ReportGroup,
+  type ReportTable,
+  type SpeciesRef,
+} from "./reports/shared.ts"
+export * from "./reports/production.ts"
+export * from "./reports/workers.ts"
+export * from "./reports/stock.ts"
+export * from "./reports/finance.ts"
+export * from "./reports/sales.ts"
+export * from "./reports/agronomy.ts"
+export * from "./reports/dashboard.ts"
