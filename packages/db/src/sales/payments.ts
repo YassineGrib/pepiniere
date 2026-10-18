@@ -27,6 +27,7 @@ import {
   runAsTenant,
   type TenantContext,
 } from "../tenant.ts"
+import { loadUserNames } from "../users/names.ts"
 import {
   assertCanReadSales,
   assertCanTakePayments,
@@ -58,6 +59,7 @@ export type PaymentRow = {
   unallocated: bigint
   createdAt: Date
   createdBy: string | null
+  createdByName: string | null
 }
 
 function isTx(db: Db | Tx): db is Tx {
@@ -185,6 +187,7 @@ async function loadPaymentRowDetails(
     unallocated: unallocated >= 0n ? unallocated : 0n,
     createdAt: row.createdAt,
     createdBy: row.createdBy,
+    createdByName: null,
   }
 }
 
@@ -413,6 +416,7 @@ export async function recordPayment(
       unallocated: unallocated >= 0n ? unallocated : 0n,
       createdAt: insertedPayment.createdAt,
       createdBy: insertedPayment.createdBy,
+      createdByName: null,
     }
   })
 }
@@ -536,6 +540,7 @@ export async function reversePayment(
         unallocated: reversal.amount,
         createdAt: reversal.createdAt,
         createdBy: reversal.createdBy,
+        createdByName: null,
       }
     } catch (err) {
       // The customer lock serialises reversals, so this only fires on a
@@ -650,6 +655,11 @@ export async function listPayments(
       allocMap.set(a.paymentId, list)
     }
 
+    const userNames = await loadUserNames(
+      tx,
+      rows.map((r) => r.createdBy)
+    )
+
     return rows.map((r) => {
       const isReversal = r.reversesId !== null
       const allocations = isReversal ? [] : allocMap.get(r.id) ?? []
@@ -675,6 +685,7 @@ export async function listPayments(
         unallocated: unallocated >= 0n ? unallocated : 0n,
         createdAt: r.createdAt,
         createdBy: r.createdBy,
+        createdByName: r.createdBy ? (userNames.get(r.createdBy) ?? null) : null,
       }
     })
   })

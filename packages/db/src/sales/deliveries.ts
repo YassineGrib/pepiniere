@@ -34,6 +34,7 @@ import {
 import { auditSnapshot } from "../settings/audit-snapshot.ts"
 import { readPolicies } from "../settings/policies.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
+import { loadUserNames } from "../users/names.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { getBatchUnitCost } from "../costing/batch-cost.ts"
 import {
@@ -81,8 +82,12 @@ export type DeliveryDetail = {
   order: { id: string; number: string; status: OrderStatus }
   customer: { id: string; name: string }
   items: DeliveryItemView[]
+  preparedAt: Date | null
+  preparedBy: string | null
+  preparedByName: string | null
   dispatchedAt: Date | null
   dispatchedBy: string | null
+  dispatchedByName: string | null
   receivedAt: Date | null
   receivedByName: string | null
   cancelledAt: Date | null
@@ -287,6 +292,8 @@ async function loadDeliveryDetail(
     }
   }
 
+  const userNames = await loadUserNames(tx, [row.dispatchedBy, row.preparedBy])
+
   return {
     id: row.id,
     number: row.number,
@@ -306,8 +313,12 @@ async function loadDeliveryDetail(
       name: row.customerName,
     },
     items,
+    preparedAt: row.preparedAt,
+    preparedBy: row.preparedBy,
+    preparedByName: row.preparedBy ? (userNames.get(row.preparedBy) ?? null) : null,
     dispatchedAt: row.dispatchedAt,
     dispatchedBy: row.dispatchedBy,
+    dispatchedByName: row.dispatchedBy ? (userNames.get(row.dispatchedBy) ?? null) : null,
     receivedAt: row.receivedAt,
     receivedByName: row.receivedByName,
     cancelledAt: row.cancelledAt,

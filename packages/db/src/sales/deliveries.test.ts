@@ -93,6 +93,8 @@ describe("deliveries repository", () => {
     expect(dispatched.items[0]?.unitCostSnapshot).toBe(1282n)
     expect(dispatched.dispatchedAt).toBeInstanceOf(Date)
     expect(dispatched.dispatchedBy).toBe(sA.A.userId)
+    expect(dispatched.dispatchedByName).toBeNull()
+    expect(dispatched.preparedByName).toBeNull()
 
     // Planche A on hand 500, reserved 500; Planche B reserved 1 000
     const [stockA] = await testDb.asAdmin((admin) =>
