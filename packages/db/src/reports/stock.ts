@@ -116,7 +116,12 @@ export async function getStockReport(
     // -------------------------------------------------------------------------
     const materialConditions = [
       eq(materials.tenantId, ctx.tenantId),
-      eq(materials.active, true),
+      sql`(${materials.active} = true or exists (
+        select 1 from ${stockBalances}
+        where ${stockBalances.tenantId} = ${ctx.tenantId}
+          and ${stockBalances.materialId} = ${materials.id}
+          and coalesce(${stockBalances.onHand}::numeric, 0) <> 0
+      ))`,
     ]
     if (filter.materialId) {
       materialConditions.push(eq(materials.id, filter.materialId))
@@ -140,6 +145,7 @@ export async function getStockReport(
       )
       .where(and(...materialConditions))
       .orderBy(asc(materials.name))
+      .limit(REPORT_ROW_LIMIT + 1)
 
     const matIds = materialRows.map((m) => m.id)
     const rawBalanceRows =
@@ -396,7 +402,7 @@ export async function getStockReport(
       eq(purchases.tenantId, ctx.tenantId),
       gte(purchases.orderedAt, filter.from),
       lte(purchases.orderedAt, filter.to),
-      sql`${purchases.status} <> 'cancelled'`,
+      sql`${purchases.status} not in ('draft', 'cancelled')`,
     ]
     if (filter.supplierId) {
       purchaseConditions.push(eq(purchases.supplierId, filter.supplierId))

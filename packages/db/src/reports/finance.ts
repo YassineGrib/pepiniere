@@ -4,6 +4,7 @@ import {
   ageReceivables,
   EXPENSE_CATEGORIES,
   monthsInPeriod,
+  REPORT_ROW_LIMIT,
   todayInAlgeria,
   weightedUnitCost,
   type BatchStatus,
@@ -373,6 +374,7 @@ export async function getFinanceReport(
       .from(customers)
       .where(and(...customerConditions))
       .orderBy(asc(customers.name))
+      .limit(REPORT_ROW_LIMIT + 1)
 
     const relevantCustomerIds = customerList.map((c) => c.id)
 

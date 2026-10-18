@@ -2,7 +2,7 @@ import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 
 import {
   rateBp,
-  salesMargin,
+  REPORT_ROW_LIMIT,
   type CustomerSegment,
   type OrderStatus,
   type ReportFilter,
@@ -58,8 +58,10 @@ type MutableAgg = {
   ordered: number
   dispatched: number
   returned: number
-  dispatchedItems: Array<{ qty: number; unitPrice: bigint; unitCost: bigint }>
-  returnedItems: Array<{ qty: number; unitPrice: bigint; unitCost: bigint }>
+  dispatchedRevenue: bigint
+  dispatchedCost: bigint
+  returnedRevenue: bigint
+  returnedCost: bigint
 }
 
 function createEmptyAgg(): MutableAgg {
@@ -67,18 +69,16 @@ function createEmptyAgg(): MutableAgg {
     ordered: 0,
     dispatched: 0,
     returned: 0,
-    dispatchedItems: [],
-    returnedItems: [],
+    dispatchedRevenue: 0n,
+    dispatchedCost: 0n,
+    returnedRevenue: 0n,
+    returnedCost: 0n,
   }
 }
 
 function finalizeAgg(agg: MutableAgg, marginVisible: boolean): SalesAggRow {
   const netQty = agg.dispatched - agg.returned
-  const marginCalc = salesMargin({
-    dispatched: agg.dispatchedItems,
-    returned: agg.returnedItems,
-  })
-  const revenue = marginCalc.revenue
+  const revenue = agg.dispatchedRevenue - agg.returnedRevenue
 
   if (!marginVisible) {
     return {
@@ -90,8 +90,8 @@ function finalizeAgg(agg: MutableAgg, marginVisible: boolean): SalesAggRow {
     }
   }
 
-  const costOfSales = marginCalc.costOfSales
-  const margin = marginCalc.margin
+  const costOfSales = agg.dispatchedCost - agg.returnedCost
+  const margin = revenue - costOfSales
   const marginBp = rateBp(margin, revenue)
 
   return {
@@ -114,9 +114,10 @@ export async function getSalesReport(
   return withReportTx(db, ctx, "sales", input, async (tx, filter) => {
     const marginVisible = canSeeMargin(ctx)
 
-    // 1. Dispatched items in period
+    // 1. Dispatched items in period: grouped by (customer, species, batch) in SQL
     const deliveryConditions = [
       eq(deliveryItems.tenantId, ctx.tenantId),
+      eq(deliveries.tenantId, ctx.tenantId),
       inArray(deliveries.status, ["dispatched", "delivered"]),
       gte(deliveries.deliveryDate, filter.from),
       lte(deliveries.deliveryDate, filter.to),
@@ -133,7 +134,6 @@ export async function getSalesReport(
 
     const dispatchedRows = await tx
       .select({
-        deliveryItemId: deliveryItems.id,
         customerId: salesOrders.customerId,
         customerName: customers.name,
         customerSegment: customers.segment,
@@ -142,9 +142,9 @@ export async function getSalesReport(
         speciesId: productionBatches.speciesId,
         speciesNameAr: treeSpecies.nameAr,
         speciesNameFr: treeSpecies.nameFr,
-        qty: deliveryItems.qty,
-        unitPrice: salesItems.unitPrice,
-        unitCostSnapshot: deliveryItems.unitCostSnapshot,
+        qty: sql<number>`coalesce(sum(${deliveryItems.qty}), 0)::int`,
+        revenue: sql<bigint>`coalesce(sum((${deliveryItems.qty})::bigint * (${salesItems.unitPrice})::bigint), 0)::bigint`.mapWith(BigInt),
+        cost: sql<bigint>`coalesce(sum((${deliveryItems.qty})::bigint * coalesce((${deliveryItems.unitCostSnapshot})::bigint, 0::bigint)), 0)::bigint`.mapWith(BigInt),
       })
       .from(deliveryItems)
       .innerJoin(deliveries, eq(deliveryItems.deliveryId, deliveries.id))
@@ -154,10 +154,22 @@ export async function getSalesReport(
       .innerJoin(productionBatches, eq(deliveryItems.batchId, productionBatches.id))
       .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
       .where(and(...deliveryConditions))
+      .groupBy(
+        salesOrders.customerId,
+        customers.name,
+        customers.segment,
+        deliveryItems.batchId,
+        productionBatches.number,
+        productionBatches.speciesId,
+        treeSpecies.nameAr,
+        treeSpecies.nameFr
+      )
+      .limit(REPORT_ROW_LIMIT + 1)
 
-    // 2. Returned items in period
+    // 2. Returned items in period: grouped by (customer, species, batch) in SQL
     const returnConditions = [
       eq(salesReturnItems.tenantId, ctx.tenantId),
+      eq(salesReturns.tenantId, ctx.tenantId),
       gte(salesReturns.returnDate, filter.from),
       lte(salesReturns.returnDate, filter.to),
     ]
@@ -173,7 +185,6 @@ export async function getSalesReport(
 
     const returnedRows = await tx
       .select({
-        returnItemId: salesReturnItems.id,
         customerId: salesReturns.customerId,
         customerName: customers.name,
         customerSegment: customers.segment,
@@ -182,9 +193,9 @@ export async function getSalesReport(
         speciesId: productionBatches.speciesId,
         speciesNameAr: treeSpecies.nameAr,
         speciesNameFr: treeSpecies.nameFr,
-        qty: salesReturnItems.qty,
-        unitPrice: salesReturnItems.unitPrice,
-        unitCostSnapshot: salesReturnItems.unitCostSnapshot,
+        qty: sql<number>`coalesce(sum(${salesReturnItems.qty}), 0)::int`,
+        revenue: sql<bigint>`coalesce(sum((${salesReturnItems.qty})::bigint * (${salesReturnItems.unitPrice})::bigint), 0)::bigint`.mapWith(BigInt),
+        cost: sql<bigint>`coalesce(sum((${salesReturnItems.qty})::bigint * coalesce((${salesReturnItems.unitCostSnapshot})::bigint, 0::bigint)), 0)::bigint`.mapWith(BigInt),
       })
       .from(salesReturnItems)
       .innerJoin(salesReturns, eq(salesReturnItems.returnId, salesReturns.id))
@@ -192,10 +203,22 @@ export async function getSalesReport(
       .innerJoin(productionBatches, eq(salesReturnItems.batchId, productionBatches.id))
       .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
       .where(and(...returnConditions))
+      .groupBy(
+        salesReturns.customerId,
+        customers.name,
+        customers.segment,
+        salesReturnItems.batchId,
+        productionBatches.number,
+        productionBatches.speciesId,
+        treeSpecies.nameAr,
+        treeSpecies.nameFr
+      )
+      .limit(REPORT_ROW_LIMIT + 1)
 
-    // 3. Ordered items in period
+    // 3. Ordered items in period: grouped by (customer, species, batch) in SQL
     const orderConditions = [
       eq(salesItems.tenantId, ctx.tenantId),
+      eq(salesOrders.tenantId, ctx.tenantId),
       sql`${salesOrders.status} <> 'cancelled'`,
       gte(salesOrders.orderDate, filter.from),
       lte(salesOrders.orderDate, filter.to),
@@ -212,7 +235,6 @@ export async function getSalesReport(
 
     const orderedRows = await tx
       .select({
-        orderId: salesOrders.id,
         customerId: salesOrders.customerId,
         customerName: customers.name,
         customerSegment: customers.segment,
@@ -221,8 +243,7 @@ export async function getSalesReport(
         speciesId: productionBatches.speciesId,
         speciesNameAr: treeSpecies.nameAr,
         speciesNameFr: treeSpecies.nameFr,
-        qty: salesItems.qty,
-        unitPrice: salesItems.unitPrice,
+        qty: sql<number>`coalesce(sum(${salesItems.qty}), 0)::int`,
       })
       .from(salesItems)
       .innerJoin(salesOrders, eq(salesItems.orderId, salesOrders.id))
@@ -230,6 +251,22 @@ export async function getSalesReport(
       .innerJoin(productionBatches, eq(salesItems.batchId, productionBatches.id))
       .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
       .where(and(...orderConditions))
+      .groupBy(
+        salesOrders.customerId,
+        customers.name,
+        customers.segment,
+        salesItems.batchId,
+        productionBatches.number,
+        productionBatches.speciesId,
+        treeSpecies.nameAr,
+        treeSpecies.nameFr
+      )
+      .limit(REPORT_ROW_LIMIT + 1)
+
+    const isTruncated =
+      dispatchedRows.length > REPORT_ROW_LIMIT ||
+      returnedRows.length > REPORT_ROW_LIMIT ||
+      orderedRows.length > REPORT_ROW_LIMIT
 
     // 4. Aggregators setup
     const totalsAgg = createEmptyAgg()
@@ -268,7 +305,8 @@ export async function getSalesReport(
 
     // Accumulate ordered
     for (const o of orderedRows) {
-      totalsAgg.ordered += o.qty
+      const q = Number(o.qty)
+      totalsAgg.ordered += q
 
       let c = customerMap.get(o.customerId)
       if (!c) {
@@ -280,7 +318,7 @@ export async function getSalesReport(
         }
         customerMap.set(o.customerId, c)
       }
-      c.agg.ordered += o.qty
+      c.agg.ordered += q
 
       let sp = speciesMap.get(o.speciesId)
       if (!sp) {
@@ -292,7 +330,7 @@ export async function getSalesReport(
         }
         speciesMap.set(o.speciesId, sp)
       }
-      sp.agg.ordered += o.qty
+      sp.agg.ordered += q
 
       let b = batchMap.get(o.batchId)
       if (!b) {
@@ -306,18 +344,18 @@ export async function getSalesReport(
         }
         batchMap.set(o.batchId, b)
       }
-      b.agg.ordered += o.qty
+      b.agg.ordered += q
     }
 
     // Accumulate dispatched
     for (const d of dispatchedRows) {
-      const item = {
-        qty: d.qty,
-        unitPrice: d.unitPrice,
-        unitCost: d.unitCostSnapshot ?? 0n,
-      }
-      totalsAgg.dispatched += d.qty
-      totalsAgg.dispatchedItems.push(item)
+      const q = Number(d.qty)
+      const rev = BigInt(d.revenue)
+      const cost = BigInt(d.cost)
+
+      totalsAgg.dispatched += q
+      totalsAgg.dispatchedRevenue += rev
+      totalsAgg.dispatchedCost += cost
 
       let c = customerMap.get(d.customerId)
       if (!c) {
@@ -329,8 +367,9 @@ export async function getSalesReport(
         }
         customerMap.set(d.customerId, c)
       }
-      c.agg.dispatched += d.qty
-      c.agg.dispatchedItems.push(item)
+      c.agg.dispatched += q
+      c.agg.dispatchedRevenue += rev
+      c.agg.dispatchedCost += cost
 
       let sp = speciesMap.get(d.speciesId)
       if (!sp) {
@@ -342,8 +381,9 @@ export async function getSalesReport(
         }
         speciesMap.set(d.speciesId, sp)
       }
-      sp.agg.dispatched += d.qty
-      sp.agg.dispatchedItems.push(item)
+      sp.agg.dispatched += q
+      sp.agg.dispatchedRevenue += rev
+      sp.agg.dispatchedCost += cost
 
       let b = batchMap.get(d.batchId)
       if (!b) {
@@ -357,19 +397,20 @@ export async function getSalesReport(
         }
         batchMap.set(d.batchId, b)
       }
-      b.agg.dispatched += d.qty
-      b.agg.dispatchedItems.push(item)
+      b.agg.dispatched += q
+      b.agg.dispatchedRevenue += rev
+      b.agg.dispatchedCost += cost
     }
 
     // Accumulate returned
     for (const r of returnedRows) {
-      const item = {
-        qty: r.qty,
-        unitPrice: r.unitPrice,
-        unitCost: r.unitCostSnapshot ?? 0n,
-      }
-      totalsAgg.returned += r.qty
-      totalsAgg.returnedItems.push(item)
+      const q = Number(r.qty)
+      const rev = BigInt(r.revenue)
+      const cost = BigInt(r.cost)
+
+      totalsAgg.returned += q
+      totalsAgg.returnedRevenue += rev
+      totalsAgg.returnedCost += cost
 
       let c = customerMap.get(r.customerId)
       if (!c) {
@@ -381,8 +422,9 @@ export async function getSalesReport(
         }
         customerMap.set(r.customerId, c)
       }
-      c.agg.returned += r.qty
-      c.agg.returnedItems.push(item)
+      c.agg.returned += q
+      c.agg.returnedRevenue += rev
+      c.agg.returnedCost += cost
 
       let sp = speciesMap.get(r.speciesId)
       if (!sp) {
@@ -394,8 +436,9 @@ export async function getSalesReport(
         }
         speciesMap.set(r.speciesId, sp)
       }
-      sp.agg.returned += r.qty
-      sp.agg.returnedItems.push(item)
+      sp.agg.returned += q
+      sp.agg.returnedRevenue += rev
+      sp.agg.returnedCost += cost
 
       let b = batchMap.get(r.batchId)
       if (!b) {
@@ -409,8 +452,9 @@ export async function getSalesReport(
         }
         batchMap.set(r.batchId, b)
       }
-      b.agg.returned += r.qty
-      b.agg.returnedItems.push(item)
+      b.agg.returned += q
+      b.agg.returnedRevenue += rev
+      b.agg.returnedCost += cost
     }
 
     const byCustomerRows = Array.from(customerMap.values()).map((c) => ({
@@ -484,7 +528,7 @@ export async function getSalesReport(
       .innerJoin(customers, eq(salesOrders.customerId, customers.id))
       .where(and(...orderFilters))
       .orderBy(asc(salesOrders.orderDate), asc(salesOrders.number))
-      .limit(2001)
+      .limit(REPORT_ROW_LIMIT + 1)
 
     const orderIds = orderHeaders.map((o) => o.orderId)
     const orderLinesMap = new Map<
@@ -544,12 +588,17 @@ export async function getSalesReport(
       }
     })
 
+    const byBatchTable = toReportTable(byBatchRows)
+    if (isTruncated) {
+      byBatchTable.truncated = true
+    }
+
     return {
       filter,
       marginVisible,
       byCustomer: toReportTable(byCustomerRows),
       bySpecies: toReportTable(bySpeciesRows),
-      byBatch: toReportTable(byBatchRows),
+      byBatch: byBatchTable,
       orders: toReportTable(orderTableRows),
       totals,
     }

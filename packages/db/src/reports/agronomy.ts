@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 
 import {
   rateBp,
+  REPORT_ROW_LIMIT,
   todayInAlgeria,
   type ReportFilter,
 } from "@workspace/domain"
@@ -19,6 +20,7 @@ import {
 } from "../schema.ts"
 import type { TenantContext } from "../tenant.ts"
 import {
+  algeriaDate,
   loadLossCauses,
   toReportTable,
   withReportTx,
@@ -92,54 +94,57 @@ export async function getAgronomyReport(
     // -------------------------------------------------------------------------
     // 1. Germination & Loss Rates per Batch
     // -------------------------------------------------------------------------
-    // Batches with initial sowing opDate <= filter.to and status not in (draft, planned, cancelled)
-    const initialSowingConditions = [
-      eq(batchOperations.tenantId, ctx.tenantId),
-      eq(batchOperations.type, "sowing"),
-      eq(batchOperations.resowing, false),
-      eq(batchOperations.status, "posted"),
-      lte(batchOperations.opDate, filter.to),
-      sql`${productionBatches.status} not in ('draft', 'planned', 'cancelled')`,
-    ]
-    if (filter.speciesId) {
-      initialSowingConditions.push(eq(productionBatches.speciesId, filter.speciesId))
-    }
-    if (filter.batchId) {
-      initialSowingConditions.push(eq(productionBatches.id, filter.batchId))
-    }
-
-    const eligibleBatchesQuery = await tx
+    // Batches with initial sowing opDate <= filter.to and (closed_at is null or algeriaDate(closed_at) >= filter.from)
+    // status not in (draft, planned, cancelled), ordered by number, <= 2000
+    const initialSowings = tx
       .select({
         batchId: batchOperations.batchId,
       })
       .from(batchOperations)
-      .innerJoin(productionBatches, eq(batchOperations.batchId, productionBatches.id))
-      .where(and(...initialSowingConditions))
+      .where(
+        and(
+          eq(batchOperations.tenantId, ctx.tenantId),
+          eq(batchOperations.type, "sowing"),
+          eq(batchOperations.resowing, false),
+          eq(batchOperations.status, "posted"),
+          lte(batchOperations.opDate, filter.to)
+        )
+      )
       .groupBy(batchOperations.batchId)
+      .as("initial_sowings")
 
-    const eligibleBatchIds = eligibleBatchesQuery.map((r) => r.batchId)
+    const batchConditions = [
+      eq(productionBatches.tenantId, ctx.tenantId),
+      sql`${productionBatches.status} not in ('draft', 'planned', 'cancelled')`,
+      sql`(${productionBatches.closedAt} is null or ${algeriaDate(productionBatches.closedAt)} >= ${filter.from})`,
+    ]
+    if (filter.speciesId) {
+      batchConditions.push(eq(productionBatches.speciesId, filter.speciesId))
+    }
+    if (filter.batchId) {
+      batchConditions.push(eq(productionBatches.id, filter.batchId))
+    }
+
+    const batchList = await tx
+      .select({
+        id: productionBatches.id,
+        number: productionBatches.number,
+        speciesId: productionBatches.speciesId,
+        speciesNameFr: treeSpecies.nameFr,
+        speciesNameAr: treeSpecies.nameAr,
+      })
+      .from(productionBatches)
+      .innerJoin(initialSowings, eq(productionBatches.id, initialSowings.batchId))
+      .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
+      .where(and(...batchConditions))
+      .orderBy(asc(productionBatches.number))
+      .limit(REPORT_ROW_LIMIT + 1)
+
+    const eligibleBatchIds = batchList.map((b) => b.id)
 
     let germinationRows: AgronomyReport["germination"]["rows"] = []
 
     if (eligibleBatchIds.length > 0) {
-      const batchList = await tx
-        .select({
-          id: productionBatches.id,
-          number: productionBatches.number,
-          speciesId: productionBatches.speciesId,
-          speciesNameFr: treeSpecies.nameFr,
-          speciesNameAr: treeSpecies.nameAr,
-        })
-        .from(productionBatches)
-        .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
-        .where(
-          and(
-            eq(productionBatches.tenantId, ctx.tenantId),
-            inArray(productionBatches.id, eligibleBatchIds)
-          )
-        )
-        .orderBy(asc(productionBatches.number))
-
       // Sum of sown sachets per batch (non-resowing, posted)
       const sowingSums = await tx
         .select({
@@ -160,11 +165,12 @@ export async function getAgronomyReport(
 
       const sownMap = new Map(sowingSums.map((s) => [s.batchId, s.totalSown]))
 
-      // Approved germination counts (latest per batch)
+      // Approved germination counts (latest per batch: count_date desc, approved_at desc, created_at desc)
       const approvedGermCounts = await tx
         .select({
           batchId: germinationCounts.batchId,
           countDate: germinationCounts.countDate,
+          approvedAt: germinationCounts.approvedAt,
           createdAt: germinationCounts.createdAt,
           id: germinationCounts.id,
           germinated: germinationCounts.germinated,
@@ -180,8 +186,8 @@ export async function getAgronomyReport(
         )
         .orderBy(
           desc(germinationCounts.countDate),
-          desc(germinationCounts.createdAt),
-          desc(germinationCounts.id)
+          desc(germinationCounts.approvedAt),
+          desc(germinationCounts.createdAt)
         )
 
       const latestGermMap = new Map<string, number>()

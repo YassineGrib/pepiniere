@@ -1,7 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 
 import {
-  dailyTopUps,
   monthsInPeriod,
   pieceBalance,
   termsOn,
@@ -457,49 +456,115 @@ export async function getWorkersReport(
       }> = []
 
       // Same rule as calculatePieceBalance (wages/piece.ts), batched: one query for the
-      // approved entries and one for the piece payments of the listed employees.
+      // approved entries aggregated by employee in SQL and one for the piece payments of piece employees.
       if (moneyVisible && employeesToCalculate.length > 0) {
         const balanceEmpIds = employeesToCalculate.map((e) => e.id)
-        const balanceEntries = await tx
+
+        // Load pay terms to identify piece-paid employees
+        const termsRows = await tx
           .select({
-            employeeId: laborEntries.employeeId,
-            workDate: laborEntries.workDate,
-            amount: laborEntries.amount,
-            minDaily: laborEntries.minDaily,
-            status: laborEntries.status,
+            employeeId: employeePayTerms.employeeId,
+            payType: employeePayTerms.payType,
+            monthlySalary: employeePayTerms.monthlySalary,
+            effectiveFrom: employeePayTerms.effectiveFrom,
           })
-          .from(laborEntries)
+          .from(employeePayTerms)
           .where(
             and(
-              eq(laborEntries.tenantId, ctx.tenantId),
-              eq(laborEntries.status, "approved"),
-              inArray(laborEntries.employeeId, balanceEmpIds)
+              eq(employeePayTerms.tenantId, ctx.tenantId),
+              inArray(employeePayTerms.employeeId, balanceEmpIds)
             )
           )
-        const entriesByEmp = new Map<string, typeof balanceEntries>()
-        for (const e of balanceEntries) {
-          const list = entriesByEmp.get(e.employeeId) ?? []
-          list.push(e)
-          entriesByEmp.set(e.employeeId, list)
+
+        const termsByEmp = new Map<string, Array<(typeof termsRows)[number]>>()
+        for (const t of termsRows) {
+          const list = termsByEmp.get(t.employeeId) ?? []
+          list.push(t)
+          termsByEmp.set(t.employeeId, list)
+        }
+
+        const pieceEmpIds: string[] = []
+        for (const emp of employeesToCalculate) {
+          const tList = termsByEmp.get(emp.id) ?? []
+          const activeTerm = termsOn(tList.map(toTerms), filter.to)
+          const payType = activeTerm?.payType ?? "piece"
+          if (payType === "piece") {
+            pieceEmpIds.push(emp.id)
+          }
+        }
+
+        const earningsByEmp = new Map<string, bigint>()
+        const topUpsByEmp = new Map<string, bigint>()
+
+        if (pieceEmpIds.length > 0) {
+          // Aggregate all-time approved entries in SQL (group by employee)
+          const balanceAgg = await tx
+            .select({
+              employeeId: laborEntries.employeeId,
+              earnings: sql<bigint>`coalesce(sum(${laborEntries.amount}), 0)::bigint`.mapWith(BigInt),
+            })
+            .from(laborEntries)
+            .where(
+              and(
+                eq(laborEntries.tenantId, ctx.tenantId),
+                eq(laborEntries.status, "approved"),
+                inArray(laborEntries.employeeId, pieceEmpIds)
+              )
+            )
+            .groupBy(laborEntries.employeeId)
+
+          for (const row of balanceAgg) {
+            earningsByEmp.set(row.employeeId, row.earnings)
+          }
+
+          // Top-ups: grouped by employee and workDate for entries with minDaily
+          const dailyAgg = await tx
+            .select({
+              employeeId: laborEntries.employeeId,
+              workDate: laborEntries.workDate,
+              earned: sql<bigint>`coalesce(sum(${laborEntries.amount}), 0)::bigint`.mapWith(BigInt),
+              minDaily: sql<bigint | null>`max(${laborEntries.minDaily})::bigint`.mapWith(BigInt),
+            })
+            .from(laborEntries)
+            .where(
+              and(
+                eq(laborEntries.tenantId, ctx.tenantId),
+                eq(laborEntries.status, "approved"),
+                inArray(laborEntries.employeeId, pieceEmpIds),
+                sql`${laborEntries.minDaily} is not null`
+              )
+            )
+            .groupBy(laborEntries.employeeId, laborEntries.workDate)
+
+          for (const row of dailyAgg) {
+            if (row.minDaily !== null && row.minDaily > row.earned) {
+              const diff = row.minDaily - row.earned
+              const current = topUpsByEmp.get(row.employeeId) ?? 0n
+              topUpsByEmp.set(row.employeeId, current + diff)
+            }
+          }
         }
 
         const reversedIds = await getReversedPaymentIds(tx)
-        const piecePayments = await tx
-          .select({
-            id: wagePayments.id,
-            employeeId: wagePayments.employeeId,
-            kind: wagePayments.kind,
-            amount: wagePayments.amount,
-            reversesId: wagePayments.reversesId,
-          })
-          .from(wagePayments)
-          .where(
-            and(
-              eq(wagePayments.tenantId, ctx.tenantId),
-              eq(wagePayments.targetType, "piece"),
-              inArray(wagePayments.employeeId, balanceEmpIds)
-            )
-          )
+        const piecePayments = pieceEmpIds.length > 0
+          ? await tx
+              .select({
+                id: wagePayments.id,
+                employeeId: wagePayments.employeeId,
+                kind: wagePayments.kind,
+                amount: wagePayments.amount,
+                reversesId: wagePayments.reversesId,
+              })
+              .from(wagePayments)
+              .where(
+                and(
+                  eq(wagePayments.tenantId, ctx.tenantId),
+                  eq(wagePayments.targetType, "piece"),
+                  inArray(wagePayments.employeeId, pieceEmpIds)
+                )
+              )
+          : []
+
         const paidByEmp = new Map<
           string,
           { advances: bigint; payments: bigint }
@@ -515,11 +580,17 @@ export async function getWorkersReport(
           paidByEmp.set(p.employeeId, cur)
         }
 
+        const pieceEmpIdSet = new Set(pieceEmpIds)
         for (const emp of employeesToCalculate) {
-          const empEntries = entriesByEmp.get(emp.id) ?? []
-          let earnings = 0n
-          for (const e of empEntries) earnings += e.amount
-          const topUps = dailyTopUps(empEntries).total
+          if (!pieceEmpIdSet.has(emp.id)) {
+            balanceItems.push({
+              employeeId: emp.id,
+              employeeName: emp.name,
+            })
+            continue
+          }
+          const earnings = earningsByEmp.get(emp.id) ?? 0n
+          const topUps = topUpsByEmp.get(emp.id) ?? 0n
           const paid = paidByEmp.get(emp.id) ?? { advances: 0n, payments: 0n }
           balanceItems.push({
             employeeId: emp.id,

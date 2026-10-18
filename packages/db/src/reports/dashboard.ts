@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 
 import {
   can,
@@ -75,6 +75,7 @@ export type DashboardData = {
         margin: bigint
       }
     >
+    truncated?: boolean
   }
 }
 
@@ -176,7 +177,37 @@ export async function getDashboard(
       can(ctx.permissions, "sales.create") ||
       can(ctx.permissions, "reports.view.sales")
     ) {
-      const eligibleOrders = await tx
+      const openOrdersSubquery = tx
+        .select({
+          orderId: salesOrders.id,
+          remaining: sql<number>`coalesce(sum(${salesItems.qty} - ${salesItems.dispatchedQty}), 0)::int`.as("remaining"),
+        })
+        .from(salesOrders)
+        .innerJoin(
+          salesItems,
+          and(
+            eq(salesOrders.id, salesItems.orderId),
+            eq(salesItems.tenantId, ctx.tenantId)
+          )
+        )
+        .where(
+          and(
+            eq(salesOrders.tenantId, ctx.tenantId),
+            inArray(salesOrders.status, ["confirmed", "partially_delivered"])
+          )
+        )
+        .groupBy(salesOrders.id)
+        .having(sql`coalesce(sum(${salesItems.qty} - ${salesItems.dispatchedQty}), 0) > 0`)
+        .as("open_orders")
+
+      const totals = await tx
+        .select({
+          count: sql<number>`count(*)::int`,
+          remainingQty: sql<number>`coalesce(sum(${openOrdersSubquery.remaining}), 0)::int`,
+        })
+        .from(openOrdersSubquery)
+
+      const oldestRows = await tx
         .select({
           orderId: salesOrders.id,
           number: salesOrders.number,
@@ -185,8 +216,20 @@ export async function getDashboard(
           remaining: sql<number>`coalesce(sum(${salesItems.qty} - ${salesItems.dispatchedQty}), 0)::int`,
         })
         .from(salesOrders)
-        .innerJoin(customers, eq(salesOrders.customerId, customers.id))
-        .innerJoin(salesItems, eq(salesOrders.id, salesItems.orderId))
+        .innerJoin(
+          customers,
+          and(
+            eq(salesOrders.customerId, customers.id),
+            eq(customers.tenantId, ctx.tenantId)
+          )
+        )
+        .innerJoin(
+          salesItems,
+          and(
+            eq(salesOrders.id, salesItems.orderId),
+            eq(salesItems.tenantId, ctx.tenantId)
+          )
+        )
         .where(
           and(
             eq(salesOrders.tenantId, ctx.tenantId),
@@ -206,13 +249,11 @@ export async function getDashboard(
           asc(salesOrders.createdAt),
           asc(salesOrders.id)
         )
+        .limit(5)
 
-      const count = eligibleOrders.length
-      const remainingQty = eligibleOrders.reduce(
-        (acc, row) => acc + Math.max(0, Number(row.remaining)),
-        0
-      )
-      const oldest = eligibleOrders.slice(0, 5).map((row) => ({
+      const count = Number(totals[0]?.count ?? 0)
+      const remainingQty = Number(totals[0]?.remainingQty ?? 0)
+      const oldest = oldestRows.map((row) => ({
         orderId: row.orderId,
         number: row.number,
         customerName: row.customerName,
@@ -232,6 +273,11 @@ export async function getDashboard(
       const currentMonth = today.slice(0, 7)
       const months = getLastSixMonths(currentMonth)
       const earliestDate = `${months[0]}-01`
+      const parts = currentMonth.split("-").map(Number)
+      const curY = parts[0] ?? 2026
+      const curM = parts[1] ?? 1
+      const daysInCurMonth = new Date(Date.UTC(curY, curM, 0)).getUTCDate()
+      const monthEnd = `${currentMonth}-${String(daysInCurMonth).padStart(2, "0")}`
 
       const deliveryRows = await tx
         .select({
@@ -240,14 +286,26 @@ export async function getDashboard(
           revenue: sql<bigint>`coalesce(sum(${deliveryItems.qty} * ${salesItems.unitPrice}), 0)::bigint`,
         })
         .from(deliveries)
-        .innerJoin(deliveryItems, eq(deliveries.id, deliveryItems.deliveryId))
-        .innerJoin(salesItems, eq(deliveryItems.itemId, salesItems.id))
+        .innerJoin(
+          deliveryItems,
+          and(
+            eq(deliveries.id, deliveryItems.deliveryId),
+            eq(deliveryItems.tenantId, ctx.tenantId)
+          )
+        )
+        .innerJoin(
+          salesItems,
+          and(
+            eq(deliveryItems.itemId, salesItems.id),
+            eq(salesItems.tenantId, ctx.tenantId)
+          )
+        )
         .where(
           and(
             eq(deliveries.tenantId, ctx.tenantId),
             inArray(deliveries.status, ["dispatched", "delivered"]),
             gte(deliveries.deliveryDate, earliestDate),
-            lte(deliveries.deliveryDate, today)
+            lte(deliveries.deliveryDate, monthEnd)
           )
         )
         .groupBy(sql`to_char(${deliveries.deliveryDate}, 'YYYY-MM')`)
@@ -261,13 +319,16 @@ export async function getDashboard(
         .from(salesReturns)
         .innerJoin(
           salesReturnItems,
-          eq(salesReturns.id, salesReturnItems.returnId)
+          and(
+            eq(salesReturns.id, salesReturnItems.returnId),
+            eq(salesReturnItems.tenantId, ctx.tenantId)
+          )
         )
         .where(
           and(
             eq(salesReturns.tenantId, ctx.tenantId),
             gte(salesReturns.returnDate, earliestDate),
-            lte(salesReturns.returnDate, today)
+            lte(salesReturns.returnDate, monthEnd)
           )
         )
         .groupBy(sql`to_char(${salesReturns.returnDate}, 'YYYY-MM')`)
@@ -414,9 +475,18 @@ export async function getDashboard(
         .from(qualityChecks)
         .innerJoin(
           productionBatches,
-          eq(qualityChecks.batchId, productionBatches.id)
+          and(
+            eq(qualityChecks.batchId, productionBatches.id),
+            eq(productionBatches.tenantId, ctx.tenantId)
+          )
         )
-        .innerJoin(treeSpecies, eq(productionBatches.speciesId, treeSpecies.id))
+        .innerJoin(
+          treeSpecies,
+          and(
+            eq(productionBatches.speciesId, treeSpecies.id),
+            eq(treeSpecies.tenantId, ctx.tenantId)
+          )
+        )
         .where(
           and(
             eq(qualityChecks.tenantId, ctx.tenantId),
@@ -426,7 +496,11 @@ export async function getDashboard(
             sql`${productionBatches.status} <> 'cancelled'`
           )
         )
-        .orderBy(asc(productionBatches.number))
+        .orderBy(
+          desc(qualityChecks.checkDate),
+          desc(qualityChecks.approvedAt),
+          desc(qualityChecks.createdAt)
+        )
 
       const uniqueBatches = new Map<
         string,
@@ -454,6 +528,7 @@ export async function getDashboard(
         }
       }
 
+      const isTruncated = uniqueBatches.size > 50
       const batchList = [...uniqueBatches.values()].slice(0, 50)
 
       const batchCostMap = new Map<string, { total: bigint; healthy: number }>()
@@ -472,11 +547,26 @@ export async function getDashboard(
           cost: sql<bigint>`coalesce(sum(${deliveryItems.qty} * coalesce(${deliveryItems.unitCostSnapshot}, 0)), 0)::bigint`,
         })
         .from(deliveries)
-        .innerJoin(deliveryItems, eq(deliveries.id, deliveryItems.deliveryId))
-        .innerJoin(salesItems, eq(deliveryItems.itemId, salesItems.id))
+        .innerJoin(
+          deliveryItems,
+          and(
+            eq(deliveries.id, deliveryItems.deliveryId),
+            eq(deliveryItems.tenantId, ctx.tenantId)
+          )
+        )
+        .innerJoin(
+          salesItems,
+          and(
+            eq(deliveryItems.itemId, salesItems.id),
+            eq(salesItems.tenantId, ctx.tenantId)
+          )
+        )
         .innerJoin(
           productionBatches,
-          eq(deliveryItems.batchId, productionBatches.id)
+          and(
+            eq(deliveryItems.batchId, productionBatches.id),
+            eq(productionBatches.tenantId, ctx.tenantId)
+          )
         )
         .where(
           and(
@@ -497,11 +587,17 @@ export async function getDashboard(
         .from(salesReturns)
         .innerJoin(
           salesReturnItems,
-          eq(salesReturns.id, salesReturnItems.returnId)
+          and(
+            eq(salesReturns.id, salesReturnItems.returnId),
+            eq(salesReturnItems.tenantId, ctx.tenantId)
+          )
         )
         .innerJoin(
           productionBatches,
-          eq(salesReturnItems.batchId, productionBatches.id)
+          and(
+            eq(salesReturnItems.batchId, productionBatches.id),
+            eq(productionBatches.tenantId, ctx.tenantId)
+          )
         )
         .where(
           and(
@@ -572,6 +668,7 @@ export async function getDashboard(
 
       data.costMargin = {
         species: speciesList,
+        ...(isTruncated ? { truncated: true } : {}),
       }
     }
 
