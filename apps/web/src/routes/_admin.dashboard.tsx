@@ -1,95 +1,49 @@
-import { lazy, Suspense } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { can } from "@workspace/domain"
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header"
-import { DashboardKpi } from "@/components/dashboard/dashboard-kpi"
+import { KpiRow } from "@/components/dashboard/kpi-row"
+import { BatchesStatusCard } from "@/components/dashboard/batches-status-card"
+import { ProductionTodayCard } from "@/components/dashboard/production-today-card"
+import { OrdersToDeliverCard } from "@/components/dashboard/orders-to-deliver-card"
+import { SalesMonthCard } from "@/components/dashboard/sales-month-card"
+import { ReceivablesCard } from "@/components/dashboard/receivables-card"
+import { CostMarginCard } from "@/components/dashboard/cost-margin-card"
 import { LowStockCard } from "@/components/dashboard/low-stock-card"
 import { ExpiringLotsCard } from "@/components/dashboard/expiring-lots-card"
 import { LateCareCard } from "@/components/dashboard/late-care-card"
 import { ReadySeedlingsCard } from "@/components/dashboard/ready-seedlings-card"
-
-// -----------------------------------------------------------------------------
-// Lazy loaded components
-// -----------------------------------------------------------------------------
-
-const PipelinePulseCard = lazy(() =>
-  import("@/components/dashboard/pipeline-pulse-card").then((module) => ({
-    default: module.PipelinePulseCard,
-  })),
-)
-
-const DealVelocityCard = lazy(() =>
-  import("@/components/dashboard/deal-velocity-card").then((module) => ({
-    default: module.DealVelocityCard,
-  })),
-)
-
-const SourcedPipeline = lazy(() =>
-  import("@/components/dashboard/sourced-pipeline").then((module) => ({
-    default: module.SourcedPipeline,
-  })),
-)
-
-const LifecycleCard = lazy(() =>
-  import("@/components/dashboard/lifecycle-card").then((module) => ({
-    default: module.LifecycleCard,
-  })),
-)
-
-const SalesOverviewCard = lazy(() =>
-  import("@/components/dashboard/sales-overview-card").then((module) => ({
-    default: module.SalesOverviewCard,
-  })),
-)
-
-const TopRegionsCard = lazy(() =>
-  import("@/components/dashboard/top-regions-card").then((module) => ({
-    default: module.TopRegionsCard,
-  })),
-)
-
-const UpcomingTasksCard = lazy(() =>
-  import("@/components/dashboard/upcoming-tasks-card").then((module) => ({
-    default: module.UpcomingTasksCard,
-  })),
-)
-
-// -----------------------------------------------------------------------------
-// Loading component
-// -----------------------------------------------------------------------------
-
-function DashboardCardLoader({
-  className = "min-h-[280px]",
-}: {
-  className?: string
-}) {
-  return (
-    <div
-      className={`flex items-center justify-center rounded-xl border bg-muted ${className}`}
-    >
-      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <span className="size-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-foreground" />
-        Loading...
-      </div>
-    </div>
-  )
-}
-
-// -----------------------------------------------------------------------------
-// Route
-// -----------------------------------------------------------------------------
+import { getDashboardFn, type DashboardDataDto } from "@/server/dashboard"
+import { rejectionKey } from "@/lib/call-action"
 
 export const Route = createFileRoute("/_admin/dashboard")({
   component: DashboardPage,
 })
 
-// -----------------------------------------------------------------------------
-// Page
-// -----------------------------------------------------------------------------
-
 function DashboardPage() {
   const { viewer } = Route.useRouteContext()
+
+  const [data, setData] = useState<DashboardDataDto | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getDashboardFn()
+      setData(res)
+    } catch (err) {
+      setError(rejectionKey(err) as string)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const canViewStock =
     can(viewer.permissions, "stock.issue") ||
@@ -110,89 +64,126 @@ function DashboardPage() {
     can(viewer.permissions, "reports.view.stock") ||
     can(viewer.permissions, "reports.view.production") ||
     can(viewer.permissions, "batch.create") ||
-    can(viewer.permissions, "batch.approve")
+    can(viewer.permissions, "batch.approve") ||
+    can(viewer.permissions, "sales.create") ||
+    can(viewer.permissions, "reports.view.sales")
+
+  const canViewProduction =
+    can(viewer.permissions, "reports.view.production") ||
+    can(viewer.permissions, "batch.create")
+
+  const canViewBatches = can(viewer.permissions, "reports.view.production")
+
+  const canViewOrders =
+    can(viewer.permissions, "sales.create") ||
+    can(viewer.permissions, "reports.view.sales")
+
+  const canViewSales = can(viewer.permissions, "reports.view.sales")
+
+  const canViewFinance = can(viewer.permissions, "reports.view.finance")
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <DashboardHeader />
+    <div className="flex flex-1 flex-col gap-6">
+      <DashboardHeader today={data?.today} permissions={viewer.permissions} />
 
-      {(canViewStock || canViewCare || canViewNurseryStock) && (
-        <div className="grid grid-cols-12 gap-4">
-          {canViewStock && (
-            <>
-              <div className="col-span-12 xl:col-span-6">
-                <LowStockCard />
-              </div>
-              <div className="col-span-12 xl:col-span-6">
-                <ExpiringLotsCard />
-              </div>
-            </>
-          )}
-          {canViewCare && (
-            <div className="col-span-12 xl:col-span-6">
-              <LateCareCard />
-            </div>
-          )}
-          {canViewNurseryStock && (
-            <div className="col-span-12 xl:col-span-6">
-              <ReadySeedlingsCard />
-            </div>
-          )}
-        </div>
-      )}
-
-      <DashboardKpi />
+      <KpiRow data={data} loading={loading} />
 
       <div className="grid grid-cols-12 gap-4">
-        {/* ------------------------------------------------------------------ */}
-        {/* Primary analytics */}
-        {/* ------------------------------------------------------------------ */}
-
-        <div className="col-span-12 xl:col-span-6">
-          <Suspense fallback={<DashboardCardLoader className="h-[500px]" />}>
-            <PipelinePulseCard />
-          </Suspense>
-        </div>
-
-        <div className="col-span-12 xl:col-span-6">
-          <div className="flex flex-col gap-4">
-            <Suspense fallback={<DashboardCardLoader />}>
-              <DealVelocityCard />
-            </Suspense>
-
-            <Suspense fallback={<DashboardCardLoader />}>
-              <SourcedPipeline />
-            </Suspense>
+        {/* Batches by status */}
+        {(loading ? canViewBatches : !!data?.batchesByStatus) && (
+          <div className="col-span-12 xl:col-span-6">
+            <BatchesStatusCard
+              data={data?.batchesByStatus}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
           </div>
-        </div>
+        )}
 
-        {/* ------------------------------------------------------------------ */}
-        {/* Secondary analytics */}
-        {/* ------------------------------------------------------------------ */}
-
-        <div className="col-span-12 xl:col-span-4">
-          <div className="flex flex-col gap-4">
-            <Suspense fallback={<DashboardCardLoader />}>
-              <LifecycleCard />
-            </Suspense>
-
-            <Suspense fallback={<DashboardCardLoader />}>
-              <SalesOverviewCard />
-            </Suspense>
+        {/* Orders to deliver */}
+        {(loading ? canViewOrders : !!data?.ordersToDeliver) && (
+          <div className="col-span-12 xl:col-span-6">
+            <OrdersToDeliverCard
+              data={data?.ordersToDeliver}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
           </div>
-        </div>
+        )}
 
-        <div className="col-span-12 xl:col-span-4">
-          <Suspense fallback={<DashboardCardLoader />}>
-            <TopRegionsCard />
-          </Suspense>
-        </div>
+        {/* Sales last 6 months */}
+        {(loading ? canViewSales : !!data?.salesMonth) && (
+          <div className="col-span-12 xl:col-span-6">
+            <SalesMonthCard
+              data={data?.salesMonth}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
+          </div>
+        )}
 
-        <div className="col-span-12 xl:col-span-4">
-          <Suspense fallback={<DashboardCardLoader />}>
-            <UpcomingTasksCard />
-          </Suspense>
-        </div>
+        {/* Receivables */}
+        {(loading ? canViewFinance : !!data?.receivables) && (
+          <div className="col-span-12 xl:col-span-6">
+            <ReceivablesCard
+              data={data?.receivables}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
+          </div>
+        )}
+
+        {/* Cost and margin by species */}
+        {(loading ? canViewFinance : !!data?.costMargin) && (
+          <div className="col-span-12 xl:col-span-6">
+            <CostMarginCard
+              data={data?.costMargin}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
+          </div>
+        )}
+
+        {/* Production today */}
+        {(loading ? canViewProduction : !!data?.productionToday) && (
+          <div className="col-span-12 xl:col-span-6">
+            <ProductionTodayCard
+              data={data?.productionToday}
+              loading={loading}
+              error={error}
+              onRetry={load}
+            />
+          </div>
+        )}
+
+        {/* Alert cards */}
+        {canViewStock && (
+          <>
+            <div className="col-span-12 xl:col-span-6">
+              <LowStockCard />
+            </div>
+            <div className="col-span-12 xl:col-span-6">
+              <ExpiringLotsCard />
+            </div>
+          </>
+        )}
+
+        {canViewCare && (
+          <div className="col-span-12 xl:col-span-6">
+            <LateCareCard />
+          </div>
+        )}
+
+        {canViewNurseryStock && (
+          <div className="col-span-12 xl:col-span-6">
+            <ReadySeedlingsCard />
+          </div>
+        )}
       </div>
     </div>
   )

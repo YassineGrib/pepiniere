@@ -31,7 +31,8 @@
     "@workspace/db": "*",
     "@workspace/domain": "*",
     "better-auth": "1.7.7",
-    "@workspace/i18n": "*"
+    "@workspace/i18n": "*",
+    "write-excel-file": "4.1.1"
   },
   "devDependencies": {
     "@tanstack/devtools-vite": "latest",

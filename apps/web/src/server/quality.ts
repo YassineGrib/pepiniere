@@ -876,7 +876,12 @@ export const getReadyStockSummaryFn = createServerFn({ method: "GET" })
   .middleware([tenantFn])
   .handler(async ({ context }): Promise<ReadyStockSummaryResultDto> => {
     try {
-      checkNurseryStockReadPermission(context.tenant)
+      if (
+        !can(context.tenant.permissions, "sales.create") &&
+        !can(context.tenant.permissions, "reports.view.sales")
+      ) {
+        checkNurseryStockReadPermission(context.tenant)
+      }
       return await runAsTenant(context.appDb, context.tenant, null, async (tx) => {
         const rows = await tx
           .select({

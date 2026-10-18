@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { AlertCircle, Clock, Printer } from "lucide-react"
 
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
 import {
   Table,
@@ -98,15 +99,15 @@ export function BatchCostsSection({
             </span>
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => window.print()}
-          className="gap-1.5"
+        <Link
+          to="/print/batch-cost/$id"
+          params={{ id: batchId }}
+          target="_blank"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
-          <Printer className="size-3.5" />
+          <Printer className="me-1.5 size-3.5" />
           {t("costs.batch.printSheet")}
-        </Button>
+        </Link>
       </div>
 
       {/* Pending labour notice */}

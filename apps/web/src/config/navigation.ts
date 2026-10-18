@@ -300,11 +300,29 @@ export const navigation: readonly NavGroup[] = [
 
   {
     label: "nav.groups.analytics",
+    anyPermission: [
+      "reports.view.production",
+      "reports.view.stock",
+      "reports.view.agronomy",
+      "reports.view.finance",
+      "reports.view.sales",
+      "wages.view",
+      "wages.record",
+    ],
     items: [
       {
         title: "nav.reports",
         url: "/reports",
         icon: BarChart3,
+        anyPermission: [
+          "reports.view.production",
+          "reports.view.stock",
+          "reports.view.agronomy",
+          "reports.view.finance",
+          "reports.view.sales",
+          "wages.view",
+          "wages.record",
+        ],
       },
     ],
   },
