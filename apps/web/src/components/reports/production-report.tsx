@@ -273,36 +273,36 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       <ReportTable
         titleKey="reports.sections.productionBatches"
         columns={batchColumns}
-        table={data.batches}
+        table={data.batches ?? { rows: [], truncated: false }}
         fileStem={{ group: "production", section: "batches" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Days Table */}
       <ReportTable
         titleKey="reports.sections.productionDays"
         columns={dayColumns}
-        table={data.days}
+        table={data.days ?? { rows: [], truncated: false }}
         fileStem={{ group: "production", section: "days" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Species Table */}
       <ReportTable
         titleKey="reports.sections.productionSpecies"
         columns={speciesColumns}
-        table={data.species}
+        table={data.species ?? { rows: [], truncated: false }}
         fileStem={{ group: "production", section: "species" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Late Batches Table */}
       <ReportTable
         titleKey="reports.sections.productionLate"
         columns={lateColumns}
-        table={data.late}
+        table={data.late ?? { rows: [], truncated: false }}
         fileStem={{ group: "production", section: "late" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Batches by Status */}
@@ -340,7 +340,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
         columns={lossColumns}
         table={{ rows: lossCauses }}
         fileStem={{ group: "production", section: "losses" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
     </div>
   )

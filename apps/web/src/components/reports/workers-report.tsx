@@ -163,7 +163,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byWorkerColumns}
         table={data.byWorker}
         fileStem={{ group: "workers", section: "by-worker" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Main-d'œuvre par tâche */}
@@ -172,7 +172,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byTaskColumns}
         table={data.byTask}
         fileStem={{ group: "workers", section: "by-task" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Main-d'œuvre par ouvrier et tâche */}
@@ -181,7 +181,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byWorkerTaskColumns}
         table={data.byWorkerTask}
         fileStem={{ group: "workers", section: "worker-task" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Coût de main-d'œuvre par lot */}
@@ -190,7 +190,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={byBatchColumns}
         table={data.byBatch}
         fileStem={{ group: "workers", section: "by-batch" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Bulletins de paie mensuels */}
@@ -199,7 +199,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={payrollColumns}
         table={data.payroll}
         fileStem={{ group: "workers", section: "payroll" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
 
       {/* Soldes dus aux ouvriers */}
@@ -208,7 +208,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
         columns={balanceColumns}
         table={data.balances}
         fileStem={{ group: "workers", section: "balances" }}
-        filter={data.filter}
+        filter={data.filter ?? filter}
       />
     </div>
   )

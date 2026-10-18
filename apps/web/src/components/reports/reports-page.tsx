@@ -211,7 +211,7 @@ export function ReportsPage({
       <Tabs value={activeTab} onValueChange={(v) => handleTabChange(v ?? "")}>
         <TabsList className="mb-2">
           {allowedTabs.map((tab) => (
-            <TabsTrigger key={tab} value={tab}>
+            <TabsTrigger key={tab} value={tab} role="tab">
               {t(`reports.tabs.${tab}` as MessageKey)}
             </TabsTrigger>
           ))}

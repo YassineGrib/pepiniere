@@ -450,6 +450,19 @@ export function FinanceReportView({
     { key: "expectedBatches", header: "reports.columns.batch", kind: "int" },
   ]
 
+  const hasAnySection =
+    (canViewFinance && !!financeData) ||
+    (canViewSales && !!salesData) ||
+    (canViewAgronomy && !!agronomyData)
+
+  if (!hasAnySection) {
+    return (
+      <Card className="p-8 text-center">
+        <p className="text-sm text-muted-foreground">{t("reports.empty")}</p>
+      </Card>
+    )
+  }
+
   return (
     <div className="space-y-10">
       {/* =================================================================== */}
@@ -469,7 +482,7 @@ export function FinanceReportView({
             columns={batchCostColumns}
             table={financeData.batchCosts}
             fileStem={{ group: "finance", section: "batch-costs" }}
-            filter={financeData.filter}
+            filter={financeData.filter ?? filter}
           />
 
           {/* Coût par plant sain par espèce + Bar Chart */}
@@ -479,7 +492,7 @@ export function FinanceReportView({
               columns={speciesCostColumns}
               table={financeData.speciesCosts}
               fileStem={{ group: "finance", section: "species-costs" }}
-              filter={financeData.filter}
+              filter={financeData.filter ?? filter}
             />
 
             <BarChartCard
@@ -507,7 +520,7 @@ export function FinanceReportView({
             columns={overheadCatColumns}
             table={financeData.overheadByCategory}
             fileStem={{ group: "finance", section: "overhead" }}
-            filter={financeData.filter}
+            filter={financeData.filter ?? filter}
           />
 
           {/* Répartition mensuelle des frais généraux */}
@@ -516,7 +529,7 @@ export function FinanceReportView({
             columns={overheadMonthColumns}
             table={financeData.overheadMonths}
             fileStem={{ group: "finance", section: "overhead-months" }}
-            filter={financeData.filter}
+            filter={financeData.filter ?? filter}
           />
 
           {/* Balance âgée des créances clients */}
@@ -542,7 +555,7 @@ export function FinanceReportView({
               columns={receivablesColumns}
               table={financeData.receivables}
               fileStem={{ group: "finance", section: "receivables" }}
-              filter={financeData.filter}
+              filter={financeData.filter ?? filter}
             />
           </div>
         </section>
@@ -565,7 +578,7 @@ export function FinanceReportView({
             columns={salesCustomerColumns}
             table={salesData.byCustomer}
             fileStem={{ group: "sales", section: "customers" }}
-            filter={salesData.filter}
+            filter={salesData.filter ?? filter}
           />
 
           {/* Ventes par espèce */}
@@ -574,7 +587,7 @@ export function FinanceReportView({
             columns={salesSpeciesColumns}
             table={salesData.bySpecies}
             fileStem={{ group: "sales", section: "species" }}
-            filter={salesData.filter}
+            filter={salesData.filter ?? filter}
           />
 
           {/* Ventes par lot */}
@@ -583,7 +596,7 @@ export function FinanceReportView({
             columns={salesBatchColumns}
             table={salesData.byBatch}
             fileStem={{ group: "sales", section: "batches" }}
-            filter={salesData.filter}
+            filter={salesData.filter ?? filter}
           />
 
           {/* Commandes */}
@@ -592,7 +605,7 @@ export function FinanceReportView({
             columns={salesOrderColumns}
             table={salesData.orders}
             fileStem={{ group: "sales", section: "orders" }}
-            filter={salesData.filter}
+            filter={salesData.filter ?? filter}
           />
         </section>
       ) : null}
@@ -614,7 +627,7 @@ export function FinanceReportView({
             columns={agronomyGerminationColumns}
             table={agronomyData.germination}
             fileStem={{ group: "agronomy", section: "germination" }}
-            filter={agronomyData.filter}
+            filter={agronomyData.filter ?? filter}
           />
 
           {/* Entretien réalisé et retards */}
@@ -623,7 +636,7 @@ export function FinanceReportView({
             columns={agronomyCareColumns}
             table={agronomyData.care}
             fileStem={{ group: "agronomy", section: "care" }}
-            filter={agronomyData.filter}
+            filter={agronomyData.filter ?? filter}
           />
 
           {/* Pertes par cause */}
@@ -632,7 +645,7 @@ export function FinanceReportView({
             columns={agronomyLossColumns}
             table={{ rows: agronomyData.losses ?? [] }}
             fileStem={{ group: "agronomy", section: "losses" }}
-            filter={agronomyData.filter}
+            filter={agronomyData.filter ?? filter}
           />
 
           {/* Plants prêts et prévisionnels */}
@@ -641,7 +654,7 @@ export function FinanceReportView({
             columns={agronomyReadyColumns}
             table={agronomyData.readyAndExpected}
             fileStem={{ group: "agronomy", section: "ready" }}
-            filter={agronomyData.filter}
+            filter={agronomyData.filter ?? filter}
           />
         </section>
       ) : null}

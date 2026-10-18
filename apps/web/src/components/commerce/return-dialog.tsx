@@ -426,7 +426,7 @@ export function ReturnDialog({
                   <AlertCircle className="size-4 shrink-0" />
                   <span className="flex-1">
                     {returnsGoTo === "quality_review"
-                      ? t("sales.returns.noQuarantineLocation")
+                      ? t("sales.returns.noQuarantine")
                       : t("sales.returns.noStockLocation")}
                   </span>
                   <Link
@@ -454,7 +454,7 @@ export function ReturnDialog({
                           {line.batchNumber}
                         </span>
                         <span className="text-muted-foreground">
-                          {t("sales.returns.unitPrice")}: {formatDZD(BigInt(line.unitPrice || "0"), iloc)} | {t("sales.returns.returnableQty")}: {line.maxReturnable}
+                          {t("sales.returns.unitPrice")}: {formatDZD(BigInt(line.unitPrice || "0"), iloc)} | {t("sales.returns.returnable")}: {line.maxReturnable}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

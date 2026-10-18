@@ -25,10 +25,21 @@ export function PrintLayout({
   const isRtl = locale === "ar"
   // The header policy is free text: escaped line breaks (a literal backslash
   // followed by "n", typed or pasted) must render as real line breaks, never
-  // as a stray "n".
-  const header = (headerText ?? "")
-    .replace(/\\r\\n|\\n|\\r/g, "\n")
+  // as a stray "n". If header text is empty, whitespace, or a stray "n" / "\n",
+  // treat it as empty.
+  const raw = (headerText ?? "")
+    .replace(/\\r\\n|\\r/g, "\n")
+    .replace(/\\n/g, "\n")
     .replace(/\r\n?/g, "\n")
+    .trim()
+  const header = /^[n\s\\]*$/i.test(raw)
+    ? ""
+    : raw
+        .replace(/^\\?n\s*/i, "")
+        .replace(/\s*\\?n$/i, "")
+        .trim()
+  const cleanTenantName = (tenantName ?? "")
+    .replace(/^\\?n\s*/i, "")
     .trim()
 
   return (
@@ -91,7 +102,7 @@ export function PrintLayout({
           <div className="flex flex-col sm:flex-row justify-between items-start gap-4 border-b pb-6">
             <div className="space-y-1 max-w-[60%]">
               <h2 className="text-xl font-bold tracking-tight text-neutral-900">
-                {tenantName || t("print.nursery")}
+                {cleanTenantName || t("print.nursery")}
               </h2>
               {header ? (
                 <p className="text-xs text-neutral-600 whitespace-pre-line leading-relaxed">
