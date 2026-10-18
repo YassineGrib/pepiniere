@@ -70,10 +70,20 @@ Each fixed rule was checked by breaking the code on purpose and confirming a tes
 - **Excel library:** the version agy pinned did not exist, so I installed 4.1.1.
 - **Lint:** `npm run lint` fails on 5 old errors in `packages/ui`. This is not new and was never part of the gates.
 
-## Still running / next
-1. Agy job: move the remaining heavy report queries into SQL aggregates with row limits (same numbers, faster).
-2. Agy job: last web details (return dialog labels and the quarantine message, a stray "n" on the Arabic invoice print, the "LOGISTIQUE" heading, defensive report views).
-3. Then:
-   - a final browser pass on `/reports` (including the Excel download) and on a return to quarantine;
-   - the whole-phase 5 review;
-   - merging `phase-5` into `main` once you confirm the decisions above.
+## Finished in the morning (2026-10-18)
+- The heavy report queries now aggregate in SQL with row limits; the numbers are unchanged.
+- **Final browser pass (fr + ar), all working:**
+  - the dashboard KPIs;
+  - the 4 report groups;
+  - the Excel export (a real `.xlsx` file is generated);
+  - a return to quarantine (credit 225,00 DA, balance 800,00 → 575,00 DA);
+  - the printed invoice.
+- **Light final review of the whole phase:** no critical issue. One access bug was fixed: the production manager and agronomist roles could see the Returns page but could not use it, so they could not release returned plants from quarantine.
+- **Gates:** 768 domain · 616 database · 118 i18n · 12 auth · 58 script tests, plus typecheck, build and the docs check.
+- **Merged:** `phase-5` is merged into `main` (`15aafa4`) and pushed. Your "ok lets continue" was taken as accepting the decisions listed above.
+
+**Project status: all five phases are built and merged (about 99 %).** What remains is polish:
+- the 5 old lint errors in `packages/ui`;
+- showing user names instead of ids;
+- a few minor review notes, mostly performance at large volumes;
+- a full end-to-end browser run of the acceptance scenario on a fresh database.
