@@ -953,6 +953,7 @@ export const batchOperations = pgTable(
   },
   (t) => [
     index("batch_operations_batch_id").on(t.batchId),
+    index("batch_operations_tenant_op_date").on(t.tenantId, t.opDate),
     uniqueIndex("batch_operations_idempotency").on(t.tenantId, t.idempotencyKey),
     check(
       "batch_operations_type_check",
@@ -1194,6 +1195,7 @@ export const laborEntries = pgTable(
   },
   (t) => [
     index("labor_entries_tenant_employee_work_date").on(t.tenantId, t.employeeId, t.workDate),
+    index("labor_entries_tenant_work_date").on(t.tenantId, t.workDate),
     index("labor_entries_tenant_source").on(t.tenantId, t.sourceType, t.sourceId),
     uniqueIndex("labor_entries_request")
       .on(t.tenantId, t.requestId, t.employeeId)
@@ -1521,6 +1523,7 @@ export const nurseryStockMovements = pgTable(
   (t) => [
     index("nursery_stock_movements_group").on(t.groupId),
     index("nursery_stock_movements_batch_posted").on(t.tenantId, t.batchId, t.postedAt),
+    index("nursery_stock_movements_tenant_type_posted").on(t.tenantId, t.type, t.postedAt),
     uniqueIndex("nursery_stock_movements_idempotency")
       .on(t.tenantId, t.idempotencyKey)
       .where(sql`idempotency_key is not null`),
@@ -1838,6 +1841,7 @@ export const deliveries = pgTable(
       .on(t.tenantId, t.requestId)
       .where(sql`request_id is not null`),
     index("deliveries_tenant_order").on(t.tenantId, t.orderId),
+    index("deliveries_tenant_delivery_date").on(t.tenantId, t.deliveryDate),
     check(
       "deliveries_status_check",
       sql`${t.status} in ('draft', 'prepared', 'dispatched', 'delivered', 'cancelled')`
@@ -1921,6 +1925,7 @@ export const invoices = pgTable(
       .on(t.deliveryId)
       .where(sql`status = 'issued'`),
     index("invoices_tenant_customer").on(t.tenantId, t.customerId),
+    index("invoices_tenant_due_date").on(t.tenantId, t.dueDate),
     check(
       "invoices_payment_terms_check",
       sql`${t.paymentTerms} in ('cash', 'credit')`
@@ -2031,6 +2036,7 @@ export const salesReturns = pgTable(
       .where(sql`request_id is not null`),
     index("sales_returns_tenant_customer").on(t.tenantId, t.customerId),
     index("sales_returns_tenant_delivery").on(t.tenantId, t.deliveryId),
+    index("sales_returns_tenant_return_date").on(t.tenantId, t.returnDate),
     check(
       "sales_returns_routing_check",
       sql`${t.routing} in ('stock', 'quality_review', 'discard')`
