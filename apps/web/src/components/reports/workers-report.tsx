@@ -75,7 +75,7 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
       key: "payType",
       header: "reports.columns.type",
       kind: "text",
-      render: (row) => t(`workers.payTypes.${row.payType}` as MessageKey),
+      render: (row) => t(`wages.payTypes.${row.payType}` as MessageKey),
     },
     { key: "entries", header: "reports.columns.entries", kind: "int" },
     { key: "amount", header: "reports.columns.amount", kind: "money" },
@@ -141,15 +141,15 @@ export function WorkersReportView({ filter, onError }: WorkersReportProps) {
   return (
     <div className="space-y-6">
       {/* Pending approval note */}
-      {data.pendingApproval.entries > 0 ? (
+      {(data.pendingApproval?.entries ?? 0) > 0 ? (
         <div className="flex items-center justify-between rounded-lg border bg-muted/40 p-4 text-sm">
           <div className="flex items-center gap-2">
             <Clock className="size-4 text-amber-500" />
             <span className="text-muted-foreground">
-              {data.pendingApproval.entries} saisies de main-d&apos;œuvre en attente d&apos;approbation
+              {t("reports.pendingLabour", { count: data.pendingApproval.entries })}
             </span>
           </div>
-          {data.moneyVisible && data.pendingApproval.total ? (
+          {data.moneyVisible && data.pendingApproval?.total ? (
             <span className="font-mono font-medium text-foreground">
               {formatReportCell("money", data.pendingApproval.total, locale)}
             </span>

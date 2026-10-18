@@ -3018,6 +3018,13 @@ export const ar = {
       lossCause: "سبب التلف",
       pendingRelease: "في انتظار الإفراج",
       empty: "لا توجد مرتجعات مسجلة.",
+      unitPrice: "سعر الوحدة",
+      returnableQty: "الكمية القابلة للإرجاع",
+      quarantineLocation: "موقع العزل",
+      routingHint: "الوجهة حسب السياسة: {routing}",
+      noQuarantineLocation: "لا يوجد موقع عزل نشط. أنشئ موقعًا من الإعدادات ← المواقع (النوع «عزل»).",
+      noStockLocation: "لا يوجد موقع تخزين نشط. أنشئ موقعًا من الإعدادات ← المواقع.",
+      createLocation: "إدارة المواقع",
     },
     routings: {
       stock: "إعادة للمخزون",
@@ -3049,6 +3056,7 @@ export const ar = {
     exporting: "جارٍ التصدير…",
     exportFailed: "فشل تصدير ملف إكسيل",
     truncated: "يتم عرض أول {max} سطر فقط؛ يُرجى تقليص الفترة.",
+    pendingLabour: "{count} إدخالات عمل في انتظار الموافقة",
     tabs: {
       production: "الإنتاج",
       workers: "العمال",

@@ -74,10 +74,15 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
     )
   }
 
+  const batchRows = data.batches?.rows ?? []
+  const dayRows = data.days?.rows ?? []
+  const statuses = data.statuses ?? []
+  const lossCauses = data.lossCauses ?? []
+
   // Aggregate totals for KPIs
-  const totalSown = data.batches.rows.reduce((acc, b) => acc + b.sown, 0)
-  const totalHealthy = data.batches.rows.reduce((acc, b) => acc + b.healthy, 0)
-  const totalGerminated = data.batches.rows.reduce(
+  const totalSown = batchRows.reduce((acc, b) => acc + (b.sown ?? 0), 0)
+  const totalHealthy = batchRows.reduce((acc, b) => acc + (b.healthy ?? 0), 0)
+  const totalGerminated = batchRows.reduce(
     (acc, b) => acc + (b.germinated ?? 0),
     0
   )
@@ -112,7 +117,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       kind: "text",
       render: (row) => (
         <Badge variant="outline">
-          {t(`production.statuses.${row.status}` as MessageKey)}
+          {t(`production.batches.statuses.${row.status}` as MessageKey)}
         </Badge>
       ),
     },
@@ -183,7 +188,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       kind: "text",
       render: (row) => (
         <Badge variant="outline">
-          {t(`production.statuses.${row.status}` as MessageKey)}
+          {t(`production.batches.statuses.${row.status}` as MessageKey)}
         </Badge>
       ),
     },
@@ -202,12 +207,12 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
   ]
 
   // 5. Losses columns
-  const lossColumns: ReportColumn<(typeof data.lossCauses)[number]>[] = [
+  const lossColumns: ReportColumn<(typeof lossCauses)[number]>[] = [
     {
       key: "cause",
       header: "reports.columns.cause",
       kind: "text",
-      render: (row) => t(`production.losses.${row.cause}` as MessageKey),
+      render: (row) => t(`quality.lossCauses.${row.cause}` as MessageKey),
     },
     {
       key: "source",
@@ -245,7 +250,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       {/* Chart: sachets per day */}
       <BarChartCard
         title={t("reports.sections.productionDays")}
-        data={data.days.rows}
+        data={dayRows}
         xKey="date"
         series={[
           {
@@ -307,7 +312,10 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">
-            {data.statuses.map((s) => (
+            {statuses.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("reports.empty")}</p>
+            ) : null}
+            {statuses.map((s) => (
               <Link
                 key={s.status}
                 to="/production/batches"
@@ -315,7 +323,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
                 className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs transition-colors hover:bg-accent"
               >
                 <Badge variant="outline">
-                  {t(`production.statuses.${s.status}` as MessageKey)}
+                  {t(`production.batches.statuses.${s.status}` as MessageKey)}
                 </Badge>
                 <span className="font-mono font-bold text-foreground">
                   {s.count}
@@ -330,7 +338,7 @@ export function ProductionReportView({ filter, onError }: ProductionReportProps)
       <ReportTable
         titleKey="reports.sections.productionLosses"
         columns={lossColumns}
-        table={{ rows: data.lossCauses }}
+        table={{ rows: lossCauses }}
         fileStem={{ group: "production", section: "losses" }}
         filter={data.filter}
       />

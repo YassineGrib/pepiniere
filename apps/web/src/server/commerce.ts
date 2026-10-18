@@ -26,6 +26,7 @@ import {
   PermissionDeniedError,
   prepareDelivery,
   previewAllocation,
+  readPolicies,
   recordCustomerPayment,
   releaseReturnItem,
   reverseCustomerPayment,
@@ -259,6 +260,8 @@ export type InvoicePrintDto = InvoiceViewDto & {
 export type CommerceReferenceDataDto = {
   customers: Array<{ id: string; name: string }>
   locations: Array<{ id: string; name: string; type: string }>
+  /** Policy `sales.returns_go_to`: where returned seedlings of open batches go. */
+  returnsGoTo: "quality_review" | "stock"
 }
 
 // -----------------------------------------------------------------------------
@@ -989,26 +992,36 @@ export const getCommerceReferenceDataFn = createServerFn({ method: "GET" })
       active: true,
     })
 
-    const locs = await runAsTenant(context.appDb, context.tenant, null, async (tx) =>
-      tx
-        .select({
-          id: stockLocations.id,
-          name: stockLocations.name,
-          type: stockLocations.type,
-        })
-        .from(stockLocations)
-        .where(
-          and(
-            eq(stockLocations.tenantId, context.tenant.tenantId),
-            eq(stockLocations.active, true)
+    const { locs, returnsGoTo } = await runAsTenant(
+      context.appDb,
+      context.tenant,
+      null,
+      async (tx) => {
+        const rows = await tx
+          .select({
+            id: stockLocations.id,
+            name: stockLocations.name,
+            type: stockLocations.type,
+          })
+          .from(stockLocations)
+          .where(
+            and(
+              eq(stockLocations.tenantId, context.tenant.tenantId),
+              eq(stockLocations.active, true)
+            )
           )
-        )
-        .orderBy(asc(stockLocations.name))
+          .orderBy(asc(stockLocations.name))
+        const policies = await readPolicies(tx)
+        const goTo: "quality_review" | "stock" =
+          policies["sales.returns_go_to"] === "stock" ? "stock" : "quality_review"
+        return { locs: rows, returnsGoTo: goTo }
+      }
     )
 
     return {
       customers: custs.map((c) => ({ id: c.id, name: c.name })),
       locations: locs,
+      returnsGoTo,
     }
   })
 

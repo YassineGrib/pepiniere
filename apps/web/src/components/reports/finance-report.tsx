@@ -168,7 +168,7 @@ export function FinanceReportView({
       kind: "text",
       render: (row) => (
         <Badge variant="outline">
-          {t(`production.statuses.${row.status}` as MessageKey)}
+          {t(`production.batches.statuses.${row.status}` as MessageKey)}
         </Badge>
       ),
     },
@@ -422,7 +422,7 @@ export function FinanceReportView({
       key: "cause",
       header: "reports.columns.cause",
       kind: "text",
-      render: (row) => t(`production.losses.${row.cause}` as MessageKey),
+      render: (row) => t(`quality.lossCauses.${row.cause}` as MessageKey),
     },
     {
       key: "source",
@@ -484,7 +484,7 @@ export function FinanceReportView({
 
             <BarChartCard
               title={t("reports.sections.financeSpeciesCosts")}
-              data={financeData.speciesCosts.rows.map((r) => ({
+              data={(financeData.speciesCosts?.rows ?? []).map((r) => ({
                 ...r,
                 name: locale === "ar" ? r.speciesNameAr : r.speciesNameFr,
                 costNum: r.perHealthy ? Number(r.perHealthy) : 0,
@@ -524,15 +524,15 @@ export function FinanceReportView({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <KpiTile
                 label={t("reports.columns.remaining")}
-                value={formatReportCell("money", financeData.receivablesTotal.open, locale)}
+                value={formatReportCell("money", financeData.receivablesTotal?.open, locale)}
               />
               <KpiTile
                 label={t("reports.columns.credits")}
-                value={formatReportCell("money", financeData.receivablesTotal.credits, locale)}
+                value={formatReportCell("money", financeData.receivablesTotal?.credits, locale)}
               />
               <KpiTile
                 label={t("reports.columns.balance")}
-                value={formatReportCell("money", financeData.receivablesTotal.balance, locale)}
+                value={formatReportCell("money", financeData.receivablesTotal?.balance, locale)}
                 tone="warning"
               />
             </div>
@@ -630,7 +630,7 @@ export function FinanceReportView({
           <ReportTable
             titleKey="reports.sections.agronomyLosses"
             columns={agronomyLossColumns}
-            table={{ rows: agronomyData.losses }}
+            table={{ rows: agronomyData.losses ?? [] }}
             fileStem={{ group: "agronomy", section: "losses" }}
             filter={agronomyData.filter}
           />

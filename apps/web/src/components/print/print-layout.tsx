@@ -23,6 +23,13 @@ export function PrintLayout({
 }) {
   const { t } = useI18n()
   const isRtl = locale === "ar"
+  // The header policy is free text: escaped line breaks (a literal backslash
+  // followed by "n", typed or pasted) must render as real line breaks, never
+  // as a stray "n".
+  const header = (headerText ?? "")
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/\r\n?/g, "\n")
+    .trim()
 
   return (
     <div
@@ -86,11 +93,11 @@ export function PrintLayout({
               <h2 className="text-xl font-bold tracking-tight text-neutral-900">
                 {tenantName || t("print.nursery")}
               </h2>
-              {headerText && (
+              {header ? (
                 <p className="text-xs text-neutral-600 whitespace-pre-line leading-relaxed">
-                  {headerText}
+                  {header}
                 </p>
-              )}
+              ) : null}
             </div>
 
             <div className="text-end space-y-1 self-end sm:self-auto">

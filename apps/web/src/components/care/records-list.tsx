@@ -641,7 +641,7 @@ export function RecordsList({
                           )}
                           <TableCell className="text-xs text-end">
                             <Badge variant="outline" className="text-[10px] py-0">
-                              {t(`wages.labor.statuses.${lb.status}` as MessageKey) || lb.status}
+                              {t(`wages.laborStatuses.${lb.status}` as MessageKey) || lb.status}
                             </Badge>
                           </TableCell>
                         </TableRow>

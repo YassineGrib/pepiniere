@@ -42,11 +42,32 @@ export type ReportTableProps<Row extends Record<string, unknown>> = {
   title?: string | React.ReactNode
   titleKey?: MessageKey
   columns: ReportColumn<Row>[]
-  table: { rows: Row[]; truncated?: boolean }
+  table: { rows: Row[]; truncated?: boolean } | null | undefined
   fileStem: { group: string; section: string }
   filter: { from: string; to: string }
   emptyKey?: MessageKey
   className?: string
+}
+
+/** Resolves a (possibly dotted) column key, e.g. "components.materials". */
+function hasPath(row: Record<string, unknown>, key: string): boolean {
+  if (key in row) return true
+  let node: unknown = row
+  for (const part of key.split(".")) {
+    if (node === null || typeof node !== "object" || !(part in node)) return false
+    node = (node as Record<string, unknown>)[part]
+  }
+  return true
+}
+
+function getPath(row: Record<string, unknown>, key: string): unknown {
+  if (key in row) return row[key]
+  let node: unknown = row
+  for (const part of key.split(".")) {
+    if (node === null || typeof node !== "object") return undefined
+    node = (node as Record<string, unknown>)[part]
+  }
+  return node
 }
 
 function isNumericKind(kind: SheetColumnKind): boolean {
@@ -66,10 +87,11 @@ export function ReportTable<Row extends Record<string, unknown>>({
   const { t, locale } = useI18n()
 
   // Columns whose key is absent from every row (restricted fields) are dropped from screen and export
+  const rows = React.useMemo(() => table?.rows ?? [], [table?.rows])
   const activeColumns = React.useMemo(() => {
-    if (table.rows.length === 0) return columns
-    return columns.filter((col) => table.rows.some((row) => col.key in row))
-  }, [columns, table.rows])
+    if (rows.length === 0) return columns
+    return columns.filter((col) => rows.some((row) => hasPath(row, col.key)))
+  }, [columns, rows])
 
   const titleText = title ?? (titleKey ? t(titleKey) : "")
   const sheetName = titleKey
@@ -94,16 +116,16 @@ export function ReportTable<Row extends Record<string, unknown>>({
   }, [activeColumns, t])
 
   const exportRows = React.useMemo(() => {
-    return table.rows.map((row) => {
+    return rows.map((row) => {
       const out: Record<string, unknown> = {}
       for (const col of activeColumns) {
-        if (col.key in row) {
-          out[col.key] = col.exportValue ? col.exportValue(row) : row[col.key]
+        if (hasPath(row, col.key)) {
+          out[col.key] = col.exportValue ? col.exportValue(row) : getPath(row, col.key)
         }
       }
       return out
     })
-  }, [activeColumns, table.rows])
+  }, [activeColumns, rows])
 
   return (
     <Card className={className}>
@@ -138,7 +160,7 @@ export function ReportTable<Row extends Record<string, unknown>>({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {table.rows.length === 0 ? (
+              {rows.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={Math.max(activeColumns.length, 1)}
@@ -148,7 +170,7 @@ export function ReportTable<Row extends Record<string, unknown>>({
                   </TableCell>
                 </TableRow>
               ) : (
-                table.rows.map((row, rowIdx) => {
+                rows.map((row, rowIdx) => {
                   const rowKey =
                     typeof row.id === "string" ? row.id : `row-${rowIdx}`
                   return (
@@ -167,7 +189,7 @@ export function ReportTable<Row extends Record<string, unknown>>({
                               ? col.render(row)
                               : formatReportCell(
                                   col.kind,
-                                  row[col.key],
+                                  getPath(row, col.key),
                                   locale,
                                 )}
                           </TableCell>
@@ -181,7 +203,7 @@ export function ReportTable<Row extends Record<string, unknown>>({
           </Table>
         </div>
 
-        {table.truncated ? (
+        {table?.truncated ? (
           <div className="flex items-center gap-2 border-t bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
             <AlertCircle className="size-4 shrink-0 text-amber-500" />
             <span>{t("reports.truncated", { max: REPORT_ROW_LIMIT })}</span>

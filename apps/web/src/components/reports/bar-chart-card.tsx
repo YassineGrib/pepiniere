@@ -29,7 +29,7 @@ export type BarChartSeries = {
 
 export type BarChartCardProps = {
   title: string | React.ReactNode
-  data: Array<Record<string, unknown>>
+  data: Array<Record<string, unknown>> | null | undefined
   xKey: string
   series: BarChartSeries[]
   className?: string
@@ -64,7 +64,7 @@ export function BarChartCard({
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
-        {data.length === 0 ? (
+        {!data || data.length === 0 ? (
           <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
             {t("reports.empty")}
           </div>

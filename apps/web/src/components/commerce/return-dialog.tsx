@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react"
+import { Link } from "@tanstack/react-router"
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -68,6 +69,10 @@ export function ReturnDialog({
   const [referenceLocations, setReferenceLocations] = useState<
     Array<{ id: string; name: string; type: string }>
   >([])
+  // Policy sales.returns_go_to: quality_review (default) requires a quarantine location
+  const [returnsGoTo, setReturnsGoTo] = useState<"quality_review" | "stock">(
+    "quality_review"
+  )
 
   const [deliveryLoading, setDeliveryLoading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -123,17 +128,43 @@ export function ReturnDialog({
         setLines([])
       }
 
-      if (locations.length === 0) {
-        getCommerceReferenceDataFn()
-          .then((ref) => {
-            setReferenceLocations(ref.locations)
-          })
-          .catch((err) => {
-            setFormError(err instanceof Error ? err.message : "errors.unexpected")
-          })
-      }
+      // Always load the reference data: it carries the returns routing policy
+      getCommerceReferenceDataFn()
+        .then((ref) => {
+          setReferenceLocations(ref.locations)
+          setReturnsGoTo(ref.returnsGoTo)
+        })
+        .catch((err) => {
+          setFormError(err instanceof Error ? err.message : "errors.unexpected")
+        })
     }
-  }, [open, initialDeliveryId, deliveries, locations, loadDeliveryItems])
+  }, [open, initialDeliveryId, deliveries, loadDeliveryItems])
+
+  // Locations allowed by the routing policy: quarantine locations for a
+  // quality review, normal (non-quarantine) active locations for stock.
+  const allowedLocations = useMemo(() => {
+    const all = referenceLocations.length > 0 ? referenceLocations : locations
+    return returnsGoTo === "quality_review"
+      ? all.filter((l) => l.type === "quarantine")
+      : all.filter((l) => l.type !== "quarantine")
+  }, [referenceLocations, locations, returnsGoTo])
+
+  // Keep each line's location within the allowed set (the delivered bed is not
+  // a valid target when returns go to quality review).
+  useEffect(() => {
+    const allowedIds = new Set(allowedLocations.map((l) => l.id))
+    const fallback = allowedLocations.length === 1 ? allowedLocations[0]?.id ?? "" : ""
+    setLines((prev) => {
+      let changed = false
+      const next = prev.map((line) => {
+        if (line.locationId && allowedIds.has(line.locationId)) return line
+        if (line.locationId === fallback) return line
+        changed = true
+        return { ...line, locationId: fallback }
+      })
+      return changed ? next : prev
+    })
+  }, [allowedLocations, lines])
 
   // Calculate default credit whenever lines change
   const defaultCredit = lines.reduce((sum, line) => {
@@ -381,9 +412,35 @@ export function ReturnDialog({
                 {t("sales.returns.selectDeliveryHint")}
               </p>
             ) : (
+              <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                {t("sales.returns.routingHint", {
+                  routing: t(`sales.routings.${returnsGoTo}` as MessageKey),
+                })}
+              </p>
+              {allowedLocations.length === 0 ? (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400"
+                >
+                  <AlertCircle className="size-4 shrink-0" />
+                  <span className="flex-1">
+                    {returnsGoTo === "quality_review"
+                      ? t("sales.returns.noQuarantineLocation")
+                      : t("sales.returns.noStockLocation")}
+                  </span>
+                  <Link
+                    to="/settings/$section"
+                    params={{ section: "locations" }}
+                    className="font-medium underline"
+                  >
+                    {t("sales.returns.createLocation")}
+                  </Link>
+                </div>
+              ) : null}
               <div className="border rounded-lg overflow-hidden divide-y">
                 {lines.map((line, idx) => {
-                  const locs = locations.length > 0 ? locations : referenceLocations
+                  const locs = allowedLocations
                   const lineError = fieldErrors[`items.${idx}.qty`]
                   const locError = fieldErrors[`items.${idx}.locationId`]
                   const selectedLoc = locs.find((l) => l.id === line.locationId)
@@ -397,7 +454,7 @@ export function ReturnDialog({
                           {line.batchNumber}
                         </span>
                         <span className="text-muted-foreground">
-                          {t("sales.deliveries.unitCost")}: {formatDZD(BigInt(line.unitPrice), iloc)} | {t("sales.orders.remaining")}: {line.maxReturnable}
+                          {t("sales.returns.unitPrice")}: {formatDZD(BigInt(line.unitPrice || "0"), iloc)} | {t("sales.returns.returnableQty")}: {line.maxReturnable}
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -425,7 +482,11 @@ export function ReturnDialog({
                           )}
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-xs">{t("sales.returns.location")}</Label>
+                          <Label className="text-xs">
+                            {returnsGoTo === "quality_review"
+                              ? t("sales.returns.quarantineLocation")
+                              : t("sales.returns.location")}
+                          </Label>
                           <Select
                             value={line.locationId}
                             onValueChange={(val) => {
@@ -459,6 +520,7 @@ export function ReturnDialog({
                     </div>
                   )
                 })}
+              </div>
               </div>
             )}
           </div>

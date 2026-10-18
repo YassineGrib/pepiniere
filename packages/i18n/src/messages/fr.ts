@@ -3019,6 +3019,13 @@ export const fr = {
       lossCause: "Cause de perte",
       pendingRelease: "En attente de libération",
       empty: "Aucun retour enregistré.",
+      unitPrice: "Prix unitaire",
+      returnableQty: "Quantité retournable",
+      quarantineLocation: "Emplacement de quarantaine",
+      routingHint: "Destination selon la politique : {routing}",
+      noQuarantineLocation: "Aucun emplacement de quarantaine actif. Créez-en un dans Paramètres → Emplacements (type « Quarantaine »).",
+      noStockLocation: "Aucun emplacement de stockage actif. Créez-en un dans Paramètres → Emplacements.",
+      createLocation: "Gérer les emplacements",
     },
     routings: {
       stock: "Retour en stock",
@@ -3050,6 +3057,7 @@ export const fr = {
     exporting: "Export en cours…",
     exportFailed: "Échec de l'export Excel",
     truncated: "Seules les {max} premières lignes sont affichées ; réduisez la période.",
+    pendingLabour: "{count} saisies de main-d'œuvre en attente d'approbation",
     tabs: {
       production: "Production",
       workers: "Ouvriers",
