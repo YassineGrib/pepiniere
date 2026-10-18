@@ -197,7 +197,7 @@ export function ExpenseDialog({
                 id="expense-label"
                 value={label}
                 maxLength={120}
-                placeholder="Ex: Facture Sonelgaz"
+                placeholder={t("costs.expenses.labelPlaceholder")}
                 onChange={(e) => {
                   setLabel(e.target.value)
                   if (fieldErrors.label) {
@@ -224,7 +224,7 @@ export function ExpenseDialog({
               <Input
                 id="expense-amount"
                 value={amount}
-                placeholder="Ex: 1 200,00"
+                placeholder={t("costs.expenses.amountPlaceholder")}
                 onChange={(e) => {
                   setAmount(e.target.value)
                   if (fieldErrors.amount) {
@@ -250,7 +250,7 @@ export function ExpenseDialog({
                 value={notes}
                 maxLength={500}
                 rows={2}
-                placeholder="Observations éventuelles..."
+                placeholder={t("costs.expenses.notesPlaceholder")}
                 onChange={(e) => {
                   setNotes(e.target.value)
                   if (fieldErrors.notes) {

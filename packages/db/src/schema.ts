@@ -589,6 +589,8 @@ export const stockMovements = pgTable(
   (t) => [
     index("stock_movements_group").on(t.groupId),
     index("stock_movements_material_posted").on(t.tenantId, t.materialId, t.postedAt),
+    index("stock_movements_tenant_ref").on(t.tenantId, t.refType, t.refId),
+    index("stock_movements_tenant_lot").on(t.tenantId, t.lotId),
     uniqueIndex("stock_movements_idempotency")
       .on(t.tenantId, t.idempotencyKey)
       .where(sql`idempotency_key is not null`),
@@ -842,6 +844,7 @@ export const productionRuns = pgTable(
   (t) => [
     uniqueIndex("production_runs_tenant_number").on(t.tenantId, t.number),
     uniqueIndex("production_runs_idempotency").on(t.tenantId, t.idempotencyKey),
+    index("production_runs_tenant_output_lot").on(t.tenantId, t.outputLotId),
     check(
       "production_runs_type_check",
       sql`${t.type} in ('sieving', 'mixing')`
@@ -1137,6 +1140,8 @@ export const wageContracts = pgTable(
   },
   (t) => [
     index("wage_contracts_tenant_employee").on(t.tenantId, t.employeeId),
+    index("wage_contracts_tenant_batch").on(t.tenantId, t.batchId),
+    index("wage_contracts_tenant_run").on(t.tenantId, t.runId),
     check(
       "wage_contracts_amount_check",
       sql`${t.agreedAmount} > 0`

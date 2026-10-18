@@ -118,7 +118,11 @@ export function AllocationTable({
               return (
                 <TableRow key={line.batchId}>
                   <TableCell className="font-mono font-medium">{line.batchNumber}</TableCell>
-                  <TableCell>{line.speciesName}</TableCell>
+                  <TableCell>
+                    {locale === "ar"
+                      ? line.speciesNameAr || line.speciesNameFr || line.speciesName
+                      : line.speciesNameFr || line.speciesNameAr || line.speciesName}
+                  </TableCell>
                   <TableCell className="text-end font-mono text-xs">
                     {formatStockNumber(weightNum, locale)}
                   </TableCell>

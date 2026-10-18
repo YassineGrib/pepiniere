@@ -26,7 +26,9 @@ import { getOverheadMonth } from "./overhead.ts"
 import {
   CostsAlreadyReversedError,
   CostsCannotReverseReversalError,
+  CostsDuplicateRequestError,
   CostsNoPayrollError,
+  CostsNotFoundError,
   CostsPayrollAlreadyImportedError,
 } from "./shared.ts"
 
@@ -245,6 +247,52 @@ describe("expenses repository", () => {
       admin.select().from(expenses).where(eq(expenses.requestId, reqId))
     )
     expect(rows).toHaveLength(1)
+  })
+
+  test("a reused request id for another expense is refused", async () => {
+    const reqId = crypto.randomUUID()
+
+    await createExpense(testDb.db, A, {
+      month: "2026-11",
+      category: "equipment",
+      amount: 45_000n,
+      label: "Filtres et pièces",
+      requestId: reqId,
+    })
+
+    await expect(
+      createExpense(testDb.db, A, {
+        month: "2026-11",
+        category: "water",
+        amount: 10_000n,
+        label: "Facture eau",
+        requestId: reqId,
+      })
+    ).rejects.toThrow(CostsDuplicateRequestError)
+
+    const second = await createExpense(testDb.db, A, {
+      month: "2026-11",
+      category: "energy",
+      amount: 15_000n,
+      label: "Électricité",
+    })
+
+    await expect(
+      reverseExpense(testDb.db, A, {
+        expenseId: second.id,
+        reason: "erreur de saisie",
+        requestId: reqId,
+      })
+    ).rejects.toThrow(CostsDuplicateRequestError)
+  })
+
+  test("malformed expenseId in reverseExpense throws CostsNotFoundError", async () => {
+    await expect(
+      reverseExpense(testDb.db, A, {
+        expenseId: "not-a-valid-uuid",
+        reason: "erreur",
+      })
+    ).rejects.toThrow(CostsNotFoundError)
   })
 
   test("future month refused", async () => {

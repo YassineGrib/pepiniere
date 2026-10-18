@@ -47,7 +47,14 @@ export type OverheadMonthView = {
   pool: bigint
   byCategory: Record<ExpenseCategory, bigint>
   policy: "per_sachet" | "per_batch_days" | "none"
-  lines: Array<AllocationLine & { batchNumber: string; speciesName: string }>
+  lines: Array<
+    AllocationLine & {
+      batchNumber: string
+      speciesName: string
+      speciesNameFr: string
+      speciesNameAr: string
+    }
+  >
   allocatedAt: Date | null
   reopenReason: string | null
 }
@@ -193,6 +200,8 @@ export async function getOverheadMonth(
           amount: overheadAllocationLines.amount,
           batchNumber: productionBatches.number,
           speciesName: treeSpecies.nameFr,
+          speciesNameFr: treeSpecies.nameFr,
+          speciesNameAr: treeSpecies.nameAr,
         })
         .from(overheadAllocationLines)
         .innerJoin(

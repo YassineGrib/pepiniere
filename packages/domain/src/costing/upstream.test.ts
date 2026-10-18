@@ -81,4 +81,33 @@ describe("upstream labour", () => {
     expect(map.get("run-1")).toBe(0n)
     expect(map.get("run-2")).toBe(0n)
   })
+
+  test("a run fed by a cycle keeps its own labour", () => {
+    const run1: RunLabourNode = {
+      runId: "run-1",
+      outputLotId: "lot-1",
+      outputMilli: 1_000_000_000n,
+      ownLabour: 100_000n,
+      inputs: [{ lotId: "lot-2", qtyMilli: 500_000_000n }],
+    }
+    const run2: RunLabourNode = {
+      runId: "run-2",
+      outputLotId: "lot-2",
+      outputMilli: 1_000_000_000n,
+      ownLabour: 100_000n,
+      inputs: [{ lotId: "lot-1", qtyMilli: 500_000_000n }],
+    }
+    const run3: RunLabourNode = {
+      runId: "run-3",
+      outputLotId: "lot-3",
+      outputMilli: 1_000_000_000n,
+      ownLabour: 200_000n,
+      inputs: [{ lotId: "lot-1", qtyMilli: 300_000_000n }],
+    }
+
+    const map = runLabourPerUnitMicro([run1, run2, run3])
+    expect(map.get("run-1")).toBe(0n)
+    expect(map.get("run-2")).toBe(0n)
+    expect(map.get("run-3")).toBe(200_000n)
+  })
 })

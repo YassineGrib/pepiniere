@@ -120,7 +120,7 @@ export function BatchCostsSection({
             <span className="font-medium">{t("costs.batch.pendingLabour")}</span>
           </div>
           <div className="font-mono text-xs">
-            {cost.pendingLabour.count} saisie(s) · {formatDZD(BigInt(cost.pendingLabour.amount), iloc)}
+            {t("costs.batch.pendingLabourCount", { count: cost.pendingLabour.count })} · {formatDZD(BigInt(cost.pendingLabour.amount), iloc)}
           </div>
         </div>
       )}
@@ -268,7 +268,7 @@ export function BatchCostsSection({
                 <TableHead className="text-end">{t("costs.overhead.share")}</TableHead>
                 <TableHead className="text-end">{t("costs.components.care_materials")}</TableHead>
                 <TableHead className="text-end">{t("costs.components.care_labour")}</TableHead>
-                <TableHead className="text-end">Total</TableHead>
+                <TableHead className="text-end">{t("costs.batch.totalHeader")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

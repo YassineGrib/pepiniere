@@ -81,6 +81,12 @@ export class CostsPayrollAlreadyImportedError extends ConflictError {
   }
 }
 
+export class CostsDuplicateRequestError extends ConflictError {
+  constructor() {
+    super("errors.costs.duplicateRequest")
+  }
+}
+
 export function canViewCosts(ctx: TenantContext): boolean {
   return (
     can(ctx.permissions, "stock.receive") ||

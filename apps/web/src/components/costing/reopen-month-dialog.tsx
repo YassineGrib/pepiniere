@@ -111,7 +111,7 @@ export function ReopenMonthDialog({
               value={reason}
               maxLength={200}
               required
-              placeholder="Ex : Facture oubliée reçue tardivement..."
+              placeholder={t("costs.overhead.reopenReasonPlaceholder")}
               onChange={(e) => {
                 setReason(e.target.value)
                 if (fieldErrors.reason) {

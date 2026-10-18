@@ -18,6 +18,7 @@ import {
   assertCanViewCosts,
   CostsAlreadyReversedError,
   CostsCannotReverseReversalError,
+  CostsDuplicateRequestError,
   CostsMonthAllocatedError,
   CostsNoPayrollError,
   CostsNotFoundError,
@@ -27,6 +28,7 @@ import {
 } from "./shared.ts"
 
 const MONTH_ISO = /^\d{4}-(0[1-9]|1[0-2])$/
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type ExpenseRow = {
   id: string
@@ -113,14 +115,25 @@ export async function createExpense(
   const normalized = normalizeExpense(input, currentMonth)
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findExpenseByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     const monthRow = await lockOverheadMonth(tx, ctx, normalized.month)
     if (monthRow.status === "allocated") {
       throw new CostsMonthAllocatedError()
+    }
+
+    if (requestId) {
+      const existing = await findExpenseByRequestId(tx, ctx, requestId)
+      if (existing) {
+        if (
+          existing.reversesId !== null ||
+          existing.month !== normalized.month ||
+          existing.category !== normalized.category ||
+          existing.amount !== normalized.amount ||
+          existing.label !== normalized.label
+        ) {
+          throw new CostsDuplicateRequestError()
+        }
+        return existing
+      }
     }
 
     try {
@@ -153,8 +166,7 @@ export async function createExpense(
       return toExpenseRow(inserted, null)
     } catch (err) {
       if (requestId && isUniqueViolation(err)) {
-        const existing = await findExpenseByRequestId(tx, ctx, requestId)
-        if (existing) return existing
+        throw new CostsDuplicateRequestError()
       }
       throw err
     }
@@ -168,6 +180,10 @@ export async function reverseExpense(
 ): Promise<ExpenseRow> {
   assertCanManageCosts(ctx)
 
+  if (typeof input.expenseId !== "string" || !UUID.test(input.expenseId)) {
+    throw new CostsNotFoundError()
+  }
+
   const reason = normalizeReason(input.reason)
   const requestId =
     typeof input.requestId === "string" && input.requestId.trim().length > 0
@@ -175,11 +191,6 @@ export async function reverseExpense(
       : undefined
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findExpenseByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     const [original] = await tx
       .select()
       .from(expenses)
@@ -201,6 +212,16 @@ export async function reverseExpense(
     const monthRow = await lockOverheadMonth(tx, ctx, original.month)
     if (monthRow.status === "allocated") {
       throw new CostsMonthAllocatedError()
+    }
+
+    if (requestId) {
+      const existing = await findExpenseByRequestId(tx, ctx, requestId)
+      if (existing) {
+        if (existing.reversesId !== original.id) {
+          throw new CostsDuplicateRequestError()
+        }
+        return existing
+      }
     }
 
     const [existingReversal] = await tx
@@ -252,8 +273,16 @@ export async function reverseExpense(
     } catch (err) {
       if (isUniqueViolation(err)) {
         if (requestId) {
-          const existing = await findExpenseByRequestId(tx, ctx, requestId)
-          if (existing) return existing
+          const cause = (err as { cause?: { constraint?: string; message?: string } })?.cause
+          const direct = err as { constraint?: string; message?: string }
+          const constraint = cause?.constraint ?? direct?.constraint ?? ""
+          const msg = `${cause?.message ?? ""} ${direct?.message ?? ""}`
+          if (constraint === "expenses_request" || msg.includes("expenses_request")) {
+            throw new CostsDuplicateRequestError()
+          }
+          if (!constraint.includes("expenses_reverses") && !msg.includes("expenses_reverses")) {
+            throw new CostsDuplicateRequestError()
+          }
         }
         throw new CostsAlreadyReversedError()
       }
@@ -282,14 +311,23 @@ export async function importPayrollExpense(
       : undefined
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findExpenseByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     const monthRow = await lockOverheadMonth(tx, ctx, input.month)
     if (monthRow.status === "allocated") {
       throw new CostsMonthAllocatedError()
+    }
+
+    if (requestId) {
+      const existing = await findExpenseByRequestId(tx, ctx, requestId)
+      if (existing) {
+        if (
+          existing.source !== "payroll" ||
+          existing.month !== input.month ||
+          existing.reversesId !== null
+        ) {
+          throw new CostsDuplicateRequestError()
+        }
+        return existing
+      }
     }
 
     const existingPayrollExpenses = await tx
@@ -373,8 +411,7 @@ export async function importPayrollExpense(
       return toExpenseRow(inserted, null)
     } catch (err) {
       if (requestId && isUniqueViolation(err)) {
-        const existing = await findExpenseByRequestId(tx, ctx, requestId)
-        if (existing) return existing
+        throw new CostsDuplicateRequestError()
       }
       throw err
     }

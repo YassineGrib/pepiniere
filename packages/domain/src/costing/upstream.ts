@@ -56,9 +56,11 @@ export function runLabourPerUnitMicro(runs: readonly RunLabourNode[]): Map<strin
     for (const input of run.inputs) {
       const sourceRun = runByOutputLot.get(input.lotId)
       if (sourceRun) {
-        if (visiting.has(sourceRun.runId) || inCycle.has(sourceRun.runId)) {
+        if (visiting.has(sourceRun.runId)) {
           inCycle.add(runId)
           inCycle.add(sourceRun.runId)
+        } else if (inCycle.has(sourceRun.runId)) {
+          // source run is merely known in-cycle: its contribution counts 0, but this consuming run keeps its own labour
         } else {
           const sourceUnitMicro = evaluate(sourceRun.runId)
           if (inCycle.has(runId)) {

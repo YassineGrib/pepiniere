@@ -39,11 +39,13 @@ export function OverheadMonthCard({
   const poolCentimes = BigInt(overhead.pool)
 
   const methodLabel =
-    overhead.policy === "none"
-      ? t("costs.overhead.policyNone")
-      : overhead.method
-        ? t(`costs.methods.${overhead.method}` as MessageKey)
-        : t(`costs.methods.${overhead.policy}` as MessageKey)
+    isAllocated && overhead.method
+      ? t(`costs.methods.${overhead.method}` as MessageKey)
+      : overhead.policy === "none"
+        ? t("costs.overhead.policyNone")
+        : overhead.method
+          ? t(`costs.methods.${overhead.method}` as MessageKey)
+          : t(`costs.methods.${overhead.policy}` as MessageKey)
 
   return (
     <Card className="p-5 space-y-4">

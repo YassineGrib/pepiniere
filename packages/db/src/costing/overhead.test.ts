@@ -164,6 +164,8 @@ describe("overhead repository", () => {
     expect(lineC.weight).toBe(2_000n)
     expect(lineC.amount).toBe(201_667n)
     expect(lineC.speciesName).toBe("Pin d'Alep")
+    expect(lineC.speciesNameFr).toBe("Pin d'Alep")
+    expect(lineC.speciesNameAr).toBe("صنوبر حلبي")
 
     expect(lineA.batchNumber).toBe("NUR-2026-00012")
     expect(lineA.weight).toBe(6_000n)

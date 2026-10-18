@@ -341,16 +341,17 @@ export async function computeBatchCost(
       const totalLab = labourByCareRecord.get(link.careRecordId) ?? 0n
 
       const sharesMicro = recordBatches.map((b) => b.shareMicro)
+      const totalSharesMicro = sharesMicro.reduce((acc, s) => acc + s, 0n)
       const myIndex = recordBatches.findIndex((b) => b.batchId === batch.id)
 
       let myMat = 0n
-      if (totalMat > 0n && sharesMicro.length > 0 && myIndex !== -1) {
+      if (totalMat > 0n && totalSharesMicro > 0n && sharesMicro.length > 0 && myIndex !== -1) {
         const splitMat = splitByShares(totalMat, sharesMicro)
         myMat = splitMat[myIndex] ?? 0n
       }
 
       let myLab = 0n
-      if (totalLab > 0n && sharesMicro.length > 0 && myIndex !== -1) {
+      if (totalLab > 0n && totalSharesMicro > 0n && sharesMicro.length > 0 && myIndex !== -1) {
         const splitLab = splitByShares(totalLab, sharesMicro)
         myLab = splitLab[myIndex] ?? 0n
       }
@@ -383,6 +384,7 @@ export async function computeBatchCost(
 
     let currentLotIds = Array.from(movementLotIds)
 
+    // The upstream walk stops after 3 levels by design (spec).
     for (let level = 0; level < 3 && currentLotIds.length > 0; level++) {
       const runsAtLevel = await tx
         .select({

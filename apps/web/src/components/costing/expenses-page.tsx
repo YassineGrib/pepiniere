@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { AlertCircle, Download, Plus } from "lucide-react"
 
 import { Badge } from "@workspace/ui/components/badge"
@@ -35,6 +35,8 @@ import { OverheadMonthCard } from "./overhead-month-card"
 import { ReopenMonthDialog } from "./reopen-month-dialog"
 import { ReverseExpenseDialog } from "./reverse-expense-dialog"
 
+const MONTH_ISO = /^\d{4}-(0[1-9]|1[0-2])$/
+
 export function ExpensesPage({
   permissions = [],
 }: {
@@ -65,14 +67,27 @@ export function ExpensesPage({
   const [importingPayroll, setImportingPayroll] = useState(false)
   const [allocating, setAllocating] = useState(false)
 
+  const requestCounterRef = useRef(0)
+
   const loadData = useCallback(async (targetMonth: string) => {
+    if (!targetMonth || !MONTH_ISO.test(targetMonth)) {
+      setPageError("errors.field.month")
+      setLoading(false)
+      return
+    }
+
+    const currentReq = ++requestCounterRef.current
     setLoading(true)
     setPageError(null)
+
     try {
       const [expRes, ovhRes] = await Promise.all([
         listExpensesFn({ data: { month: targetMonth } }),
         getOverheadMonthFn({ data: { month: targetMonth } }),
       ])
+
+      if (currentReq !== requestCounterRef.current) return
+
       setExpenses(expRes)
       setOverhead(ovhRes)
 
@@ -80,6 +95,8 @@ export function ExpensesPage({
         const prevRes = await callAction(() =>
           previewOverheadFn({ data: { month: targetMonth } })
         )
+        if (currentReq !== requestCounterRef.current) return
+
         if (prevRes.ok) {
           setPreviewLines(prevRes.data)
           setPreviewError(null)
@@ -92,9 +109,12 @@ export function ExpensesPage({
         setPreviewError(null)
       }
     } catch (err) {
+      if (currentReq !== requestCounterRef.current) return
       setPageError(err instanceof Error ? err.message : "errors.unexpected")
     } finally {
-      setLoading(false)
+      if (currentReq === requestCounterRef.current) {
+        setLoading(false)
+      }
     }
   }, [])
 
@@ -173,7 +193,11 @@ export function ExpensesPage({
               type="month"
               value={month}
               max={nowAlgeria}
-              onChange={(e) => setMonth(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value
+                if (!next) return
+                setMonth(next)
+              }}
               className="h-7 w-auto border-0 p-0 text-sm focus-visible:ring-0 shadow-none font-mono"
             />
           </div>
@@ -225,7 +249,7 @@ export function ExpensesPage({
           <div>
             <h2 className="text-base font-semibold">{t("costs.expenses.title")}</h2>
             <p className="text-xs text-muted-foreground">
-              {month} · {expenses.length} enregistrement(s)
+              {month} · {t("costs.expenses.recordCount", { count: expenses.length })}
             </p>
           </div>
         </div>
@@ -305,7 +329,7 @@ export function ExpensesPage({
                         )}
                         {isReversal && (
                           <Badge variant="outline" className="text-[10px] text-amber-600 border-amber-300">
-                            {t("costs.expenses.reversed")}
+                            {t("costs.expenses.reversalRow")}
                           </Badge>
                         )}
                       </div>

@@ -112,7 +112,7 @@ export function ReverseExpenseDialog({
               value={reason}
               maxLength={200}
               required
-              placeholder="Ex : Erreur de saisie de montant..."
+              placeholder={t("costs.expenses.reasonPlaceholder")}
               onChange={(e) => {
                 setReason(e.target.value)
                 if (fieldErrors.reason) {

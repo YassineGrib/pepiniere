@@ -57,6 +57,8 @@ export type AllocationLineDto = {
   batchId: string
   batchNumber: string
   speciesName: string
+  speciesNameFr: string
+  speciesNameAr: string
   weight: string
   shareMicro: string
   amount: string
@@ -150,7 +152,9 @@ function toOverheadMonthDto(view: OverheadMonthView): OverheadMonthDto {
     lines: (view.lines ?? []).map((l) => ({
       batchId: l.batchId,
       batchNumber: l.batchNumber ?? l.batchId,
-      speciesName: l.speciesName ?? "—",
+      speciesName: l.speciesNameFr ?? l.speciesName ?? "—",
+      speciesNameFr: l.speciesNameFr ?? l.speciesName ?? "",
+      speciesNameAr: l.speciesNameAr ?? "",
       weight: l.weight.toString(),
       shareMicro: l.shareMicro.toString(),
       amount: l.amount.toString(),
@@ -218,15 +222,25 @@ function toBatchCostDto(cost: BatchCost): BatchCostDto {
 async function enrichAllocationLines(
   appDb: Db,
   tenant: TenantContext,
-  lines: ReadonlyArray<AllocationLine & { batchNumber?: string; speciesName?: string }>
+  lines: ReadonlyArray<
+    AllocationLine & {
+      batchNumber?: string
+      speciesName?: string
+      speciesNameFr?: string
+      speciesNameAr?: string
+    }
+  >
 ): Promise<AllocationLineDto[]> {
   if (lines.length === 0) return []
 
   const missingBatchIds = lines
-    .filter((l) => !l.batchNumber || !l.speciesName)
+    .filter((l) => !l.batchNumber || !l.speciesNameFr || !l.speciesNameAr)
     .map((l) => l.batchId)
 
-  const batchMap = new Map<string, { batchNumber: string; speciesName: string }>()
+  const batchMap = new Map<
+    string,
+    { batchNumber: string; speciesNameFr: string; speciesNameAr: string }
+  >()
 
   if (missingBatchIds.length > 0) {
     const batches = await runAsTenant(appDb, tenant, null, async (tx) =>
@@ -250,17 +264,22 @@ async function enrichAllocationLines(
     for (const b of batches) {
       batchMap.set(b.id, {
         batchNumber: b.number,
-        speciesName: `${b.speciesNameFr} (${b.speciesNameAr})`,
+        speciesNameFr: b.speciesNameFr,
+        speciesNameAr: b.speciesNameAr,
       })
     }
   }
 
   return lines.map((line) => {
     const meta = batchMap.get(line.batchId)
+    const speciesNameFr = line.speciesNameFr ?? meta?.speciesNameFr ?? ""
+    const speciesNameAr = line.speciesNameAr ?? meta?.speciesNameAr ?? ""
     return {
       batchId: line.batchId,
       batchNumber: line.batchNumber ?? meta?.batchNumber ?? line.batchId,
-      speciesName: line.speciesName ?? meta?.speciesName ?? "—",
+      speciesName: speciesNameFr || speciesNameAr || line.speciesName || "—",
+      speciesNameFr,
+      speciesNameAr,
       weight: line.weight.toString(),
       shareMicro: line.shareMicro.toString(),
       amount: line.amount.toString(),
