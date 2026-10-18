@@ -15,7 +15,10 @@ import {
   ListChecks,
   type LucideIcon,
   NotebookPen,
+  Receipt,
+  RotateCcw,
   Settings,
+  ShoppingBag,
   ShoppingCart,
   Sprout,
   Tags,
@@ -172,6 +175,74 @@ export const navigation: readonly NavGroup[] = [
   },
 
   {
+    label: "nav.groups.commerce",
+    anyPermission: [
+      "sales.create",
+      "delivery.approve",
+      "quality.approve",
+      "reports.view.sales",
+      "reports.view.finance",
+    ],
+    items: [
+      {
+        title: "nav.customers",
+        url: "/sales/customers",
+        icon: Users,
+        anyPermission: [
+          "sales.create",
+          "delivery.approve",
+          "reports.view.sales",
+          "reports.view.finance",
+        ],
+      },
+      {
+        title: "nav.salesOrders",
+        url: "/sales/orders",
+        icon: ShoppingBag,
+        anyPermission: [
+          "sales.create",
+          "delivery.approve",
+          "reports.view.sales",
+          "reports.view.finance",
+        ],
+      },
+      {
+        title: "nav.deliveries",
+        url: "/sales/deliveries",
+        icon: Truck,
+        anyPermission: [
+          "sales.create",
+          "delivery.approve",
+          "reports.view.sales",
+          "reports.view.finance",
+        ],
+      },
+      {
+        title: "nav.invoices",
+        url: "/sales/invoices",
+        icon: Receipt,
+        anyPermission: ["sales.create", "reports.view.finance"],
+      },
+      {
+        title: "nav.customerPayments",
+        url: "/sales/payments",
+        icon: Wallet,
+        anyPermission: ["sales.create", "reports.view.finance"],
+      },
+      {
+        title: "nav.salesReturns",
+        url: "/sales/returns",
+        icon: RotateCcw,
+        anyPermission: [
+          "delivery.approve",
+          "quality.approve",
+          "reports.view.sales",
+        ],
+      },
+    ],
+  },
+
+  {
     label: "nav.groups.workers",
     anyPermission: ["wages.record", "wages.view"],
     items: [
@@ -215,12 +286,43 @@ export const navigation: readonly NavGroup[] = [
   },
 
   {
+    label: "nav.groups.costs",
+    anyPermission: ["stock.receive", "reports.view.finance"],
+    items: [
+      {
+        title: "nav.costsExpenses",
+        url: "/costs/expenses",
+        icon: Receipt,
+        anyPermission: ["stock.receive", "reports.view.finance"],
+      },
+    ],
+  },
+
+  {
     label: "nav.groups.analytics",
+    anyPermission: [
+      "reports.view.production",
+      "reports.view.stock",
+      "reports.view.agronomy",
+      "reports.view.finance",
+      "reports.view.sales",
+      "wages.view",
+      "wages.record",
+    ],
     items: [
       {
         title: "nav.reports",
         url: "/reports",
         icon: BarChart3,
+        anyPermission: [
+          "reports.view.production",
+          "reports.view.stock",
+          "reports.view.agronomy",
+          "reports.view.finance",
+          "reports.view.sales",
+          "wages.view",
+          "wages.record",
+        ],
       },
     ],
   },

@@ -1239,7 +1239,7 @@ describe("production batches", () => {
         .where(eq(germinationCounts.id, draftGerm.id))
     )
     expect(germAfter?.status).toBe("cancelled")
-    expect(germAfter?.notes).toContain("batch closed")
+    expect(germAfter?.cancelReason).toBe("batch closed")
   })
 
   test("closing a batch with reservations refused", async () => {
@@ -1346,7 +1346,7 @@ describe("production batches", () => {
         .where(eq(germinationCounts.id, draftGerm.id))
     )
     expect(germAfter?.status).toBe("cancelled")
-    expect(germAfter?.notes).toContain("batch cancelled")
+    expect(germAfter?.cancelReason).toBe("batch cancelled")
   })
 
   test("cancel batch refused while ready stock remains", async () => {

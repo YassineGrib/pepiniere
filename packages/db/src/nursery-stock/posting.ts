@@ -494,8 +494,15 @@ export async function reverseNurseryMovement(
         )
         .orderBy(asc(nurseryStockMovements.postedAt), asc(nurseryStockMovements.id))
 
-      // I2 Refuse closing write-off (ref_type === "batch")
-      if (group.some((m) => m.refType === "batch")) {
+      // I2 Refuse closing write-off (ref_type === "batch") and sales movements (ref_type === "delivery" | "sales_return")
+      if (
+        group.some(
+          (m) =>
+            m.refType === "batch" ||
+            m.refType === "delivery" ||
+            m.refType === "sales_return"
+        )
+      ) {
         throw new NurseryStockNotReversibleError()
       }
 

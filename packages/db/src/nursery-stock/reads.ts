@@ -83,6 +83,8 @@ export async function listNurseryStock(
         speciesNameFr: treeSpecies.nameFr,
         locationId: nurseryStock.locationId,
         locationName: stockLocations.name,
+        locationType: stockLocations.type,
+        locationActive: stockLocations.active,
         onHand: nurseryStock.onHand,
         reserved: nurseryStock.reserved,
       })
@@ -105,7 +107,10 @@ export async function listNurseryStock(
       locationName: r.locationName,
       onHand: r.onHand,
       reserved: r.reserved,
-      available: r.onHand - r.reserved,
+      available:
+        !r.locationActive || r.locationType === "quarantine"
+          ? 0
+          : Math.max(0, r.onHand - r.reserved),
     }))
   })
 }

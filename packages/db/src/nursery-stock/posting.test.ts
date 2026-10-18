@@ -632,6 +632,39 @@ describe("nursery stock posting", () => {
     ).rejects.toBeInstanceOf(NurseryStockNotReversibleError)
   })
 
+  test("a sale movement cannot be reversed from ready stock", async () => {
+    const setup = await seedBatchWithReadyStock(A.tenantId, [
+      { locationName: "Planche A", onHand: 500 },
+    ])
+    const locA = setup.locations[0]
+    if (!locA) throw new Error("No locA")
+
+    // Insert a sale movement (refType = "delivery")
+    const [saleMovement] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(nurseryStockMovements)
+        .values({
+          tenantId: A.tenantId,
+          groupId: crypto.randomUUID(),
+          batchId: setup.batchId,
+          locationId: locA.id,
+          type: "sale",
+          qty: -100,
+          refType: "delivery",
+          refId: crypto.randomUUID(),
+          idempotencyKey: `delivery:${crypto.randomUUID()}`,
+          postedAt: new Date(),
+          createdBy: approverA.userId,
+        })
+        .returning()
+    )
+    if (!saleMovement) throw new Error("No saleMovement")
+
+    await expect(
+      reverseNurseryMovement(testDb.db, approverA, saleMovement.id, "Annulation vente")
+    ).rejects.toBeInstanceOf(NurseryStockNotReversibleError)
+  })
+
   test("reversal checks available = on_hand - reserved", async () => {
     const setup = await seedBatchWithReadyStock(A.tenantId, [
       { locationName: "Planche A", onHand: 500 },

@@ -222,6 +222,36 @@ describe("germination repository", () => {
     ).rejects.toThrow(ConflictError)
   })
 
+  test("cancel stores the reason in cancel_reason", async () => {
+    const { batchId } = await seedBatchWithSowing(A.tenantId, 500, "growing")
+
+    const created = await createGerminationCount(testDb.db, approverA, batchId, {
+      date: "2026-10-20",
+      method: "full",
+      inspected: 500,
+      germinated: 400,
+      notes: "Comptage initial",
+    })
+
+    const cancelled = await cancelGerminationCount(
+      testDb.db,
+      approverA,
+      created.id,
+      "Erreur de saisie"
+    )
+    expect(cancelled.status).toBe("cancelled")
+
+    const [row] = await testDb.asAdmin((admin) =>
+      admin
+        .select()
+        .from(germinationCounts)
+        .where(eq(germinationCounts.id, created.id))
+    )
+    if (!row) throw new Error("germination count not found")
+    expect(row.cancelReason).toBe("Erreur de saisie")
+    expect(row.notes).toBe("Comptage initial")
+  })
+
   test("approveGerminationCount refused on closed or cancelled batch", async () => {
     const { batchId } = await seedBatchWithSowing(A.tenantId, 500, "growing")
 

@@ -52,6 +52,7 @@ import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
 
 import { BatchCareSection } from "@/components/care/batch-care-section"
+import { BatchCostsSection } from "@/components/costing/batch-costs-section"
 import { BatchGerminationSection } from "@/components/quality/batch-germination-section"
 import { BatchQualitySection } from "@/components/quality/batch-quality-section"
 
@@ -109,6 +110,8 @@ export function BatchEditor({
 
   const canCreate = can(permissions, "batch.create")
   const canApprove = can(permissions, "batch.approve")
+  const canViewCosts =
+    can(permissions, "stock.receive") || can(permissions, "reports.view.finance")
 
   const [batch, setBatch] = useState<BatchDetailDto | null>(null)
   const [laborEntries, setLaborEntries] = useState<LaborEntryDetailDto[]>([])
@@ -1266,6 +1269,9 @@ export function BatchEditor({
           <TabsTrigger value="care">{t("production.batches.tabs.care")}</TabsTrigger>
           <TabsTrigger value="germination">{t("production.batches.tabs.germination")}</TabsTrigger>
           <TabsTrigger value="quality">{t("production.batches.tabs.quality")}</TabsTrigger>
+          {canViewCosts && (
+            <TabsTrigger value="costs">{t("production.batches.tabs.costs")}</TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="operations" className="space-y-4">
@@ -1641,6 +1647,12 @@ export function BatchEditor({
             onMutated={() => void loadBatch()}
           />
         </TabsContent>
+
+        {canViewCosts && (
+          <TabsContent value="costs" className="space-y-4">
+            <BatchCostsSection batchId={batch.id} status={batch.status} />
+          </TabsContent>
+        )}
       </Tabs>
 
       {/* Filling Dialog */}

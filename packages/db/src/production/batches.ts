@@ -844,9 +844,9 @@ export async function cancelBatch(
       )
 
     // Automatically cancel any draft germination counts of this batch
-    const draftGerms = await tx
-      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
-      .from(germinationCounts)
+    await tx
+      .update(germinationCounts)
+      .set({ status: "cancelled", cancelReason: "batch cancelled" })
       .where(
         and(
           eq(germinationCounts.tenantId, ctx.tenantId),
@@ -854,17 +854,6 @@ export async function cancelBatch(
           eq(germinationCounts.status, "draft")
         )
       )
-
-    for (const g of draftGerms) {
-      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch cancelled]` : `[Annulé: batch cancelled]`
-      await tx
-        .update(germinationCounts)
-        .set({
-          status: "cancelled",
-          notes: updatedNotes,
-        })
-        .where(eq(germinationCounts.id, g.id))
-    }
 
     await tx
       .update(productionBatches)
@@ -1309,9 +1298,9 @@ export async function closeBatch(
       )
 
     // Automatically cancel any draft germination counts of this batch
-    const draftGerms = await tx
-      .select({ id: germinationCounts.id, notes: germinationCounts.notes })
-      .from(germinationCounts)
+    await tx
+      .update(germinationCounts)
+      .set({ status: "cancelled", cancelReason: "batch closed" })
       .where(
         and(
           eq(germinationCounts.tenantId, ctx.tenantId),
@@ -1319,17 +1308,6 @@ export async function closeBatch(
           eq(germinationCounts.status, "draft")
         )
       )
-
-    for (const g of draftGerms) {
-      const updatedNotes = g.notes ? `${g.notes} [Annulé: batch closed]` : `[Annulé: batch closed]`
-      await tx
-        .update(germinationCounts)
-        .set({
-          status: "cancelled",
-          notes: updatedNotes,
-        })
-        .where(eq(germinationCounts.id, g.id))
-    }
 
     const now = new Date()
     const closeNote = options?.note?.trim() || null

@@ -13,17 +13,18 @@ Tous les écrans sont construits avec les composants du modèle Nexora. Les comp
 |---|---|---|---|
 | Public | Connexion, inscription, récupération, 2FA, acceptation d’invitation | Authentification et adhésion à une pépinière | `components/auth/*` |
 | Public | Questionnaire de démarrage | Sections, progression « 3 / 27 », enregistrer et reprendre, appliquer | `leads/new-leads/*` (formulaire par sections) |
-| Vue d’ensemble | Tableau de bord | Sachets remplis aujourd’hui, lots en croissance, tâches d’entretien en retard, alertes stock bas (`low-stock-card`), lots expirant bientôt (`expiring-lots-card`), plants prêts par essence (`ready-seedlings-card`), graphique de production, tâches à venir | `components/dashboard/*` |
+| Vue d’ensemble | Tableau de bord (`/dashboard`) | KPIs temps réel (production du jour, lots actifs, commandes à expédier, chiffre d'affaires du mois, créances clients) et cartes modulaires soumises aux permissions (`production-today-card`, `batches-status-card`, `orders-to-deliver-card`, `sales-month-card`, `receivables-card`, `cost-margin-card`, `late-care-card`, `ready-seedlings-card`, `low-stock-card`, `expiring-lots-card`) | `components/dashboard/*` |
 | Production | Liste des lots (`/production/batches`) | Tableau avec filtres par statut et essence, recherche et pagination | `leads/leads-table.tsx` + toolbar + columns |
-| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, entretien, onglet Germination, onglet Qualité, clôture de lot, annulation | `companies/details/*` + tables dédiées |
+| Production | Fiche du lot (`/production/batches/$id`) | En-tête, planification (disponibilité), remplissages, semis, matières consommées, entretien, onglet Germination, onglet Qualité, onglet Coûts, clôture de lot, annulation, liens d'impression d'étiquette et de fiche de coût | `companies/details/*` + tables dédiées |
 | Production | Liste des campagnes (`/production/runs`) | Tableau des campagnes de criblage/mélange, file d'approbation des surconsommations | `leads/leads-table.tsx` + tabs + badges |
 | Production | Formulaires de campagne (`/production/runs/new-*`) | Formulaires de criblage (entrées, utilisable, déchet) et mélange (recette, taille, pesées réelles) | `leads/new-leads/*` |
 | Entretien | Tâches d'entretien (`/care`), Registre d'entretien (`/care/records`) | Vue des tâches du jour, en retard et à venir, filtrage par zone et lot, dialogue d'enregistrement de l'entretien (eau, matières sorties du stock, ouvriers), historique des registres et annulation | `components/care/*`, `apps/web/src/routes/_admin.care.*` |
 | Qualité (Phase 4b) | File d'approbation (`/quality`), comptages et contrôles | File des brouillons à approuver, formulaires de comptage de levée et de contrôle qualité avec liste de vérification des critères et répartition en stock prêt | `activities/*`, `components/quality/*` |
 | Stock et Plants prêts | Soldes matières (`/stock`), lots, mouvements, inventaires, achats, fournisseurs, stock de plants prêts (`/nursery-stock` avec transferts, pertes, ajustements et journal) | Tableaux + panneaux latéraux (Sheet) + dialogues de confirmation | `components/stock/*`, `components/purchasing/*`, `components/nursery-stock/*` |
 | Main-d’œuvre | Ouvriers (`/workers`), feuille de présence (`/workers/attendance`), clôture mensuelle (`/workers/payroll`), avances et paiements (`/workers/payments`), contrats à la tâche (`/workers/contracts`), travail à la tâche (`/workers/labor`), fiche ouvrier (`/workers/$id`) | Répertoire des ouvriers et conditions de paie, pointage journalier, clôture mensuelle, gestion financière des avances et paiements, gestion et suivi des contrats à la tâche, saisies et approbation du travail au rendement, décomptes périodiques | `components/wages/*`, `apps/web/src/routes/_admin.workers.*` |
-| Commerce (Phase 5) | Stock de plants, clients, commandes, livraisons, paiements | Tableaux + détails + formulaires | `deals/*`, `contacts/*` |
-| Analyse | Rapports | Production, ouvriers, stock, financier et agronomique | `components/reports/*` |
+| Coûts (Phase 5a) | Charges et frais (`/costs/expenses`), onglet Coûts de la fiche de lot | Journal des charges d'exploitation, clôture et répartition mensuelle des frais généraux, vue financière détaillée des lots | `leads/leads-table.tsx` + dialogues de répartition |
+| Commerce (Phase 5b) | Clients (`/sales/customers`), devis et commandes (`/sales/orders`), livraisons (`/sales/deliveries`), factures (`/sales/invoices`), encaissements (`/sales/payments`), retours clients (`/sales/returns`) | Tableaux récapitulatifs + formulaires d'édition + assistants de sélection et dialogue d'imputation financière + documents d'impression PDF (devis `/print/quote/$id`, BL `/print/delivery/$id`, facture `/print/invoice/$id`) | `deals/*`, `contacts/*` |
+| Analyse | Rapports (`/reports`) | 4 onglets : Production, Ouvriers, Stock et achats, Financier et agronomique avec filtres, limitation à 2 000 lignes et bouton d'export Excel (.xlsx) sur chaque tableau | `components/reports/*` |
 | Administration | Paramètres | Voir ci-dessous | `components/settings/*` |
 | Administration | Journal d’audit | Tableau filtrable | `leads/leads-table.tsx` |
 
@@ -140,6 +141,13 @@ Le menu **Production** regroupe la gestion complète des lots de plants et des c
     - Contrôle strict d'égalité : la somme des quantités réparties doit égaler exactement le nombre de plants sains estimés (`errors.quality.splitMismatch`).
     - La validation émet les mouvements de stock `ready_in` vers `nursery_stock` et passe le lot à l'état `ready` (ou le retourne à `growing` si le nombre de plants sains est nul). Requiert `quality.approve`.
   - *Action « Annuler le contrôle » (`Cancel`) :* ouvre une boîte de dialogue exigeant un motif textuel obligatoire. Passe le contrôle à `cancelled` et rétablit le lot à `growing` s'il n'avait pas d'autre contrôle validé. Requiert `quality.approve`.
+- **Onglet « Coûts » (`costs-tab`) :**
+  - Accessible aux utilisateurs disposant de la permission financière (`stock.receive` ou `reports.view.finance`) ; masqué pour les autres rôles (les données de coût sont également exclues de la réponse API).
+  - *Cartes des 6 composantes :* 6 cartes de synthèse affichant les montants en DZD des composantes de coût du lot : matières directes (`materials`), matières d'entretien (`care_materials`), main-d'œuvre directe (`labour`), main-d'œuvre d'entretien (`care_labour`), main-d'œuvre amont de criblage et mélange du terreau (`upstream_labour`), et quote-part de frais généraux alloués (`overhead`).
+  - *Tableau des 5 étapes cumulées :* tableau d'analyse détaillant le coût cumulé par stade de production avec cumul progressif (`running total`) : substrat (`substrate`), remplissage (`filling`), semis (`sowing`), entretien (`care`), et frais généraux (`overhead`).
+  - *Indicateurs de coût unitaire :* affichage du coût unitaire par sachet semé (`perSown`), du coût unitaire par plant sain disponible (`perHealthy`), et de l'effet de perte (`lossEffect = perHealthy − perSown`).
+  - *Bannière d'avertissement main-d'œuvre en attente :* si des pointages de travail rattachés au lot ou à ses campagnes amont sont encore à l'état `draft`, un bandeau d'alerte jaune prévient que le coût de main-d'œuvre affiché est provisoire et exclut les saisies non encore approuvées.
+  - *Traçabilité et liaisons :* liens cliquables vers les registres d'entretien (`care_records`), les contrats de travail (`contracts`), les campagnes en vrac (`runs`), et les mois de frais généraux (`overhead_months`) ayant alloué des charges au lot.
 
 ### 3. Liste des campagnes (`/production/runs`) et file d'approbation
 - **Tableau chronologique des campagnes :** liste paginée affichant le numéro séquentiel (`RUN-{YYYY}-{#####}`), le type (`sieving` pour criblage, `mixing` pour mélange), la date d'exécution, la matière et quantité produite en sortie, le badge de statut (`pending_approval`, `posted`, `cancelled`), et un badge d'avertissement en cas de surconsommation d'ingrédients (`over_consumption`).
@@ -323,6 +331,207 @@ Le menu **Qualité et Stock** regroupe la validation des contrôles de germinati
 - **Colonnes :** horodatage, lot, essence, emplacement, type de mouvement, quantité (avec indicateur de signe et code couleur), motif / raison, et auteur de l'opération.
 - **Action de contre-passation (`reverse`) :** bouton sur chaque mouvement actif ouvrant un dialogue avec saisie obligatoire d'un motif textuel (jusqu'à 200 caractères). Émet les mouvements inverses atomiques pour l'ensemble du groupe. L'action est strictement refusée si elle conduit à un stock négatif sur l'un des emplacements concernés (`errors.nurseryStock.insufficient`). Le bouton « Contrepasser » est expressément absent et masqué sur les mouvements d'apurement de clôture de lot (`ref_type = 'batch'` pour motif `closing`), l'apurement de clôture étant strictement irréversible. Requiert `batch.approve`.
 
+## Détail du groupe Coûts
+
+Le menu **Coûts** (ou onglet financier) permet le suivi comptable analytique, la saisie des charges d'exploitation et la répartition mensuelle des frais généraux sur les lots de production. Accessible en consultation aux utilisateurs possédant `stock.receive` ou `reports.view.finance`, et en gestion/saisie à ceux possédant `pricing.manage` en plus :
+
+### 1. Charges et frais d'exploitation (`/costs/expenses`)
+- **Sélecteur de période :** sélection du mois au format `YYYY-MM`. La sélection d'un mois futur (postérieur au mois courant en Algérie) est strictement désactivée (`errors.costs.futureMonth`).
+- **Fiche du mois de frais généraux (`overhead-month-card`) :**
+  - Affiche le statut du mois (`open` ou `allocated`).
+  - Bloc de synthèse financière : assiette brute des charges (`pool`), politique de répartition active (`per_sachet`, `per_batch_days` ou `none`), nombre de lots éligibles actifs sur la période, et montant total effectivement réparti.
+  - Si le statut est `allocated`, un badge vert verrouille le mois en lecture seule.
+- **Tableau des charges d'exploitation (`expenses-table`) :**
+  - Tableau chronologique des charges rattachées au mois sélectionné.
+  - Colonnes : date de la dépense (`expense_date`), catégorie normalisée (`category` : intrants, semences, eau, énergie, outillage, entretien des installations, personnel permanent, ou divers), libellé / description (`label`), montant en DZD, source (`manual` ou `payroll_import`), statut actif ou contre-passé, et actions.
+  - Les écritures contre-passées sont barrées visuellement (`strikethrough`) avec affichage du motif de contre-passation et horodatage.
+- **Dialogue « Ajouter une charge » (`add-expense-dialog`) :**
+  - Disponible lorsque le mois est à l'état `open`. Requiert `pricing.manage`.
+  - Champs obligatoires : date de la charge (appartenant obligatoirement au mois sélectionné), catégorie parmi les 8 catégories autorisées, libellé (1 à 120 caractères), montant en DZD (`amount > 0`), et notes libres optionnelles (jusqu'à 500 caractères).
+  - Contrôle d'idempotence : génération d'un identifiant `request_id` unique pour éviter tout double enregistrement.
+- **Action « Contre-passer » (`reverse-expense-dialog`) :**
+  - Bouton présent sur chaque ligne active (non contre-passée). Disponible sur un mois `open`. Requiert `pricing.manage`.
+  - Modale exigeant la saisie obligatoire d'un motif textuel (1 à 200 caractères).
+  - Émet une contre-passation immuable en écriture seule (`reverses_id`), qui ne supprime pas la ligne d'origine. Une écriture de contre-passation ne peut être elle-même contre-passée.
+- **Action « Importer les salaires du mois » (`import-payroll-button`) :**
+  - Bouton d'action rapide interrogeant le module Main-d'œuvre (`payroll_months`).
+  - Récupère la somme des salaires bruts (`gross`) de tous les ouvriers mensualisés pour ce mois, à la condition stricte que la paie du mois soit clôturée (`status = 'closed'`, `errors.costs.noPayroll` sinon).
+  - Crée une charge dans la catégorie « Personnel permanent » (`permanent_staff`) avec le libellé « Masse salariale mensuelle YYYY-MM ».
+  - Un contrôle d'unicité bloque tout réimport si une charge de masse salariale non contre-passée existe déjà pour ce mois (`errors.costs.payrollAlreadyImported`). Requiert `pricing.manage`.
+- **Tableau de prévisualisation et répartition (`allocation-preview`) :**
+  - Tableau des lots éligibles au prorata des sachets semés ou des jours-lots actifs, affichant pour chaque lot son poids, sa quote-part en micro-parts (`share_micro`) et le montant exact attribué en DZD selon la méthode des plus forts restes (Hare-Niemeyer).
+  - **Bouton « Répartir les frais » (`Allocate`) :** disponible sur un mois `open` ayant une assiette positive et au moins un lot actif. Verrouille atomiquement le mois (`FOR UPDATE`), enregistre les lignes de répartition `overhead_allocation_lines`, et passe le statut à `allocated`. Requiert `pricing.manage`.
+- **Dialogue « Rouvrir le mois » (`reopen-month-dialog`) :**
+  - Disponible lorsque le mois est à l'état `allocated`. Requiert `pricing.manage`.
+  - Boîte de dialogue exigeant un motif écrit obligatoire (1 à 200 caractères) consigné dans le journal d'audit.
+  - Supprime les lignes de ventilation rattachées (`overhead_allocation_lines`) après avoir capturé un instantané d'audit, et repasse le mois à l'état `open` pour permettre des corrections.
+
+## Détail du groupe Commerce
+
+Le menu **Commerce** (groupe de navigation `nav.groups.sales`) centralise la relation client, la prise de commandes, les expéditions de plants, la facturation et les encaissements financiers. Accessible aux utilisateurs possédant `sales.create`, `delivery.approve` ou `reports.view.finance` :
+
+### 1. Clients (`/sales/customers` et `/sales/customers/$id`)
+- **Vue d'ensemble (`customers-table`) :**
+  - Tableau paginé de tous les clients avec recherche textuelle sur le nom ou le téléphone, et filtres par type (`administration`, `company`, `individual`) et par statut actif/inactif.
+  - Colonnes affichées : nom du client, type de client, wilaya, numéro de téléphone, solde dû en DZD (`balance`, solde exigible net non payé, affiché en rouge si débiteur), liste de prix par défaut, et badge d'état.
+  - Bouton d'action « Nouveau client » (`customer-sheet`). Requiert `sales.create`.
+- **Panneau latéral client (`customer-sheet`) :**
+  - Nom officiel (obligatoire, unique insensible à la casse par locataire, max 120 caractères).
+  - Type de client (sélection obligatoire : `administration`, `company`, `individual`).
+  - Wilaya (liste déroulante normalisée des 58 wilayas d'Algérie).
+  - Coordonnées : numéro de téléphone (max 40 car.), adresse email (optionnelle, validée par regex), adresse physique (max 200 car.).
+  - Informations fiscales et légales (pour personnes morales) : numéro de registre de commerce (RC, max 40 car.), identifiant fiscal (NIF, max 20 car.), numéro d'identification statistique (NIS, max 20 car.), et article d'imposition (AI, max 20 car.).
+  - Commercial : liste de prix tarifaire préférentielle attribuée par défaut (`price_list_id`), notes libres (max 500 car.), et statut actif/inactif.
+- **Fiche détaillée du client (`/sales/customers/$id`) :**
+  - En-tête avec coordonnées, identifiants légaux et solde global restant dû en DZD.
+  - *Onglet Commandes :* historique complet des commandes du client avec statut et progression de livraison.
+  - *Onglet Factures :* tableau de toutes les factures émises, échéances, montants TTC et badges de paiement (`unpaid`, `partially_paid`, `paid`, `overdue`, `cancelled`).
+  - *Onglet Encaissements :* registre chronologique des paiements reçus avec ventilation sur factures et option de contre-passation.
+  - *Onglet Retours :* historique des retours de plants et avoirs émis.
+
+### 2. Devis et commandes de vente (`/sales/orders` et `/sales/orders/$id`)
+- **Liste des commandes (`orders-table`) :**
+  - Tableau paginé avec recherche textuelle sur le numéro ou le client, filtres par statut (`draft`, `confirmed`, `partially_delivered`, `delivered`, `cancelled`) et par période de dates.
+  - Colonnes : numéro séquentiel (`CMD-YYYY-NNNNN`), date de commande, client, montant total TTC en DZD, avancement des livraisons (plants livrés / plants commandés), et badge de statut.
+  - Bouton « Nouvelle commande » ouvrant l'éditeur. Requiert `sales.create`.
+- **Éditeur de commande (`order-editor`) :**
+  - *En-tête de commande :* sélection du client actif (avec indicateur de type et liste de prix associée), date de commande (`order_date`), date de validité pour les devis (`valid_until`), adresse de livraison, et notes libres.
+  - *Lignes d'articles (1 à 100 articles) :*
+    - Sélection de l'essence d'arbre (`species_id`) et du type de sachet (`sachet_type_id`).
+    - Quantité commandée (`quantity > 0`).
+    - Prix unitaire HT en DZD (pré-rempli automatiquement selon la liste de prix active du client pour cette essence et ce sachet, ou modifiable librement).
+    - Remise commerciale unitaire ou globale (`discount_cents`).
+    - Calcul automatique en direct du montant de ligne HT.
+  - *Assistant « Remplir depuis les lots les plus anciens » (`fill-from-oldest-dialog`) :*
+    - Boîte de dialogue d'aide à la sélection : pour une essence et une quantité données, explore le stock prêt disponible de pépinière (`nursery_stock`) et propose automatiquement les lots les plus anciens (ordre FIFO / FEFO) avec indication de leur emplacement physique et solde disponible.
+  - *Contrôle de disponibilité des plants :*
+    - Contrôle dynamique à la confirmation vérifiant pour chaque ligne que le stock disponible net (`on_hand - reserved >= ordered`) est suffisant. En cas d'insuffisance, affichage d'un message bloquant indiquant le solde disponible (`errors.sales.insufficientStock`).
+  - *Bloc des totaux financiers :*
+    - Sous-total HT, TVA calculée au taux légal selon la politique du locataire (ex. 9 % ou 19 %), droit de timbre fiscal (1 % plafonné à 10 000,00 DZD pour règlement en espèces selon l'article 353 du Code du timbre), et montant total TTC exigible en DZD.
+  - *Actions selon l'état de la commande :*
+    - **Brouillon (`draft`) :** « Enregistrer devis », « Imprimer devis » (PDF conforme avec mentions de validité), « Confirmer la commande » (`Confirm` : valide la commande, fige les prix et réserve les plants en stock), « Annuler » (`sales.create`).
+    - **Confirmée (`confirmed`) :** « Créer un bon de livraison » (`New delivery`), « Annuler la commande » (`Cancel order` : libère intégralement les plants réservés, requiert `sales.cancel` avec motif obligatoire).
+    - **Partiellement livrée (`partially_delivered`) :** « Créer un bon de livraison » (pour le reliquat restant), « Clôturer au réel » (`Close short` : passe le statut à `delivered` et libère les réservations non honorées, requiert `sales.cancel`).
+    - **Livrée (`delivered`) ou Annulée (`cancelled`) :** consultation en lecture seule.
+
+### 3. Bons de livraison (`/sales/deliveries` et `/sales/deliveries/$id`)
+- **Liste des livraisons (`deliveries-table`) :**
+  - Tableau chronologique des livraisons avec numéro séquentiel (`BL-YYYY-NNNNN`), commande associée, client, date d'expédition (`delivery_date`), transporteur/chauffeur, nombre total de plants, et badge d'état (`draft`, `prepared`, `dispatched`, `delivered`, `cancelled`).
+- **Éditeur de livraison (`delivery-editor`) :**
+  - Rattaché obligatoirement à une commande confirmée ou partiellement livrée.
+  - Sélection des articles à expédier avec quantités pré-remplies au reste à livrer de la commande (`ordered - delivered`).
+  - *Affectation des plants en pépinière :* pour chaque ligne, sélection des lots de production et des emplacements physiques réels où les plants sont prélevés.
+  - Champs logistiques : nom du transporteur, matricule du véhicule, nom du chauffeur, et date prévue d'expédition.
+- **Dialogue d'expédition (`dispatch-dialog`) :**
+  - Accessible aux utilisateurs détenteurs de la permission `delivery.approve`.
+  - Affiche un récapitulatif détaillé avec le coût unitaire calculé de chaque lot à l'instant T (`getBatchUnitCost`).
+  - **Validation d'expédition (`Confirm dispatch`) :**
+    1. Déduit physiquement les plants du stock de pépinière (`nursery_stock`) par un mouvement immuable `sale` (`quantity < 0`, `ref_type = 'delivery'`).
+    2. Libère la réservation correspondante dans `sales_reservations`.
+    3. Fige définitivement le coût unitaire dans `delivery_items.unit_cost_snapshot` (bloqué par le déclencheur `delivery_items_snapshot_frozen()`).
+    4. Génère automatiquement la facture de vente correspondante (`FAC-YYYY-NNNNN`) à l'état `issued`.
+    5. Met à jour l'avancement de la commande parente (`partially_delivered` ou `delivered`).
+- **Actions post-expédition :**
+  - **« Confirmer réception client » (`Mark delivered`) :** atteste de la remise physique effective des plants sur le site du client (`sales.create`).
+  - **« Imprimer le bon de livraison » :** document PDF officiel imprimable incluant les références de commande, le détail par essence et sachet, et l'espace pour émargement transporteur et client.
+  - *Règle stricte d'interdiction :* aucun bouton d'annulation n'est accessible après expédition ; tout désaccord ou avarie doit faire l'objet d'un bon de retour.
+
+### 4. Factures de vente (`/sales/invoices` et `/sales/invoices/$id`)
+- **Liste des factures (`invoices-table`) :**
+  - Tableau complet affichant le numéro séquentiel (`FAC-YYYY-NNNNN`), la livraison liée (`BL-...`), le client, la date d'émission (`invoice_date`), la date d'échéance (`due_date`), le montant total TTC en DZD, le montant réglé, le solde restant dû, et le badge dynamique de paiement (`unpaid`, `partially_paid`, `paid`, `overdue`, `cancelled`).
+- **Fiche détaillée de facture (`invoice-detail`) :**
+  - Document comptable complet respectant les normes fiscales algériennes : en-tête légal de la pépinière (forme juridique, RC, NIF, NIS, AI, adresse), coordonnées complètes du client, références du bon de livraison et de la commande.
+  - Tableau des articles : désignation des plants, quantité livrée, prix unitaire HT, taux de TVA appliqué, montant HT, TVA, et total TTC en DZD.
+  - Mention légale du montant en toutes lettres en français et en arabe.
+  - Historique des encaissements imputés : liste des paiements affectés à cette facture avec date, mode de règlement et montant amorti.
+- **Actions sur la facture :**
+  - **« Imprimer la facture » :** édition PDF officielle prête pour transmission au client ou à la comptabilité.
+  - **« Enregistrer un encaissement » :** ouvre le dialogue de paiement pré-rempli avec le client et le solde restant dû de cette facture.
+  - **« Annuler la facture » (`cancel-invoice-dialog`) :** réservé au rôle financier (`reports.view.finance`). Boîte de dialogue exigeant un motif écrit obligatoire (1 à 200 caractères) consigné dans le journal d'audit. L'annulation passe le statut à `cancelled`, libère les imputations de règlement éventuelles et réajuste le solde du compte client.
+
+### 5. Encaissements clients (`/sales/payments`)
+- **Journal des encaissements (`payments-table`) :**
+  - Tableau chronologique de toutes les opérations financières d'encaissement client.
+  - Colonnes : date de règlement (`payment_date`), client, montant perçu en DZD, mode de règlement (`cash`, `check`, `bank_transfer`, `other`), référence bancaire / numéro de chèque, statut actif ou contre-passé, et actions.
+- **Dialogue « Nouvel encaissement » (`new-payment-dialog`) :**
+  - Accessible aux utilisateurs détenteurs de `reports.view.finance`.
+  - Sélection du client actif (affichant son solde total exigible).
+  - Date de paiement, montant perçu en DZD (`amount > 0`), mode de règlement, référence de paiement (ex. n° de chèque ou référence de virement), et notes libres.
+  - *Tableau de prévisualisation et d'imputation (`allocation-preview`) :*
+    - Liste des factures impayées du client ordonnées de la plus ancienne à la plus récente (méthode FIFO).
+    - Pré-remplissage automatique des montants affectés par ordre d'ancienneté jusqu'à épuisement du montant encaissé.
+    - Possibilité d'ajuster manuellement la ventilation sur chaque facture ouverte (la somme des allocations ne pouvant excéder le montant perçu).
+- **Action « Contre-passer » (`reverse-payment-dialog`) :**
+  - Bouton présent sur chaque encaissement actif. Requiert `reports.view.finance`.
+  - Dialogue exigeant la saisie obligatoire d'un motif textuel (1 à 200 caractères).
+  - Émet une contre-passation immuable en écriture seule (`reverses_id`), rétablit les soldes des factures imputées et réajuste immédiatement le solde débiteur du client.
+
+### 6. Retours clients (`/sales/returns` et `/sales/returns/$id`)
+- **Liste des retours (`returns-table`) :**
+  - Tableau chronologique des retours de plants avec numéro (`RET-YYYY-NNNNN`), commande et livraison référencées, client, date de retour, nombre de plants retournés, motif principal, et badge de statut (`draft`, `received`).
+- **Formulaire de saisie d'un retour (`return-editor`) :**
+  - Sélection de la commande et du bon de livraison expédié concerné.
+  - Lignes d'articles : sélection des plants livrés, saisie de la quantité retournée (strictement plafonnée à la quantité livrée sur ce bon de livraison, `errors.sales.returnExceedsDelivery`).
+  - Motif du retour : sélection parmi `damaged_transport`, `non_conforming`, `excess`, `customer_cancelled`, `other`.
+  - *Choix du routage initial (`return_routing`) :*
+    - **Stock disponible (`stock`) :** réintégration directe dans `nursery_stock` (mouvement `return`). Bloqué si le lot parent est clôturé (`errors.sales.batchClosed`).
+    - **Contrôle agronomique (`quality_review`) :** mise en quarantaine en attente d'arbitrage par un agronome.
+    - **Rebut direct (`discard`) :** destruction des plants non viables (constaté en perte). Obligatoire si le lot de production d'origine est clôturé.
+- **Dialogue de libération de quarantaine (`release-quarantine-dialog`) :**
+  - Accessible sur les retours en quarantaine pour les détenteurs de la permission `quality.approve`.
+  - Examen agronomique des plants retournés : formulaire d'arbitrage ventilant la quantité en quarantaine entre plants sains réintégrés en pépinière (`transfer_in`) et rebuts détruits déclarés en perte (`loss` avec le motif préfixé `return:<cause>`).
+## Détail du Tableau de bord, des Rapports et des Impressions
+
+Le tableau de bord et les rapports fournissent les indicateurs clés de performance et les états consolidés pour piloter la pépinière.
+
+### 1. Tableau de bord opérationnel et financier (`/dashboard`)
+- **En-tête (`dashboard-header`) :**
+  - Titre et sous-titre de l'application, affichage de la date du jour selon le fuseau horaire de la pépinière (`Africa/Algiers`).
+  - Lien contextuel « Voir les rapports » affiché dès que l'utilisateur détient au moins une permission de lecture de rapport (`reports.view.*` ou `wages.*`).
+  - Aucun sélecteur de date : le tableau de bord reflète l'activité immédiate et du mois civil en cours.
+- **Ligne de tuiles KPI (`kpi-row`) :**
+  - *Production du jour :* sachets remplis (bons et abîmés), sachets semés et nombre de lots traités aujourd'hui (`reports.view.production` ou `batch.create`).
+  - *Lots actifs par statut :* nombre de lots en production, en croissance, en revue qualité et prêts (`reports.view.production`).
+  - *Commandes à livrer :* nombre de commandes confirmées et restant à livrer, avec total des plants en attente (`sales.create` ou `reports.view.sales`).
+  - *Ventes du mois :* chiffre d'affaires expédié net des retours sur le mois courant en Algérie et variation en pourcentage par rapport au mois précédent (`reports.view.sales`).
+  - *Créances clients :* solde débiteur total échu et non échu, avec mise en évidence du nombre de factures en retard (`reports.view.finance`). Cette tuile financière est strictement omise sans la permission requise.
+- **Cartes graphiques et alertes :**
+  - *Lots par statut (`batches-status-card`) :* barres de progression horizontales cliquables menant à la liste filtrée (`/production/batches?status=...`). Requiert `reports.view.production`.
+  - *Commandes à expédier (`orders-to-deliver-card`) :* liste des 5 commandes les plus anciennes ayant un reliquat avec lien direct vers le détail. Requiert `sales.create` ou `reports.view.sales`.
+  - *Ventes des 6 derniers mois (`sales-month-card`) :* histogramme mensuel du chiffre d'affaires (Recharts, axe horizontal inversé en RTL). Requiert `reports.view.sales`.
+  - *Créances clients (`receivables-card`) :* synthèse de l'encours et des factures échues impayées, avec lien direct vers l'onglet financier des rapports. Requiert `reports.view.finance`.
+  - *Coût et marge par essence (`cost-margin-card`) :* comparatif graphique du coût unitaire moyen par plant sain et de la marge commerciale par essence sur les 12 derniers mois. Requiert `reports.view.finance`.
+  - *Alertes opérationnelles intégrées :*
+    - Tâches d'entretien en retard (`late-care-card`) : requiert `care.schedule`, `care.record` ou `reports.view.agronomy`.
+    - Plants prêts ventilés (`ready-seedlings-card`) : affiche le disponible net face aux réservations commerciales. Requiert `reports.view.agronomy`, `sales.create` ou `reports.view.production`.
+    - Stock bas (`low-stock-card`) : matières sous le seuil `min_stock`. Requiert `stock.*` ou `reports.view.stock`.
+    - Lots expirant bientôt (`expiring-lots-card`) : matières avec péremption sous 30 jours. Requiert `stock.*` ou `reports.view.stock`.
+
+### 2. Écran des rapports consolidés (`/reports`)
+- **Navigation par onglets :** 4 onglets opérationnels et analytiques. L'URL synchronise en direct l'onglet actif et les paramètres de filtre (`tab`, `from`, `to`, `speciesId`, `batchId`, `customerId`, `employeeId`, `materialId`, `supplierId`). À l'ouverture, l'application oriente automatiquement vers le premier onglet autorisé.
+- **Barre d'outils et filtres (`ReportFilters`) :** présets rapides de dates (ce mois, mois dernier, cette année, 12 derniers mois), sélecteurs de date ISO avec contrôle de plage (durée maximale de 366 jours), et listes déroulantes de sélection d'entités avec gestion d'erreur et réessai.
+- **Tableaux de rapports (`ReportTable`) :** conteneur avec défilement horizontal fluide (`overflow-x-auto`), chiffres alignés à droite (`tabular-nums`), et bandeau d'avertissement de troncature au-delà de 2 000 lignes (`reports.truncated`).
+- **Export Excel (`ExportButton`) :** bouton d'export dans l'en-tête de chaque tableau déclenchant la génération d'un fichier `.xlsx` typé au nom normalisé `<groupe>-<section>-<de>_<à>.xlsx` (ex. `finance-batch-costs-2026-10-01_2026-11-30.xlsx`).
+- **Contenu des 4 onglets :**
+  - *Production (`reports.view.production`) :* tableaux des lots de production (`production-batches`), de la cadence journalière (`production-days`), de la synthèse par essence (`production-species`), des lots en retard (`production-late`) et des causes de pertes (`production-losses`).
+  - *Ouvriers (`wages.view` ou `wages.record`) :* tableaux de la main-d'œuvre par ouvrier (`workers-by-worker`), par tâche (`workers-by-task`), ouvrier × tâche (`workers-worker-task`), coût direct par lot (`workers-by-batch`), mois de paie (`workers-payroll`), soldes nets dus (`workers-balances`) et note des pointages en attente. Sans `wages.view`, les colonnes financières sont absentes (`moneyVisible: false`).
+  - *Stock et achats (`reports.view.stock`) :* tableaux des soldes matières (`stock-balances`, valeurs soumises à `canViewCosts`), des consommations en production (`stock-consumption`), des mouvements de stock (`stock-movements`), des achats par fournisseur (`stock-purchases`), du stock bas (`stock-low`) et des lots expirants (`stock-expiring`).
+  - *Financier et agronomique :*
+    - Section Financière (`reports.view.finance`) : coûts complets des lots (`finance-batch-costs`), coût de revient par essence (`finance-species-costs`), charges par catégorie (`finance-overhead`), clôture des mois de frais (`finance-overhead-months`) et balance âgée des créances (`finance-receivables`).
+    - Section Ventes (`reports.view.sales` ou `reports.view.finance`) : ventes par client (`sales-customers`), par essence (`sales-species`), par lot (`sales-batches`) et carnet de commandes (`sales-orders`). Marge et coût des ventes visibles uniquement avec `reports.view.finance`.
+    - Section Agronomique (`reports.view.agronomy`) : taux de germination et pertes (`agronomy-germination`), suivi de l'entretien (`agronomy-care`), dépouillement des pertes (`agronomy-losses`) et plants prêts et prévus (`agronomy-ready`).
+
+### 3. Documents d'impression et étiquettes
+- **Étiquette de lot (`/print/batch-label/$id`) :**
+  - Mise en page normalisée au format A4 en grille de 2 colonnes × 4 lignes (8 étiquettes par page par défaut, réglable via `?copies=1..48`).
+  - Affiche en caractères très lisibles le numéro de lot (`NUR-YYYY-NNNNN`), l'essence en français et en arabe, le format de sachet, la date de premier semis, le nombre de sachets semés, les planches/serres de culture et la date prévisionnelle de disponibilité.
+  - Styles CSS d'impression avec marges de 10 mm et saut de page sécurisé (`break-inside: avoid`). Requiert la lecture du lot (`batch.create`, `batch.approve` ou `reports.view.production`).
+- **Fiche de coût analytique (`/print/batch-cost/$id`) :**
+  - Document analytique réservé aux utilisateurs détenteurs de `canViewCosts` (`stock.receive` ou `reports.view.finance`).
+  - En-tête officiel de la pépinière avec identification du lot et mention « Coût final » (lot clôturé) ou « Coût à date » avec horodatage d'édition.
+  - Tableau détaillé des 6 composantes de coût analytique, tableau chronologique des 5 stades avec coût cumulé progressif (`running total`), indicateurs de coût unitaire (au sachet semé et au plant sain disponible), impact financier des pertes et mois de charges inclus.
+- **Documents commerciaux existants :** bon de livraison (`/print/delivery/$id`), facture de vente (`/print/invoice/$id`) et devis (`/print/quote/$id`).
+
 ## Paramètres
 
 Même modèle que le template (`settings-sidebar.tsx` + `settings-content.tsx`), avec la section dans l’URL (`/settings/$section`) :
@@ -351,9 +560,9 @@ Chaque page de catalogue suit le modèle : tableau + barre d’outils + formulai
 
 - **Cartes d'alertes du tableau de bord :**
   - *Tâches d'entretien en retard (`late-care-card`)* : affiche le nombre total de tâches d'entretien en retard (`countLateCareTasks`), regroupées par essence et par zone/emplacement. Alerte visuelle orange/rouge si au moins une tâche est en retard, avec lien direct vers `/care` (onglet « En retard »). Masquée sans permission de lecture de l'entretien (`care.schedule`, `care.record`, `batch.create` ou `reports.view.agronomy`) ; état vide explicite lorsque toutes les tâches sont à jour.
-  - *Plants prêts à la vente (`ready-seedlings-card`)* : affiche le nombre total de plants sains prêts (`Σ on_hand` de `nursery_stock`), regroupés par essence et par emplacement de pépinière. Alerte ou indicateur visuel de disponibilité avec lien direct vers `/nursery-stock`. Masquée sans permission de lecture de la production ou de la qualité (`batch.create`, `quality.approve` ou `reports.view.production`) ; état vide explicite lorsqu'aucun plant n'est encore prêt.
+  - *Plants prêts à la vente (`ready-seedlings-card`)* : affiche le nombre total de plants sains prêts (`Σ on_hand` de `nursery_stock`), regroupés par essence et par emplacement de pépinière, avec distinction entre disponible net et réservations commerciales. Alerte ou indicateur visuel de disponibilité avec lien direct vers `/nursery-stock`. Masquée sans permission de lecture de la production ou de la qualité (`batch.create`, `quality.approve` ou `reports.view.production`) ; état vide explicite lorsqu'aucun plant n'est encore prêt.
   - *Stock bas (`low-stock-card`)* : affiche les matières dont le solde total disponible est inférieur au seuil `min_stock`, avec le stock actuel, le seuil d'alerte et un lien rapide vers `/stock?material=...`. Masquée sans permission de lecture du stock ; état vide explicite lorsque tous les stocks sont satisfaisants.
   - *Lots expirant bientôt (`expiring-lots-card`)* : répertorie les lots en stock (`on_hand > 0`) arrivant à péremption sous 30 jours, avec mise en évidence rouge pour les lots périmés. Masquée sans permission de lecture du stock ; état vide explicite en l'absence d'échéance proche.
-- Tous les écrans sont responsives ; les formulaires d’opérations sont conçus pour une utilisation sur mobile sur le terrain.
-- L’interface s’affiche selon les permissions, mais c’est le serveur qui les impose rigoureusement.
-- L’export Excel/PDF et l’impression des étiquettes de lot sont prévus en phase 5.
+- Tous les écrans sont responsives : sur mobile (390 px), les tableaux disposent d'un conteneur avec défilement horizontal isolé (`overflow-x-auto`) sans défilement de page, les filtres s'empilent verticalement, et la grille KPI bascule en 2 colonnes (`grid-cols-2`).
+- L’interface s’affiche selon les permissions, mais c’est le serveur qui les impose rigoureusement (les données restreintes sont expurgées des réponses serveur).
+- L’export Excel (.xlsx) est généré entièrement côté client avec `write-excel-file`, et l’impression des documents (devis, BL, facture, étiquette de lot, fiche de coût) s’effectue via le dialogue d'impression du navigateur avec mise en page A4 (`PrintLayout`).

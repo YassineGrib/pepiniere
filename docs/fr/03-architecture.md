@@ -92,6 +92,32 @@ sequenceDiagram
 
 - Les quantités sont stockées en unités de base : masse en grammes, volume en millilitres, comptage en pièces (`numeric(14,3)`).
 - Les montants sont stockés en centimes (`bigint`) de dinar algérien.
-- Dates et heures selon le fuseau horaire de la pépinière.
+- Dates et heures selon le fuseau horaire de la pépinière (`Africa/Algiers`).
 - Sauvegardes planifiées et test de restauration régulier.
 - L’interface ne décide ni des permissions ni du coût final ; le serveur fait foi.
+
+## Sauvegarde et restauration
+
+La stratégie de sauvegarde et de reprise après sinistre garantit la durabilité et l'intégrité de l'ensemble des données multi-locataires :
+
+- **Sauvegardes quotidiennes automatiques :** exécution nocturne de `pg_dump --format=custom` produisant une archive compressée et cohérente de la base de données.
+- **Politique de rétention :** rotation des archives selon le schéma grand-père-père-fils (GFS) : 7 sauvegardes journalières quotidiennes, 4 sauvegardes hebdomadaires, et 12 sauvegardes mensuelles archivées.
+- **Sauvegarde déportée chiffrée :** réplication immédiate des archives vers un stockage hors-site distant et chiffré au repos (clé gérée hors de l'infrastructure de base de données).
+- **Procédure de restauration :**
+  1. Préparation de l'instance cible : récréation préalable des rôles PostgreSQL (`app_user` et rôle de connexion applicative) via `pg_dumpall --roles-only` avant toute injection de données.
+  2. Restauration de la base : commande `pg_restore --exit-on-error --dbname=<cible>` assurant l'interruption immédiate en cas de discordance de schéma ou d'erreur de contrainte.
+  3. Conservation des propriétaires d'objets et des privilèges de sécurité RLS.
+- **Exercice mensuel de simulation de sinistre :** audit périodique de conformité exécutant le script `node scripts/backup-check.mjs --source <url> --target <url_db_vierge>`. Le script vérifie d'abord que le rôle connecté est superutilisateur ou `BYPASSRLS` (et que la source contient au moins un locataire), sinon il échoue avec « a superuser URL is required » : sous RLS, les requêtes ne verraient aucune ligne. Il compare ensuite ligne par ligne le résultat des requêtes déterministes de réconciliation `reconcile.sql` : nombre de lignes par table, soldes de matières et de plants par cellule face à la somme de leurs mouvements (et aux réservations), totaux bruts des colonnes monétaires par locataire (valeur des mouvements de stock, main-d’œuvre approuvée, dépenses, lignes de répartition des frais généraux, factures émises, encaissements clients, avoirs de retour, coût des lignes livrées), quantités des lignes de commande, tables soumises à RLS forcée et déclencheurs. Il ne recalcule ni les coûts de lots ni les créances clients. Les mots de passe des URL ne sont jamais affichés.
+- **Environnement de développement PGlite :** pour sauvegarder l'état local en développement, arrêter le serveur web et copier le répertoire `.data/` ; ou utiliser l'API mémoire `dumpDataDir` / `loadDataDir` pour la sauvegarde et restauration programmatique.
+
+## Exports et documents d’impression
+
+- **Export Excel (.xlsx) :**
+  - Traitement intégralement exécuté dans le navigateur avec la bibliothèque `write-excel-file`, chargée dynamiquement par `import()` au moment du clic pour ne pas alourdir le bundle principal.
+  - Typage strict des cellules : montants en centimes convertis en dinars divisés par 100 avec le format `#,##0.00`, taux en points de base divisés par 10 000 avec le format de pourcentage `0.00%`, quantités entières avec séparateur de milliers `#,##0`, dates au format `dd/mm/yyyy`, en-têtes en gras.
+  - Prise en charge RTL : orientation de la feuille de droite à gauche (`rightToLeft="1"`) lorsque la langue active est l'arabe.
+  - Confidentialité : aucune donnée masquée à l'écran (absence de permission) n'est exportée.
+- **Documents d’impression (PDF) :**
+  - Impression directe via le moteur de rendu du navigateur (`window.print()`) exploitant les règles CSS `@page { size: A4; margin: 10mm }` et évitant les sauts de page inopportuns (`break-inside: avoid`).
+  - Composant de gabarit partagé `PrintLayout` respectant l'alignement RTL en arabe et LTR en français.
+  - Documents pris en charge : bons de livraison, factures de vente, devis (commandes en brouillon), étiquettes de lot (grille 2 × 4) et fiches de coût analytique de lot. Aucun moteur serveur de rendu PDF n'est requis.

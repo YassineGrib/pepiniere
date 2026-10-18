@@ -31,6 +31,9 @@ import { Route as OnboardingQuestionnaireRouteImport } from './routes/onboarding
 import { Route as AdminActivitiesIndexRouteImport } from './routes/_admin.activities.index'
 import { Route as AdminCareIndexRouteImport } from './routes/_admin.care.index'
 import { Route as AdminCareRecordsRouteImport } from './routes/_admin.care.records'
+import { Route as AdminCostsExpensesRouteImport } from './routes/_admin.costs.expenses'
+import { Route as AdminSalesPaymentsRouteImport } from './routes/_admin.sales.payments'
+import { Route as AdminSalesReturnsRouteImport } from './routes/_admin.sales.returns'
 import { Route as AdminSettingsIndexRouteImport } from './routes/_admin.settings.index'
 import { Route as AdminSettingsSectionRouteImport } from './routes/_admin.settings.$section'
 import { Route as AdminStockIndexRouteImport } from './routes/_admin.stock.index'
@@ -46,10 +49,23 @@ import { Route as AdminWorkersPayrollRouteImport } from './routes/_admin.workers
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as PlatformQuestionnaireIndexRouteImport } from './routes/platform.questionnaire.index'
 import { Route as PlatformQuestionnaireIdRouteImport } from './routes/platform.questionnaire.$id'
+import { Route as PrintBatchCostIdRouteImport } from './routes/print.batch-cost.$id'
+import { Route as PrintBatchLabelIdRouteImport } from './routes/print.batch-label.$id'
+import { Route as PrintDeliveryIdRouteImport } from './routes/print.delivery.$id'
+import { Route as PrintInvoiceIdRouteImport } from './routes/print.invoice.$id'
+import { Route as PrintQuoteIdRouteImport } from './routes/print.quote.$id'
 import { Route as AdminProductionBatchesIndexRouteImport } from './routes/_admin.production.batches.index'
 import { Route as AdminProductionBatchesIdRouteImport } from './routes/_admin.production.batches.$id'
 import { Route as AdminProductionRunsIndexRouteImport } from './routes/_admin.production.runs.index'
 import { Route as AdminProductionRunsIdRouteImport } from './routes/_admin.production.runs.$id'
+import { Route as AdminSalesCustomersIndexRouteImport } from './routes/_admin.sales.customers.index'
+import { Route as AdminSalesCustomersIdRouteImport } from './routes/_admin.sales.customers.$id'
+import { Route as AdminSalesDeliveriesIndexRouteImport } from './routes/_admin.sales.deliveries.index'
+import { Route as AdminSalesDeliveriesIdRouteImport } from './routes/_admin.sales.deliveries.$id'
+import { Route as AdminSalesInvoicesIndexRouteImport } from './routes/_admin.sales.invoices.index'
+import { Route as AdminSalesInvoicesIdRouteImport } from './routes/_admin.sales.invoices.$id'
+import { Route as AdminSalesOrdersIndexRouteImport } from './routes/_admin.sales.orders.index'
+import { Route as AdminSalesOrdersIdRouteImport } from './routes/_admin.sales.orders.$id'
 import { Route as AdminStockCountsIndexRouteImport } from './routes/_admin.stock.counts.index'
 import { Route as AdminStockCountsIdRouteImport } from './routes/_admin.stock.counts.$id'
 import { Route as AdminStockPurchasesIndexRouteImport } from './routes/_admin.stock.purchases.index'
@@ -166,6 +182,21 @@ const AdminCareRecordsRoute = AdminCareRecordsRouteImport.update({
   path: '/care/records',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCostsExpensesRoute = AdminCostsExpensesRouteImport.update({
+  id: '/costs/expenses',
+  path: '/costs/expenses',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesPaymentsRoute = AdminSalesPaymentsRouteImport.update({
+  id: '/sales/payments',
+  path: '/sales/payments',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesReturnsRoute = AdminSalesReturnsRouteImport.update({
+  id: '/sales/returns',
+  path: '/sales/returns',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSettingsIndexRoute = AdminSettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
@@ -242,6 +273,31 @@ const PlatformQuestionnaireIdRoute = PlatformQuestionnaireIdRouteImport.update({
   path: '/questionnaire/$id',
   getParentRoute: () => PlatformRoute,
 } as any)
+const PrintBatchCostIdRoute = PrintBatchCostIdRouteImport.update({
+  id: '/print/batch-cost/$id',
+  path: '/print/batch-cost/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintBatchLabelIdRoute = PrintBatchLabelIdRouteImport.update({
+  id: '/print/batch-label/$id',
+  path: '/print/batch-label/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintDeliveryIdRoute = PrintDeliveryIdRouteImport.update({
+  id: '/print/delivery/$id',
+  path: '/print/delivery/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintInvoiceIdRoute = PrintInvoiceIdRouteImport.update({
+  id: '/print/invoice/$id',
+  path: '/print/invoice/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrintQuoteIdRoute = PrintQuoteIdRouteImport.update({
+  id: '/print/quote/$id',
+  path: '/print/quote/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminProductionBatchesIndexRoute =
   AdminProductionBatchesIndexRouteImport.update({
     id: '/production/batches/',
@@ -263,6 +319,48 @@ const AdminProductionRunsIndexRoute =
 const AdminProductionRunsIdRoute = AdminProductionRunsIdRouteImport.update({
   id: '/production/runs/$id',
   path: '/production/runs/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesCustomersIndexRoute =
+  AdminSalesCustomersIndexRouteImport.update({
+    id: '/sales/customers/',
+    path: '/sales/customers/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesCustomersIdRoute = AdminSalesCustomersIdRouteImport.update({
+  id: '/sales/customers/$id',
+  path: '/sales/customers/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesDeliveriesIndexRoute =
+  AdminSalesDeliveriesIndexRouteImport.update({
+    id: '/sales/deliveries/',
+    path: '/sales/deliveries/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminSalesDeliveriesIdRoute = AdminSalesDeliveriesIdRouteImport.update({
+  id: '/sales/deliveries/$id',
+  path: '/sales/deliveries/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesInvoicesIndexRoute = AdminSalesInvoicesIndexRouteImport.update({
+  id: '/sales/invoices/',
+  path: '/sales/invoices/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesInvoicesIdRoute = AdminSalesInvoicesIdRouteImport.update({
+  id: '/sales/invoices/$id',
+  path: '/sales/invoices/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesOrdersIndexRoute = AdminSalesOrdersIndexRouteImport.update({
+  id: '/sales/orders/',
+  path: '/sales/orders/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSalesOrdersIdRoute = AdminSalesOrdersIdRouteImport.update({
+  id: '/sales/orders/$id',
+  path: '/sales/orders/$id',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminStockCountsIndexRoute = AdminStockCountsIndexRouteImport.update({
@@ -318,6 +416,9 @@ export interface FileRoutesByFullPath {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
+  '/costs/expenses': typeof AdminCostsExpensesRoute
+  '/sales/payments': typeof AdminSalesPaymentsRoute
+  '/sales/returns': typeof AdminSalesReturnsRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -329,6 +430,11 @@ export interface FileRoutesByFullPath {
   '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
+  '/print/batch-cost/$id': typeof PrintBatchCostIdRoute
+  '/print/batch-label/$id': typeof PrintBatchLabelIdRoute
+  '/print/delivery/$id': typeof PrintDeliveryIdRoute
+  '/print/invoice/$id': typeof PrintInvoiceIdRoute
+  '/print/quote/$id': typeof PrintQuoteIdRoute
   '/activities/': typeof AdminActivitiesIndexRoute
   '/care/': typeof AdminCareIndexRoute
   '/settings/': typeof AdminSettingsIndexRoute
@@ -337,11 +443,19 @@ export interface FileRoutesByFullPath {
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
   '/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
+  '/sales/customers/$id': typeof AdminSalesCustomersIdRoute
+  '/sales/deliveries/$id': typeof AdminSalesDeliveriesIdRoute
+  '/sales/invoices/$id': typeof AdminSalesInvoicesIdRoute
+  '/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
   '/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/production/batches/': typeof AdminProductionBatchesIndexRoute
   '/production/runs/': typeof AdminProductionRunsIndexRoute
+  '/sales/customers/': typeof AdminSalesCustomersIndexRoute
+  '/sales/deliveries/': typeof AdminSalesDeliveriesIndexRoute
+  '/sales/invoices/': typeof AdminSalesInvoicesIndexRoute
+  '/sales/orders/': typeof AdminSalesOrdersIndexRoute
   '/stock/counts/': typeof AdminStockCountsIndexRoute
   '/stock/purchases/': typeof AdminStockPurchasesIndexRoute
   '/workers/contracts/': typeof AdminWorkersContractsIndexRoute
@@ -366,6 +480,9 @@ export interface FileRoutesByTo {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/care/records': typeof AdminCareRecordsRoute
+  '/costs/expenses': typeof AdminCostsExpensesRoute
+  '/sales/payments': typeof AdminSalesPaymentsRoute
+  '/sales/returns': typeof AdminSalesReturnsRoute
   '/settings/$section': typeof AdminSettingsSectionRoute
   '/stock/lots': typeof AdminStockLotsRoute
   '/stock/movements': typeof AdminStockMovementsRoute
@@ -377,6 +494,11 @@ export interface FileRoutesByTo {
   '/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
+  '/print/batch-cost/$id': typeof PrintBatchCostIdRoute
+  '/print/batch-label/$id': typeof PrintBatchLabelIdRoute
+  '/print/delivery/$id': typeof PrintDeliveryIdRoute
+  '/print/invoice/$id': typeof PrintInvoiceIdRoute
+  '/print/quote/$id': typeof PrintQuoteIdRoute
   '/activities': typeof AdminActivitiesIndexRoute
   '/care': typeof AdminCareIndexRoute
   '/settings': typeof AdminSettingsIndexRoute
@@ -385,11 +507,19 @@ export interface FileRoutesByTo {
   '/platform/questionnaire': typeof PlatformQuestionnaireIndexRoute
   '/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/production/runs/$id': typeof AdminProductionRunsIdRoute
+  '/sales/customers/$id': typeof AdminSalesCustomersIdRoute
+  '/sales/deliveries/$id': typeof AdminSalesDeliveriesIdRoute
+  '/sales/invoices/$id': typeof AdminSalesInvoicesIdRoute
+  '/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
   '/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/production/batches': typeof AdminProductionBatchesIndexRoute
   '/production/runs': typeof AdminProductionRunsIndexRoute
+  '/sales/customers': typeof AdminSalesCustomersIndexRoute
+  '/sales/deliveries': typeof AdminSalesDeliveriesIndexRoute
+  '/sales/invoices': typeof AdminSalesInvoicesIndexRoute
+  '/sales/orders': typeof AdminSalesOrdersIndexRoute
   '/stock/counts': typeof AdminStockCountsIndexRoute
   '/stock/purchases': typeof AdminStockPurchasesIndexRoute
   '/workers/contracts': typeof AdminWorkersContractsIndexRoute
@@ -416,6 +546,9 @@ export interface FileRoutesById {
   '/onboarding/nursery': typeof OnboardingNurseryRoute
   '/onboarding/questionnaire': typeof OnboardingQuestionnaireRoute
   '/_admin/care/records': typeof AdminCareRecordsRoute
+  '/_admin/costs/expenses': typeof AdminCostsExpensesRoute
+  '/_admin/sales/payments': typeof AdminSalesPaymentsRoute
+  '/_admin/sales/returns': typeof AdminSalesReturnsRoute
   '/_admin/settings/$section': typeof AdminSettingsSectionRoute
   '/_admin/stock/lots': typeof AdminStockLotsRoute
   '/_admin/stock/movements': typeof AdminStockMovementsRoute
@@ -427,6 +560,11 @@ export interface FileRoutesById {
   '/_admin/workers/payroll': typeof AdminWorkersPayrollRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/platform/questionnaire/$id': typeof PlatformQuestionnaireIdRoute
+  '/print/batch-cost/$id': typeof PrintBatchCostIdRoute
+  '/print/batch-label/$id': typeof PrintBatchLabelIdRoute
+  '/print/delivery/$id': typeof PrintDeliveryIdRoute
+  '/print/invoice/$id': typeof PrintInvoiceIdRoute
+  '/print/quote/$id': typeof PrintQuoteIdRoute
   '/_admin/activities/': typeof AdminActivitiesIndexRoute
   '/_admin/care/': typeof AdminCareIndexRoute
   '/_admin/settings/': typeof AdminSettingsIndexRoute
@@ -435,11 +573,19 @@ export interface FileRoutesById {
   '/platform/questionnaire/': typeof PlatformQuestionnaireIndexRoute
   '/_admin/production/batches/$id': typeof AdminProductionBatchesIdRoute
   '/_admin/production/runs/$id': typeof AdminProductionRunsIdRoute
+  '/_admin/sales/customers/$id': typeof AdminSalesCustomersIdRoute
+  '/_admin/sales/deliveries/$id': typeof AdminSalesDeliveriesIdRoute
+  '/_admin/sales/invoices/$id': typeof AdminSalesInvoicesIdRoute
+  '/_admin/sales/orders/$id': typeof AdminSalesOrdersIdRoute
   '/_admin/stock/counts/$id': typeof AdminStockCountsIdRoute
   '/_admin/stock/purchases/$id': typeof AdminStockPurchasesIdRoute
   '/_admin/workers/contracts/$id': typeof AdminWorkersContractsIdRoute
   '/_admin/production/batches/': typeof AdminProductionBatchesIndexRoute
   '/_admin/production/runs/': typeof AdminProductionRunsIndexRoute
+  '/_admin/sales/customers/': typeof AdminSalesCustomersIndexRoute
+  '/_admin/sales/deliveries/': typeof AdminSalesDeliveriesIndexRoute
+  '/_admin/sales/invoices/': typeof AdminSalesInvoicesIndexRoute
+  '/_admin/sales/orders/': typeof AdminSalesOrdersIndexRoute
   '/_admin/stock/counts/': typeof AdminStockCountsIndexRoute
   '/_admin/stock/purchases/': typeof AdminStockPurchasesIndexRoute
   '/_admin/workers/contracts/': typeof AdminWorkersContractsIndexRoute
@@ -466,6 +612,9 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
+    | '/costs/expenses'
+    | '/sales/payments'
+    | '/sales/returns'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -477,6 +626,11 @@ export interface FileRouteTypes {
     | '/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
+    | '/print/batch-cost/$id'
+    | '/print/batch-label/$id'
+    | '/print/delivery/$id'
+    | '/print/invoice/$id'
+    | '/print/quote/$id'
     | '/activities/'
     | '/care/'
     | '/settings/'
@@ -485,11 +639,19 @@ export interface FileRouteTypes {
     | '/platform/questionnaire/'
     | '/production/batches/$id'
     | '/production/runs/$id'
+    | '/sales/customers/$id'
+    | '/sales/deliveries/$id'
+    | '/sales/invoices/$id'
+    | '/sales/orders/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
     | '/workers/contracts/$id'
     | '/production/batches/'
     | '/production/runs/'
+    | '/sales/customers/'
+    | '/sales/deliveries/'
+    | '/sales/invoices/'
+    | '/sales/orders/'
     | '/stock/counts/'
     | '/stock/purchases/'
     | '/workers/contracts/'
@@ -514,6 +676,9 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/care/records'
+    | '/costs/expenses'
+    | '/sales/payments'
+    | '/sales/returns'
     | '/settings/$section'
     | '/stock/lots'
     | '/stock/movements'
@@ -525,6 +690,11 @@ export interface FileRouteTypes {
     | '/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
+    | '/print/batch-cost/$id'
+    | '/print/batch-label/$id'
+    | '/print/delivery/$id'
+    | '/print/invoice/$id'
+    | '/print/quote/$id'
     | '/activities'
     | '/care'
     | '/settings'
@@ -533,11 +703,19 @@ export interface FileRouteTypes {
     | '/platform/questionnaire'
     | '/production/batches/$id'
     | '/production/runs/$id'
+    | '/sales/customers/$id'
+    | '/sales/deliveries/$id'
+    | '/sales/invoices/$id'
+    | '/sales/orders/$id'
     | '/stock/counts/$id'
     | '/stock/purchases/$id'
     | '/workers/contracts/$id'
     | '/production/batches'
     | '/production/runs'
+    | '/sales/customers'
+    | '/sales/deliveries'
+    | '/sales/invoices'
+    | '/sales/orders'
     | '/stock/counts'
     | '/stock/purchases'
     | '/workers/contracts'
@@ -563,6 +741,9 @@ export interface FileRouteTypes {
     | '/onboarding/nursery'
     | '/onboarding/questionnaire'
     | '/_admin/care/records'
+    | '/_admin/costs/expenses'
+    | '/_admin/sales/payments'
+    | '/_admin/sales/returns'
     | '/_admin/settings/$section'
     | '/_admin/stock/lots'
     | '/_admin/stock/movements'
@@ -574,6 +755,11 @@ export interface FileRouteTypes {
     | '/_admin/workers/payroll'
     | '/api/auth/$'
     | '/platform/questionnaire/$id'
+    | '/print/batch-cost/$id'
+    | '/print/batch-label/$id'
+    | '/print/delivery/$id'
+    | '/print/invoice/$id'
+    | '/print/quote/$id'
     | '/_admin/activities/'
     | '/_admin/care/'
     | '/_admin/settings/'
@@ -582,11 +768,19 @@ export interface FileRouteTypes {
     | '/platform/questionnaire/'
     | '/_admin/production/batches/$id'
     | '/_admin/production/runs/$id'
+    | '/_admin/sales/customers/$id'
+    | '/_admin/sales/deliveries/$id'
+    | '/_admin/sales/invoices/$id'
+    | '/_admin/sales/orders/$id'
     | '/_admin/stock/counts/$id'
     | '/_admin/stock/purchases/$id'
     | '/_admin/workers/contracts/$id'
     | '/_admin/production/batches/'
     | '/_admin/production/runs/'
+    | '/_admin/sales/customers/'
+    | '/_admin/sales/deliveries/'
+    | '/_admin/sales/invoices/'
+    | '/_admin/sales/orders/'
     | '/_admin/stock/counts/'
     | '/_admin/stock/purchases/'
     | '/_admin/workers/contracts/'
@@ -607,6 +801,11 @@ export interface RootRouteChildren {
   OnboardingNurseryRoute: typeof OnboardingNurseryRoute
   OnboardingQuestionnaireRoute: typeof OnboardingQuestionnaireRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  PrintBatchCostIdRoute: typeof PrintBatchCostIdRoute
+  PrintBatchLabelIdRoute: typeof PrintBatchLabelIdRoute
+  PrintDeliveryIdRoute: typeof PrintDeliveryIdRoute
+  PrintInvoiceIdRoute: typeof PrintInvoiceIdRoute
+  PrintQuoteIdRoute: typeof PrintQuoteIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -765,6 +964,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCareRecordsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/costs/expenses': {
+      id: '/_admin/costs/expenses'
+      path: '/costs/expenses'
+      fullPath: '/costs/expenses'
+      preLoaderRoute: typeof AdminCostsExpensesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/payments': {
+      id: '/_admin/sales/payments'
+      path: '/sales/payments'
+      fullPath: '/sales/payments'
+      preLoaderRoute: typeof AdminSalesPaymentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/returns': {
+      id: '/_admin/sales/returns'
+      path: '/sales/returns'
+      fullPath: '/sales/returns'
+      preLoaderRoute: typeof AdminSalesReturnsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/settings/': {
       id: '/_admin/settings/'
       path: '/settings'
@@ -870,6 +1090,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlatformQuestionnaireIdRouteImport
       parentRoute: typeof PlatformRoute
     }
+    '/print/batch-cost/$id': {
+      id: '/print/batch-cost/$id'
+      path: '/print/batch-cost/$id'
+      fullPath: '/print/batch-cost/$id'
+      preLoaderRoute: typeof PrintBatchCostIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print/batch-label/$id': {
+      id: '/print/batch-label/$id'
+      path: '/print/batch-label/$id'
+      fullPath: '/print/batch-label/$id'
+      preLoaderRoute: typeof PrintBatchLabelIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print/delivery/$id': {
+      id: '/print/delivery/$id'
+      path: '/print/delivery/$id'
+      fullPath: '/print/delivery/$id'
+      preLoaderRoute: typeof PrintDeliveryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print/invoice/$id': {
+      id: '/print/invoice/$id'
+      path: '/print/invoice/$id'
+      fullPath: '/print/invoice/$id'
+      preLoaderRoute: typeof PrintInvoiceIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/print/quote/$id': {
+      id: '/print/quote/$id'
+      path: '/print/quote/$id'
+      fullPath: '/print/quote/$id'
+      preLoaderRoute: typeof PrintQuoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_admin/production/batches/': {
       id: '/_admin/production/batches/'
       path: '/production/batches'
@@ -896,6 +1151,62 @@ declare module '@tanstack/react-router' {
       path: '/production/runs/$id'
       fullPath: '/production/runs/$id'
       preLoaderRoute: typeof AdminProductionRunsIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/customers/': {
+      id: '/_admin/sales/customers/'
+      path: '/sales/customers'
+      fullPath: '/sales/customers/'
+      preLoaderRoute: typeof AdminSalesCustomersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/customers/$id': {
+      id: '/_admin/sales/customers/$id'
+      path: '/sales/customers/$id'
+      fullPath: '/sales/customers/$id'
+      preLoaderRoute: typeof AdminSalesCustomersIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/deliveries/': {
+      id: '/_admin/sales/deliveries/'
+      path: '/sales/deliveries'
+      fullPath: '/sales/deliveries/'
+      preLoaderRoute: typeof AdminSalesDeliveriesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/deliveries/$id': {
+      id: '/_admin/sales/deliveries/$id'
+      path: '/sales/deliveries/$id'
+      fullPath: '/sales/deliveries/$id'
+      preLoaderRoute: typeof AdminSalesDeliveriesIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/invoices/': {
+      id: '/_admin/sales/invoices/'
+      path: '/sales/invoices'
+      fullPath: '/sales/invoices/'
+      preLoaderRoute: typeof AdminSalesInvoicesIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/invoices/$id': {
+      id: '/_admin/sales/invoices/$id'
+      path: '/sales/invoices/$id'
+      fullPath: '/sales/invoices/$id'
+      preLoaderRoute: typeof AdminSalesInvoicesIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/orders/': {
+      id: '/_admin/sales/orders/'
+      path: '/sales/orders'
+      fullPath: '/sales/orders/'
+      preLoaderRoute: typeof AdminSalesOrdersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_admin/sales/orders/$id': {
+      id: '/_admin/sales/orders/$id'
+      path: '/sales/orders/$id'
+      fullPath: '/sales/orders/$id'
+      preLoaderRoute: typeof AdminSalesOrdersIdRouteImport
       parentRoute: typeof AdminRoute
     }
     '/_admin/stock/counts/': {
@@ -951,6 +1262,9 @@ interface AdminRouteChildren {
   AdminReportsRoute: typeof AdminReportsRoute
   AdminTeamRoute: typeof AdminTeamRoute
   AdminCareRecordsRoute: typeof AdminCareRecordsRoute
+  AdminCostsExpensesRoute: typeof AdminCostsExpensesRoute
+  AdminSalesPaymentsRoute: typeof AdminSalesPaymentsRoute
+  AdminSalesReturnsRoute: typeof AdminSalesReturnsRoute
   AdminSettingsSectionRoute: typeof AdminSettingsSectionRoute
   AdminStockLotsRoute: typeof AdminStockLotsRoute
   AdminStockMovementsRoute: typeof AdminStockMovementsRoute
@@ -967,11 +1281,19 @@ interface AdminRouteChildren {
   AdminWorkersIndexRoute: typeof AdminWorkersIndexRoute
   AdminProductionBatchesIdRoute: typeof AdminProductionBatchesIdRoute
   AdminProductionRunsIdRoute: typeof AdminProductionRunsIdRoute
+  AdminSalesCustomersIdRoute: typeof AdminSalesCustomersIdRoute
+  AdminSalesDeliveriesIdRoute: typeof AdminSalesDeliveriesIdRoute
+  AdminSalesInvoicesIdRoute: typeof AdminSalesInvoicesIdRoute
+  AdminSalesOrdersIdRoute: typeof AdminSalesOrdersIdRoute
   AdminStockCountsIdRoute: typeof AdminStockCountsIdRoute
   AdminStockPurchasesIdRoute: typeof AdminStockPurchasesIdRoute
   AdminWorkersContractsIdRoute: typeof AdminWorkersContractsIdRoute
   AdminProductionBatchesIndexRoute: typeof AdminProductionBatchesIndexRoute
   AdminProductionRunsIndexRoute: typeof AdminProductionRunsIndexRoute
+  AdminSalesCustomersIndexRoute: typeof AdminSalesCustomersIndexRoute
+  AdminSalesDeliveriesIndexRoute: typeof AdminSalesDeliveriesIndexRoute
+  AdminSalesInvoicesIndexRoute: typeof AdminSalesInvoicesIndexRoute
+  AdminSalesOrdersIndexRoute: typeof AdminSalesOrdersIndexRoute
   AdminStockCountsIndexRoute: typeof AdminStockCountsIndexRoute
   AdminStockPurchasesIndexRoute: typeof AdminStockPurchasesIndexRoute
   AdminWorkersContractsIndexRoute: typeof AdminWorkersContractsIndexRoute
@@ -985,6 +1307,9 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminReportsRoute: AdminReportsRoute,
   AdminTeamRoute: AdminTeamRoute,
   AdminCareRecordsRoute: AdminCareRecordsRoute,
+  AdminCostsExpensesRoute: AdminCostsExpensesRoute,
+  AdminSalesPaymentsRoute: AdminSalesPaymentsRoute,
+  AdminSalesReturnsRoute: AdminSalesReturnsRoute,
   AdminSettingsSectionRoute: AdminSettingsSectionRoute,
   AdminStockLotsRoute: AdminStockLotsRoute,
   AdminStockMovementsRoute: AdminStockMovementsRoute,
@@ -1001,11 +1326,19 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminWorkersIndexRoute: AdminWorkersIndexRoute,
   AdminProductionBatchesIdRoute: AdminProductionBatchesIdRoute,
   AdminProductionRunsIdRoute: AdminProductionRunsIdRoute,
+  AdminSalesCustomersIdRoute: AdminSalesCustomersIdRoute,
+  AdminSalesDeliveriesIdRoute: AdminSalesDeliveriesIdRoute,
+  AdminSalesInvoicesIdRoute: AdminSalesInvoicesIdRoute,
+  AdminSalesOrdersIdRoute: AdminSalesOrdersIdRoute,
   AdminStockCountsIdRoute: AdminStockCountsIdRoute,
   AdminStockPurchasesIdRoute: AdminStockPurchasesIdRoute,
   AdminWorkersContractsIdRoute: AdminWorkersContractsIdRoute,
   AdminProductionBatchesIndexRoute: AdminProductionBatchesIndexRoute,
   AdminProductionRunsIndexRoute: AdminProductionRunsIndexRoute,
+  AdminSalesCustomersIndexRoute: AdminSalesCustomersIndexRoute,
+  AdminSalesDeliveriesIndexRoute: AdminSalesDeliveriesIndexRoute,
+  AdminSalesInvoicesIndexRoute: AdminSalesInvoicesIndexRoute,
+  AdminSalesOrdersIndexRoute: AdminSalesOrdersIndexRoute,
   AdminStockCountsIndexRoute: AdminStockCountsIndexRoute,
   AdminStockPurchasesIndexRoute: AdminStockPurchasesIndexRoute,
   AdminWorkersContractsIndexRoute: AdminWorkersContractsIndexRoute,
@@ -1042,6 +1375,11 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingNurseryRoute: OnboardingNurseryRoute,
   OnboardingQuestionnaireRoute: OnboardingQuestionnaireRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  PrintBatchCostIdRoute: PrintBatchCostIdRoute,
+  PrintBatchLabelIdRoute: PrintBatchLabelIdRoute,
+  PrintDeliveryIdRoute: PrintDeliveryIdRoute,
+  PrintInvoiceIdRoute: PrintInvoiceIdRoute,
+  PrintQuoteIdRoute: PrintQuoteIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

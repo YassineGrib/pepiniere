@@ -1,8 +1,8 @@
-import { createFileRoute, useRouteContext } from "@tanstack/react-router"
+import { createFileRoute, Link, useRouteContext } from "@tanstack/react-router"
 import { useCallback, useEffect, useState } from "react"
-import { AlertCircle, Lock, RotateCcw } from "lucide-react"
+import { AlertCircle, Lock, Printer, RotateCcw } from "lucide-react"
 
-import { Button } from "@workspace/ui/components/button"
+import { Button, buttonVariants } from "@workspace/ui/components/button"
 import { Card } from "@workspace/ui/components/card"
 import type { MessageKey } from "@workspace/i18n"
 import { useI18n } from "@workspace/i18n/react"
@@ -73,6 +73,20 @@ function ProductionBatchDetailPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      {id !== "new" && (
+        <div className="flex items-center justify-end">
+          <Link
+            to="/print/batch-label/$id"
+            params={{ id }}
+            search={{ copies: 8 }}
+            target="_blank"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <Printer className="me-1.5 size-4" />
+            {t("production.batches.printLabel")}
+          </Link>
+        </div>
+      )}
       <BatchEditor
         key={id}
         batchId={id}

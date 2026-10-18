@@ -145,7 +145,7 @@ export function LaborSection({
 
   const basisUnitLabel = useMemo(() => {
     if (!taskRule?.basis) return null
-    return t(`settings.wage_rules.options.basis.${taskRule.basis}` as MessageKey)
+    return t(`catalogs.wage_rules.options.basis.${taskRule.basis}` as MessageKey)
   }, [taskRule?.basis, t])
 
   // Sync state to parent payload

@@ -50,10 +50,16 @@ Chaque catalogue est géré avec le même modèle que le template : tableau + ba
 | `wages.require_supervisor_approval` | `true` \| `false` | Validation du superviseur avant calcul du salaire |
 | `wages.daily_rate_divisor` | `fixed_30` \| `calendar_days` | Diviseur de calcul du taux journalier pour les salaires mensuels (30 jours fixes par défaut, ou jours calendaires réels du mois) |
 | `quality.count_method` | `full` \| `sample` (+ taux d’échantillon) | Méthode de comptage germination/qualité |
-| `sales.reserve_on` | `confirmation` \| `manual` | Moment de la réservation des plants |
-| `sales.returns_go_to` | `quality_review` \| `stock` | Circuit des plants retournés |
+| `sales.reserve_on` | `confirmation` \| `manual` | Moment de la réservation des plants prêts (à la confirmation de commande ou manuellement) |
+| `sales.returns_go_to` | `quality_review` \| `stock` | Circuit d'affectation des plants retournés (quarantaine de contrôle qualité ou retour direct au stock) |
 | `numbering.batch_format` | `NUR-{YYYY}-{#####}` | Format du numéro de lot de production |
 | `numbering.purchase_format` | `ACH-{YYYY}-{#####}` | Format du numéro de bon de commande d'achat |
+| `numbering.order_format` | `CMD-{YYYY}-{#####}` | Format du numéro de commande de vente (ex. `CMD-2026-00001` ou `VTE-{YYYY}-{###}`) |
+| `numbering.delivery_format` | `BL-{YYYY}-{#####}` | Format du numéro de bon de livraison (ex. `BL-2026-00001` ou `EXP-{YYYY}-{###}`) |
+| `numbering.invoice_format` | `FAC-{YYYY}-{#####}` | Format du numéro de facture de vente (ex. `FAC-2026-00001` ou `FC-{YYYY}-{###}`) |
+| `sales.tva_rate_bp` | `0` (points de base, 0 = 0 % exonéré) | Taux standard de TVA appliqué aux factures de vente (0 à 10 000 bp ; ex. `900` pour 9 %, `1900` pour 19 %) |
+| `sales.stamp_duty` | `{ enabled: false, rateBp: 100, minCentimes: 500, maxCentimes: 1_000_000 }` | Paramètres du droit de timbre fiscal algérien sur les règlements en espèces (actif/inactif, taux en points de base = 1 %, plancher 5,00 DA, plafond 10 000,00 DA) |
+| `sales.invoice_header` | `""` (chaîne vide jusqu'à 500 caractères) | Mentions légales obligatoires imprimées en en-tête des factures de vente (NIF, NIS, RC, article d'imposition, coordonnées bancaires) |
 | `locale.default_language` | `ar` \| `fr` | Langue par défaut de la pépinière |
 | `display.weight_unit` | `ton` \| `kg` | Unité d’affichage des grands poids |
 
@@ -110,7 +116,7 @@ flowchart TD
 | Production | Sachets, matières, recettes, essences et semences, traitements, programmes d’entretien, critères qualité | Catalogues |
 | Main-d’œuvre | Règles de rémunération | Catalogues |
 | Commerce | Listes de prix, emplacements | Catalogues |
-| Règles | Politiques, unités, numérotation (formats des lots et des achats) | Politiques |
+| Règles | Politiques, unités, numérotation (formats des lots, achats, commandes, livraisons, factures) | Politiques |
 | Questionnaire | Réponses, notes, réapplication | Moteur de questionnaire |
 
 ## Administrateur de la plateforme

@@ -11,12 +11,12 @@ Chaque phase a son propre plan d’implémentation dans `docs/superpowers/plans/
 
 | Phase | Livrables | Critères d’acceptation | Statut |
 |---|---|---|---|
-| 0 | Documentation bilingue (`docs/ar`, `docs/fr`), monorepo issu du modèle Nexora, retrait des modules CRM | — | En cours |
-| 1 | Base de données + RLS, Better Auth + pépinières + rôles, arabe/français et RTL, structure des paramètres, catalogues, politiques, moteur de questionnaire + éditeur + démarrage | AC-12, AC-14, AC-16, AC-17, AC-18 | Non démarrée |
-| 2 | Stock et achats | AC-01, AC-02, AC-13 | Non démarrée |
-| 3 | Production : lots, criblage, mélange, remplissage, semis, ouvriers et salaires | AC-03, AC-04, AC-05, AC-06 | Non démarrée |
-| 4 | Programmes et plannings d’entretien, contrôles qualité | AC-07, AC-08 | Non démarrée |
-| 5 | Coûts, stock de plants, ventes, livraisons, paiements, tableau de bord et rapports, exports | AC-09, AC-10, AC-11, AC-15 + scénario de bout en bout | Non démarrée |
+| 0 | Documentation bilingue (`docs/ar`, `docs/fr`), monorepo issu du modèle Nexora, retrait des modules CRM | — | Terminée |
+| 1 | Base de données + RLS, Better Auth + pépinières + rôles, arabe/français et RTL, structure des paramètres, catalogues, politiques, moteur de questionnaire + éditeur + démarrage | AC-12, AC-14, AC-16, AC-17, AC-18 | Terminée |
+| 2 | Stock et achats | AC-01, AC-02, AC-13 | Terminée |
+| 3 | Production : lots, criblage, mélange, remplissage, semis, ouvriers et salaires | AC-03, AC-04, AC-05, AC-06 | Terminée |
+| 4 | Programmes et plannings d’entretien, contrôles qualité | AC-07, AC-08 | Terminée |
+| 5 | Coûts, stock de plants, ventes, livraisons, paiements, tableau de bord et rapports, exports | AC-09, AC-10, AC-11, AC-15 + scénario de bout en bout | Terminée (5a coûts, 5b commerce, 5c tableau de bord, rapports, exports et sauvegardes) |
 
 ## La phase 0 en détail
 

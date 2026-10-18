@@ -275,9 +275,13 @@ export function BatchGerminationSection({
                         <Badge variant="outline" className="text-muted-foreground text-xs">
                           {t("quality.statuses.cancelled")}
                         </Badge>
-                        {item.notes?.includes("[Annulé:") && (
+                        {item.cancelReason && (
                           <p className="text-[10px] text-muted-foreground truncate max-w-[150px]">
-                            {item.notes}
+                            {item.cancelReason === "batch cancelled"
+                              ? t("quality.germination.cancelReasons.batchCancelled")
+                              : item.cancelReason === "batch closed"
+                                ? t("quality.germination.cancelReasons.batchClosed")
+                                : item.cancelReason}
                           </p>
                         )}
                       </div>

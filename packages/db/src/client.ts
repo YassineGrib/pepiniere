@@ -82,8 +82,10 @@ export async function migrateDatabase(adminUrl: string) {
  * `asAdmin` temporarily restores the bootstrap superuser for setup that the app pool never does
  * (creating tenants, Better Auth calls, inspecting catalogs). Test-only: PGlite has one connection.
  */
-export async function createTestDb() {
-  const client = new PGlite()
+export async function createTestDb(options?: { loadDataDir?: Blob | File }) {
+  const client = options?.loadDataDir
+    ? new PGlite({ loadDataDir: options.loadDataDir })
+    : new PGlite()
   const pglite = drizzlePglite({ client, schema })
   await migratePglite(pglite, { migrationsFolder })
   await client.exec("set session authorization app_user")
@@ -98,5 +100,14 @@ export async function createTestDb() {
     }
   }
 
-  return { db, asAdmin, close: () => client.close() }
+  async function dump(): Promise<Blob> {
+    await client.exec("set session authorization postgres")
+    try {
+      return await client.dumpDataDir("none")
+    } finally {
+      await client.exec("set session authorization app_user")
+    }
+  }
+
+  return { db, asAdmin, dump, close: () => client.close() }
 }
