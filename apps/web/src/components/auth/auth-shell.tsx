@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react"
 import { useI18n } from "@workspace/i18n/react"
 
 import { LocaleSwitcher } from "@/components/locale-switcher"
+import { SpacetimeDots } from "./spacetime-dots"
 
 import { step } from "../landing/motion"
 
@@ -31,7 +32,7 @@ export function AuthShell({
   return (
     <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
       {/* Dot pattern */}
-      <div className="pointer-events-none absolute inset-0 [background-image:radial-gradient(currentColor_1px,transparent_1px)] [mask-image:radial-gradient(700px_circle_at_center,white,transparent)] [background-size:16px_16px] text-neutral-400/70" />
+      <SpacetimeDots />
 
       <header className="relative z-20 flex h-20 items-center justify-between gap-4 px-6 lg:px-12">
         <Link to="/" className="hero-in flex items-center gap-2 text-sm font-semibold" style={step(0)}>
