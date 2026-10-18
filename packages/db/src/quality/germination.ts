@@ -403,13 +403,11 @@ export async function cancelGerminationCount(
       throw new QualityNotDraftError()
     }
 
-    const updatedNotes = count.notes ? `${count.notes} [Annulé: ${cleanReason}]` : `[Annulé: ${cleanReason}]`
-
     await tx
       .update(germinationCounts)
       .set({
         status: "cancelled",
-        notes: updatedNotes,
+        cancelReason: cleanReason,
       })
       .where(eq(germinationCounts.id, count.id))
 
@@ -440,6 +438,7 @@ export type GerminationCountItem = {
   status: "draft" | "approved" | "cancelled"
   approvedBy: string | null
   approvedAt: Date | null
+  cancelReason: string | null
   notes: string | null
   createdAt: Date
   createdBy: string | null
@@ -519,6 +518,7 @@ export async function listGerminationCounts(
       status: r.status as "draft" | "approved" | "cancelled",
       approvedBy: r.approvedBy,
       approvedAt: r.approvedAt,
+      cancelReason: r.cancelReason,
       notes: r.notes,
       createdAt: r.createdAt,
       createdBy: r.createdBy,

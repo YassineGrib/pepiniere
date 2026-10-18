@@ -267,6 +267,20 @@
       "when": 1791987403691,
       "tag": "0037_quality_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792281383921,
+      "tag": "0038_costing",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1792281387306,
+      "tag": "0039_costing_rls",
+      "breakpoints": true
     }
   ]
 }

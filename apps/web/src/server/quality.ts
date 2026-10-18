@@ -196,6 +196,7 @@ function toGerminationCountItemDto(
     estimatedGerminated: item.estimatedGerminated,
     status: item.status,
     notes: item.notes,
+    cancelReason: "cancelReason" in item ? item.cancelReason : null,
     createdBy: item.createdBy,
     approvedBy,
     approvedAt,

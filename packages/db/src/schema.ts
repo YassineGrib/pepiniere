@@ -1309,6 +1309,15 @@ export const careRecordBatches = pgTable(
   },
   (t) => [
     uniqueIndex("care_record_batches_key").on(t.careRecordId, t.batchId),
+    index("care_record_batches_tenant_batch").on(t.tenantId, t.batchId),
+    check(
+      "care_record_batches_sachets_check",
+      sql`${t.sachets} >= 0`
+    ),
+    check(
+      "care_record_batches_share_check",
+      sql`${t.shareMicro} between 0 and 1000000`
+    ),
   ]
 )
 
@@ -1334,6 +1343,7 @@ export const germinationCounts = pgTable(
     status: text("status").notNull().default("draft"),
     approvedBy: text("approved_by"),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
+    cancelReason: text("cancel_reason"),
     notes: text("notes"),
     createdAt: createdAt(),
     createdBy: createdBy(),
@@ -1519,5 +1529,121 @@ export const nurseryStockMovements = pgTable(
     ),
   ]
 )
+
+/*
+ * Costing tables (spec §3, §4, §7, Phase 5a).
+ * Monthly expense log, overhead months and batch overhead allocation lines.
+ */
+
+export const expenses = pgTable(
+  "expenses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    month: text("month").notNull(),
+    category: text("category").notNull(),
+    amount: money("amount").notNull(),
+    label: text("label").notNull(),
+    notes: text("notes"),
+    source: text("source").notNull().default("manual"),
+    reason: text("reason"),
+    reversesId: uuid("reverses_id").references((): AnyPgColumn => expenses.id),
+    requestId: uuid("request_id"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    index("expenses_tenant_month").on(t.tenantId, t.month),
+    uniqueIndex("expenses_reverses")
+      .on(t.reversesId)
+      .where(sql`reverses_id is not null`),
+    uniqueIndex("expenses_request")
+      .on(t.tenantId, t.requestId)
+      .where(sql`request_id is not null`),
+    check(
+      "expenses_month_check",
+      sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`
+    ),
+    check(
+      "expenses_category_check",
+      sql`${t.category} in ('water', 'energy', 'fuel', 'equipment', 'rent', 'permanent_staff', 'transport', 'other')`
+    ),
+    check("expenses_amount_check", sql`${t.amount} > 0`),
+    check(
+      "expenses_source_check",
+      sql`${t.source} in ('manual', 'payroll')`
+    ),
+    check(
+      "expenses_reversal_reason",
+      sql`${t.reversesId} is null or (${t.reason} is not null and length(${t.reason}) between 1 and 200)`
+    ),
+  ]
+)
+
+export const overheadMonths = pgTable(
+  "overhead_months",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    month: text("month").notNull(),
+    status: text("status").notNull().default("open"),
+    method: text("method"),
+    pool: money("pool"),
+    allocatedAt: timestamp("allocated_at", { withTimezone: true }),
+    allocatedBy: text("allocated_by"),
+    reopenedAt: timestamp("reopened_at", { withTimezone: true }),
+    reopenedBy: text("reopened_by"),
+    reopenReason: text("reopen_reason"),
+    createdAt: createdAt(),
+    createdBy: createdBy(),
+  },
+  (t) => [
+    uniqueIndex("overhead_months_key").on(t.tenantId, t.month),
+    check(
+      "overhead_months_month_check",
+      sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`
+    ),
+    check(
+      "overhead_months_status_check",
+      sql`${t.status} in ('open', 'allocated')`
+    ),
+    check(
+      "overhead_months_method_check",
+      sql`${t.method} is null or ${t.method} in ('per_sachet', 'per_batch_days')`
+    ),
+    check(
+      "overhead_months_allocated_fields",
+      sql`${t.status} <> 'allocated' or (${t.method} is not null and ${t.pool} is not null)`
+    ),
+  ]
+)
+
+export const overheadAllocationLines = pgTable(
+  "overhead_allocation_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: tenantId(),
+    monthId: uuid("month_id")
+      .notNull()
+      .references(() => overheadMonths.id, { onDelete: "cascade" }),
+    batchId: uuid("batch_id")
+      .notNull()
+      .references(() => productionBatches.id),
+    weight: bigint("weight", { mode: "bigint" }).notNull(),
+    shareMicro: bigint("share_micro", { mode: "bigint" }).notNull(),
+    amount: money("amount").notNull().default(sql`0`),
+  },
+  (t) => [
+    uniqueIndex("overhead_allocation_lines_key").on(t.monthId, t.batchId),
+    index("overhead_allocation_lines_tenant_batch").on(t.tenantId, t.batchId),
+    check("overhead_allocation_lines_weight_check", sql`${t.weight} > 0`),
+    check(
+      "overhead_allocation_lines_share_check",
+      sql`${t.shareMicro} between 0 and 1000000`
+    ),
+    check("overhead_allocation_lines_amount_check", sql`${t.amount} >= 0`),
+  ]
+)
+
 
 
