@@ -34,3 +34,22 @@ export * from "./quality/checks.ts"
 export { getQualityAvailability, type QualityAvailability } from "./quality/checks.ts"
 export * from "./nursery-stock/posting.ts"
 export * from "./nursery-stock/reads.ts"
+export {
+  assertCanManageCosts,
+  assertCanViewCosts,
+  CostsAlreadyReversedError,
+  CostsCannotReverseReversalError,
+  CostsFutureMonthError,
+  CostsMonthAllocatedError,
+  CostsMonthNotAllocatedError,
+  CostsNoActiveBatchesError,
+  CostsNoPayrollError,
+  CostsNotFoundError,
+  CostsNothingToAllocateError,
+  CostsOverheadDisabledError,
+  CostsPayrollAlreadyImportedError,
+  type OverheadMonthRow,
+} from "./costing/shared.ts"
+export * from "./costing/expenses.ts"
+export * from "./costing/overhead.ts"
+export * from "./costing/batch-cost.ts"
