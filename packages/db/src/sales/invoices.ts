@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm"
 
 import {
   computeInvoiceTotals,
@@ -27,6 +27,7 @@ import { readPolicies } from "../settings/policies.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import {
+  isUuid,
   assertCanIssueInvoice,
   assertCanReadSales,
   assertCanTakePayments,
@@ -78,14 +79,16 @@ export type InvoiceView = {
 }
 
 /**
- * Loads a single invoice view with derived state within a transaction.
+ * Loads invoice views with derived state within a transaction: one header
+ * query, one batched lines query and one batched allocation query, whatever
+ * the number of invoices.
  */
-async function loadInvoiceView(
+async function loadInvoiceViews(
   tx: Tx,
   ctx: TenantContext,
-  invoiceId: string
-): Promise<InvoiceView> {
-  const [row] = await tx
+  conditions: SQL[]
+): Promise<InvoiceView[]> {
+  const rows = await tx
     .select({
       id: invoices.id,
       number: invoices.number,
@@ -113,20 +116,18 @@ async function loadInvoiceView(
     .innerJoin(customers, eq(invoices.customerId, customers.id))
     .innerJoin(deliveries, eq(invoices.deliveryId, deliveries.id))
     .innerJoin(salesOrders, eq(deliveries.orderId, salesOrders.id))
-    .where(
-      and(
-        eq(invoices.tenantId, ctx.tenantId),
-        eq(invoices.id, invoiceId)
-      )
-    )
+    .where(and(eq(invoices.tenantId, ctx.tenantId), ...conditions))
+    .orderBy(desc(invoices.invoiceDate), desc(invoices.createdAt))
 
-  if (!row) {
-    throw new InvoiceNotFoundError()
+  if (rows.length === 0) {
+    return []
   }
 
-  // Load delivery items / lines for this invoice's delivery
+  // Lines of every listed invoice's delivery, in one query
+  const deliveryIds = [...new Set(rows.map((r) => r.deliveryId))]
   const linesRows = await tx
     .select({
+      deliveryId: deliveryItems.deliveryId,
       batchNumber: productionBatches.number,
       speciesNameAr: treeSpecies.nameAr,
       speciesNameFr: treeSpecies.nameFr,
@@ -140,70 +141,93 @@ async function loadInvoiceView(
     .where(
       and(
         eq(deliveryItems.tenantId, ctx.tenantId),
-        eq(deliveryItems.deliveryId, row.deliveryId)
+        inArray(deliveryItems.deliveryId, deliveryIds)
       )
     )
     .orderBy(asc(deliveryItems.id))
 
-  const lines = linesRows.map((l) => {
+  const linesByDelivery = new Map<string, InvoiceView["lines"]>()
+  for (const l of linesRows) {
     const qty = l.qty
     const unitPrice = BigInt(l.unitPrice)
-    const amount = BigInt(qty) * unitPrice
-    return {
+    const list = linesByDelivery.get(l.deliveryId) ?? []
+    list.push({
       batchNumber: l.batchNumber,
       speciesNameAr: l.speciesNameAr,
       speciesNameFr: l.speciesNameFr,
       qty,
       unitPrice,
-      amount,
+      amount: BigInt(qty) * unitPrice,
+    })
+    linesByDelivery.set(l.deliveryId, list)
+  }
+
+  const allocatedMap = await loadInvoiceAllocated(
+    tx,
+    ctx,
+    rows.map((r) => r.id)
+  )
+  const today = todayInAlgeria()
+
+  return rows.map((row) => {
+    const allocated = allocatedMap.get(row.id) ?? 0n
+    const total = BigInt(row.total)
+    const open = total > allocated ? total - allocated : 0n
+    const status = row.status as "issued" | "cancelled"
+
+    return {
+      id: row.id,
+      number: row.number,
+      status,
+      state: invoicePayState({
+        status,
+        total,
+        allocated,
+        dueDate: row.dueDate,
+        today,
+      }),
+      invoiceDate: row.invoiceDate,
+      dueDate: row.dueDate,
+      paymentTerms: row.paymentTerms as "cash" | "credit",
+      subtotal: BigInt(row.subtotal),
+      tvaRateBp: row.tvaRateBp,
+      tvaAmount: BigInt(row.tvaAmount),
+      stampAmount: BigInt(row.stampAmount),
+      total,
+      allocated,
+      open,
+      headerText: row.headerText,
+      customer: {
+        id: row.customerId,
+        name: row.customerName,
+        taxIds: row.customerTaxIds,
+        address: row.customerAddress,
+        wilaya: row.customerWilaya,
+      },
+      delivery: {
+        id: row.deliveryId,
+        number: row.deliveryNumber,
+      },
+      orderNumber: row.orderNumber,
+      lines: linesByDelivery.get(row.deliveryId) ?? [],
+      cancelReason: row.cancelReason,
     }
   })
+}
 
-  // Load payment allocations for this invoice
-  const allocatedMap = await loadInvoiceAllocated(tx, ctx, [row.id])
-  const allocated = allocatedMap.get(row.id) ?? 0n
-  const total = BigInt(row.total)
-  const open = total > allocated ? total - allocated : 0n
-
-  const state = invoicePayState({
-    status: row.status as "issued" | "cancelled",
-    total,
-    allocated,
-    dueDate: row.dueDate,
-    today: todayInAlgeria(),
-  })
-
-  return {
-    id: row.id,
-    number: row.number,
-    status: row.status as "issued" | "cancelled",
-    state,
-    invoiceDate: row.invoiceDate,
-    dueDate: row.dueDate,
-    paymentTerms: row.paymentTerms as "cash" | "credit",
-    subtotal: BigInt(row.subtotal),
-    tvaRateBp: row.tvaRateBp,
-    tvaAmount: BigInt(row.tvaAmount),
-    stampAmount: BigInt(row.stampAmount),
-    total,
-    allocated,
-    open,
-    headerText: row.headerText,
-    customer: {
-      id: row.customerId,
-      name: row.customerName,
-      taxIds: row.customerTaxIds,
-      address: row.customerAddress,
-      wilaya: row.customerWilaya,
-    },
-    delivery: {
-      id: row.deliveryId,
-      number: row.deliveryNumber,
-    },
-    orderNumber: row.orderNumber,
-    lines,
-    cancelReason: row.cancelReason,
+/**
+ * Loads a single invoice view with derived state within a transaction.
+ */
+async function loadInvoiceView(
+  tx: Tx,
+  ctx: TenantContext,
+  invoiceId: string
+): Promise<InvoiceView> {
+  const [view] = await loadInvoiceViews(tx, ctx, [eq(invoices.id, invoiceId)])
+  if (!view) {
+    throw new InvoiceNotFoundError()
   }
+  return view
 }
 
 /**
@@ -220,6 +244,9 @@ export async function issueInvoice(
   }
 ): Promise<InvoiceView> {
   assertCanIssueInvoice(ctx)
+  if (!isUuid(input.deliveryId)) {
+    throw new DeliveryNotFoundError()
+  }
 
   const effectiveInvoiceDate = input.invoiceDate ?? todayInAlgeria()
   const norm = normalizeInvoiceInput(
@@ -362,7 +389,7 @@ export async function issueInvoice(
     const invoiceNumber = await nextDocumentNumber(
       tx,
       ctx,
-      "invoice" as unknown as Parameters<typeof nextDocumentNumber>[2],
+      "invoice",
       pattern,
       isoDateToDocDate(norm.invoiceDate)
     )
@@ -428,6 +455,9 @@ export async function cancelInvoice(
   input: { reason: string }
 ): Promise<InvoiceView> {
   assertCanTakePayments(ctx)
+  if (!isUuid(id)) {
+    throw new InvoiceNotFoundError()
+  }
 
   if (!input.reason || typeof input.reason !== "string" || input.reason.trim() === "") {
     throw new ValidationError({ reason: "errors.field.required" })
@@ -533,6 +563,9 @@ export async function getInvoice(
   id: string
 ): Promise<InvoiceView> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new InvoiceNotFoundError()
+  }
 
   const isTransaction = typeof (db as unknown as { rollback?: unknown }).rollback === "function"
   if (isTransaction) {
@@ -558,9 +591,12 @@ export async function listInvoices(
   }
 ): Promise<InvoiceView[]> {
   assertCanReadSales(ctx)
+  if (filter.customerId && !isUuid(filter.customerId)) {
+    return []
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
-    const conditions = [eq(invoices.tenantId, ctx.tenantId)]
+    const conditions: SQL[] = []
 
     if (filter.customerId) {
       conditions.push(eq(invoices.customerId, filter.customerId))
@@ -572,21 +608,10 @@ export async function listInvoices(
       conditions.push(sql`${invoices.invoiceDate} <= ${filter.to}`)
     }
 
-    const rows = await tx
-      .select({ id: invoices.id })
-      .from(invoices)
-      .where(and(...conditions))
-      .orderBy(desc(invoices.invoiceDate), desc(invoices.createdAt))
-
-    const result: InvoiceView[] = []
-    for (const r of rows) {
-      const view = await loadInvoiceView(tx, ctx, r.id)
-      if (!filter.state || view.state === filter.state) {
-        result.push(view)
-      }
-    }
-
-    return result
+    const views = await loadInvoiceViews(tx, ctx, conditions)
+    return filter.state
+      ? views.filter((v) => v.state === filter.state)
+      : views
   })
 }
 
@@ -599,6 +624,9 @@ export async function getInvoicePrint(
   id: string
 ): Promise<InvoiceView & { tenantName: string }> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new InvoiceNotFoundError()
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
     const invoice = await loadInvoiceView(tx, ctx, id)

@@ -27,7 +27,7 @@ import {
   salesReturns,
   stockLocations,
 } from "../schema.ts"
-import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
+import { auditSnapshot } from "../settings/audit-snapshot.ts"
 import { readPolicies } from "../settings/policies.ts"
 import {
   PermissionDeniedError,
@@ -43,7 +43,9 @@ import {
   DeliveryQuarantineLocationError,
   DeliveryQuarantineRequiredError,
   isoDateToDocDate,
+  isUuid,
   lockBatchCells,
+  readRequestId,
   SalesBatchNotReadyError,
   SalesNotFoundError,
 } from "./shared.ts"
@@ -100,22 +102,9 @@ export async function createReturn(
   const today = todayInAlgeria()
   const normalized = normalizeReturn(input, today)
 
-  const rawRequestId =
-    typeof input === "object" && input !== null
-      ? (input as Record<string, unknown>).requestId ??
-        (input as Record<string, unknown>).request_id
-      : undefined
-  const requestId =
-    typeof rawRequestId === "string" && rawRequestId.trim().length > 0
-      ? rawRequestId.trim()
-      : undefined
+  const requestId = readRequestId(input)
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findReturnByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     // 1. Plain select delivery
     const [deliv] = await tx
       .select({
@@ -156,6 +145,13 @@ export async function createReturn(
 
     if (!order) {
       throw new SalesNotFoundError()
+    }
+
+    // Idempotency: looked up under the order lock, so a concurrent retry with
+    // the same key waits for the first one and then sees its committed return.
+    if (requestId) {
+      const existing = await findReturnByRequestId(tx, ctx, requestId)
+      if (existing) return existing
     }
 
     // 3. Lock delivery FOR UPDATE and verify status
@@ -261,13 +257,17 @@ export async function createReturn(
     const policies = await readPolicies(tx)
     const returnsPolicy = policies["sales.returns_go_to"]
 
-    const allBatchesClosed = batchIds.every(
-      (bId) => batches.get(bId)?.status === "closed"
+    // Routing follows each batch's status; a return mixing closed and open
+    // batches is refused so nursery stock is never posted into a closed batch.
+    const routings = new Set(
+      batchIds.map((bId) =>
+        returnRouting(returnsPolicy, batches.get(bId)?.status ?? "closed")
+      )
     )
-    const routing: ReturnRouting = returnRouting(
-      returnsPolicy,
-      allBatchesClosed ? "closed" : "ready"
-    )
+    if (routings.size !== 1) {
+      throw new SalesBatchNotReadyError()
+    }
+    const [routing] = [...routings] as [ReturnRouting]
 
     // 9. Location checks per routing
     const requestedLocIds = [
@@ -330,127 +330,119 @@ export async function createReturn(
     const creditAmount = returnCredit(itemsWithPrices, normalized.creditAmount)
 
     // 11. Insert sales_returns
-    try {
-      const [salesReturn] = await tx
-        .insert(salesReturns)
+    const [salesReturn] = await tx
+      .insert(salesReturns)
+      .values({
+        tenantId: ctx.tenantId,
+        deliveryId: lockedDelivery.id,
+        customerId: order.customerId,
+        returnDate: normalized.returnDate,
+        reason: normalized.reason,
+        routing,
+        creditAmount,
+        requestId: requestId ?? null,
+        createdBy: ctx.userId,
+      })
+      .returning()
+
+    if (!salesReturn) {
+      throw new Error("Failed to insert sales return")
+    }
+
+    const movementGroupId = crypto.randomUUID()
+    const returnDateObj = isoDateToDocDate(normalized.returnDate)
+
+    for (const item of normalized.items) {
+      const delItem = delItemMap.get(item.deliveryItemId)
+      if (!delItem) continue
+      const sItem = salesItemMap.get(delItem.itemId)
+      const unitPrice = sItem ? sItem.unitPrice : 0n
+      const locId = routing === "discard" ? null : item.locationId
+
+      const [returnItem] = await tx
+        .insert(salesReturnItems)
         .values({
           tenantId: ctx.tenantId,
-          deliveryId: lockedDelivery.id,
-          customerId: order.customerId,
-          returnDate: normalized.returnDate,
-          reason: normalized.reason,
-          routing,
-          creditAmount,
-          requestId: requestId ?? null,
+          returnId: salesReturn.id,
+          deliveryItemId: delItem.id,
+          batchId: delItem.batchId,
+          locationId: locId,
+          qty: item.qty,
+          unitPrice,
+          unitCostSnapshot: delItem.unitCostSnapshot,
+          releasedQty: 0,
           createdBy: ctx.userId,
         })
         .returning()
 
-      if (!salesReturn) {
-        throw new Error("Failed to insert sales return")
+      if (!returnItem) {
+        throw new Error("Failed to insert sales return item")
       }
 
-      const movementGroupId = crypto.randomUUID()
-      const returnDateObj = isoDateToDocDate(normalized.returnDate)
+      // Incremental updates: several delivery lines (beds) can share one
+      // order line, so never write back an in-memory total.
+      await tx
+        .update(deliveryItems)
+        .set({
+          returnedQty: sql`${deliveryItems.returnedQty} + ${item.qty}`,
+        })
+        .where(eq(deliveryItems.id, delItem.id))
 
-      for (const item of normalized.items) {
-        const delItem = delItemMap.get(item.deliveryItemId)
-        if (!delItem) continue
-        const sItem = salesItemMap.get(delItem.itemId)
-        const unitPrice = sItem ? sItem.unitPrice : 0n
-        const locId = routing === "discard" ? null : item.locationId
+      if (sItem) {
+        await tx
+          .update(salesItems)
+          .set({
+            returnedQty: sql`${salesItems.returnedQty} + ${item.qty}`,
+          })
+          .where(eq(salesItems.id, sItem.id))
+      }
 
-        const [returnItem] = await tx
-          .insert(salesReturnItems)
+      // If routing !== discard, post return movement & update nursery stock
+      if (routing !== "discard" && locId) {
+        await tx.insert(nurseryStockMovements).values({
+          tenantId: ctx.tenantId,
+          groupId: movementGroupId,
+          batchId: delItem.batchId,
+          locationId: locId,
+          type: "return",
+          qty: item.qty,
+          refType: "sales_return",
+          refId: salesReturn.id,
+          idempotencyKey: `return:${returnItem.id}`,
+          postedAt: returnDateObj,
+          createdBy: ctx.userId,
+        })
+
+        await tx
+          .insert(nurseryStock)
           .values({
             tenantId: ctx.tenantId,
-            returnId: salesReturn.id,
-            deliveryItemId: delItem.id,
             batchId: delItem.batchId,
             locationId: locId,
-            qty: item.qty,
-            unitPrice,
-            unitCostSnapshot: delItem.unitCostSnapshot,
-            releasedQty: 0,
-            createdBy: ctx.userId,
+            onHand: item.qty,
+            reserved: 0,
           })
-          .returning()
-
-        if (!returnItem) {
-          throw new Error("Failed to insert sales return item")
-        }
-
-        // Update delivery_items.returnedQty
-        await tx
-          .update(deliveryItems)
-          .set({
-            returnedQty: delItem.returnedQty + item.qty,
+          .onConflictDoUpdate({
+            target: [
+              nurseryStock.tenantId,
+              nurseryStock.batchId,
+              nurseryStock.locationId,
+            ],
+            set: {
+              onHand: sql`${nurseryStock.onHand} + ${item.qty}`,
+            },
           })
-          .where(eq(deliveryItems.id, delItem.id))
-
-        // Update sales_items.returnedQty
-        if (sItem) {
-          await tx
-            .update(salesItems)
-            .set({
-              returnedQty: sItem.returnedQty + item.qty,
-            })
-            .where(eq(salesItems.id, sItem.id))
-        }
-
-        // If routing !== discard, post return movement & update nursery stock
-        if (routing !== "discard" && locId) {
-          await tx.insert(nurseryStockMovements).values({
-            tenantId: ctx.tenantId,
-            groupId: movementGroupId,
-            batchId: delItem.batchId,
-            locationId: locId,
-            type: "return",
-            qty: item.qty,
-            refType: "sales_return",
-            refId: salesReturn.id,
-            idempotencyKey: `return:${returnItem.id}`,
-            postedAt: returnDateObj,
-            createdBy: ctx.userId,
-          })
-
-          await tx
-            .insert(nurseryStock)
-            .values({
-              tenantId: ctx.tenantId,
-              batchId: delItem.batchId,
-              locationId: locId,
-              onHand: item.qty,
-              reserved: 0,
-            })
-            .onConflictDoUpdate({
-              target: [
-                nurseryStock.tenantId,
-                nurseryStock.batchId,
-                nurseryStock.locationId,
-              ],
-              set: {
-                onHand: sql`${nurseryStock.onHand} + ${item.qty}`,
-              },
-            })
-        }
       }
-
-      await writeAudit(tx, ctx, {
-        action: "sales_return.create",
-        entityType: "sales_returns",
-        entityId: salesReturn.id,
-        after: auditSnapshot(salesReturn),
-      })
-
-      return loadReturnView(tx, ctx, salesReturn.id)
-    } catch (err) {
-      if (requestId && isUniqueViolation(err)) {
-        const existing = await findReturnByRequestId(tx, ctx, requestId)
-        if (existing) return existing
-      }
-      throw err
     }
+
+    await writeAudit(tx, ctx, {
+      action: "sales_return.create",
+      entityType: "sales_returns",
+      entityId: salesReturn.id,
+      after: auditSnapshot(salesReturn),
+    })
+
+    return loadReturnView(tx, ctx, salesReturn.id)
   })
 }
 
@@ -467,6 +459,9 @@ export async function releaseReturnItem(
 ): Promise<ReturnView> {
   if (!can(ctx.permissions, "quality.approve")) {
     throw new PermissionDeniedError("quality.approve")
+  }
+  if (!isUuid(input.returnItemId)) {
+    throw new DeliveryNotFoundError()
   }
 
   return withTx(db, ctx, null, async (tx) => {
@@ -518,6 +513,9 @@ export async function releaseReturnItem(
 
     // 3. Target location validation
     if (healthy > 0) {
+      if (!isUuid(input.toLocationId)) {
+        throw new ValidationError({ toLocationId: "errors.field.reference" })
+      }
       const [toLoc] = await tx
         .select({
           id: stockLocations.id,
@@ -545,6 +543,25 @@ export async function releaseReturnItem(
     const batch = batches.get(row.batchId)
     if (!batch || batch.status !== "ready") {
       throw new SalesBatchNotReadyError()
+    }
+
+    // Re-read the return item under lock: a concurrent release of the same
+    // line may have committed between the plain read and the batch lock.
+    const [lockedItem] = await tx
+      .select({ releasedQty: salesReturnItems.releasedQty })
+      .from(salesReturnItems)
+      .where(
+        and(
+          eq(salesReturnItems.tenantId, ctx.tenantId),
+          eq(salesReturnItems.id, row.returnItemId)
+        )
+      )
+      .for("update")
+    if (!lockedItem) {
+      throw new DeliveryNotFoundError()
+    }
+    if (lockedItem.releasedQty >= row.qty) {
+      throw new DeliveryAlreadyReleasedError()
     }
 
     const batchCells = cells.get(row.batchId) ?? []
@@ -692,6 +709,9 @@ export async function getReturn(
   id: string
 ): Promise<ReturnView> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   return withTx(db, ctx, null, (tx) => loadReturnView(tx, ctx, id))
 }
@@ -810,6 +830,9 @@ export async function listReturns(
   filter?: { customerId?: string; pendingRelease?: boolean }
 ): Promise<ReturnView[]> {
   assertCanReadSales(ctx)
+  if (filter?.customerId && !isUuid(filter.customerId)) {
+    return []
+  }
 
   return withTx(db, ctx, null, async (tx) => {
     const conditions = [eq(salesReturns.tenantId, ctx.tenantId)]

@@ -13,6 +13,7 @@ import {
   paymentAllocations,
   salesItems,
   salesOrders,
+  salesReturnItems,
   salesReturns,
 } from "../schema.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
@@ -677,6 +678,162 @@ describe("commerce schema, RLS, triggers and constraints", () => {
         .returning({ id: invoices.id, status: invoices.status })
     )
     expect(cancelledInv?.status).toBe("cancelled")
+
+    // Cancellation is one-way
+    let reopenError: unknown = null
+    try {
+      await testDb.asAdmin((admin) =>
+        admin
+          .update(invoices)
+          .set({ status: "issued" })
+          .where(eq(invoices.id, inv.id))
+      )
+    } catch (err) {
+      reopenError = err
+    }
+    expect(reopenError).not.toBeNull()
+    expect(errorMessage(reopenError)).toMatch(/invoice amounts are frozen/i)
+  })
+
+  test("return lines are frozen except the release", async () => {
+    const sc = await scenarioA(testDb)
+    const locQ = sc.batch.locations["Quarantaine"]
+    if (!locQ) throw new Error("location not found")
+    const [order] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(salesOrders)
+        .values({
+          tenantId: A.tenantId,
+          number: "CMD-2026-RETI",
+          customerId: sc.customer.id,
+          orderDate: "2026-10-18",
+          status: "confirmed",
+        })
+        .returning({ id: salesOrders.id })
+    )
+    if (!order) throw new Error("failed to insert order")
+    const [item] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(salesItems)
+        .values({
+          tenantId: A.tenantId,
+          orderId: order.id,
+          position: 0,
+          batchId: sc.batch.batchId,
+          qty: 100,
+          listPrice: 4500n,
+          unitPrice: 4500n,
+        })
+        .returning({ id: salesItems.id })
+    )
+    if (!item) throw new Error("failed to insert item")
+    const [del] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(deliveries)
+        .values({
+          tenantId: A.tenantId,
+          number: "BL-2026-RETI",
+          orderId: order.id,
+          deliveryDate: "2026-10-18",
+          status: "dispatched",
+          dispatchedAt: new Date(),
+        })
+        .returning({ id: deliveries.id })
+    )
+    if (!del) throw new Error("failed to insert delivery")
+    const [delItem] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(deliveryItems)
+        .values({
+          tenantId: A.tenantId,
+          deliveryId: del.id,
+          itemId: item.id,
+          batchId: sc.batch.batchId,
+          locationId: locQ,
+          qty: 100,
+        })
+        .returning({ id: deliveryItems.id })
+    )
+    if (!delItem) throw new Error("failed to insert delivery item")
+    const [ret] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(salesReturns)
+        .values({
+          tenantId: A.tenantId,
+          deliveryId: del.id,
+          customerId: sc.customer.id,
+          returnDate: "2026-10-18",
+          reason: "Contrôle",
+          routing: "quality_review",
+          creditAmount: 0n,
+        })
+        .returning({ id: salesReturns.id })
+    )
+    if (!ret) throw new Error("failed to insert return")
+    const [retItem] = await testDb.asAdmin((admin) =>
+      admin
+        .insert(salesReturnItems)
+        .values({
+          tenantId: A.tenantId,
+          returnId: ret.id,
+          deliveryItemId: delItem.id,
+          batchId: sc.batch.batchId,
+          locationId: locQ,
+          qty: 10,
+          unitPrice: 4500n,
+        })
+        .returning({ id: salesReturnItems.id })
+    )
+    if (!retItem) throw new Error("failed to insert return item")
+
+    // Same delivery line twice in one return is refused by the unique index
+    let duplicateError: unknown = null
+    try {
+      await testDb.asAdmin((admin) =>
+        admin.insert(salesReturnItems).values({
+          tenantId: A.tenantId,
+          returnId: ret.id,
+          deliveryItemId: delItem.id,
+          batchId: sc.batch.batchId,
+          locationId: locQ,
+          qty: 5,
+          unitPrice: 4500n,
+        })
+      )
+    } catch (err) {
+      duplicateError = err
+    }
+    expect(duplicateError).not.toBeNull()
+    expect(errorMessage(duplicateError)).toMatch(/duplicate key|unique/i)
+
+    let qtyError: unknown = null
+    try {
+      await runAsTenant(testDb.db, A, null, (tx) =>
+        tx.update(salesReturnItems).set({ qty: 9 }).where(eq(salesReturnItems.id, retItem.id))
+      )
+    } catch (err) {
+      qtyError = err
+    }
+    expect(errorMessage(qtyError)).toMatch(/return item is frozen/i)
+
+    let deleteError: unknown = null
+    try {
+      await runAsTenant(testDb.db, A, null, (tx) =>
+        tx.delete(salesReturnItems).where(eq(salesReturnItems.id, retItem.id))
+      )
+    } catch (err) {
+      deleteError = err
+    }
+    expect(errorMessage(deleteError)).toMatch(/return item is frozen/i)
+
+    const [released] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .update(salesReturnItems)
+        .set({ releasedQty: 10 })
+        .where(eq(salesReturnItems.id, retItem.id))
+        .returning({ releasedQty: salesReturnItems.releasedQty })
+    )
+    expect(released?.releasedQty).toBe(10)
   })
 
   test("invoice total must add up", async () => {

@@ -2064,6 +2064,7 @@ export const salesReturnItems = pgTable(
   (t) => [
     index("sales_return_items_tenant_return").on(t.tenantId, t.returnId),
     index("sales_return_items_delivery_item").on(t.deliveryItemId),
+    uniqueIndex("sales_return_items_return_item").on(t.returnId, t.deliveryItemId),
     check("sales_return_items_qty_check", sql`${t.qty} > 0`),
     check("sales_return_items_unit_price_check", sql`${t.unitPrice} >= 0`),
     check(

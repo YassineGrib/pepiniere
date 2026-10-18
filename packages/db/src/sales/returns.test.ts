@@ -26,10 +26,12 @@ import {
   DeliveryNotFoundError,
   DeliveryQuarantineRequiredError,
   loadCustomerBalances,
+  SalesBatchNotReadyError,
 } from "./shared.ts"
 import {
   scenarioA,
   seedConfirmedOrder,
+  seedReadyBatch,
   seedDispatchedDelivery,
   seedIssuedInvoice,
   seedPayment,
@@ -574,5 +576,206 @@ describe("DB — sales returns", () => {
     })
 
     await expect(getReturn(testDb.db, B, ret.id)).rejects.toThrow(DeliveryNotFoundError)
+  })
+  test("a return cannot list the same delivery line twice", async () => {
+    await setReturnsPolicy("stock")
+    const { deliveryId, deliveryItemId, salesItemId, locA } = await setupDeliveryAndInvoice()
+
+    try {
+      await createReturn(testDb.db, sales, {
+        deliveryId,
+        returnDate: "2026-12-02",
+        reason: "Ligne en double",
+        items: [
+          { deliveryItemId, qty: 2000, locationId: locA },
+          { deliveryItemId, qty: 2000, locationId: locA },
+        ],
+      })
+      expect.unreachable("should have thrown")
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors["items.1.deliveryItemId"]).toBe(
+        "errors.field.duplicate"
+      )
+    }
+
+    const [delItem] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(deliveryItems).where(eq(deliveryItems.id, deliveryItemId))
+    )
+    expect(delItem?.returnedQty).toBe(0)
+    const [sItem] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(salesItems).where(eq(salesItems.id, salesItemId))
+    )
+    expect(sItem?.returnedQty).toBe(0)
+  })
+
+  test("returning from two beds adds up on the order line", async () => {
+    await setReturnsPolicy("stock")
+    const locA = actors.batch.locations["Planche A"]
+    const locB = actors.batch.locations["Planche B"]
+    if (!locA || !locB) throw new Error("locations not found")
+
+    const { orderId, itemIds } = await seedConfirmedOrder(testDb, A, {
+      customerId: actors.customer.id,
+      number: "CMD-2026-00003",
+      lines: [
+        {
+          batchId: actors.batch.batchId,
+          qty: 3000,
+          unitPrice: 4500n,
+          reserve: [
+            { locationId: locA, qty: 2000 },
+            { locationId: locB, qty: 1000 },
+          ],
+        },
+      ],
+    })
+    const salesItemId = itemIds[0]
+    if (!salesItemId) throw new Error("sales item not found")
+
+    const { deliveryId, deliveryItemIds } = await seedDispatchedDelivery(testDb, A, {
+      orderId,
+      number: "BL-2026-00003",
+      date: "2026-12-01",
+      items: [
+        { itemId: salesItemId, locationId: locA, qty: 2000, unitCost: 1282n },
+        { itemId: salesItemId, locationId: locB, qty: 1000, unitCost: 1282n },
+      ],
+    })
+    const [itemA, itemB] = deliveryItemIds
+    if (!itemA || !itemB) throw new Error("delivery items not found")
+
+    await createReturn(testDb.db, sales, {
+      deliveryId,
+      returnDate: "2026-12-02",
+      reason: "Retour depuis deux planches",
+      items: [
+        { deliveryItemId: itemA, qty: 100, locationId: locA },
+        { deliveryItemId: itemB, qty: 50, locationId: locB },
+      ],
+    })
+
+    const [sItem] = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx.select().from(salesItems).where(eq(salesItems.id, salesItemId))
+    )
+    expect(sItem?.returnedQty).toBe(150)
+  })
+
+  test("a return never posts stock into a closed batch", async () => {
+    await setReturnsPolicy("stock")
+    const locA = actors.batch.locations["Planche A"]
+    if (!locA) throw new Error("location A not found")
+
+    const batch2 = await seedReadyBatch(testDb, A, {
+      number: "NUR-2026-00013",
+      speciesName: "Pin d'Alep",
+      cells: [{ locationName: "Planche C", onHand: 1000 }],
+    })
+    const locC = batch2.locations["Planche C"]
+    if (!locC) throw new Error("location C not found")
+
+    const { orderId, itemIds } = await seedConfirmedOrder(testDb, A, {
+      customerId: actors.customer.id,
+      number: "CMD-2026-00004",
+      lines: [
+        {
+          batchId: actors.batch.batchId,
+          qty: 500,
+          unitPrice: 4500n,
+          reserve: [{ locationId: locA, qty: 500 }],
+        },
+        {
+          batchId: batch2.batchId,
+          qty: 500,
+          unitPrice: 4500n,
+          reserve: [{ locationId: locC, qty: 500 }],
+        },
+      ],
+    })
+    const [line1, line2] = itemIds
+    if (!line1 || !line2) throw new Error("sales items not found")
+
+    const { deliveryId, deliveryItemIds } = await seedDispatchedDelivery(testDb, A, {
+      orderId,
+      number: "BL-2026-00004",
+      date: "2026-12-01",
+      items: [
+        { itemId: line1, locationId: locA, qty: 500, unitCost: 1282n },
+        { itemId: line2, locationId: locC, qty: 500, unitCost: 1282n },
+      ],
+    })
+    const [del1, del2] = deliveryItemIds
+    if (!del1 || !del2) throw new Error("delivery items not found")
+
+    await testDb.asAdmin((admin) =>
+      admin
+        .update(productionBatches)
+        .set({ status: "closed" })
+        .where(eq(productionBatches.id, actors.batch.batchId))
+    )
+
+    await expect(
+      createReturn(testDb.db, sales, {
+        deliveryId,
+        returnDate: "2026-12-02",
+        reason: "Retour sur lots mixtes",
+        items: [
+          { deliveryItemId: del1, qty: 10, locationId: locA },
+          { deliveryItemId: del2, qty: 10, locationId: locC },
+        ],
+      })
+    ).rejects.toThrow(SalesBatchNotReadyError)
+
+    const closedMoves = await runAsTenant(testDb.db, A, null, (tx) =>
+      tx
+        .select()
+        .from(nurseryStockMovements)
+        .where(
+          and(
+            eq(nurseryStockMovements.tenantId, A.tenantId),
+            eq(nurseryStockMovements.batchId, actors.batch.batchId),
+            eq(nurseryStockMovements.type, "return")
+          )
+        )
+    )
+    expect(closedMoves).toHaveLength(0)
+
+    // The open batch alone still routes per policy
+    const ret = await createReturn(testDb.db, sales, {
+      deliveryId,
+      returnDate: "2026-12-02",
+      reason: "Retour sur le lot ouvert",
+      items: [{ deliveryItemId: del2, qty: 10, locationId: locC }],
+    })
+    expect(ret.routing).toBe("stock")
+  })
+  test("malformed ids are refused before reaching PostgreSQL", async () => {
+    await setReturnsPolicy("stock")
+    const { deliveryId, deliveryItemId, locA } = await setupDeliveryAndInvoice()
+
+    await expect(getReturn(testDb.db, sales, "not-a-uuid")).rejects.toThrow(
+      DeliveryNotFoundError
+    )
+    await expect(
+      releaseReturnItem(testDb.db, agronomist, {
+        returnItemId: "not-a-uuid",
+        healthyQty: 1,
+        toLocationId: locA,
+      })
+    ).rejects.toThrow(DeliveryNotFoundError)
+
+    try {
+      await createReturn(testDb.db, sales, {
+        deliveryId,
+        returnDate: "2026-12-02",
+        reason: "Clé invalide",
+        requestId: "abc",
+        items: [{ deliveryItemId, qty: 1, locationId: locA }],
+      })
+      expect.unreachable("should have thrown")
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors.requestId).toBe("errors.field.reference")
+    }
   })
 })

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "sales_return_items_return_item" ON "sales_return_items" USING btree ("return_id","delivery_item_id");

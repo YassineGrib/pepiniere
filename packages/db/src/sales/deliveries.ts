@@ -37,6 +37,8 @@ import { runAsTenant, type TenantContext } from "../tenant.ts"
 import { nextDocumentNumber } from "../purchasing/numbering.ts"
 import { getBatchUnitCost } from "../costing/batch-cost.ts"
 import {
+  isUuid,
+  readRequestId,
   assertCanDispatch,
   assertCanPrepareDelivery,
   assertCanReadSales,
@@ -316,6 +318,57 @@ async function loadDeliveryDetail(
 }
 
 /**
+ * Locks a delivery's order and then the delivery itself, in the global lock
+ * order (sales_orders → deliveries). The order id comes from a plain read and
+ * is re-checked once the delivery is locked.
+ */
+async function lockOrderThenDelivery(
+  tx: Tx,
+  ctx: TenantContext,
+  id: string
+): Promise<{ id: string; orderId: string; status: string }> {
+  const [plain] = await tx
+    .select({ orderId: deliveries.orderId })
+    .from(deliveries)
+    .where(and(eq(deliveries.tenantId, ctx.tenantId), eq(deliveries.id, id)))
+
+  if (!plain) {
+    throw new DeliveryNotFoundError()
+  }
+
+  const [order] = await tx
+    .select({ id: salesOrders.id })
+    .from(salesOrders)
+    .where(
+      and(
+        eq(salesOrders.tenantId, ctx.tenantId),
+        eq(salesOrders.id, plain.orderId)
+      )
+    )
+    .for("update")
+
+  if (!order) {
+    throw new SalesNotFoundError()
+  }
+
+  const [del] = await tx
+    .select({
+      id: deliveries.id,
+      orderId: deliveries.orderId,
+      status: deliveries.status,
+    })
+    .from(deliveries)
+    .where(and(eq(deliveries.tenantId, ctx.tenantId), eq(deliveries.id, id)))
+    .for("update")
+
+  if (!del || del.orderId !== order.id) {
+    throw new DeliveryNotFoundError()
+  }
+
+  return del
+}
+
+/**
  * Creates a new delivery note in draft status.
  */
 export async function createDelivery(
@@ -325,28 +378,7 @@ export async function createDelivery(
 ): Promise<DeliveryDetail> {
   assertCanPrepareDelivery(ctx)
 
-  const raw = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {}
-  const requestId = typeof raw.requestId === "string" && raw.requestId.trim() ? raw.requestId.trim() : null
-
-  // Idempotency: return existing delivery if same requestId
-  if (requestId) {
-    const existing = await runAsTenant(db, ctx, null, async (tx) => {
-      const [found] = await tx
-        .select({ id: deliveries.id })
-        .from(deliveries)
-        .where(
-          and(
-            eq(deliveries.tenantId, ctx.tenantId),
-            eq(deliveries.requestId, requestId)
-          )
-        )
-      return found
-    })
-    if (existing) {
-      return getDelivery(db, ctx, existing.id)
-    }
-  }
-
+  const requestId = readRequestId(input) ?? null
   const norm = normalizeDelivery(input, todayInAlgeria())
 
   return runAsTenant(db, ctx, null, async (tx) => {
@@ -367,6 +399,23 @@ export async function createDelivery(
 
     if (!order) {
       throw new SalesNotFoundError()
+    }
+
+    // Idempotency under the order lock: a concurrent retry with the same key
+    // waits here and then sees the committed delivery.
+    if (requestId) {
+      const [found] = await tx
+        .select({ id: deliveries.id })
+        .from(deliveries)
+        .where(
+          and(
+            eq(deliveries.tenantId, ctx.tenantId),
+            eq(deliveries.requestId, requestId)
+          )
+        )
+      if (found) {
+        return loadDeliveryDetail(tx, ctx, found.id)
+      }
     }
 
     if (order.status !== "confirmed" && order.status !== "partially_delivered") {
@@ -465,7 +514,7 @@ export async function createDelivery(
     const deliveryNumber = await nextDocumentNumber(
       tx,
       ctx,
-      "delivery" as unknown as Parameters<typeof nextDocumentNumber>[2],
+      "delivery",
       pattern,
       isoDateToDocDate(norm.deliveryDate)
     )
@@ -533,47 +582,17 @@ export async function updateDelivery(
   input: unknown
 ): Promise<DeliveryDetail> {
   assertCanPrepareDelivery(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
   const norm = normalizeDelivery(input, todayInAlgeria())
 
   return runAsTenant(db, ctx, null, async (tx) => {
-    // 1. Lock delivery FOR UPDATE
-    const [del] = await tx
-      .select({
-        id: deliveries.id,
-        orderId: deliveries.orderId,
-        status: deliveries.status,
-      })
-      .from(deliveries)
-      .where(
-        and(
-          eq(deliveries.tenantId, ctx.tenantId),
-          eq(deliveries.id, id)
-        )
-      )
-      .for("update")
-
-    if (!del) {
-      throw new DeliveryNotFoundError()
-    }
+    // 1. Lock order then delivery (global lock order: sales_orders → deliveries)
+    const del = await lockOrderThenDelivery(tx, ctx, id)
 
     if (del.status !== "draft" && del.status !== "prepared") {
       throw new DeliveryNotEditableError()
-    }
-
-    // 2. Lock sales order FOR UPDATE
-    const [order] = await tx
-      .select({ id: salesOrders.id, status: salesOrders.status })
-      .from(salesOrders)
-      .where(
-        and(
-          eq(salesOrders.tenantId, ctx.tenantId),
-          eq(salesOrders.id, del.orderId)
-        )
-      )
-      .for("update")
-
-    if (!order) {
-      throw new SalesNotFoundError()
     }
 
     // 3. Lock sales items FOR UPDATE
@@ -715,6 +734,9 @@ export async function prepareDelivery(
   id: string
 ): Promise<DeliveryDetail> {
   assertCanPrepareDelivery(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
     const [del] = await tx
@@ -769,6 +791,14 @@ export async function dispatchDelivery(
   input: { dispatchDate?: string }
 ): Promise<DeliveryDetail> {
   assertCanDispatch(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
+  // Validate the date before taking any lock.
+  const dispatchDateStr = input.dispatchDate ?? todayInAlgeria()
+  if (!isValidIsoDate(dispatchDateStr) || dispatchDateStr > todayInAlgeria()) {
+    throw new ValidationError({ dispatchDate: "errors.field.range" })
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
     // 1. Plain select delivery -> get orderId
@@ -791,7 +821,11 @@ export async function dispatchDelivery(
 
     // 2. Lock sales_orders FOR UPDATE
     const [order] = await tx
-      .select({ id: salesOrders.id, status: salesOrders.status })
+      .select({
+        id: salesOrders.id,
+        status: salesOrders.status,
+        orderDate: salesOrders.orderDate,
+      })
       .from(salesOrders)
       .where(
         and(
@@ -803,6 +837,10 @@ export async function dispatchDelivery(
 
     if (!order) {
       throw new SalesNotFoundError()
+    }
+
+    if (dispatchDateStr < order.orderDate) {
+      throw new ValidationError({ dispatchDate: "errors.field.range" })
     }
 
     // 3. Lock delivery FOR UPDATE
@@ -969,10 +1007,6 @@ export async function dispatchDelivery(
 
     // 10. Perform writes
     const movementGroupId = crypto.randomUUID()
-    const dispatchDateStr = input.dispatchDate ?? todayInAlgeria()
-    if (!isValidIsoDate(dispatchDateStr) || dispatchDateStr > todayInAlgeria()) {
-      throw new ValidationError({ dispatchDate: "errors.field.range" })
-    }
     const movementPostedAt = isoDateToDocDate(dispatchDateStr)
 
     // Collect net stock changes per (batchId, locationId) cell
@@ -1151,6 +1185,9 @@ export async function markDelivered(
   input: { receivedByName?: string }
 ): Promise<DeliveryDetail> {
   assertCanDispatch(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   const receivedByName =
     typeof input.receivedByName === "string" && input.receivedByName.trim()
@@ -1216,6 +1253,9 @@ export async function cancelDelivery(
   input: { reason: string }
 ): Promise<DeliveryDetail> {
   assertCanDispatch(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   if (!input.reason || typeof input.reason !== "string" || input.reason.trim() === "") {
     throw new ValidationError({ reason: "errors.field.required" })
@@ -1226,20 +1266,7 @@ export async function cancelDelivery(
   }
 
   return runAsTenant(db, ctx, null, async (tx) => {
-    const [del] = await tx
-      .select({ id: deliveries.id, status: deliveries.status })
-      .from(deliveries)
-      .where(
-        and(
-          eq(deliveries.tenantId, ctx.tenantId),
-          eq(deliveries.id, id)
-        )
-      )
-      .for("update")
-
-    if (!del) {
-      throw new DeliveryNotFoundError()
-    }
+    const del = await lockOrderThenDelivery(tx, ctx, id)
 
     if (del.status !== "draft" && del.status !== "prepared") {
       throw new DeliveryBadTransitionError()
@@ -1278,6 +1305,9 @@ export async function getDelivery(
   id: string
 ): Promise<DeliveryDetail> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   // Support being called inside or outside a tenant transaction
   const isTransaction = typeof (db as unknown as { rollback?: unknown }).rollback === "function"
@@ -1316,6 +1346,12 @@ export async function listDeliveries(
   }>
 > {
   assertCanReadSales(ctx)
+  if (
+    (filter.orderId && !isUuid(filter.orderId)) ||
+    (filter.customerId && !isUuid(filter.customerId))
+  ) {
+    return []
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
     const conditions = [eq(deliveries.tenantId, ctx.tenantId)]
@@ -1392,6 +1428,9 @@ export async function getDeliveryPrint(
   id: string
 ): Promise<DeliveryDetail & { tenantName: string; headerText: string }> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new DeliveryNotFoundError()
+  }
 
   return runAsTenant(db, ctx, null, async (tx) => {
     const detail = await loadDeliveryDetail(tx, ctx, id)

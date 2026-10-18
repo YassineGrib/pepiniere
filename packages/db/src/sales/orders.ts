@@ -43,12 +43,14 @@ import { readPolicies } from "../settings/policies.ts"
 import { PermissionDeniedError, runAsTenant, type TenantContext } from "../tenant.ts"
 import { releaseItems, reserveItems } from "./reservations.ts"
 import {
+  isUuid,
   assertCanReadSales,
   assertCanSell,
   CustomerInactiveError,
   CustomerNotFoundError,
   isoDateToDocDate,
   loadCustomerBalances,
+  readRequestId,
   SalesBadTransitionError,
   SalesBatchNotReadyError,
   SalesHasDeliveriesError,
@@ -489,14 +491,7 @@ export async function createOrder(
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
 
-  const rawRequestId =
-    typeof input === "object" && input !== null && "requestId" in input
-      ? (input as Record<string, unknown>).requestId
-      : undefined
-  const requestId =
-    typeof rawRequestId === "string" && rawRequestId.trim().length > 0
-      ? rawRequestId.trim()
-      : undefined
+  const requestId = readRequestId(input)
 
   const today = todayInAlgeria()
   const normalized = normalizeOrder(input, today)
@@ -563,61 +558,30 @@ export async function createOrder(
       batchMap
     )
 
-    const policies = await readPolicies(tx)
-    const pattern = policies["numbering.order_format"]
-    const docDate = isoDateToDocDate(normalized.orderDate)
-    const number = await nextDocumentNumber(tx, ctx, "order", pattern, docDate)
-
+    // Insert the header first under a placeholder number; the counter is
+    // taken last (lock order: ... → tenant_counters). The header insert runs
+    // in a savepoint so a concurrent retry with the same request id (unique
+    // violation) can roll back just that statement and read the winner's
+    // committed order, instead of querying an aborted transaction.
+    const orderValues = {
+      tenantId: ctx.tenantId,
+      number: `pending:${crypto.randomUUID()}`,
+      customerId: normalized.customerId,
+      orderDate: normalized.orderDate,
+      status: "draft",
+      notes: normalized.notes,
+      requestId: requestId ?? null,
+      createdBy: ctx.userId,
+    }
+    let insertedOrder: { id: string } | undefined
     try {
-      const [insertedOrder] = await tx
-        .insert(salesOrders)
-        .values({
-          tenantId: ctx.tenantId,
-          number,
-          customerId: normalized.customerId,
-          orderDate: normalized.orderDate,
-          status: "draft",
-          notes: normalized.notes,
-          requestId: requestId ?? null,
-          createdBy: ctx.userId,
-        })
-        .returning()
-
-      if (!insertedOrder) {
-        throw new Error("Failed to insert sales order")
-      }
-
-      for (let pos = 0; pos < normalized.lines.length; pos++) {
-        const line = normalized.lines[pos]
-        const price = resolvedPrices[pos]
-        if (!line || !price) continue
-
-        await tx.insert(salesItems).values({
-          tenantId: ctx.tenantId,
-          orderId: insertedOrder.id,
-          position: pos,
-          batchId: line.batchId,
-          qty: line.qty,
-          listPrice: price.listPrice,
-          unitPrice: price.unitPrice,
-          priceNote: price.priceNote,
-          reservedQty: 0,
-          dispatchedQty: 0,
-          returnedQty: 0,
-          createdBy: ctx.userId,
-        })
-      }
-
-      const orderDetail = await getOrderHelper(tx, ctx, insertedOrder.id)
-
-      await writeAudit(tx, ctx, {
-        action: "sales_order.create",
-        entityType: "sales_orders",
-        entityId: insertedOrder.id,
-        after: auditSnapshot(orderDetail),
+      insertedOrder = await tx.transaction(async (sp) => {
+        const [row] = await sp
+          .insert(salesOrders)
+          .values(orderValues)
+          .returning({ id: salesOrders.id })
+        return row
       })
-
-      return orderDetail
     } catch (err) {
       if (requestId && isUniqueViolation(err)) {
         const existing = await findOrderByRequestId(tx, ctx, requestId)
@@ -625,6 +589,56 @@ export async function createOrder(
       }
       throw err
     }
+
+    if (!insertedOrder) {
+      throw new Error("Failed to insert sales order")
+    }
+
+    for (let pos = 0; pos < normalized.lines.length; pos++) {
+      const line = normalized.lines[pos]
+      const price = resolvedPrices[pos]
+      if (!line || !price) continue
+
+      await tx.insert(salesItems).values({
+        tenantId: ctx.tenantId,
+        orderId: insertedOrder.id,
+        position: pos,
+        batchId: line.batchId,
+        qty: line.qty,
+        listPrice: price.listPrice,
+        unitPrice: price.unitPrice,
+        priceNote: price.priceNote,
+        reservedQty: 0,
+        dispatchedQty: 0,
+        returnedQty: 0,
+        createdBy: ctx.userId,
+      })
+    }
+
+    const policies = await readPolicies(tx)
+    const pattern = policies["numbering.order_format"]
+    const docDate = isoDateToDocDate(normalized.orderDate)
+    const number = await nextDocumentNumber(tx, ctx, "order", pattern, docDate)
+    await tx
+      .update(salesOrders)
+      .set({ number })
+      .where(
+        and(
+          eq(salesOrders.tenantId, ctx.tenantId),
+          eq(salesOrders.id, insertedOrder.id)
+        )
+      )
+
+    const orderDetail = await getOrderHelper(tx, ctx, insertedOrder.id)
+
+    await writeAudit(tx, ctx, {
+      action: "sales_order.create",
+      entityType: "sales_orders",
+      entityId: insertedOrder.id,
+      after: auditSnapshot(orderDetail),
+    })
+
+    return orderDetail
   }
 
   if (isTx(db)) {
@@ -640,6 +654,9 @@ export async function updateOrder(
   input: unknown
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new SalesNotFoundError()
   }
@@ -799,6 +816,9 @@ export async function confirmOrder(
   input: { acknowledgeCreditLimit?: boolean }
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new SalesNotFoundError()
   }
@@ -933,6 +953,9 @@ export async function reserveOrder(
   id: string
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new SalesNotFoundError()
   }
@@ -1007,6 +1030,9 @@ export async function cancelOrder(
   input: { reason: string }
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new SalesNotFoundError()
   }
@@ -1101,6 +1127,9 @@ export async function closeOrderShort(
   input: { reason: string }
 ): Promise<OrderDetail> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new SalesNotFoundError()
   }
@@ -1190,6 +1219,9 @@ export async function getOrder(
   id: string
 ): Promise<OrderDetail> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
 
   if (isTx(db)) {
     return getOrderHelper(db, ctx, id)
@@ -1214,6 +1246,9 @@ export async function listOrders(
   }>
 > {
   assertCanReadSales(ctx)
+  if (filter.customerId && !isUuid(filter.customerId)) {
+    return []
+  }
 
   const execute = async (tx: Tx) => {
     const conditions = [eq(salesOrders.tenantId, ctx.tenantId)]
@@ -1524,6 +1559,9 @@ export async function getQuotePrint(
   id: string
 ): Promise<OrderDetail & { tenantName: string; headerText: string; tvaRateBp: number }> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new SalesNotFoundError()
+  }
 
   const execute = async (tx: Tx) => {
     const orderDetail = await getOrderHelper(tx, ctx, id)

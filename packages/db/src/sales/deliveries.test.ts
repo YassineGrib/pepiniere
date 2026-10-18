@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest"
 import { and, eq, sql } from "drizzle-orm"
 
+import { ValidationError } from "@workspace/domain"
+
 import { createTestDb } from "../client.ts"
 import {
   nurseryStock,
@@ -588,6 +590,44 @@ describe("deliveries repository", () => {
         )
     )
     expect(movements).toHaveLength(1)
+  })
+
+  test("dispatch date cannot precede the order date", async () => {
+    const locA = sA.batch.locations["Planche A"] ?? ""
+    const { orderId, itemIds } = await seedConfirmedOrder(testDb, sA.A, {
+      customerId: sA.customer.id,
+      lines: [
+        {
+          batchId: sA.batch.batchId,
+          qty: 100,
+          unitPrice: 4500n,
+          reserve: [{ locationId: locA, qty: 100 }],
+        },
+      ],
+    })
+    const itemId = itemIds[0]
+    if (!itemId) throw new Error("No itemId")
+
+    const del = await createDelivery(testDb.db, sA.A, {
+      orderId,
+      deliveryDate: "2026-12-01",
+      items: [{ itemId, locationId: locA, qty: 100 }],
+    })
+
+    for (const dispatchDate of ["2026-10-17", "not-a-date", "2026-12-16"]) {
+      try {
+        await dispatchDelivery(testDb.db, sA.A, del.id, { dispatchDate })
+        expect.unreachable("should have thrown")
+      } catch (err) {
+        expect(err).toBeInstanceOf(ValidationError)
+        expect((err as ValidationError).fieldErrors.dispatchDate).toBe("errors.field.range")
+      }
+    }
+
+    const dispatched = await dispatchDelivery(testDb.db, sA.A, del.id, {
+      dispatchDate: "2026-10-18",
+    })
+    expect(dispatched.status).toBe("dispatched")
   })
 
   test("dispatch, loss and transfer racing never go negative", async () => {

@@ -150,4 +150,28 @@ describe("payments domain", () => {
       )
     }
   })
+  test("an invoice cannot be allocated twice in one payment", () => {
+    const invoiceId = "00000000-0000-4000-8000-000000000009"
+    try {
+      normalizeCustomerPayment(
+        {
+          customerId: "00000000-0000-0000-0000-000000000001",
+          payDate: "2026-10-18",
+          amount: "100,00",
+          method: "cash",
+          allocations: [
+            { invoiceId, amount: "50,00" },
+            { invoiceId, amount: "50,00" },
+          ],
+        },
+        "2026-10-18",
+      )
+      expect.fail("Should have thrown ValidationError")
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect(
+        (err as ValidationError).fieldErrors["allocations.1.invoiceId"],
+      ).toBe("errors.field.duplicate")
+    }
+  })
 })

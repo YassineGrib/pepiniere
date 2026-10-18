@@ -4,6 +4,7 @@ import {
   can,
   ConflictError,
   NotFoundError,
+  ValidationError,
 } from "@workspace/domain"
 
 import type { Tx } from "../client.ts"
@@ -17,6 +18,35 @@ import {
   stockLocations,
 } from "../schema.ts"
 import { PermissionDeniedError, type TenantContext } from "../tenant.ts"
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** True when the value is a canonical UUID string (so it is safe to bind to a uuid column). */
+export function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_PATTERN.test(value)
+}
+
+/**
+ * Reads the optional idempotency key (requestId or request_id) from raw input.
+ * Blank means none; anything else must be a UUID, so a malformed key is a field
+ * error rather than a raw 22P02 from PostgreSQL.
+ */
+export function readRequestId(input: unknown): string | undefined {
+  if (typeof input !== "object" || input === null) return undefined
+  const source = input as Record<string, unknown>
+  const raw = source.requestId ?? source.request_id
+  if (raw === undefined || raw === null) return undefined
+  if (typeof raw !== "string") {
+    throw new ValidationError({ requestId: "errors.field.reference" })
+  }
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return undefined
+  if (!UUID_PATTERN.test(trimmed)) {
+    throw new ValidationError({ requestId: "errors.field.reference" })
+  }
+  return trimmed.toLowerCase()
+}
 
 /*
  * NotFound errors

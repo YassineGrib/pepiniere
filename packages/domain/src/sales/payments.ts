@@ -148,6 +148,7 @@ export function normalizeCustomerPayment(
       fieldErrors.allocations = "errors.field.required"
     } else {
       allocations = []
+      const seenInvoices = new Set<string>()
       for (let i = 0; i < source.allocations.length; i++) {
         const item = source.allocations[i]
         if (typeof item !== "object" || item === null || Array.isArray(item)) {
@@ -165,6 +166,11 @@ export function normalizeCustomerPayment(
             fieldErrors[`allocations.${i}.invoiceId`] = "errors.field.reference"
           } else {
             invoiceId = trimmed.toLowerCase()
+            if (seenInvoices.has(invoiceId)) {
+              fieldErrors[`allocations.${i}.invoiceId`] = "errors.field.duplicate"
+            } else {
+              seenInvoices.add(invoiceId)
+            }
           }
         }
 

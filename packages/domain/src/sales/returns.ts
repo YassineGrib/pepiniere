@@ -135,6 +135,7 @@ export function normalizeReturn(
   } else if (source.items.length > 200) {
     fieldErrors.items = "errors.field.range"
   } else {
+    const seenDeliveryItems = new Set<string>()
     for (let i = 0; i < source.items.length; i++) {
       const rawItem = source.items[i]
       if (typeof rawItem !== "object" || rawItem === null || Array.isArray(rawItem)) {
@@ -152,6 +153,11 @@ export function normalizeReturn(
           fieldErrors[`items.${i}.deliveryItemId`] = "errors.field.reference"
         } else {
           deliveryItemId = trimmed.toLowerCase()
+          if (seenDeliveryItems.has(deliveryItemId)) {
+            fieldErrors[`items.${i}.deliveryItemId`] = "errors.field.duplicate"
+          } else {
+            seenDeliveryItems.add(deliveryItemId)
+          }
         }
       }
 

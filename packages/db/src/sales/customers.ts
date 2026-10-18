@@ -25,6 +25,7 @@ import {
 import { auditSnapshot, isUniqueViolation } from "../settings/audit-snapshot.ts"
 import { runAsTenant, type TenantContext } from "../tenant.ts"
 import {
+  isUuid,
   assertCanReadSales,
   assertCanSell,
   CustomerNameTakenError,
@@ -166,6 +167,9 @@ export async function updateCustomer(
   input: unknown
 ): Promise<CustomerRow> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new CustomerNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new CustomerNotFoundError()
   }
@@ -255,6 +259,9 @@ export async function setCustomerActive(
   active: boolean
 ): Promise<CustomerRow> {
   assertCanSell(ctx)
+  if (!isUuid(id)) {
+    throw new CustomerNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new CustomerNotFoundError()
   }
@@ -355,6 +362,9 @@ export async function getCustomer(
   id: string
 ): Promise<CustomerDetail> {
   assertCanReadSales(ctx)
+  if (!isUuid(id)) {
+    throw new CustomerNotFoundError()
+  }
   if (!UUID_REGEX.test(id)) {
     throw new CustomerNotFoundError()
   }

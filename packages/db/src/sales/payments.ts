@@ -32,12 +32,14 @@ import {
   assertCanTakePayments,
   CustomerNotFoundError,
   InvoiceCancelledError,
+  isUuid,
   InvoiceMismatchError,
   InvoiceNotFoundError,
   loadInvoiceAllocated,
   PaymentAlreadyReversedError,
   PaymentCannotReverseReversalError,
   PaymentNotFoundError,
+  readRequestId,
 } from "./shared.ts"
 
 export type PaymentRow = {
@@ -196,22 +198,9 @@ export async function recordPayment(
   const today = todayInAlgeria()
   const normalized = normalizeCustomerPayment(input, today)
 
-  const rawRequestId =
-    typeof input === "object" && input !== null
-      ? (input as Record<string, unknown>).requestId ??
-        (input as Record<string, unknown>).request_id
-      : undefined
-  const requestId =
-    typeof rawRequestId === "string" && rawRequestId.trim().length > 0
-      ? rawRequestId.trim()
-      : undefined
+  const requestId = readRequestId(input)
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findPaymentByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     // 1. Lock customer FOR UPDATE
     const [customer] = await tx
       .select({ id: customers.id, name: customers.name })
@@ -226,6 +215,13 @@ export async function recordPayment(
 
     if (!customer) {
       throw new CustomerNotFoundError()
+    }
+
+    // Idempotency under the customer lock: a concurrent retry with the same
+    // key waits here and then sees the committed payment.
+    if (requestId) {
+      const existing = await findPaymentByRequestId(tx, ctx, requestId)
+      if (existing) return existing
     }
 
     // 2. Allocations calculation
@@ -353,78 +349,70 @@ export async function recordPayment(
       }))
     }
 
-    try {
-      const [insertedPayment] = await tx
-        .insert(customerPayments)
-        .values({
+    const [insertedPayment] = await tx
+      .insert(customerPayments)
+      .values({
+        tenantId: ctx.tenantId,
+        customerId: customer.id,
+        payDate: normalized.payDate,
+        amount: normalized.amount,
+        method: normalized.method,
+        reference: normalized.reference,
+        note: normalized.note,
+        requestId: requestId ?? null,
+        createdBy: ctx.userId,
+      })
+      .returning()
+
+    if (!insertedPayment) {
+      throw new Error("Failed to insert customer payment")
+    }
+
+    for (const alloc of finalAllocations) {
+      if (alloc.amount > 0n) {
+        await tx.insert(paymentAllocations).values({
           tenantId: ctx.tenantId,
-          customerId: customer.id,
-          payDate: normalized.payDate,
-          amount: normalized.amount,
-          method: normalized.method,
-          reference: normalized.reference,
-          note: normalized.note,
-          requestId: requestId ?? null,
+          paymentId: insertedPayment.id,
+          invoiceId: alloc.invoiceId,
+          amount: alloc.amount,
           createdBy: ctx.userId,
         })
-        .returning()
-
-      if (!insertedPayment) {
-        throw new Error("Failed to insert customer payment")
       }
+    }
 
-      for (const alloc of finalAllocations) {
-        if (alloc.amount > 0n) {
-          await tx.insert(paymentAllocations).values({
-            tenantId: ctx.tenantId,
-            paymentId: insertedPayment.id,
-            invoiceId: alloc.invoiceId,
-            amount: alloc.amount,
-            createdBy: ctx.userId,
-          })
-        }
-      }
-
-      await writeAudit(tx, ctx, {
-        action: "customer_payment.create",
-        entityType: "customer_payments",
-        entityId: insertedPayment.id,
-        after: auditSnapshot({
-          ...insertedPayment,
-          allocations: finalAllocations,
-        }),
-      })
-
-      let totalAllocated = 0n
-      for (const a of finalAllocations) {
-        totalAllocated += a.amount
-      }
-
-      const unallocated = insertedPayment.amount - totalAllocated
-
-      return {
-        id: insertedPayment.id,
-        customerId: customer.id,
-        customerName: customer.name,
-        payDate: insertedPayment.payDate,
-        amount: insertedPayment.amount,
-        method: insertedPayment.method as CustomerPaymentMethod,
-        reference: insertedPayment.reference,
-        note: insertedPayment.note,
-        reason: insertedPayment.reason,
-        reversesId: insertedPayment.reversesId,
-        reversedById: null,
+    await writeAudit(tx, ctx, {
+      action: "customer_payment.create",
+      entityType: "customer_payments",
+      entityId: insertedPayment.id,
+      after: auditSnapshot({
+        ...insertedPayment,
         allocations: finalAllocations,
-        unallocated: unallocated >= 0n ? unallocated : 0n,
-        createdAt: insertedPayment.createdAt,
-        createdBy: insertedPayment.createdBy,
-      }
-    } catch (err) {
-      if (requestId && isUniqueViolation(err)) {
-        const existing = await findPaymentByRequestId(tx, ctx, requestId)
-        if (existing) return existing
-      }
-      throw err
+      }),
+    })
+
+    let totalAllocated = 0n
+    for (const a of finalAllocations) {
+      totalAllocated += a.amount
+    }
+
+    const unallocated = insertedPayment.amount - totalAllocated
+
+    return {
+      id: insertedPayment.id,
+      customerId: customer.id,
+      customerName: customer.name,
+      payDate: insertedPayment.payDate,
+      amount: insertedPayment.amount,
+      method: insertedPayment.method as CustomerPaymentMethod,
+      reference: insertedPayment.reference,
+      note: insertedPayment.note,
+      reason: insertedPayment.reason,
+      reversesId: insertedPayment.reversesId,
+      reversedById: null,
+      allocations: finalAllocations,
+      unallocated: unallocated >= 0n ? unallocated : 0n,
+      createdAt: insertedPayment.createdAt,
+      createdBy: insertedPayment.createdBy,
     }
   })
 }
@@ -437,17 +425,12 @@ export async function reversePayment(
   assertCanTakePayments(ctx)
 
   const reason = normalizeReason(input.reason)
-  const requestId =
-    typeof input.requestId === "string" && input.requestId.trim().length > 0
-      ? input.requestId.trim()
-      : undefined
+  const requestId = readRequestId(input)
+  if (!isUuid(input.paymentId)) {
+    throw new PaymentNotFoundError()
+  }
 
   return withTx(db, ctx, null, async (tx) => {
-    if (requestId) {
-      const existing = await findPaymentByRequestId(tx, ctx, requestId)
-      if (existing) return existing
-    }
-
     // 1. Plain select payment
     const [payment] = await tx
       .select()
@@ -477,6 +460,12 @@ export async function reversePayment(
 
     if (!customer) {
       throw new CustomerNotFoundError()
+    }
+
+    // Idempotency under the customer lock (see recordPayment).
+    if (requestId) {
+      const existing = await findPaymentByRequestId(tx, ctx, requestId)
+      if (existing) return existing
     }
 
     // 3. A reversal cannot be reversed
@@ -549,11 +538,10 @@ export async function reversePayment(
         createdBy: reversal.createdBy,
       }
     } catch (err) {
+      // The customer lock serialises reversals, so this only fires on a
+      // racing writer that skipped it. Never query here: the transaction is
+      // aborted after a unique violation.
       if (isUniqueViolation(err)) {
-        if (requestId) {
-          const existing = await findPaymentByRequestId(tx, ctx, requestId)
-          if (existing) return existing
-        }
         throw new PaymentAlreadyReversedError()
       }
       throw err
@@ -567,6 +555,9 @@ export async function listPayments(
   filter?: { customerId?: string; from?: string; to?: string }
 ): Promise<PaymentRow[]> {
   assertCanReadSales(ctx)
+  if (filter?.customerId && !isUuid(filter.customerId)) {
+    return []
+  }
 
   return withTx(db, ctx, null, async (tx) => {
     const conditions = [eq(customerPayments.tenantId, ctx.tenantId)]
@@ -703,6 +694,9 @@ export async function previewAllocation(
   unallocated: bigint
 }> {
   assertCanTakePayments(ctx)
+  if (!isUuid(input.customerId)) {
+    throw new CustomerNotFoundError()
+  }
 
   let amountBigInt: bigint
   if (typeof input.amount === "bigint") {

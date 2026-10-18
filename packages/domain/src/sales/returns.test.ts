@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import { ValidationError } from "../errors.ts"
 import {
   checkReturnQty,
+  normalizeReturn,
   releaseSplit,
   returnCredit,
   returnRouting,
@@ -78,6 +79,29 @@ describe("returns domain", () => {
       expect(err).toBeInstanceOf(ValidationError)
       expect((err as ValidationError).fieldErrors.healthy).toBe(
         "errors.field.range",
+      )
+    }
+  })
+  test("a return cannot list the same delivery line twice", () => {
+    const id = "11111111-1111-4111-8111-111111111111"
+    try {
+      normalizeReturn(
+        {
+          deliveryId: "22222222-2222-4222-8222-222222222222",
+          returnDate: "2026-12-02",
+          reason: "Doublon",
+          items: [
+            { deliveryItemId: id, qty: 10 },
+            { deliveryItemId: id.toUpperCase(), qty: 5 },
+          ],
+        },
+        "2026-12-15",
+      )
+      expect.fail("Should have thrown ValidationError")
+    } catch (err) {
+      expect(err).toBeInstanceOf(ValidationError)
+      expect((err as ValidationError).fieldErrors["items.1.deliveryItemId"]).toBe(
+        "errors.field.duplicate",
       )
     }
   })
