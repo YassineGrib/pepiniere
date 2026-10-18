@@ -675,7 +675,7 @@ describe("questionnaire responses", () => {
                 labelFr: "Base de paiement",
                 options: [
                   { value: "per_ton", labelAr: "لكل طن", labelFr: "Par tonne" },
-                  { value: "per_bag", labelAr: "لكل ساشي", labelFr: "Par sachet" },
+                  { value: "per_bag", labelAr: "لكل كيس", labelFr: "Par sachet" },
                 ],
               },
               { key: "rate", type: "number", labelAr: "السعر", labelFr: "Tarif" },
@@ -827,7 +827,7 @@ describe("questionnaire responses", () => {
             type: "choice",
             options: [
               { value: "healthy_seedling", labelAr: "شتلة سليمة", labelFr: "Plant sain" },
-              { value: "sown_sachet", labelAr: "ساشي مبذور", labelFr: "Sachet semé" },
+              { value: "sown_sachet", labelAr: "كيس مبذور", labelFr: "Sachet semé" },
             ],
             binding: { target: "policy", key: "production.base_unit_of_output" },
           },

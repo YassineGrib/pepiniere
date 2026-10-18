@@ -62,7 +62,7 @@ export function formatLaborQuantity(
 
     case "per_bag": {
       const formatted = formatStockNumber(num, locale)
-      const unit = isAr ? "ساشي" : Math.abs(num) > 1 ? "sachets" : "sachet"
+      const unit = isAr ? "كيس" : Math.abs(num) > 1 ? "sachets" : "sachet"
       return `${formatted} ${unit}`
     }
 
